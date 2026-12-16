@@ -1,0 +1,27 @@
+# Every tunable value of the world. Read by sim/grid.py; checked by tests/test_grid.py.
+# One block is one metre. x grows east, z grows south.
+
+# World seed. Every stage and tile seed is derived from it.
+seed: 20261215
+
+grid:
+  # Tiles are Minecraft region files.
+  tile_blocks: 512
+
+  # North-west corner of the world rasters, in blocks. Must lie on region lines.
+  # PROVISIONAL: the brief's "about 3,400 x 3,000 pixels" at L0, rounded up to an
+  # even number of regions and centred on block 0,0. Replaced by the layout study.
+  origin_block: [-109056, -96256]   # x, z
+  size_regions: [426, 376]          # east-west, north-south
+
+  # Blocks per pixel at each resolution level.
+  levels:
+    L0: 64   # planet
+    L1: 8    # region
+    L2: 1    # tile
+
+vertical:
+  floor_y: -64      # matches the old-town peninsula
+  sea_level: 63     # vanilla
+  top_y_min: 703    # the live server's top; the peninsula must copy in uncut
+  top_y: null       # set by the M1 height test

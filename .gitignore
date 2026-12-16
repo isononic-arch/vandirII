@@ -1,0 +1,16 @@
+__pycache__/
+.pytest_cache/
+*.egg-info/
+
+# Large rasters, tree models and world files stay out of git (see BRIEF.md).
+out/
+*.npy
+*.npz
+*.tif
+*.tiff
+*.exr
+*.r16
+*.raw
+*.mca
+*.schem
+*.litematic
