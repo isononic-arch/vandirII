@@ -1,0 +1,44 @@
+{
+ "shelter": {
+  "fort tip": {
+   "open_arc_deg": 3,
+   "longest_enclosed_fetch_km": 8.66,
+   "nw_fetch_km": 2.46
+  },
+  "north quay": {
+   "open_arc_deg": 3,
+   "longest_enclosed_fetch_km": 11.4,
+   "nw_fetch_km": 1.58
+  },
+  "south quay": {
+   "open_arc_deg": 3,
+   "longest_enclosed_fetch_km": 10.56,
+   "nw_fetch_km": 0.08
+  }
+ },
+ "wave_at_fort_worst_m": 0.95,
+ "narrows_width_km": 1.6,
+ "main_river_width_km_2km_east": 2.0,
+ "south_strait_width_km_2km_east": 1.3,
+ "upper_bay_km2": 21.1,
+ "outer_bay_km2": 18.6,
+ "ridge_width_km": {
+  "0.5 km east of the wall": 0.78,
+  "1 km east of the wall": 1.02,
+  "2 km east of the wall": 1.5,
+  "3 km east of the wall": 2.4
+ },
+ "moraine_crest_m": 84.0,
+ "islands_in_the_upper_bay": 6,
+ "largest_island_ha": 37.0,
+ "salt_marsh_km2": 3.17,
+ "ponds_and_lakes": 42,
+ "ponds_and_lakes_km2": 6.22,
+ "natural_ground_under_old_town_above_sea": 0.66,
+ "straight_runs_600m_within_6m": 0,
+ "straight_run_positions": [],
+ "domain_km": [
+  22.5,
+  23.0
+ ]
+}

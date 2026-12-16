@@ -1,6 +1,6 @@
 # Vandir II: realistic world build brief
 
-Dec 15, 2026 · @Nick
+Dec 15, 2026 · Nick
 
 ## Purpose
 
@@ -132,6 +132,8 @@ Names are working labels until Nick supplies the canon names.
 | South-west | 45 x 43 km | 1,090 km2 | 33 to 43 N | A volcanic shield cut by radial ravines. Cloud forest on the wet north-west, dunes and scrub on the dry south-east | Madeira, the Azores, Gran Canaria |
 | Island arc and atolls | Small | About 100 km2 plus atolls | 22 to 32 N | Old, worn volcanic islands that grade into ring-shaped coral atolls further along the chain | The Hawaii to Midway chain, Bermuda |
 
+These are small lands, so their rivers are small. Even on East, the largest catchment feeds a river tens of metres wide. Deltas and swamp forest are sized to that, or stand on tidal water.
+
 ### Seas
 
 Three classes of crossing are used on purpose. A strait keeps the far shore in plain view. A channel puts it on the horizon. A sea is wide enough that a boat in the middle sees no land at a 16 km view distance.
@@ -172,7 +174,7 @@ The world is sparse: tiles that hold land or coastal shelf are written to disk, 
 
 ### World height
 
-- The world floor is y -64, matching the old-town peninsula.
+- The world floor is set by the height test in the milestones, at y -64 or lower. The old-town peninsula needs y -64 to exist, and a lower floor gives fjords and seas more than 127 m of depth.
 - The top is set by the height test in the milestones. The live server world runs from y -64 to y 703. The new world is at least that tall, so the peninsula copies in uncut.
 
 ### Resolution levels
@@ -210,7 +212,7 @@ The simulation models causes in the order nature applies them, so each stage's o
    - Outputs: temperature, rainfall, seasonality, snowline, and a climate class.
    - Wet windward coasts and dry lee sides emerge from the model.
 6. **Water.** Route runoff over the final terrain to get flow everywhere.
-   - Rivers take their width and depth from flow. Lakes get outlets. Deltas form where rivers meet still water.
+   - Rivers take their width and depth from flow, and no river is wider than its catchment can feed. Wider water is tidal: a strait, an estuary, or a trough dug by ice. Lakes get outlets. Deltas form where rivers meet still water.
    - Wetlands appear where the ground is flat and stays saturated.
 7. **Soil and surface.** Derive soil depth from slope and shape, then place scree, bare rock, river deposits, peat, sand and clay.
    - Coasts become cliffs or beaches according to rock hardness and wave exposure.
@@ -474,7 +476,7 @@ The project runs in eight milestones, and nothing is rendered at full scale unti
 | Milestone | Work | What Nick sees | Runs on |
 | --- | --- | --- | --- |
 | M0 Foundations | Repository skeleton, inputs copied in, grid and config, layout study refined with Nick's changes, harbour study rebuilt inside the world shape | Final layout map, and the rebuilt harbour with its four checks | Cloud |
-| M1 Height and plumbing test | One mountain-to-coast tile at several world heights. Ocean generator and its join. A rehearsal copy of the peninsula into a test world. Frame rate, storage and render time measured | A walkable test world and a table of measurements | PC |
+| M1 Height and plumbing test | One mountain-to-coast tile at several world heights and floor depths. Ocean generator and its join. A rehearsal copy of the peninsula into a test world. Frame rate, storage and render time measured | A walkable test world and a table of measurements | PC |
 | M2 Planet pass | Plates, rock, and the erosion and climate loop at L0 | Maps of height, rock, rainfall, climate and major rivers | Cloud |
 | M3 Regional pass | Ice age, water and vegetation zones at L1, West landmass first | Regional maps and a rendered preview | Cloud, then PC |
 | M4 Archetype tiles | One hand-tuned tile for each hero landscape: fjord and alpine north, tropical island and atoll, swamp forest and delta, dry basin. Tool comparisons settle here | Four tiles to walk, and the tool decisions | PC |

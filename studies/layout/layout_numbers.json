@@ -1,0 +1,44 @@
+{
+ "canvas_km": [
+  232.0,
+  209.0
+ ],
+ "land_extent_km": [
+  192.0,
+  169.0
+ ],
+ "land_km2": 4913.0,
+ "gaps_km": {
+  "red-blue": 4.4,
+  "blue-orange": 11.8,
+  "blue-purple": 36.4,
+  "red-purple": 29.0,
+  "orange-purple": 52.3,
+  "orange-south": 9.4,
+  "purple-south": 43.8
+ },
+ "new_vanton_lat": 49.4,
+ "lat_ranges": {
+  "red": [
+   61.0,
+   49.7
+  ],
+  "blue": [
+   51.6,
+   44.2
+  ],
+  "orange": [
+   42.7,
+   32.7
+  ],
+  "purple": [
+   51.0,
+   37.4
+  ],
+  "south": [
+   31.6,
+   25.5
+  ]
+ },
+ "km_per_degree": 4.33
+}

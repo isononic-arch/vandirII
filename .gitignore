@@ -14,3 +14,6 @@ out/
 *.mca
 *.schem
 *.litematic
+
+# Built from studies/harbour/erode.c
+*.so
