@@ -168,7 +168,18 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
         memset(qs,0,N*sizeof(double)); memset(msrc,0,N*sizeof(double));
         for(int k=N-1;k>=0;k--){ int i=order[k]; int r=recv[i]; if(ocean[i]||r<0)continue;
             double load=qs[i]+ero[i]*cell/dt, d=0, mx=load*dt/cell;
-            if(surf[i]>h[i]+1e-3){ d=surf[i]-h[i]; if(d>mx)d=mx; h[i]+=d; sed[i]+=(float)d; }          // a lake fills
+            if(surf[i]>h[i]+1e-3){                                           // a lake fills from where the river enters it, as a
+                double A=q[i]/P0, V=load*dt, room=0; int nl=1, list[24]; list[0]=i;   // delta as wide as the river's floodplain: filling
+                int bx=r%nx-i%nx, by=r/nx-i/nx, ix=i%nx, iy=i/nx;            // only the river's own line of cells would build a
+                int W=1+(int)(sqrt(A/1e6)/3); if(W>11)W=11;                  // causeway that later stands as pillars in the valley
+                for(int sgn=-1;sgn<=1;sgn+=2) for(int w2=1;w2<=W;w2++){ int x=ix+sgn*w2*by, y=iy-sgn*w2*bx;
+                    if(x<1||y<1||x>=nx-1||y>=ny-1)break; int j=y*nx+x; if(ocean[j]||surf[j]<=h[j]+1e-3)break; list[nl++]=j; }
+                for(int w2=0;w2<nl;w2++) room+=(surf[list[w2]]-h[list[w2]])*cell;
+                double own=surf[i]-h[i]; if(own*cell>V)own=V/cell;           // the river's own line first, so it keeps a graded path
+                h[i]+=own; sed[i]+=(float)own; V-=own*cell; room-=own*cell;  // through the lake; what is left spreads sideways
+                double fr=(room>0&&V>0)?(V<room?V/room:1.0):0.0;
+                for(int w2=1;w2<nl;w2++){ int j=list[w2]; double f=(surf[j]-h[j])*fr; h[j]+=f; sed[j]+=(float)f; own+=f; }
+                d=own; }
             else if(G>0){ double hr=ocean[r]?sea:h[r]; double sl=(h[i]-hr)/dist[i];
                 if(sl<Sdep){ d=G*load/(qn[i]/P0)*dt; if(d>mx)d=mx; double room=(Sdep-sl)*dist[i]; if(d>room)d=room; }
                 if(d>0){ double A=q[i]/P0;

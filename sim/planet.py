@@ -58,8 +58,9 @@ def shore_sort(h: np.ndarray, sed: np.ndarray, dx: float, sea: float = 0.0, keep
     loose = np.ones(h.shape, bool) if keep is None else ~keep
     for _ in range(3):
         band = (sed > 0.3) & (np.abs(h - sea) < 5.0) & loose
-        smooth = ndi.gaussian_filter(h, 250.0 / dx)
-        h[band] = np.maximum(rock[band], smooth[band])
+        wgt = ndi.gaussian_filter(band.astype(np.float32), 250.0 / dx)      # sand is averaged with sand only: mixing in the valley
+        smooth = ndi.gaussian_filter(np.where(band, h, 0.0), 250.0 / dx) / np.maximum(wgt, 1e-6)   # walls beside a narrow estuary
+        h[band] = np.maximum(rock[band], smooth[band])                      # would lift its floor out of the sea
     for land_side in (True, False):                                 # sand islets, then pools cut off behind sand
         m = (h > sea) if land_side else (h <= sea)
         lab, n = ndi.label(m)
@@ -116,7 +117,8 @@ def run(levels=None, log=print, box=None, tag=None):
     rb = rc.get("river_boost", {})                              # life-size rivers (DECISIONS.md, 17 December)
     boost = dict(boost_from=float(rb.get("from_m3s", 0.12)), boost_power=float(rb.get("power", 0.0)), boost_max=float(rb.get("max", 400.0)),
                  boost_load=float(rb.get("mouth_load", 0.0)), boost_cut=float(rb.get("cut_share", 1.0)))
-    par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), **boost)
+    par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), **{**boost, "boost_load": 0.0})   # the extra mouth sand belongs to the
+                                                                # last sea-level cycle only: over millions of years it would silt up the seas
     t_now, h, sed, w = 0.0, None, None, None
     for dx, dt, nsteps in levels:
         t0 = time.time()
@@ -187,7 +189,9 @@ def run(levels=None, log=print, box=None, tag=None):
     units[coral] = w.unit_id["reef"]
     OUT.mkdir(parents=True, exist_ok=True)
     name = (f"L0_{dx}" if tag is None else f"L0_{dx}_{tag}") + os.environ.get("VANDIR_TAG", "") + ".npz"   # VANDIR_TAG names a trial
+    ocean = ocean & (h < 0.0)                                   # ground the sea cycle, ice or sand has since raised is land
     np.savez_compressed(OUT / name, h=h.astype(np.float32), sed=sed, q=q.astype(np.float32), surf=surf.astype(np.float32), ocean=ocean,
+                        recv=recv.astype(np.int32),             # each cell's downstream neighbour (row * width + column) at the last river step
                         units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32), dx=dx, x0=w.x0, z0=w.z0,
                         land_id=w.land_id, lands=np.array(w.lands))
     return OUT / name
