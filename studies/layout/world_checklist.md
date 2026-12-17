@@ -246,8 +246,8 @@ Built on 17 December as a PROPOSAL and proved on region runs (pictures and numbe
 - [x] **S2** one giant collapse bay (El Golfo on El Hierro, Orotava on Tenerife)
 - [ ] **S3** lava islets and a crescent crater (La Graciosa, Molokini). *Not built: the islets came out as sand bars or shoals, and the crescent is too small for this level.*
 - [ ] **W1** New Vanton's low basin, strait to the inner sea, offshore islands (Boston Basin, East River, Halifax). *Harbour narrowed to 1.2 to 2.6 km (it varies between runs) with flat land beside it; the strait silted shut; the islands merged into the shore.*
-- [x] **W2** finger peninsulas and drowned valleys on West's south-west (Kerry, Galicia). *Three fingers, two rias.*
-- [ ] **W3** maze of islands on West's sheltered east (San Juan Islands, Chiloe). *Four or five islands and a bay: fewer and bigger than a maze.*
+- [x] **W2** finger peninsulas and drowned valleys on West's south-west (Kerry, Galicia). *Three unequal fingers, a funnel ria. Redrawn after Nick's note, against Kerry and Brittany.*
+- [ ] **W3** maze of islands on West's sheltered east (San Juan Islands, Chiloe). *Three to five big islands and a bay. Nick: the small ones come when West is run on its own at the finer level.*
 - [ ] **W4** hooked sand spit in West's north bay (Dungeness Spit). *Not built: coast step.*
 - [x] **N1** wall of jagged islands off North's west (Lofoten). *Four islands.*
 - [ ] **N2** sound through North's low tail, sand hook at its tip (Limfjord, Skagen). *A bay about 9 km long into the tail, not a through-sound. Hook: coast step.*

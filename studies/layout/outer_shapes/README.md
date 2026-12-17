@@ -74,10 +74,10 @@ deeper than the sea round it, only the widest warp is undone, and pieces that fa
 
 | | Main land before | after | Coast length / circle of equal area | Islands over 0.5 km2 |
 |---|---|---|---|---|
-| West | 891 km2 | 1,016 km2 | 2.09 to 2.49 | 3 to 4 |
+| West | 891 km2 | 1,009 km2 | 2.09 to 2.33 | 3 to 6 |
 | East | 4,147 km2 | 3,979 km2 | 2.29 to 2.32 | 11 to 11 (90 to 135 km2) |
 | South-west | 1,305 km2 | 1,240 km2 | 1.68 to 1.67 | 2 to 2 |
-| North | 1,096 km2 | 1,141 km2 | 2.63 to 2.91 | 5 to 5 |
+| North | 1,096 km2 | 1,097 km2 | 2.63 to 2.88 | 5 to 9 |
 
 (Measured on the 128 m region runs; not comparable with the table at the top, which used another method.)
 
@@ -98,8 +98,8 @@ in one and not the other. Treat widths and small islands here as "about", until 
 | S2 collapse bay | **Held.** A bay about 5 km wide under a curved scarp on the north-east coast (South-west loses about 65 km2). |
 | S3 lava islets, crescent | **Not built.** In three tries the islets came out as sand bars or pale shoals; the crescent is too small for this level. |
 | W1 New Vanton basin | **In part.** See below. |
-| W2 fingers and rias | **Held.** Three hard-rock fingers with two rias 6 to 8 km long between them. |
-| W3 island maze | **In part.** Four rock islands, 3 to 20 km2, and one small one, and a bay; fewer and bigger than a maze. |
+| W2 fingers and rias | **Held, redrawn once more.** Nick: the fingers "feel a little unnatural". Checked against Kerry, Cork and Brittany: real fingers differ a lot in size (Iveragh is about 30 km wide, Sheep's Head 4), and real rias are funnels, wide at the mouth. Ours were three alike with slot-shaped rias. Now: a fat northern lobe, a fat high middle finger, a thin hooked southern one, and a funnel ria 3 to 4 km wide at its mouth. One thing still not like Kerry: there the mountains run the same way as the fingers; here the range runs along the coast, so the fingers are spurs, as on Brittany's west end. |
+| W3 island maze | **In part.** Three to five rock islands, 3 to 20 km2, and a bay; in some runs the biggest joins the shore as a finger. Nick, 17 December: leave it; the small islands come when West is run on its own at the finer level. |
 | W4 sand spit | **Not built.** Coast step. |
 | N1 island wall | **Held.** Four jagged islands of 1 to 3 km2 and two rocks, 3 to 5 km off the west coast. |
 | N2 tail sound | **In part.** A bay about 9 km long into the tail, not a through-sound. Hook: coast step. |
@@ -117,3 +117,12 @@ in one and not the other. Treat widths and small islands here as "about", until 
 - Waves cut every exposed shore back by about half a km, more in weak rock. Small islands must be drawn wider and in hard rock.
 - The long run has the sea 30 m lower than today. Ground that ends with under about 30 m of relief drowns and is planed off.
 - Straight-sided pieces show. Outlines must wander, edges must be soft, and the builder's own fine wobble must be left in.
+
+### North's wall above the tail plain (not one of these pieces)
+
+Nick asked whether the sharp step from the uplands down to the plain is natural. (My reading: he meant North's tail; he did not name the land.)
+Measured on the 128 m run: the plateau stands at about 1,000 m and the plain at 20 to 40 m, and the drop takes 2 to 3 km
+(26 degrees on average, 38 at most), in a nearly straight line about 18 km long, with no foothills.
+- That steep is real, but only at fault fronts and hard-rock scarps: the Tetons rise 2,000 m in 5 km, the Wasatch Front 1,500 m in 5 to 6 km, the Drakensberg 1,000 m in 3 to 5 km. All of them have a sloping apron of fans or foothills at the foot; ours has none.
+- It is not what this place is meant to be. `north_lee` in `config/planet.yaml` says "no wall between plateau and lowland", as Norway falls into Sweden over many km. The cause looks like rock: the plateau's gneiss is about 40 times harder to erode than the lee's sandstone and shale, so the lee wears flat and the plateau does not. (Not tested.)
+- It is the same in the "before" picture, so it is not from these pieces. Passed to the build chat, whose entries those are.
