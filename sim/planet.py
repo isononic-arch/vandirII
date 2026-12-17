@@ -186,6 +186,8 @@ def run(levels=None, log=print, box=None, tag=None):
     ocean = sea_mask(h, ocean)                                  # ground the sea cycle, ice or sand has since raised is land,
     q = carry_flow(q, recv, sea_was & ~ocean, ~ocean)           # and the river crosses it at its full flow
     riv = {}
+    if lake_level is not None:                                  # the river step must see the lakes the ice dug as lakes
+        surf = np.where(np.isfinite(lake_level), np.maximum(lake_level, h), surf)
     if (cfg.get("rivers") or {}).get("enabled", False):         # meanders, oxbows, floodplains, braids and deltas (sim/rivers.py)
         from sim import rivers
         rv = rivers.apply(dict(h=h, sed=sed, q=q, surf=np.maximum(surf, h), ocean=ocean, recv=recv, dx=dx, x0=w.x0, z0=w.z0), cfg, kept, log=log)

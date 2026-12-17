@@ -641,22 +641,25 @@ rivers:                           # river planform after the erosion run (sim/ri
   depth_exp: 0.4
   meanders: true                  # feature switches: bend migration (off: the erosion model's path, smoothed)
   braids: false                   # braided reaches (cellular model) OFF: on real terrain the patch is a wedge with one channel
-  tidal: true                     # tidal funnels at mouths
+  tidal: false                    # tidal funnels at mouths OFF: the funnel is barely visible and leaves a straight dredged stripe out to sea
   oxbows: true                    # cut-off loops kept as lakes
   max_cut_depths: 2.5             # hard limit: no cell lowered more than this many channel depths below the ground before the step
   max_floodplain_change_m: 2.0    # hard limit: other cells change by at most this
   max_raise_m: 3.0                # hard limit: nothing raised more than this (levee or bar height)
-  years: 3000                     # model years of bend migration (Ikeda, Parker and Sawai 1981; Howard and Knutson 1984)
+  years: 1000                     # model years of bend migration (Ikeda, Parker and Sawai 1981; Howard and Knutson 1984); 3000 over-looped small rivers
   dt_years: 2.0
-  migration_per_year: 0.06        # bank migration in widths per year for a bend of radius one width
+  migration_per_year: 0.04        # bank migration in widths per year for a bend of radius one width
   seed_amp: 0.4                   # starting bends, in widths, about 12 widths long
   rock_resistance: 0.6            # banks of rock (little loose sediment) migrate at this share of the rate in sand
   max_bend: 0.55                  # tightest bend: curvature x width
-  room_above_bank_m: 4.0          # valley floor no higher than this above the bank is room for the meander belt
+  room_above_bank_m: 10.0         # a bank resists more the higher it stands; ground this far above the bank is a valley wall (below it, a river bluff)
   belt_max_widths: 9.0            # the belt reaches at most this many widths either side of the valley axis
   meander_free_below: 0.6         # share of the Leopold and Wolman braid slope below which a river meanders freely
   meander_none_above: 1.6         # ... and above which it is held straight (or braids, on loose sediment)
   confined_freedom: 0.0           # bend freedom on steep/confined reaches (0: with walls the bend model straightens them)
+  confined_below_widths: 2.0      # a valley floor narrower than this many channel widths holds the river to the valley's own path
+  free_above_widths: 5.0          # ... and one wider than this lets it bend freely
+  confined_seed: 2.5              # a held reach still swings a little between its valley sides (share of seed_amp; it does not grow)
   braid_min_sed_m: 0.5            # a steep reach braids only on loose sediment at least this thick
   braid_min_km: 1.5               # shortest braided reach
   braid_min_slope: 1.0            # braids OFF (1.0): on real terrain the patch is a wedge with one channel; 0.002 to switch on
@@ -677,7 +680,7 @@ rivers:                           # river planform after the erosion run (sim/ri
   cell_max_m: 24.0                # coarsest patch cell
   oxbow_end_silt: 0.2             # share of each oxbow loop silted at each end: a crescent, not a ring
   mudflats: false                 # pale intertidal flats OFF: still drawn in 64 m steps
-  oxbow_keep_years: 1200          # older cut-off loops have silted up into floodplain
+  oxbow_keep_years: 300           # older cut-off loops have silted up into floodplain (most oxbow lakes last a few centuries)
   delta_kept: 2.0                 # mouths on coasts keeping at least this share of sand (kept_share) build deltas
   delta_min_width_m: 1000000000 # deltas OFF: the cellular delta model still makes a wedge, not a lobe that passes beside a real delta
   delta_sand_conc: 0.00002        # sand reaching the mouth as a share of the water's volume

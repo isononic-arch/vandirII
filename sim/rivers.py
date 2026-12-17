@@ -79,6 +79,9 @@ DEFAULTS = dict(
     braid_factor=1.0,          # scales the Leopold and Wolman braid line, slope = 0.012 Q^-0.44 (Q in m3/s)
     meander_free_below=0.6,    # free meanders where slope is below this share of the braid line ...
     meander_none_above=1.6,
+    confined_below_widths=2.0, # a valley floor narrower than this many channel widths holds the river to the valley's own path
+    free_above_widths=5.0,     # ... and one wider than this lets it bend freely
+    confined_seed=0.0,         # starting bends kept on valley-bound reaches, as a share of a free reach's (they do not grow there)
     confined_freedom=0.0,      # bend freedom kept on steep and confined reaches (0: the bend model straightens them against the walls)    # ... none above this share
     braid_min_sed_m=0.5,       # a steep reach braids only on loose sediment at least this thick; else it is confined
     braid_min_km=1.5,
@@ -321,7 +324,7 @@ def migrate(x, y, b, f, room, c, rng, years=None, erod=None):
     nx_, ny_ = normals(x, y)                                                 # starting bends about 12 widths long, all the way along
     lam = 12.0 * rng.uniform(0.8, 1.25)
     wob = np.sin(2 * np.pi * s / lam + rng.uniform(0, 2 * np.pi)) * (0.6 + 0.4 * ndi.gaussian_filter1d(rng.standard_normal(n), 6.0))
-    wob = wob * c["seed_amp"] * f * pin
+    wob = wob * c["seed_amp"] * np.maximum(f, c["confined_seed"]) * pin     # a held reach still swings a little between its valley sides
     ok = np.asarray(room(x + nx_ * wob * b, y + ny_ * wob * b), float)
     x, y = x + nx_ * wob * b * ok, y + ny_ * wob * b * ok
     oxbows, swept = [], [(x.copy(), y.copy(), b.copy())]
@@ -566,6 +569,12 @@ def planform(h, q, ocean, surf, sed, dx, x0, z0, cfg=None, kept=None, seed=0, lo
             x, y, bb, ff = resample(ax, ay, np.maximum(0.5 * b, 4.0), b, f)
             ox, sw = [], [(x, y, bb)]
         else:
+            # a river bends freely only where its valley floor is several channels wide; between walls it keeps the
+            # valley's own path (the bend model would pull it taut there, like a string in a groove)
+            floor = floor_width(ax, ay, b, room, c["belt_max_widths"], dx)
+            f = f * np.clip((floor / np.maximum(b, 1.0) - c["confined_below_widths"])
+                            / (c["free_above_widths"] - c["confined_below_widths"]), 0, 1)
+            s["free0"] = f
             f = ndi.gaussian_filter1d(f, 3.0)
             x, y, bb, ff, ox, sw = migrate(ax, ay, b, f, room, c, rng, erod=ERD)
         if s["parent"] >= 0:
@@ -764,6 +773,24 @@ def tidal(s, h, ocean, dx, x0, z0, c):
     s["tide"] = tr
 
 
+def floor_width(x, y, b, room, reach_widths, dx):
+    """Width of valley floor across each node (m): how far along the normal, both ways, the ground stays floor
+    (`room` above one half), out to `reach_widths` channel widths, plus the channel itself."""
+    nx_, ny_ = normals(x, y)
+    out = np.asarray(b, float).copy()
+    lim = reach_widths * np.asarray(b, float)
+    for side in (-1, 1):
+        reach = np.zeros(len(x))
+        alive = np.ones(len(x), bool)
+        for d in np.arange(1, int(lim.max() / (dx / 2)) + 2) * (dx / 2):
+            alive &= (np.asarray(room(x + side * nx_ * d, y + side * ny_ * d)) > 0.5) & (d <= lim)
+            if not alive.any():
+                break
+            reach[alive] = d
+        out += np.maximum(reach - 0.5 * np.asarray(b, float), 0)
+    return out
+
+
 def valley_width(x, y, B, h, ocean, dx, x0, z0, top):
     """Width across each node, along its normal and at most B, of ground no higher than `top` (or sea): how far the
     tide can spread before it meets the valley side."""
@@ -938,8 +965,13 @@ def geometry(v):
         elif kk == 9:
             plains.append(dict(x=x, y=y, w=L["outer"], zb=L["bank"]))
         elif len(x) >= 2:
-            lines.append(dict(x=x, y=y, b=L["width"], outer=L["outer"], zb=L["bank"], zw=L["level"], D=L["depth"], C=curvature(x, y),
-                              cls=OXBOW if kk == 6 else CHANNEL, main=kk not in (6, 7, 11)))
+            C = curvature(x, y)
+            lab, n = ndi.label(L["kind"] != 4)                               # a lake is the ground and its water level: a river
+            for r in range(1, n + 1):                                        # has no channel, banks or bed of its own across it
+                m = lab == r
+                if m.sum() >= 2:
+                    lines.append(dict(x=x[m], y=y[m], b=L["width"][m], outer=L["outer"][m], zb=L["bank"][m], zw=L["level"][m],
+                                      D=L["depth"][m], C=C[m], cls=OXBOW if kk == 6 else CHANNEL, main=kk not in (6, 7, 11)))
     return dict(lines=lines, belts=belts, plains=plains, patches=patches_of(v))
 
 
@@ -1124,6 +1156,9 @@ def footprint(geo, h, surf, ocean, lagoon, dx, X0, Z0, cfg=None, sub=4, tile=256
             hh = hn[r0:r1, c0:c1]
             pond = ss > h[r0:r1, c0:c1] + 0.5                                  # a lake keeps its own surface
             ss[:] = np.where(pond, ss, np.where(wf >= 0.5, np.maximum(wl, hh), np.where(touched, hh, ss)))
+            hh[pond] = h[r0:r1, c0:c1][pond]                                  # and its own floor: no channel, bank or belt across it
+            for a_ in (wfrac, bed, cls):
+                a_[r0:r1, c0:c1][pond] = 0
     return dict(h=hn, surf=sn, water=wfrac, bed=bed, cls=cls)
 
 
