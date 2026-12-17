@@ -972,7 +972,7 @@ def geometry(v):
                 if m.sum() >= 2:
                     lines.append(dict(x=x[m], y=y[m], b=L["width"][m], outer=L["outer"][m], zb=L["bank"][m], zw=L["level"][m],
                                       D=L["depth"][m], C=C[m], cls=OXBOW if kk == 6 else CHANNEL, main=kk not in (6, 7, 11)))
-    return dict(lines=lines, belts=belts, plains=plains, patches=patches_of(v))
+    return dict(lines=lines, belts=belts, plains=plains, patches=patches_of(v), lake=v.get("riv_lake"))
 
 
 # ---------------------------------------------------------------------------------------------- painting
@@ -1005,6 +1005,15 @@ def paint(geo, h, dx, X0, Z0, box=None, px=None, ocean=None, lagoon=None, cfg=No
         o["water"][rr, cc] = pw[m]
         o["bed"][rr, cc] = np.where(np.isfinite(pw[m]), np.maximum(pw[m] - ph[m], 0), 0)
         o["cls"][rr, cc] = np.where(pc[m] > 0, pc[m], o["cls"][rr, cc])
+    if geo.get("lake") is not None:                                          # a lake keeps its own floor and water: no channel,
+        lk = np.asarray(geo["lake"], bool)                                   # bank, belt or creek is painted across it
+        ri = np.clip(((ys - Z0) / dx).astype(int), 0, ny0 - 1)
+        cj = np.clip(((xs - X0) / dx).astype(int), 0, nx0 - 1)
+        m = lk[np.ix_(ri, cj)]
+        o["h"][m] = o["base"][m]
+        o["water"][m] = np.nan
+        o["bed"][m] = 0
+        o["cls"][m] = 0
     return o
 
 
@@ -1204,6 +1213,7 @@ def apply(d: dict, cfg: dict | None, kept=None, log=print):
     dx, X0, Z0 = float(d["dx"]), float(d["x0"]), float(d["z0"])
     prod = planform(d["h"], d["q"], d["ocean"], d["surf"], d["sed"], dx, X0, Z0, cfg, kept, log=log, recv=d.get("recv"))
     v = vectors(prod)
+    v["riv_lake"] = (np.asarray(prod["surf"]) - np.asarray(prod["h_base"]) > 1.0) & ~np.asarray(prod["ocean"], bool)   # lakes the step kept
     geo = geometry(v)
     fp = footprint(geo, prod["h_base"], prod["surf"], prod["ocean"], prod["lagoon"], dx, X0, Z0, c)
     out = dict(d)
