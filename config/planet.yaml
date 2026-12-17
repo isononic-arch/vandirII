@@ -62,6 +62,8 @@ recipes:
 # Provinces: blocks of crust, painted in order, later ones over earlier ones.
 # uplift mm/yr; start_m = height above the long-term sea level (run.base_level_m) when the run begins (default 40).
 # Where rain is scarce or sinks into limestone, little is worn away, so height is roughly start + uplift x time.
+# kept_share scales how much of a river's sand its mouth keeps (run.kept_long and the sea cycle's share; default 1):
+# above 1 on quiet, near-tideless coasts that build deltas, below 1 where strong tides flush the sand out to sea.
 provinces:
   # ---------------- North: an alpine fjord coast on hard old rock. Western Norway, south-east Alaska.
   - name: north
@@ -150,7 +152,7 @@ provinces:
     after_belts: true
     rock: *young
 
-  # ---------------- East: the old continent.  # ---------------- East: the old continent. Western Europe in small.
+  # ---------------- East: the old continent. Western Europe in small.
   - name: east
     land: east
     outline: [[-2, -38], [1, -47], [7, -49], [10, -42], [16, -38], [21, -31], [25, -37], [34, -41], [44, -46], [52, -43], [56, -34],
@@ -178,19 +180,29 @@ provinces:
     edge_km: 0.9
     rock: *basement
   - name: east_scarplands         # gently tilted chalk, clay and limestone worn into long scarps: Paris Basin, the Weald
+    # PROPOSAL (17 Dec): thick chalk and limestone over clay, tilted north at 28 m per km, so two or three hard beds crop
+    # out across the province and each stands as a south-facing scarp over a clay vale (Cote de Meuse, Swabian Alb).
+    # Chalk and limestone swallow their rain, so little of it runs off to cut them down (runoff_share), as on the
+    # dry Chalk downs; the block has risen like the Paris basin's rim (uplift). The massif's and basin's rivers cross
+    # these beds on their way north, so more uplift here also raises those uplands' summits (0.25 put them near 1,950 m)
     land: east
     outline: [[10, -40], [17, -37], [22, -33], [27, -38], [36, -41], [46, -44], [50, -40], [47, -32], [39, -27], [29, -27], [20, -25], [13, -30]]
-    uplift: 0.16
+    uplift: 0.22
     edge_km: 2.5
-    runoff_share: 0.6
-    rock: {units: [chalk, clay, limestone, clay, sandstone, clay], thick: [70, 40, 45, 50, 40, 45], dip: [350, 13]}
-  - name: east_foreland           # the sinking foot of the alpine chain: swamp forest, levees and deltas. Colchis, the Po plain
+    runoff_share: 0.35
+    rock: {units: [chalk, clay, limestone, clay], thick: [100, 60, 80, 60], dip: [350, 28]}
+  - name: east_foreland           # the plain at the foot of the alpine chain: Aquitaine, the Swiss Mittelland, the Veneto
+    # PROPOSAL (17 Dec): the old foreland basin, filled long ago with sandstone and marl worn off the young chain
+    # (molasse), now rising gently and worn into a low plain crossed by the chain's rivers. Its quiet, almost tideless
+    # shore keeps a little more of the rivers' sand (kept_share), so spits and lagoons close some river mouths,
+    # as on the Landes and Languedoc coasts. Loose young beds here were planed down to the long-term sea level and drowned
     land: east
     outline: [[-9, -19], [-4, -28], [2, -26], [4, -14], [5, -3], [2, 6], [-4, 3], [-9, -8]]
     uplift: 0.09
     start_m: 95
     edge_km: 2.0
-    rock: *young
+    kept_share: 1.5
+    rock: {units: [sandstone, shale], thick: [60, 60], dip: [270, 6]}
   - name: east_basin              # a high dry basin of flat beds, mesas and badlands: the Spanish Meseta, the Ebro basin
     land: east
     outline: [[20, -22], [28, -25], [36, -22], [39, -12], [38, -2], [32, 4], [24, 3], [20, -6], [19, -14]]
@@ -236,14 +248,18 @@ provinces:
     start_m: -45
     edge_km: 0.8
     after_belts: true
+    kept_share: 0.3                 # PROPOSAL: strong tides flush the river's sand out to sea, so the funnel stays open
     rock: *young
-  - name: east_delta              # where the basin's river reaches the south coast: the Ebro delta
+  - name: east_delta              # where the river along the chain's east foot reaches the south coast: the Rhone, the Ebro
+    # PROPOSAL (17 Dec): drawn round the river's mouth, which the runs put at about x 13 to 18. The sea here is almost
+    # tideless, so the mouth keeps most of its sand and builds out (kept_share), as the Rhone and Ebro do
     land: east
-    outline: [[17, 12], [23, 11], [25, 16], [20, 20], [14, 19]]
+    outline: [[11, 12], [19, 11.5], [23.5, 14], [21.5, 18.5], [16, 21.5], [11.5, 19]]
     uplift: 0.0
     start_m: 38
     edge_km: 1.5
     after_belts: true
+    kept_share: 6.0
     rock: *young
   - name: east_south_isle         # a limestone island off the south coast: Menorca
     land: east
@@ -276,7 +292,7 @@ belts:
     taper_km: 5
   east_alps:                      # the big range of the east, curved like the western Alps
     line: [[10, -35], [7.5, -26], [8.5, -15], [11.5, -4], [14.5, 3.5], [16, 7]]
-    uplift: 0.66
+    uplift: 0.63                  # lowered from 0.66 when the foreland became firm molasse: its rivers no longer cut to the low sea, so the chain stands higher
     half_width_km: [5.5, 4.8]
     strands_km: 4.2
     strand_depth: 0.4
@@ -510,11 +526,12 @@ run:
     arc: [-108, 100, 40, 133]
     vincentia: [-116, -88, -44, -8]
   base_level_m: -30               # the long-term average sea level the rivers cut down to; today's sea drowns their lower valleys
+  kept_long: 0.06                 # share of river sand kept at the mouth during the long run (provinces scale it by kept_share)
   levels:                         # cell size in m, years per step, steps
     - [256, 25000, 220]
     - [128, 10000, 60]
     - [64, 5000, 36]
-  sea_cycle:                      # run at the finest level: [sea level m, years per step, steps, waves on, share of river sediment kept near shore]
+  sea_cycle:                      # run at the finest level: [sea level m, years per step, steps, waves on, share of river sediment kept near shore (scaled by kept_share)]
     - [-110, 5000, 8, false, 0.06]    # an ice-age low: rivers cut across the shelf
     - [0, 5000, 30, true, 0.15]       # every warm high of the past lumped together: waves cut exposed shores back
     - [-110, 5000, 6, false, 0.06]    # the last ice-age low: rivers flush their valley mouths again

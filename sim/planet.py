@@ -64,6 +64,24 @@ def shore_sort(h: np.ndarray, sed: np.ndarray, dx: float, sea: float = 0.0) -> N
     sed[:] = np.clip(rock, 0, None)
 
 
+def kept_share(w) -> np.ndarray:
+    """How much of a river's sand its mouth keeps, relative to the usual share (provinces' `kept_share`, default 1).
+
+    Quiet, near-tideless coasts keep it and build deltas; strongly tidal ones flush it out to sea. Blended across
+    about a kilometre so a province edge leaves no line in the sea floor, and exactly 1 a few km away, so coasts
+    that set nothing run exactly as before.
+    """
+    out = np.ones(w.prov.shape, np.float32)
+    for i, p in enumerate(w.design.provinces):
+        if "kept_share" in p:
+            out[w.prov == i] = p["kept_share"]
+    if not (out != 1).any():
+        return out
+    out = ndi.gaussian_filter(out, 1000.0 / w.dx)
+    out[np.abs(out - 1) < 1e-3] = 1.0
+    return out
+
+
 def refine(a: np.ndarray, shape, order=3) -> np.ndarray:
     return ndi.zoom(a, (shape[0] / a.shape[0], shape[1] / a.shape[1]), order=order)
 
@@ -81,11 +99,12 @@ def run(levels=None, log=print, box=None, tag=None):
     base = float(rc["base_level_m"])
     total = sum(dt * n for _, dt, n in levels)
     built = set()
-    par = Params(kw=0.0, keep=0.06)
+    par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)))
     t_now, h, sed, w = 0.0, None, None, None
     for dx, dt, nsteps in levels:
         t0 = time.time()
         w = World(dx, grid, cfg, box)
+        kept = kept_share(w)
         if h is None:
             h, sed = w.h0.astype(np.float64), np.zeros(w.h0.shape, np.float32)
         else:
@@ -105,7 +124,7 @@ def run(levels=None, log=print, box=None, tag=None):
                 runoff = runoff * w.runoff_share
             K, Sc = w.erodibility(w.rock(h - sed))
             n = min(sub, nsteps - s)
-            q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, n, dt, base, par)
+            q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, n, dt, base, par, kept)
             t_now += n * dt
         if dx == levels[-1][0]:
             for v in w.vol:                                      # the very youngest, missed by the coarse time steps
@@ -127,7 +146,7 @@ def run(levels=None, log=print, box=None, tag=None):
             if waves:
                 expo = exposure(h < sea, dx)
                 expo *= np.where(w.lat < cb["warm_south_of_deg"], cb.get("reef_shelter", 1.0), 1.0).astype(np.float32)   # reefs break the swell
-            q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par)
+            q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par, kept)
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
     shore_sort(h, sed, dx)                                      # waves smooth the loose sand at the shoreline
     h, coral = reef.grow(h, q, w)                               # coral builds on what erosion left

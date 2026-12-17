@@ -20,8 +20,8 @@ def fields(h, k=0.0, sc=9.0, p=1.0):
     return dict(sed=f(0), wave=f(0), U=f(0), K=f(k), P=f(p), Sc=f(sc), expo=f(0))
 
 
-def run(h, a, iters=1, dt=1.0, sea=0.0, par=Params()):
-    return step(h, a["sed"], a["wave"], a["U"], a["K"], a["P"], a["Sc"], a["expo"], DX, iters, dt, sea, par)
+def run(h, a, iters=1, dt=1.0, sea=0.0, par=Params(), kept=None):
+    return step(h, a["sed"], a["wave"], a["U"], a["K"], a["P"], a["Sc"], a["expo"], DX, iters, dt, sea, par, kept)
 
 
 def path_share(recv, ocean, q, qmin, steps=12):
@@ -101,3 +101,35 @@ def test_same_inputs_give_the_same_land():
         run(h, a, iters=3, dt=5000.0, par=Params(kw=4e-3))
         outs.append(h)
     assert np.array_equal(outs[0], outs[1])
+
+
+def eroding_island(kept, keep=0.3):
+    h = cone(120, 1200.0) + np.random.default_rng(1).normal(0, 2, (120, 120))
+    a = fields(h, k=2e-5, sc=0.7, p=1.5)
+    start = h.copy()
+    run(h, a, iters=8, dt=5000.0, par=Params(kd=0.0, kw=0.0, keep=keep), kept=kept)
+    return start, h
+
+
+def test_kept_share_of_one_changes_nothing():
+    _, a = eroding_island(None)
+    _, b = eroding_island(np.ones((120, 120), np.float32))
+    assert np.array_equal(a, b)
+
+
+def test_coasts_that_keep_more_sand_build_more_sea_floor():
+    # A tideless coast (kept share above 1) lays more of its rivers' sand at the mouths than a tidal one (below 1).
+    gains = []
+    for kept in (0.3, 1.0, 3.0):
+        start, h = eroding_island(np.full((120, 120), kept, np.float32))
+        sea = start < 0
+        gains.append((h - start)[sea].clip(0).sum())
+    assert gains[0] < gains[1] < gains[2]
+
+
+def test_kept_share_never_keeps_more_than_all():
+    # keep x kept above 1 is capped at all of it: sediment is still conserved, none is made from nothing.
+    start, h = eroding_island(np.full((120, 120), 4.0, np.float32), keep=1.0)
+    moved = np.abs(h - start).sum() / 2
+    assert moved > 0.002 * np.abs(start).sum()
+    assert abs(h.sum() - start.sum()) < 1e-3 * moved
