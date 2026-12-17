@@ -349,7 +349,9 @@ def carve(h, rain, temp, dx, par: Params = Params(), erod=None, sed=None, origin
                     cq = par.cirque_power * np.clip(sb / 0.35, 0.0, 1.0) * thin * (land_ice & near)
                     Qext = np.maximum(Qext, cq)
                 if par.scour_power > 0:                                     # areal scour under the plateau ice: knobs and rock
-                    Qext = np.maximum(Qext, par.scour_power * land_ice)     # basins along weak joints (knock-and-lochan)
+                    gys, gxs = np.gradient(z, dxi)                          # basins along weak joints (knock-and-lochan). Gentle
+                    gentle = np.clip(1.0 - np.hypot(gxs, gys) / 0.25, 0.0, 1.0)   # ground only: thin cold ice on steep ridges and
+                    Qext = np.maximum(Qext, par.scour_power * gentle * land_ice)  # summits is frozen to its bed and protects them
             if par.geothermal > 0:                                          # frozen beds do not slide (selective linear erosion)
                 hb = np.maximum(sext - z, 0.0)
                 t_surf = temp - cool - par.lapse * (np.maximum(sext, z) - h0)
