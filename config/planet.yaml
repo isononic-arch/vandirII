@@ -52,12 +52,12 @@ seafloor:
       edge_km: 7
     # PROPOSAL (double ring, studies/layout/double_ring): the block of old arc crust under the big Kostati island
     - name: kostati_swell
-      outline: [[-20.3, 72.6], [-21.0, 67.3], [-13.0, 60.9], [-3.2, 55.7], [4.7, 53.0], [9.7, 55.5], [11.7, 60.2], [10.2, 65.2], [3.5, 70.3], [-5.4, 75.1], [-12.9, 78.6], [-17.5, 77.9]]
+      outline: [[-22.01, 76.05], [-21.72, 73.48], [-21.54, 70.82], [-21.45, 68.10], [-21.39, 65.38], [-20.28, 63.47], [-19.08, 61.62], [-17.82, 59.87], [-16.51, 58.24], [-15.20, 56.78], [-13.91, 55.48], [-12.66, 54.36], [-11.46, 53.41], [-10.01, 52.98], [-8.62, 52.68], [-7.25, 52.50], [-5.87, 52.41], [-4.43, 52.39], [-2.93, 52.42], [-1.36, 52.46], [0.25, 52.48], [1.96, 52.72], [3.66, 52.86], [5.32, 52.85], [6.94, 52.69], [8.50, 52.40], [9.99, 52.00], [11.38, 52.33], [12.90, 52.68], [14.57, 53.09], [16.34, 53.58], [17.56, 54.96], [18.72, 56.46], [19.70, 58.07], [18.57, 59.66], [16.95, 61.24], [14.81, 62.85], [12.25, 63.66], [9.60, 64.50], [6.96, 65.38], [4.43, 66.30], [2.08, 67.27], [0.03, 68.13], [-1.80, 69.01], [-3.45, 69.90], [-4.96, 70.81], [-6.39, 71.72], [-7.77, 72.65], [-9.14, 73.58], [-10.62, 74.31], [-12.09, 75.07], [-13.54, 75.89], [-14.93, 76.79], [-16.26, 77.77], [-17.55, 78.80], [-18.61, 79.18], [-19.64, 79.58], [-20.67, 79.97], [-21.70, 80.33], [-21.74, 78.29]]
       depth_m: -280
       edge_km: 5
-    - name: kostati_lee_shelf     # a shallow shelf on the sheltered inner-sea side, where coral can build a lagoon
-      outline: [[-16.8, 67.4], [-11.7, 63.2], [-3.7, 58.7], [3.3, 56.3], [7.2, 56.7], [8.4, 59.0], [4.7, 58.9], [-2.5, 61.0], [-10.5, 65.5], [-15.2, 68.4]]
-      depth_m: -13
+    - name: kostati_lee_shelf     # a shelf on the sheltered inner-sea side: the two bays, patch reefs, a lagoon
+      outline: [[-12.15, 64.86], [-11.47, 61.85], [-10.95, 59.02], [-9.73, 57.06], [-8.63, 55.40], [-7.60, 54.03], [-6.11, 53.72], [-4.57, 53.53], [-2.93, 53.43], [-1.28, 53.92], [0.43, 54.36], [2.21, 54.70], [4.02, 55.57], [6.06, 56.36], [4.94, 58.08], [2.83, 58.56], [0.84, 59.03], [-0.96, 59.51], [-2.59, 60.05], [-4.08, 60.65], [-5.46, 61.34], [-6.79, 62.12], [-8.10, 63.00], [-9.42, 63.98], [-10.75, 64.38]]
+      depth_m: -20
       edge_km: 1.2
 
 # Rock recipes. "units" repeat through the pile with the given thicknesses [m].
@@ -302,69 +302,101 @@ provinces:
 
 # Mountain belts: uplift is highest along the line and falls away over the half-widths (left side, right side,
 # looking along the line). Strands are parallel sub-ranges with long valleys between them.
-  # ---------------- The big Kostati island ("our Hispaniola"). A PROPOSAL (studies/layout/double_ring), first proof of
-  # a big island shaped by a geological recipe and not by a drawn coast. Like Hispaniola or Puerto Rico it is a block of
-  # old volcanic-arc rock caught at the corner of the arc, squeezed into parallel ranges with fault valleys between
-  # them, and capped by limestone. The ocean (trench) side is the south-south-east, the inner sea the north-north-west.
-  - name: kostati_body            # the block itself: folded limestone and shale over the old arc rock
+  # ---------------- The big Kostati island. A PROPOSAL (studies/layout/double_ring): the first big island shaped by a
+  # geological recipe. It is a collage, on purpose not a copy of any one real island: a wall range dropping straight to
+  # the ocean (Mallorca's Serra de Tramuntana, Crete's south coast), a hooked limestone cape and a roadstead behind it
+  # (Cap Formentor, the bay of Pollenca), a bottle harbour with a narrow neck (Cienfuegos and Santiago de Cuba), a sunk
+  # fault valley inland (the Enriquillo valley of Hispaniola), an old volcano with a drowned crater tied on by a low
+  # neck of sand (Banks Peninsula in New Zealand, Tahiti's two halves), and a tail of islets (the Florida Keys).
+  # The ocean (trench) side is the south-south-east, the inner sea the north-north-west.
+  - name: kostati_body            # the block: folded limestone and shale over the old arc rock
     land: kostati
-    outline: [[-10.6, 65.4], [-5.9, 62.4], [-0.9, 60.2], [3.6, 58.8], [6.1, 59.6], [6.8, 61.8], [4.8, 64.9], [1.1, 67.7], [-3.9, 70.1], [-7.6, 71.0], [-9.9, 69.7], [-11.2, 67.2]]
+    outline: [[-15.21, 71.95], [-13.58, 70.79], [-11.92, 69.77], [-10.25, 68.88], [-8.71, 67.90], [-7.17, 67.00], [-5.57, 66.15], [-3.88, 65.18], [-2.03, 64.27], [0.08, 63.42], [2.01, 62.52], [4.10, 61.67], [6.29, 60.87], [7.49, 59.32], [6.25, 57.95], [3.48, 57.16], [1.48, 57.07], [-0.85, 57.16], [-1.98, 56.11], [-3.66, 56.22], [-4.39, 57.78], [-4.79, 59.55], [-6.47, 61.19], [-8.23, 61.67], [-9.31, 60.76], [-10.60, 62.10], [-11.54, 64.57], [-12.52, 67.14], [-13.89, 68.92], [-15.22, 70.77]]
     uplift: 0.04
-    edge_km: 1.2
+    edge_km: 1.0
     runoff_share: 0.6             # limestone swallows part of its rain
-    rock: &kostati_lime {units: [limestone, shale], thick: [220, 90], folds: [2.4, 70], along: kostati_central}
-  - name: kostati_north_arm       # a short dry limestone cape at the north-west corner: the Mole Saint-Nicolas
+    rock: &kostati_lime {units: [limestone, shale], thick: [220, 90], folds: [2.4, 70], along: kostati_wall}
+  - name: kostati_core            # the old arc rock laid bare along the wall range: lava, ash beds and granite
     land: kostati
-    outline: [[-11.1, 65.3], [-14.3, 67.2], [-14.7, 68.4], [-13.6, 68.6], [-10.2, 67.0]]
-    uplift: 0.035
-    edge_km: 0.8
-    runoff_share: 0.5
-    rock: {units: [limestone, clay], thick: [180, 30]}
-  - name: kostati_south_arm       # a long mountain peninsula along the ocean side: Haiti's Tiburon peninsula
-    land: kostati
-    outline: [[-7.5, 69.2], [-6.3, 71.4], [-9.5, 73.3], [-14.3, 75.0], [-15.2, 74.4], [-14.3, 73.1], [-10.6, 71.2]]
-    uplift: 0.04
-    edge_km: 0.8
-    runoff_share: 0.6
-    rock: *kostati_lime
-  - name: kostati_core            # the old arc rock laid bare along the main range: lava, ash beds and granite (Cordillera Central)
-    land: kostati
-    outline: [[-12.6, 66.5], [-8.5, 65.3], [-2.9, 64.2], [2.7, 62.9], [5.9, 62.0], [5.6, 63.6], [0.9, 65.5], [-4.6, 66.9], [-9.3, 67.8], [-11.9, 67.7]]
+    outline: [[-11.75, 67.57], [-10.21, 66.30], [-8.70, 65.14], [-7.20, 64.09], [-5.68, 63.26], [-4.07, 62.51], [-2.31, 61.84], [-0.34, 61.10], [1.89, 60.43], [4.36, 59.78], [6.51, 59.73], [5.70, 61.29], [2.83, 62.18], [0.22, 63.12], [-2.05, 64.13], [-3.90, 64.99], [-5.58, 65.92], [-7.17, 66.92], [-8.72, 67.74], [-10.25, 68.64], [-11.79, 69.63]]
     uplift: 0.06
     edge_km: 0.8
     rock: {units: [basalt, tuff], thick: [150, 60], bodies: {unit: granite, size_km: 4, above: 0.8}}
-  - name: kostati_gulf_isle       # a low limestone island in the mouth of the gulf: Ile de la Gonave
+  - name: kostati_karst           # a limestone tableland between the two bays, drained underground: Jamaica's Cockpit Country
     land: kostati
-    outline: [[-16.0, 71.3], [-13.9, 69.7], [-12.7, 70.4], [-14.7, 72.1]]
-    uplift: 0.03
-    start_m: 90
+    outline: [[-4.39, 59.59], [-2.66, 59.24], [-0.72, 58.95], [-0.93, 57.25], [-1.98, 56.11], [-3.66, 56.22], [-4.39, 57.78]]
+    uplift: 0.04
+    start_m: 130
+    edge_km: 0.8
+    runoff_share: 0.3
+    rock: &kostati_table {units: [limestone, clay], thick: [280, 20]}
+  - name: kostati_hook            # a thin limestone cape that hooks round the western bay: Cap Formentor
+    land: kostati
+    outline: [[-3.60, 56.54], [-1.88, 56.17], [-2.72, 54.84], [-4.87, 54.04], [-7.09, 54.11], [-7.69, 55.19], [-7.17, 55.91], [-6.46, 55.06], [-4.90, 55.02], [-3.71, 55.57]]
+    uplift: 0.08
+    start_m: 150
+    edge_km: 0.35
+    runoff_share: 0.3
+    rock: *kostati_table
+  - name: kostati_isthmus         # a low neck of sand and salt flats tying on the old volcano: Taravao on Tahiti
+    land: kostati
+    outline: [[5.72, 57.99], [9.51, 57.32], [11.12, 59.03], [7.12, 60.03]]
+    uplift: 0.012
+    start_m: 46
     edge_km: 0.5
-    runoff_share: 0.5
-    rock: {units: [limestone, clay], thick: [180, 30]}
-  - name: kostati_gulf            # the sunk block between the two arms, drowned: the Gulf of Gonave
+    rock: *lowland_beds
+  - name: kostati_twin            # an old, deeply cut volcano at the east end: Banks Peninsula, Tahiti Iti
     land: kostati
-    outline: [[-12.6, 68.5], [-10.0, 67.5], [-7.8, 67.8], [-7.3, 68.8], [-8.7, 69.9], [-11.1, 71.2]]
+    outline: [[14.88, 56.90], [15.31, 57.96], [14.60, 58.95], [13.01, 59.43], [11.25, 59.21], [10.08, 58.43], [9.89, 57.43], [10.66, 56.58], [12.04, 56.12], [13.62, 56.21]]
+    uplift: 0.05
+    start_m: 320
+    edge_km: 0.9
+    rock: {units: [basalt, tuff], thick: [112, 58]}
+  - name: kostati_islet_1         # the tail of the island breaks up into islets toward the next island of the chain
+    land: kostati
+    outline: [[-15.95, 71.90], [-16.19, 72.66], [-16.72, 73.38], [-17.16, 73.53], [-17.18, 72.99], [-16.77, 72.16], [-16.22, 71.67]]
+    uplift: 0.03
+    start_m: 120
+    edge_km: 0.35
+    rock: *granite
+  - name: kostati_islet_2
+    land: kostati
+    outline: [[-17.72, 73.28], [-17.91, 74.00], [-18.35, 74.53], [-18.60, 74.34], [-18.42, 73.62], [-17.97, 73.09]]
+    uplift: 0.03
+    start_m: 110
+    edge_km: 0.3
+    rock: *granite
+  - name: kostati_islet_3
+    land: kostati
+    outline: [[-19.09, 73.90], [-19.23, 74.52], [-19.60, 74.97], [-19.82, 74.80], [-19.69, 74.19], [-19.32, 73.74]]
+    uplift: 0.03
+    start_m: 100
+    edge_km: 0.3
+    rock: *granite
+  - name: kostati_harbour         # a round sunk basin reached through a narrow gap in hard limestone: a bottle harbour
+    land: kostati
+    outline: [[-0.08, 56.29], [0.50, 56.22], [1.02, 57.38], [2.33, 57.59], [3.26, 58.42], [2.77, 59.53], [1.20, 60.17], [-0.32, 60.01], [-0.91, 59.00], [-0.51, 57.89], [0.30, 57.43]]
     uplift: -0.05
     start_m: -60
-    edge_km: 0.6
+    edge_km: 0.3
     after_belts: true
-    rock: *young
-  - name: kostati_rift            # a fault valley running in from the gulf head, sinking as fast as its rivers fill it:
-    land: kostati                 # the Cul-de-Sac plain and Lake Enriquillo, a salt lake below sea level
-    outline: [[-7.8, 69.0], [-5.1, 67.9], [-1.6, 66.5], [1.5, 65.5], [1.5, 66.2], [-1.5, 67.2], [-4.7, 68.6], [-7.5, 69.6]]
+    rock: *kostati_table
+  - name: kostati_rift            # a fault valley running inland from the harbour, sinking as fast as its rivers fill it
+    land: kostati
+    outline: [[-0.28, 59.64], [-0.03, 60.40], [-1.69, 61.21], [-3.22, 62.10], [-5.68, 63.30], [-7.95, 64.23], [-8.09, 63.52], [-5.70, 62.41], [-3.28, 61.28], [-1.84, 60.41]]
     uplift: -0.012
     start_m: 12
     edge_km: 0.5
     after_belts: true
     rock: *young
-  - name: kostati_bay             # a drowned valley behind the north-east peninsula: Samana Bay
+  - name: kostati_crater          # the old volcano's crater, breached by the sea on the ocean side: Akaroa Harbour
     land: kostati
-    outline: [[6.4, 58.1], [3.2, 59.9], [1.0, 61.3], [0.8, 62.1], [1.7, 62.2], [3.9, 61.2], [7.2, 59.6]]
-    uplift: -0.05
-    start_m: -40
-    edge_km: 0.5
+    outline: [[12.27, 57.99], [13.25, 57.59], [14.28, 58.09], [14.96, 59.32], [14.22, 59.55], [12.75, 58.57]]
+    uplift: -0.01
+    start_m: -30
+    edge_km: 0.3
     after_belts: true
-    rock: *young
+    rock: {units: [basalt, tuff], thick: [112, 58]}
 
 belts:
   north_spine:                    # right behind the west coast, so the west side is short and steep: fjord country (Sunnmore)
@@ -391,21 +423,10 @@ belts:
     uplift: 0.34
     half_width_km: [2.8, 4.5]
     taper_km: 6
-  kostati_central:                # the main range, set at a slant across the island as Hispaniola's Cordillera Central is (PROPOSAL)
-    line: [[-12.4, 67.1], [-6.2, 65.8], [-0.5, 64.7], [5.3, 62.8]]
-    uplift: 0.7
-    half_width_km: [2.2, 2.2]
-    strands_km: 3.0
-    taper_km: 4
-  kostati_south:                  # the range of the long southern peninsula: Massif de la Hotte, Sierra de Bahoruco
-    line: [[-14.4, 74.3], [-9.3, 71.7], [-4.2, 69.5], [1.5, 66.6]]
-    uplift: 0.45
-    half_width_km: [1.1, 1.1]
-    taper_km: 3
-  kostati_north:                  # a low coastal range on the inner-sea side: the Cordillera Septentrional
-    line: [[-4.9, 62.4], [0.2, 60.2], [5.2, 58.7]]
-    uplift: 0.3
-    half_width_km: [0.9, 0.9]
+  kostati_wall:                   # the wall range, right behind the ocean coast: short and steep to the ocean, long slopes to the bays (PROPOSAL)
+    line: [[-12.93, 69.30], [-11.26, 68.04], [-9.60, 66.91], [-7.96, 65.89], [-6.43, 64.97], [-4.84, 64.13], [-3.12, 63.36], [-1.21, 62.49], [0.94, 61.68], [3.38, 60.93], [6.83, 59.48]]
+    uplift: 0.75
+    half_width_km: [2.3, 1.0]     # [inner-sea side, ocean side]
     taper_km: 3
 belt_saddles: 0.4                 # how much uplift varies along a belt, giving peaks and passes
 
@@ -426,8 +447,8 @@ faults:
   east_long:      {line: [[13, -32], [11.5, -22], [13, -12], [16, -2], [19.5, 8]], strength: 0.8}
   east_graben_w:  {line: [[43.3, -30], [44.3, -20], [43.8, -9], [42.5, -2]], strength: 0.7}
   east_cross:     {line: [[-4, -19], [8, -16.5], [20, -19], [30, -16]], strength: 0.6}
-  kostati_rift:   {line: [[-14.5, 71.8], [-8.4, 69.5], [-3.2, 67.5], [2.1, 65.7], [7.3, 63.7]], strength: 0.9}   # the sideways fault the rift valley follows: the Enriquillo fault (PROPOSAL)
-  kostati_lee:    {line: [[-14.9, 67.0], [-8.6, 63.3], [-1.9, 60.1], [5.2, 57.9]], strength: 0.7}                # a fault along the inner-sea coast, keeping it straight and steep (PROPOSAL)
+  kostati_rift:   {line: [[-10.19, 65.38], [-8.94, 64.61], [-7.70, 63.91], [-6.45, 63.29], [-5.17, 62.57], [-3.82, 61.93], [-2.36, 61.34], [-0.79, 60.56], [0.92, 59.85], [2.77, 59.19]], strength: 0.9}   # the sideways fault the inland valley follows (PROPOSAL)
+  kostati_wall:   {line: [[-14.09, 71.54], [-12.76, 70.57], [-11.41, 69.67], [-10.06, 68.86], [-8.71, 68.10], [-7.36, 67.25], [-5.97, 66.46], [-4.52, 65.70], [-2.95, 65.00], [-1.25, 64.08], [0.65, 63.23], [2.78, 62.41], [5.08, 61.65], [7.64, 60.45], [10.08, 59.31]], strength: 0.7}   # the fault that keeps the ocean coast straight and steep (PROPOSAL)
 fault_half_width_km: 0.2
 fault_weakness: 4.0               # how many times more easily the core of a fault erodes
 
@@ -702,7 +723,7 @@ run:
     southwest: [-112, -34, -16, 54]
     arc: [-108, 100, 40, 133]
     vincentia: [-116, -88, -44, -8]
-    kostati: [-36, 28, 42, 90]         # the big Kostati island alone (PROPOSAL)
+    kostati: [-38, 30, 42, 92]         # the big Kostati island alone (PROPOSAL)
   base_level_m: -30               # the long-term average sea level the rivers cut down to; today's sea drowns their lower valleys
   kept_long: 0.06                 # share of river sand kept at the mouth during the long run (provinces scale it by kept_share)
   levels:                         # cell size in m, years per step, steps

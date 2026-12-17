@@ -42,19 +42,37 @@ These rulings are not yet in `DECISIONS.md`.
 
 ![the big Kostati island](kostati_big_island_proof.png)
 
-"Our Hispaniola" is now in `config/planet.yaml` as land `kostati` (everything named `kostati_*`), built from a
-recipe and not from a drawn coast: one block of old volcanic-arc rock under limestone, three ranges set at a slant,
-three sunk blocks (a gulf, a fault valley, a bay), two faults and one small limestone block. Run it alone with
-`python3 -m sim.planet full kostati` (58 s; `medium` takes 34 s).
+The big island at the bend of the Kostati chain is in `config/planet.yaml` as land `kostati` (everything named
+`kostati_*`). Run it alone with `python3 -m sim.planet full kostati` (about a minute; `medium` takes 34 s).
 
-Measured on the 64 m run: 119 km2 of land (110.7 km2 at 128 m cells; the target was about 110), 26 km long, peak
-1,136 m, rain from 0.4 m a year on the dry west end to 4.0 m on the wet east end, which faces the trade wind.
+Nick's rule for shapes (17 December): real places are inspiration, mixed and matched, never a look-alike of one real
+place. A first version copied Hispaniola's layout and was dropped for that reason. This one is a collage:
 
-Weak points, not yet fixed: the south peninsula is a smooth sausage, the bay is an open bight and not a narrow
-drowned valley, and the gulf island came out at 0.9 km2.
+| piece | borrowed from |
+|---|---|
+| a wall range dropping straight to the ocean, long slopes to the bays | Mallorca's Serra de Tramuntana, Crete's south coast |
+| a hooked limestone cape with a sheltered roadstead behind it | Cap Formentor and the bay of Pollenca, Mallorca |
+| a limestone tableland drained underground | Jamaica's Cockpit Country |
+| a harbour basin behind a narrow gap | Cienfuegos and Santiago de Cuba |
+| a valley sinking along a fault | the Enriquillo valley of Hispaniola |
+| an old volcano with a drowned crater, tied on by a low neck of sand | Banks Peninsula in New Zealand, Tahiti's two halves |
+| a tail that breaks up into islets | the Florida Keys |
+
+How it is made: rough blocks of crust are drawn (each with a rock, a starting height and an uplift rate), plus one
+range, three sunk blocks and two faults. The coast in the picture is what 6 million years of rivers, waves and the
+ice-age sea levels left of them. `kostati_big_island_recipe.py` holds the blocks in island-local km and writes them
+into the config; it moves each point against the builder's widest warp (2.6 km over 26 km), which otherwise squeezed
+this island by a quarter and folded its east end, and leaves the two finer warps to roughen the outline.
+
+Measured on the 64 m run: 134 km2 of land in all (the target was about 110), 27 km from the tail to the volcano,
+coast 102 km (2.5 times a circle of the same area), peak 839 m, rain from 0.4 m a year on the dry west end to 2.6 m
+on the wet east.
+
+Weak points, not yet fixed: the harbour came out as an open cove and not a bottle with a narrow neck; most of the
+tail stayed under water as shoals (two islets of 0.8 and 0.2 km2 stand); the island is about a fifth too big.
 
 A flaw of the model found on the way (it is on the main lands too, so it is not this island's): the store of loose
-sediment holds tens to hundreds of metres on high, steep ground. On the whole-continent 128 m run of commit a3b6825,
-59% of West's highest ground carries more than 1.5 m of it (median 108 m thick, on 47 degree slopes) and 48% of
-East's (median 133 m, on 37 degree slopes). Real slopes that steep carry about 0.5 to 3 m of soil and scree. The
-cause is not found; it was reported to the build session.
+sediment holds tens to hundreds of metres on high, steep ground. On the whole-map 128 m run of commit a3b6825, 59%
+of West's highest ground carries more than 1.5 m of it (median 108 m thick, on 47 degree slopes) and 48% of East's
+(median 133 m, on 37 degree slopes). Real slopes that steep carry about 0.5 to 3 m of soil and scree. The cause is
+not found; it was reported to the build session.
