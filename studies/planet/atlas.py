@@ -57,7 +57,7 @@ def main(dx: int = 64):
             return maps.geology(g("units"), g("sed"), h, oc, dx, colours, cfg["rock"]["alluvium_colour"])
         return maps.rainfall(g("rain"), h, oc, dx)
 
-    note = "PROPOSAL, planet pass at %d m per pixel. Coasts, rivers and relief are simulated; ice-age carving is not in yet." % dx
+    note = "PROPOSAL, planet pass at %d m per pixel. Coasts, rivers, relief and ice-age carving are simulated." % dx
     for kind in ("natural", "relief", "geology", "rainfall"):
         img = draw(kind, crop(None))[::2, ::2] if dx <= 64 else draw(kind, crop(None))
         maps.save(img, OUT / f"world_{kind}.jpg", f"Vandir II: the world, {kind}", (2 if dx <= 64 else 1) * dx / 1000, d["lat"][::(2 if dx <= 64 else 1), 0], note)
