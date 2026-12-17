@@ -58,6 +58,7 @@ recipes:
   greywacke: &greywacke {units: [greywacke, shale], thick: [520, 90], folds: [3.4, 300, 35]}
   lowland_beds: &lowland_beds {units: [sandstone, shale], thick: [70, 150], dip: [100, 14]}
   young: &young {units: [young_beds], thick: [100]}
+  north_basement: &north_basement {units: [north_gneiss], thick: [100]}   # North's very hard old gneiss (proposal)
 
 # Provinces: blocks of crust, painted in order, later ones over earlier ones.
 # uplift mm/yr; start_m = height above the long-term sea level (run.base_level_m) when the run begins (default 40).
@@ -68,15 +69,17 @@ provinces:
     land: north
     outline: [[-67, -86], [-57, -87], [-50, -81], [-47, -70], [-44, -60], [-40, -52], [-36, -45], [-32, -40.5], [-38, -37.5],
               [-48, -40], [-56, -42.2], [-66, -44.8], [-75, -47.4], [-80, -53], [-81.5, -60], [-80, -70], [-77.5, -77.5], [-73.5, -82.5]]
-    uplift: 0.16                  # (proposal; the river step wears a higher rate down to much the same low interior)
-    rock: *basement
+    uplift: 0.03                  # a young, high, old surface (the paleic surface of western Norway), lifted and barely
+    start_m: 1100                 # cut yet: height comes from what the rivers have not reached (proposal)
+    start_rough_m: 60
+    rock: *north_basement
   - name: north_fjell             # a high rolling plateau left over from an older, flatter land, behind the coastal peaks: Hardangervidda
     land: north
     outline: [[-58, -79], [-52, -77], [-50, -67], [-48, -58], [-51, -50], [-57, -49], [-60, -57], [-60, -68]]
-    uplift: 0.15
-    start_m: 450                  # lower than the coastal peaks: the high ground stands on the windward side (proposal)
-    edge_km: 2.5
-    rock: *basement
+    uplift: 0.03
+    start_m: 800                  # the same old surface, lower toward the lee (proposal)
+    edge_km: 4.0
+    rock: *north_basement
   - name: north_lee               # low moor and forest in the lee, on tilted sandstone and shale
     land: north
     outline: [[-50, -79], [-46.5, -70], [-43.5, -60], [-39.5, -52], [-35, -45], [-32, -40.5], [-38, -38], [-46, -40.5],
@@ -93,13 +96,14 @@ provinces:
     start_rough_m: 26
     edge_km: 1.0
     after_belts: true
-    rock: *basement
+    rock: *north_basement
   - name: north_isle
     land: north
     outline: [[-88, -73], [-84, -75.5], [-82.5, -70], [-86.5, -67.5]]
-    uplift: 0.16
+    uplift: 0.05
+    start_m: 500
     edge_km: 0.8
-    rock: *basement
+    rock: *north_basement
 
   # ---------------- West: the coastal range and New Vanton. Vancouver Island, Chiloe, Brittany.
   - name: west
@@ -266,7 +270,7 @@ provinces:
 belts:
   north_spine:                    # right behind the west coast, so the west side is short and steep: fjord country (Sunnmore)
     line: [[-69, -85], [-74, -78.5], [-77, -70], [-78, -61], [-76.5, -53], [-71, -47.5]]
-    uplift: 0.85
+    uplift: 0.08                  # a gentle upwarp near the coast; the height is mostly the old surface (proposal)
     half_width_km: [6.0, 3.0]     # [east, west]: a broad back slope, a short steep front to the sea (proposal)
     strands_km: 5.5
     taper_km: 5
@@ -299,6 +303,10 @@ faults:
   north_cross_3:  {line: [[-79, -78.5], [-71, -77], [-63, -74.5], [-55, -75]], strength: 0.8}    # fracture zones the fjords follow, as in western Norway (proposal)
   north_cross_4:  {line: [[-81, -70.5], [-73, -71.5], [-66, -70], [-58, -71.5]], strength: 0.8}
   north_cross_5:  {line: [[-80, -48.5], [-72, -50.5], [-64, -50], [-56, -52]], strength: 0.8}
+  north_cross_6:  {line: [[-85, -60], [-77, -59], [-71, -60.5], [-63, -59.5]], strength: 1.0}   # fracture zones the coastal gorges follow back into the plateau (proposal)
+  north_cross_7:  {line: [[-85, -55.5], [-77, -56.5], [-71, -55], [-63, -56.5]], strength: 1.0}
+  north_cross_8:  {line: [[-86, -67.5], [-78, -67], [-72, -68.5], [-64, -67.5]], strength: 1.0}
+  north_cross_9:  {line: [[-84, -51.5], [-77, -52.5], [-70, -51.5], [-62, -53]], strength: 1.0}
   west_inlet:     {line: [[-84, -30.6], [-76, -31.4], [-71, -28], [-64, -25], [-56, -25.5]], strength: 0.8}
   east_long:      {line: [[13, -32], [11.5, -22], [13, -12], [16, -2], [19.5, 8]], strength: 0.8}
   east_graben_w:  {line: [[43.3, -30], [44.3, -20], [43.8, -9], [42.5, -2]], strength: 0.7}
@@ -489,6 +497,7 @@ rock:
     fault_rock:  {k: 4.0,  slope: 0.40, colour: "#444444"}
     reef:        {k: 0.7,  slope: 1.0,  colour: "#3fd0c0"}
     ash:         {k: 1.8,  slope: 0.55, colour: "#5a5550"}      # young ash and lava round an active vent (island arc; PROPOSAL)
+    north_gneiss: {k: 0.045, slope: 0.95, colour: "#b07890", jointed: true}   # North's Precambrian gneiss, as hard as western Norway's (PROPOSAL)
   alluvium_colour: "#fbf3c4"
   volcanic_pile: {units: [basalt, tuff], thick: [112, 58]}
   joints:                         # long weak seams in hard old rock, in two families that bend and break off
@@ -553,10 +562,12 @@ ice:
   wall: 2.0                       # walls erode faster than the floor by 1 + wall x their slope
   supercool: 1.5                  # steepest climb out of an overdeepened basin, as a multiple of the ice-surface slope
   trunk_power: 2.0                # slow sheet ice below this erosive power is frozen to its bed and barely erodes (Sugden 1978)
-  shelf_gate: 20.0                # on the ice-age shelf only ice streams this many times stronger cut troughs; the rest stays smooth bank
+  shelf_gate: 3.0                 # on the shelf only ice streams above this many times the trunk power cut troughs; the rest stays smooth bank
   joint_amp: 0.3                  # how much fractured rock varies in strength (log scale); higher makes ragged, knobbly ground
-  lake_keep_m: 6                  # a lake stays only if this deep and dug this deep by the ice; shallower hollows fill with peat
+  lake_keep_m: 4                  # a lake stays only if this deep and dug this deep by the ice; shallower hollows fill with peat
   lake_cells: 4                   # and at least this many cells
+  unit_erod: {north_gneiss: 0.8}  # erodibility under ice relative to gneiss, where it differs from the rivers' value: North's gneiss is
+                                  # very hard to rivers but densely jointed, so ice quarries it (Sognefjord is cut 1,300 m deep in gneiss)
   till_share: 0.25                # share of eroded rock left on land as till and moraine
   moraine_max_m: 60               # thickest till or moraine in one place, m
   fail_deg: 52                    # rock walls freed of ice fail back to this angle at 64 m cells

@@ -32,9 +32,10 @@ from studies.planet import metrics as M
 ROOT = Path(__file__).resolve().parents[2]
 SCALE = 4.2
 # real place, its centre as a share of the raster (x, y), simulated frame centre (world km), width (world km), titles
-PAIRS = [("sunnmore", (0.5, 0.5), (-74, -64), 27, "Sunnmore, western Norway (112 km wide)", "North, west coast (27 km wide)"),
-         ("lofoten", (0.5, 0.5), (-62, -78), 27, "Lofoten and Vesteralen (112 km wide)", "North, northern lobe (27 km wide)"),
-         ("vancouver_island_south", (0.5, 0.5), (-68, -28), 27, "Southern Vancouver Island (125 km wide)", "West, the coastal range (27 km wide)")]
+PAIRS = [("sunnmore", (0.5, 0.5), (-74, -64), 27, "Sunnmore, western Norway", "North, west coast"),
+         ("fiordland", (0.5, 0.5), (-72, -55), 27, "Fiordland, New Zealand", "North, south-west plateau coast"),
+         ("lyngen", (0.5, 0.5), (-62, -78), 27, "Lyngen and Ullsfjord, northern Norway", "North, northern lobe"),
+         ("vancouver_island_south", (0.5, 0.5), (-68, -28), 27, "Southern Vancouver Island", "West, the coastal range")]
 
 
 def frame(h, cell, cx, cy, wk, hk):
@@ -106,36 +107,65 @@ def measure(h, cell):
                 floor_share=floor_share(h, cell), lakes=lakes)
 
 
+def measure_true(h, cell):
+    """Numbers read at the frame's own scale (1 block = 1 m): how wide the narrow sea arms are, and how high their
+    walls stand (highest ground within 1.5 km of the arm's water), both in metres."""
+    sea = h <= 0
+    r = 1500 / cell
+    disc = np.hypot(*np.mgrid[-int(r) - 1:int(r) + 2, -int(r) - 1:int(r) + 2]) <= r
+    arm = sea & ~ndi.binary_opening(sea, disc)
+    arm = arm & ndi.binary_opening(arm, np.ones((2, 2)))             # drop single-cell slivers
+    if arm.sum() < 20:
+        return dict(arm_width_m=np.nan, wall_m=np.nan)
+    width = 2 * ndi.distance_transform_edt(sea) * cell
+    mid = skeletonize(arm)
+    near = ndi.maximum_filter(np.where(sea, -1e4, h), footprint=disc)
+    return dict(arm_width_m=float(np.median(width[mid])), wall_m=float(np.median(near[mid])))
+
+
+def panel(a, z, sea, cell, title, lake=None, lake_z=None):
+    img = maps.relief(z if lake is None else np.where(lake, lake_z, z), sea, cell, top=1900)
+    if lake is not None:
+        img[lake] = (0.30, 0.56, 0.77)
+    a.imshow(img)
+    a.set_title(title, fontsize=10)
+    a.set_xticks([]); a.set_yticks([])
+
+
 def main(path=ROOT / "out" / "planet" / "L0_64.npz", out=ROOT / "out" / "ice" / "fjords_vs_real.jpg"):
+    """Each row: the real coast at 4.2 times the width (layout: how many fjords, their pattern), the same real coast
+    at the simulated frame's own width (texture: wall height, fjord width, valley spacing, at 1 block = 1 m), and
+    the simulated frame."""
     d = np.load(path)
     h, dx, x0, z0 = d["h"].astype(float), float(d["dx"]), float(d["x0"]) / 1000, float(d["z0"]) / 1000
     surf = d["surf"].astype(float) if "surf" in d.files else h
     lake = (h > 0) & (surf - h > 1)
-    fig, ax = plt.subplots(len(PAIRS), 2, figsize=(15, 7.2 * len(PAIRS)), dpi=100)
+    fig, ax = plt.subplots(len(PAIRS), 3, figsize=(21, 5.6 * len(PAIRS)), dpi=90)
     rows = []
     for i, (place, (fx, fy), (cx, cy), wk, t_real, t_sim) in enumerate(PAIRS):
         r = np.load(ROOT / "out" / "reference" / f"{place}.npz")
         rh, rdx = r["height"].astype(float), float(r["cell_m"])
         rwk = wk * SCALE
         rf = frame(rh, rdx, fx * rh.shape[1], fy * rh.shape[0], rwk, rwk * 0.8)
-        sf = frame(h, dx, (cx - x0) * 1000 / dx, (cy - z0) * 1000 / dx, wk, wk * 0.8)
-        lf = frame(lake, dx, (cx - x0) * 1000 / dx, (cy - z0) * 1000 / dx, wk, wk * 0.8)
-        zf = np.where(lf, frame(surf, dx, (cx - x0) * 1000 / dx, (cy - z0) * 1000 / dx, wk, wk * 0.8), sf)
-        ax[i, 0].imshow(maps.relief(rf, rf <= 0, rdx, top=1900))
-        img = maps.relief(zf, sf <= 0, dx, top=1900)
-        img[lf] = (0.30, 0.56, 0.77)
-        ax[i, 1].imshow(img)
-        ax[i, 0].set_title("REAL: " + t_real, fontsize=11)
-        ax[i, 1].set_title("SIMULATED (proposal): " + t_sim, fontsize=11)
-        for a in ax[i]:
-            a.set_xticks([]); a.set_yticks([])
-        rows.append((place, measure(rf, rdx)))
-        rows.append((t_sim.split(" (")[0], measure(np.where(lf, np.maximum(zf, 1.0), sf), dx * SCALE)))
-    fig.suptitle(f"Fjord coasts: real (left) and simulated (right). The world is about 1/{SCALE} of real length, so real frames are {SCALE} times wider.", fontsize=12)
+        rt = frame(rh, rdx, fx * rh.shape[1], fy * rh.shape[0], wk, wk * 0.8)
+        c = ((cx - x0) * 1000 / dx, (cy - z0) * 1000 / dx)
+        sf = frame(h, dx, *c, wk, wk * 0.8)
+        lf = frame(lake, dx, *c, wk, wk * 0.8)
+        lz = frame(surf, dx, *c, wk, wk * 0.8)
+        panel(ax[i, 0], rf, rf <= 0, rdx, f"REAL, layout: {t_real} ({rwk:.0f} km wide)")
+        panel(ax[i, 1], rt, rt <= 0, rdx, f"REAL, true scale: {t_real} ({wk} km wide)")
+        panel(ax[i, 2], sf, sf <= 0, dx, f"SIMULATED (proposal): {t_sim} ({wk} km wide)", lf, lz)
+        sim = np.where(lf, np.maximum(lz, 1.0), sf)
+        rows.append((f"{place}", {**measure(rf, rdx), **measure_true(rt, rdx)}))
+        rows.append((t_sim, {**measure(sim, dx * SCALE), **measure_true(sim, dx)}))
+    fig.suptitle(f"Fjord coasts. Left: real, {SCALE} times wider (the world is about 1/{SCALE} of real length), for layout. "
+                 f"Middle: real at the simulated frame's own width, for texture. Right: simulated.", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
     fig.savefig(out, pil_kwargs={"quality": 88})
     keys = list(rows[0][1])
-    lines = ["| frame | " + " | ".join(keys) + " |", "| --- " * (len(keys) + 1) + "|"]
+    lines = ["Layout numbers (fjords, longest, sinuosity, islands, floor share, lakes) read the real frame at 4.2x and the "
+             "simulated one at real length; arm_width_m and wall_m read both at their own scale (1 block = 1 m).", "",
+             "| frame | " + " | ".join(keys) + " |", "| --- " * (len(keys) + 1) + "|"]
     lines += [f"| {n} | " + " | ".join(f"{m[k]:.3g}" for k in keys) + " |" for n, m in rows]
     Path(out).with_suffix(".md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
