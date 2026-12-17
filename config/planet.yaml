@@ -586,7 +586,8 @@ ice:
   width_ref_m: 900                # glacier width at a flux of 1e8 m3/yr, real m
   k: 0.3                          # glacial erosion rate at the reference flux per unit width on a slope of 1, m/yr
   wall: 2.0                       # walls erode faster than the floor by 1 + wall x their slope
-  supercool: 1.5                  # steepest climb out of an overdeepened basin, as a multiple of the ice-surface slope
+  supercool: 0.35                 # steepest climb out of an overdeepened basin, as a multiple of the ice-surface slope: 1.5 (Alley et al.)
+                                  # divided by the compression, so basin sides are judged at world scale and tarns are not 140 m pits
   trunk_power: 2.0                # slow sheet ice below this erosive power is frozen to its bed and barely erodes (Sugden 1978)
   cirque_power: 0.4               # thin steep ice near the snowline quarries cirques whatever its flux (proposal)
   cirque_ice_m: 100               # thin ice only, so cirques bite valley heads and leave summit ridges standing
