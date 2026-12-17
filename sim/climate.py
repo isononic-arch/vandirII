@@ -45,12 +45,25 @@ def sea_level_temperature(lat: np.ndarray) -> np.ndarray:
 
 
 def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_share: float = 0.3,
-            shadow_km: float = 50.0, shadow_m: float = 0.45, floor_share: float = 0.38, regions: np.ndarray | None = None):
+            shadow_km: float = 50.0, shadow_m: float = 0.45, floor_share: float = 0.38, regions: np.ndarray | None = None,
+            pad_km: float = 0.0):
     """Rainfall (m/yr), temperature (deg C) and runoff (m/yr) over a height raster.
 
     North of about 37 N the wind is from the north-west; south of about 29 N it is the trade wind from the
     east-north-east; between them it is a blend, and the background rain is lowest.
+
+    The rain model treats the raster as repeating in every direction. `pad_km` surrounds it with that much
+    open sea first, which a small region needs so that its own lee does not wrap round on to its windward side.
     """
+    if pad_km > 0:
+        n = int(round(pad_km * 1000.0 / dx))
+        hp = np.pad(np.maximum(h, 0.0), n, mode="constant")
+        rp = None if regions is None else np.pad(regions, n, mode="constant", constant_values=255)
+        out = climate(hp, dx, np.pad(lat, n, mode="edge"), coarse, storm_share, shadow_km, shadow_m, floor_share, rp)
+        p, _, _ = (a[n:-n, n:-n] for a in out)
+        t = sea_level_temperature(lat) - 6.0 * np.maximum(h, 0.0) / 1000.0
+        pet = np.maximum(0.25, 0.058 * t + 0.20)
+        return p.astype(np.float32), t.astype(np.float32), (p * np.exp(-pet / np.maximum(p, 1e-3))).astype(np.float32)
     f = max(1, int(round(coarse / dx)))
     hc = ndi.zoom(np.maximum(h, 0.0), 1.0 / f, order=1) if f > 1 else np.maximum(h, 0.0)
     latc = ndi.zoom(lat, 1.0 / f, order=1) if f > 1 else lat

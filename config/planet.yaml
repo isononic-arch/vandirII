@@ -503,6 +503,12 @@ carbonate:
 
 # Time. The long run is done coarse, then the grid is refined and run on.
 run:
+  boxes:                          # regions that can be run alone for a quick look: x0, x1, y0, y1 in world km
+    northwest: [-112, -22, -96, -2]    # North and West overlap in latitude, so they run together
+    east: [-22, 76, -62, 42]
+    southwest: [-112, -34, -16, 54]
+    arc: [-108, 100, 40, 133]
+    vincentia: [-116, -88, -44, -8]
   base_level_m: -30               # the long-term average sea level the rivers cut down to; today's sea drowns their lower valleys
   levels:                         # cell size in m, years per step, steps
     - [256, 25000, 220]

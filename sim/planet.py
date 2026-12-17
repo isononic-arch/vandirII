@@ -68,8 +68,14 @@ def refine(a: np.ndarray, shape, order=3) -> np.ndarray:
     return ndi.zoom(a, (shape[0] / a.shape[0], shape[1] / a.shape[1]), order=order)
 
 
-def run(levels=None, log=print):
+def run(levels=None, log=print, box=None, tag=None):
+    """The whole planet pass. `box` (x0, x1, y0, y1 in world km) runs one region only, saved under `tag`.
+
+    A region run is for trying things quickly. Its sea-floor edges are open, rain from land outside the
+    box is missing, and heights come out a few percent different from the whole-world run.
+    """
     cfg, grid = load_config(), Grid.load()
+    pad = 0.0 if box is None else 70.0                          # a region is surrounded by open sea for the rain model
     rc = cfg["run"]
     levels = levels or rc["levels"]
     base = float(rc["base_level_m"])
@@ -79,7 +85,7 @@ def run(levels=None, log=print):
     t_now, h, sed, w = 0.0, None, None, None
     for dx, dt, nsteps in levels:
         t0 = time.time()
-        w = World(dx, grid, cfg)
+        w = World(dx, grid, cfg, box)
         if h is None:
             h, sed = w.h0.astype(np.float64), np.zeros(w.h0.shape, np.float32)
         else:
@@ -95,7 +101,7 @@ def run(levels=None, log=print):
                     w.build(h, v)
                     built.add(v["name"])
             if s % rc["climate_every"] == 0:
-                _, _, runoff = climate(h - base, dx, w.lat, regions=w.land_id, **cfg["climate"])
+                _, _, runoff = climate(h - base, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
                 runoff = runoff * w.runoff_share
             K, Sc = w.erodibility(w.rock(h - sed))
             n = min(sub, nsteps - s)
@@ -115,7 +121,7 @@ def run(levels=None, log=print):
     for sea, dt, nsteps, waves, keep in rc["sea_cycle"]:
         par = Params(kw=Params().kw if waves else 0.0, keep=keep)
         for s in range(0, nsteps, 2):
-            _, _, runoff = climate(h - sea, dx, w.lat, regions=w.land_id, **cfg["climate"])
+            _, _, runoff = climate(h - sea, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
             runoff = runoff * w.runoff_share
             K, Sc = w.erodibility(w.rock(h - sed))
             if waves:
@@ -126,14 +132,15 @@ def run(levels=None, log=print):
     shore_sort(h, sed, dx)                                      # waves smooth the loose sand at the shoreline
     h, coral = reef.grow(h, q, w)                               # coral builds on what erosion left
     surf = np.maximum(surf, h)
-    p, t, runoff = climate(h, dx, w.lat, regions=w.land_id, **cfg["climate"])
+    p, t, runoff = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
     units = w.rock(h - sed)
     units[coral] = w.unit_id["reef"]
     OUT.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(OUT / f"L0_{dx}.npz", h=h.astype(np.float32), sed=sed, q=q.astype(np.float32), surf=surf.astype(np.float32), ocean=ocean,
-                        units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32), dx=dx, x0=grid.x0, z0=grid.z0,
+    name = f"L0_{dx}.npz" if tag is None else f"L0_{dx}_{tag}.npz"
+    np.savez_compressed(OUT / name, h=h.astype(np.float32), sed=sed, q=q.astype(np.float32), surf=surf.astype(np.float32), ocean=ocean,
+                        units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32), dx=dx, x0=w.x0, z0=w.z0,
                         land_id=w.land_id, lands=np.array(w.lands))
-    return OUT / f"L0_{dx}.npz"
+    return OUT / name
 
 
 def h_land_mask(h, base):
@@ -141,7 +148,14 @@ def h_land_mask(h, base):
 
 
 if __name__ == "__main__":
+    # python3 -m sim.planet [coarse|medium|full] [region]     region = a name under run.boxes in config/planet.yaml
+    args = sys.argv[1:]
+    cfg = load_config()
     lv = None
-    if len(sys.argv) > 1:                                    # "coarse" stops at the first level, "medium" at the second
-        lv = load_config()["run"]["levels"][: {"coarse": 1, "medium": 2}[sys.argv[1]]]
-    print(run(lv))
+    if args and args[0] in ("coarse", "medium", "full"):          # "coarse" stops at the first level, "medium" at the second
+        lv = cfg["run"]["levels"][: {"coarse": 1, "medium": 2, "full": 3}[args.pop(0)]]
+    box = tag = None
+    if args:
+        tag = args[0]
+        box = cfg["run"]["boxes"][tag]
+    print(run(lv, box=box, tag=tag))

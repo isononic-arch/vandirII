@@ -417,17 +417,25 @@ def design(grid: Grid, cfg: dict) -> Design:
 
 
 class World:
-    """The design read on to a raster with square cells of `dx` metres covering the world grid."""
+    """The design read on to a raster with square cells of `dx` metres covering the world grid.
 
-    def __init__(self, dx: int, grid: Grid | None = None, cfg: dict | None = None):
+    `box` (x0, x1, y0, y1 in world km) reads only that part of the world, for trying things on one region.
+    """
+
+    def __init__(self, dx: int, grid: Grid | None = None, cfg: dict | None = None, box=None):
         g = self.grid = grid or Grid.load()
         c = self.cfg = cfg or load_config()
         self.dx = dx
         D = self.design = design(g, c)
         self.lands = D.lands
-        self.nx, self.ny = (g.x1 - g.x0) // dx, (g.z1 - g.z0) // dx
-        self.xk = ((g.x0 + (np.arange(self.nx) + 0.5) * dx) / 1000.0).astype(np.float32)
-        self.yk = ((g.z0 + (np.arange(self.ny) + 0.5) * dx) / 1000.0).astype(np.float32)
+        self.x0, self.x1, self.z0, self.z1 = g.x0, g.x1, g.z0, g.z1      # metres; a box is snapped to 1024 m lines of the grid
+        if box is not None:
+            snap = lambda v, o, lo, hi: int(min(max(o + round((v * 1000 - o) / 1024) * 1024, lo), hi))
+            self.x0, self.x1 = snap(box[0], g.x0, g.x0, g.x1), snap(box[1], g.x0, g.x0, g.x1)
+            self.z0, self.z1 = snap(box[2], g.z0, g.z0, g.z1), snap(box[3], g.z0, g.z0, g.z1)
+        self.nx, self.ny = (self.x1 - self.x0) // dx, (self.z1 - self.z0) // dx
+        self.xk = ((self.x0 + (np.arange(self.nx) + 0.5) * dx) / 1000.0).astype(np.float32)
+        self.yk = ((self.z0 + (np.arange(self.ny) + 0.5) * dx) / 1000.0).astype(np.float32)
         self.X, self.Y = np.meshgrid(self.xk, self.yk)
         self._noise = D.noise
         lat = c["latitude"]
@@ -446,6 +454,12 @@ class World:
         self.prov, self.land_id = rd(D.prov, 0), rd(D.land, 0)
         self.landw = rd(D.landw)
         self.h0 = rd(D.h0) + 4 * self.noise("h0", 1.5, 3) * (self.landw > 0.5)
+        if box is not None:                                              # land cut by the box edge is sunk, so nothing piles up against the edge
+            e = np.minimum(np.minimum(np.arange(self.nx)[None, :], np.arange(self.nx)[None, ::-1]),
+                           np.minimum(np.arange(self.ny)[:, None], np.arange(self.ny)[::-1, None])) * dx / 1000.0
+            rim = 1 - smoothstep(e / 3.0)
+            self.h0 = self.h0 * (1 - rim) + np.minimum(self.h0, -200.0) * rim
+            self.U = self.U * (1 - rim)
         self.faultz = rd(D.faultz) * (self.prov != NONE)
         self.fault = self.faultz > 0.62
         self._across = {}
@@ -454,8 +468,11 @@ class World:
         k = D.dx / dx
         pad = int(8000 / dx)
         for v in D.vol:                                                   # each volcano on its own window of this raster
-            r0, r1 = max(0, int(v["sl"][0].start * k) - pad), min(self.ny, int(v["sl"][0].stop * k) + pad)
-            c0, c1 = max(0, int(v["sl"][1].start * k) - pad), min(self.nx, int(v["sl"][1].stop * k) + pad)
+            ro, co_ = (self.z0 - g.z0) // dx, (self.x0 - g.x0) // dx
+            r0, r1 = max(0, int(v["sl"][0].start * k) - ro - pad), min(self.ny, int(v["sl"][0].stop * k) - ro + pad)
+            c0, c1 = max(0, int(v["sl"][1].start * k) - co_ - pad), min(self.nx, int(v["sl"][1].stop * k) - co_ + pad)
+            if r1 <= r0 or c1 <= c0:                                      # outside the box being read
+                continue
             sl = (slice(r0, r1), slice(c0, c1))
             co = [self._dc[0][sl] - v["sl"][0].start, self._dc[1][sl] - v["sl"][1].start]
             rise = ndi.map_coordinates(v["rise"], co, order=1, mode="constant", cval=0.0 if v["additive"] else -1e4)
