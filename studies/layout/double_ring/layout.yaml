@@ -67,12 +67,17 @@ atoll_trail:                           # a hotspot trail on the open ocean plate
     - [72.5, small live cone]
     - [78, undersea volcano]
 
-mid_size_islands:                      # two islands of about 85 km2 each in the inner warm sea, a bit smaller than the chain's big island (Nick, 17 Dec)
+mid_size_islands:                      # SUPERSEDED SIZE. Nick, 17 Dec, later the same day: "much smaller than they are, but still big enough to (at the
+                                       # scaled up real world level) hold small cultures". New target, a proposal: about 12 to 20 km2 each, which at the
+                                       # 10x squeeze stands for 1,200 to 2,000 km2 (between Menorca and Skye). The outlines below are the old 85 km2 ones
+                                       # and are to be redrawn, after the main lands' outer shapes are settled.
+  target_area_km2: [20, 12]
+  old_outlines_85_km2:
   - [[-27, 2.6], [-24.4, 3.7], [-23.4, 7.8], [-24.9, 10.5], [-22.3, 13.1], [-22.9, 17.8], [-25.5, 20.9], [-28.1, 19.3], [-27, 15.7], [-29.7, 13.1], [-28.6, 8.9], [-29.7, 5.8]]
   - [[-26.8, 34.2], [-22.9, 32.7], [-20.1, 34.6], [-17.7, 33.2], [-14.8, 35.6], [-15.3, 39.4], [-18.1, 40.4], [-19.6, 43.3], [-22.9, 44.2], [-24.4, 41.4], [-22.5, 39], [-25.3, 38], [-27.7, 36.6]]
 
 shape_notes:                           # outlines above are guides. Real shapes should come from rock, faults and drowning, not from drawn coasts
-  big_chain_island_M: two parallel ridges with a drowned valley between them, giving long arms and a deep gulf (Hispaniola)
+  big_chain_island_M: built in config/planet.yaml as land kostati, a collage of several real places (see README.md); not a copy of Hispaniola
   south: a straight steep ocean coast along a fault; a low inner shore with a delta, a swamp bay, a ria and a hooked cape
   outer_wall_islands_W: a smooth ocean side, a scalloped inner side and a sand hook at one end
 
