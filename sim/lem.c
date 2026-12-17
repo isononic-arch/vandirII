@@ -12,7 +12,8 @@
 //                       (Langston and Tucker 2018)
 //   7. slope failure    no slope steeper than the rock can hold, measured on the true (facet) gradient
 //   8. sediment         eroded rock travels down the tree; it fills lakes, and where rivers run gently it settles
-//                       across the valley floor; what reaches the sea builds out from the river mouth
+//                       across the valley floor; a share of what reaches the sea builds out from the river mouth (more
+//                       on quiet, tideless coasts), and the rest is carried off to deep water
 //   9. the shore        waves sort loose sediment towards an equilibrium shoreface and a beach berm (Dean profile),
 //                       spreading it along the coast; sheltered shores keep their deltas and flats
 //  10. waves            exposed shores are cut back; a beach at the cliff foot shields it (Limber and Murray 2011),
@@ -73,7 +74,7 @@ static void shore_distance(const unsigned char *wet, float *D, int nx, int ny, d
         if(wet[i+nx+1]==wet[i] && D[i+nx+1]+dd<v)v=D[i+nx+1]+dd; if(wet[i+nx-1]==wet[i] && D[i+nx-1]+dd<v)v=D[i+nx-1]+dd; D[i]=v; }
 }
 
-void lem(double *h, float *sed, float *wave, const float *U, const float *K, const float *P, const float *Sc, const float *expo,
+void lem(double *h, float *sed, float *wave, const float *U, const float *K, const float *P, const float *Sc, const float *expo, const float *kept,
          double *q_out, double *surf_out, unsigned char *ocean_out, int *recv_out,
          int nx, int ny, double dx, int iters, double dt, double sea,
          double m, double P0, double Ksed, double G, double Sdep, double kd, double kw, double Kref, double eps, double keep,
@@ -170,7 +171,9 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
             load-=d*cell/dt; if(load<0)load=0;
             if(ocean[r]) msrc[r]+=load; else qs[r]+=load; }
         // ---- the sea: river sediment builds out from each mouth, filling low water first and wandering as it goes
-        for(int c=0;c<N;c++){ if(msrc[c]<=0)continue; double V=msrc[c]*dt*keep; int cur=c; double top=sea+0.3; unsigned rs=(unsigned)c*2654435761u+salt*40503u;
+        // kept[c] scales the share by the coast the river meets: near-tideless sheltered seas keep their river's sand at the
+        // mouth and build deltas (Ebro, Rhone, Po); strong tides flush it out to sea and leave an estuary (Gironde, Severn).
+        for(int c=0;c<N;c++){ if(msrc[c]<=0)continue; double kc=keep*kept[c]; if(kc>1)kc=1; double V=msrc[c]*dt*kc; int cur=c; double top=sea+0.3; unsigned rs=(unsigned)c*2654435761u+salt*40503u;
             for(int step=0; step<600 && V>0; step++){
                 double room=top-h[cur]; if(room>0){ double lay=room<6.0?room:6.0; double f=lay*cell; if(f>V)f=V; h[cur]+=f/cell; sed[cur]+=(float)(f/cell); V-=f; }
                 if(V<=0)break;

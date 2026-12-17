@@ -23,7 +23,7 @@ def _lib():
         lib = ctypes.CDLL(str(so))
         p = np.ctypeslib.ndpointer
         f32, f64 = p(np.float32, flags="C"), p(np.float64, flags="C")
-        lib.lem.argtypes = [f64, f32, f32, f32, f32, f32, f32, f32, f64, f64, p(np.uint8, flags="C"), p(np.int32, flags="C"),
+        lib.lem.argtypes = [f64, f32, f32, f32, f32, f32, f32, f32, f32, f64, f64, p(np.uint8, flags="C"), p(np.int32, flags="C"),
                             ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int] + [ctypes.c_double] * 22
         lib.lem.restype = None
         _LIB = lib
@@ -53,16 +53,19 @@ class Params:
     b0: float = 2.0          # beach thickness (m) at which a beach starts to shield the cliff behind it
     seed: int = 0            # changes every random draw
 
-def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Params()):
+def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Params(), kept=None):
     """Advance the land surface. h (float64), sed and wave (float32) are changed in place.
 
+    `kept` (optional raster) multiplies par.keep at each river mouth, capped at 1: higher on quiet, near-tideless
+    coasts that keep their river's sand, lower where tides flush it out to sea.
     Returns discharge (m3/yr), the water surface, the sea mask and each cell's downstream neighbour.
     """
     ny, nx = h.shape
     c = lambda a: np.ascontiguousarray(a, np.float32)
     q, surf = np.zeros_like(h), np.zeros_like(h)
     ocean, recv = np.zeros(h.shape, np.uint8), np.zeros(h.shape, np.int32)
-    _lib().lem(h, sed, wave, c(U), c(K), c(P), c(Sc), c(expo), q, surf, ocean, recv, nx, ny, float(dx), int(iters), float(dt), float(sea),
+    kept = np.ones(h.shape, np.float32) if kept is None else c(np.broadcast_to(kept, h.shape))
+    _lib().lem(h, sed, wave, c(U), c(K), c(P), c(Sc), c(expo), kept, q, surf, ocean, recv, nx, ny, float(dx), int(iters), float(dt), float(sea),
                par.m, par.p0, par.k_sed, par.g, par.s_dep, par.kd, par.kw, par.k_ref, par.eps, par.keep,
                par.sed_ratio, par.k_lat, par.a_lat, par.k_coast, par.berm, par.dean, par.closure, par.c_sand, par.b0, float(par.seed))
     return q, surf, ocean.astype(bool), recv
