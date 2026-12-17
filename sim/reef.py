@@ -28,9 +28,9 @@ def grow(h: np.ndarray, q: np.ndarray, w: World) -> tuple[np.ndarray, np.ndarray
     sea = h < 0
     plat = sea & (h > -c["max_depth_m"]) & warm
     top = np.full(h.shape, np.nan, np.float32)                      # where a bank is declared, the level its top is built to
-    for b in c["banks"]:
-        area = next(a for a in w.cfg["seafloor"]["areas"] if a["name"] == b["area"])
-        inside = w.inside(area["outline"]) > 0
+    for b in w.design.banks:
+        area = next(a for a in w.design.areas if a["name"] == b["area"])
+        inside = w.inside(area["outline"] if "outline" in area else w.design.strip(area["line"], area["half_width_km"]), smooth="outline" in area) > 0
         if b.get("reef", True):
             plat |= inside & sea
         top[inside & sea] = b["top_m"]

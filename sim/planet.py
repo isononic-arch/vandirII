@@ -70,11 +70,17 @@ def run(levels=None, log=print):
             n = min(sub, nsteps - s)
             q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, n, dt, base, par)
             t_now += n * dt
+        if dx == levels[-1][0]:
+            for v in w.vol:                                      # the very youngest, missed by the coarse time steps
+                if v["name"] not in built:
+                    w.build(h, v)
+                    built.add(v["name"])
         land = ~ocean
         log(f"{dx} m: {nsteps} steps of {dt} yr in {time.time() - t0:.0f} s; highest {h.max() - base:.0f} m above the low sea; land {land.sum() * dx * dx / 1e6:.0f} km2")
 
     # the last swing of sea level, at the finest level
     dx = levels[-1][0]
+    cb = cfg["carbonate"]
     for sea, dt, nsteps, waves, keep in rc["sea_cycle"]:
         par = Params(kw=Params().kw if waves else 0.0, keep=keep)
         for s in range(0, nsteps, 2):
@@ -83,6 +89,7 @@ def run(levels=None, log=print):
             K, Sc = w.erodibility(w.rock(h - sed))
             if waves:
                 expo = exposure(h < sea, dx)
+                expo *= np.where(w.lat < cb["warm_south_of_deg"], cb.get("reef_shelter", 1.0), 1.0).astype(np.float32)   # reefs break the swell
             q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par)
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
     h, coral = reef.grow(h, q, w)                               # coral builds on what erosion left

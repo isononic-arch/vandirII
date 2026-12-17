@@ -22,11 +22,12 @@ OUT = ROOT / "out" / "planet" / "maps"
 VIEWS = {
     "north": ((-92, -28, -92, -34), "North: alpine fjord coast. Compare western Norway, south-east Alaska"),
     "west": ((-88, -42, -48, -6), "West: the coastal range and New Vanton's inlet. Compare Vancouver Island, Brittany"),
-    "vincentia": ((-34, -6, -36, -6), "New Vincentia: one island in two pieces. Compare Anglesey, Isle of Wight"),
+    "vincentia": ((-110, -92, -36, -14), "New Vincentia: a small old volcanic island in two pieces. Compare St Kitts and Nevis"),
     "east": ((-16, 66, -54, 34), "East: Western Europe in small. Alpine chain, dry basin, old massif, scarplands, limestone south"),
     "southwest": ((-104, -42, -10, 46), "South-west: a hotspot volcano. Compare Madeira, Tenerife, Gran Canaria"),
-    "arc_west": ((-102, 0, 60, 118), "The island chain, west: volcanic islands and the islet swarm. Compare the Grenadines"),
-    "arc_east": ((-6, 108, 48, 108), "The island chain, east: limestone islands, the banks and atolls. Compare Antigua, the Bahamas"),
+    "arc": ((-106, 98, 44, 130), "The island arc, laid out on the pattern of the Lesser Antilles at about a quarter of their length"),
+    "arc_west": ((-102, -8, 62, 124), "The arc, west: high volcanic islands, the islet swarm, the lone coral island. Compare Grenada to Martinique, Barbados"),
+    "arc_east": ((-6, 92, 46, 110), "The arc, east: the two-part island, then volcanoes inside and limestone islands on banks outside. Compare Guadeloupe to Anguilla"),
 }
 
 

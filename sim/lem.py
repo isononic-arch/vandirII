@@ -24,7 +24,7 @@ def _lib():
         p = np.ctypeslib.ndpointer
         f32, f64 = p(np.float32, flags="C"), p(np.float64, flags="C")
         lib.lem.argtypes = [f64, f32, f32, f32, f32, f32, f32, f32, f64, f64, p(np.uint8, flags="C"), p(np.int32, flags="C"),
-                            ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int] + [ctypes.c_double] * 12
+                            ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int] + [ctypes.c_double] * 22
         lib.lem.restype = None
         _LIB = lib
     return _LIB
@@ -34,7 +34,8 @@ def _lib():
 class Params:
     m: float = 0.45          # discharge exponent of the stream-power law
     p0: float = 1.5          # m/yr of runoff that K is quoted for
-    k_sed: float = 4e-5      # erodibility of loose sediment
+    k_sed: float = 4e-5      # erodibility of loose sediment, at most
+    sed_ratio: float = 1.0   # loose sediment erodes this many times faster than the rock under it (capped by k_sed)
     g: float = 1.0           # how readily rivers drop their load (0 = never)
     s_dep: float = 0.02      # rivers steeper than this carry everything through
     kd: float = 0.02         # soil creep, m2/yr
@@ -42,7 +43,15 @@ class Params:
     k_ref: float = 1e-5      # the reference rock for wave cutting
     eps: float = 1e-5        # slope given to lake surfaces so they drain
     keep: float = 0.5        # share of river sediment that stays near the mouth
-
+    k_lat: float = 100.0      # lateral erosion: bank retreat over vertical stream power x sqrt(area in km2) / bend radius
+    a_lat: float = 3.0       # drainage area (km2) above which rivers undercut their banks and spread floodplain deposits
+    k_coast: float = 0.1     # how freely waves move loose sediment along and across the shore (0 = not at all, 0.12 at most)
+    berm: float = 2.5        # height of a fully exposed beach berm above the sea, m
+    dean: float = 0.12       # Dean's shoreface constant A, m^(1/3): depth = A x distance^(2/3)
+    closure: float = 12.0    # depth below which waves no longer move sediment, m
+    c_sand: float = 0.3      # share of a fallen cliff that stays as sand at its foot
+    b0: float = 2.0          # beach thickness (m) at which a beach starts to shield the cliff behind it
+    seed: int = 0            # changes every random draw
 
 def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Params()):
     """Advance the land surface. h (float64), sed and wave (float32) are changed in place.
@@ -54,5 +63,6 @@ def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Para
     q, surf = np.zeros_like(h), np.zeros_like(h)
     ocean, recv = np.zeros(h.shape, np.uint8), np.zeros(h.shape, np.int32)
     _lib().lem(h, sed, wave, c(U), c(K), c(P), c(Sc), c(expo), q, surf, ocean, recv, nx, ny, float(dx), int(iters), float(dt), float(sea),
-               par.m, par.p0, par.k_sed, par.g, par.s_dep, par.kd, par.kw, par.k_ref, par.eps, par.keep)
+               par.m, par.p0, par.k_sed, par.g, par.s_dep, par.kd, par.kw, par.k_ref, par.eps, par.keep,
+               par.sed_ratio, par.k_lat, par.a_lat, par.k_coast, par.berm, par.dean, par.closure, par.c_sand, par.b0, float(par.seed))
     return q, surf, ocean.astype(bool), recv

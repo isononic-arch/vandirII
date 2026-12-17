@@ -40,9 +40,9 @@ LINE_KM = (3, 5, 10)                    # straight-segment length classes
 BANDS = (0, 50, 200, 500, 1000, 1500)   # hypsometry bands, m
 REAL = ["yakushima", "kauai", "madeira", "tenerife", "corsica_north", "skye", "lofoten", "sunnmore", "faroe",
         "olympic", "vancouver_island_south", "chiloe", "tahiti", "bora_bora", "mallorca"]
-LANDMASSES = {"north": (-90, -31, -90, -36), "west": (-84, -45, -45, -9), "vincentia": (-30, -11, -33, -9),
+LANDMASSES = {"north": (-90, -31, -90, -36), "west": (-84, -45, -45, -9), "vincentia": (-106, -96, -34, -18),
               "southwest": (-100, -46, -8, 42), "east": (-12, 62, -51, 31),
-              "arc": (-100, 105, 58, 112)}                              # x0, x1, y0, y1 in world km
+              "arc": (-100, 100, 48, 124)}                              # x0, x1, y0, y1 in world km
 OFF = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 # Geomorphon forms (Jasiewicz and Stepinski 2013), rows = directions lower, columns = directions higher.

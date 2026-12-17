@@ -12,7 +12,7 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap, to_rgb
 from scipy import ndimage as ndi
 
-SEA = LinearSegmentedColormap.from_list("sea", ["#0b2447", "#12366a", "#1d4f8a", "#3b78ad", "#79aecf", "#b5d6e4"])
+SEA = LinearSegmentedColormap.from_list("sea", ["#0a2342", "#103565", "#1a4d85", "#2c6ea6", "#4f9ac6", "#86cdd6"])
 HYPSO = LinearSegmentedColormap.from_list("hypso", ["#3f7a4a", "#6f9c58", "#a9b871", "#d8cf93", "#c9a777", "#a87f5f", "#8f7566", "#b9b2ac", "#f5f5f5"])
 RAIN = LinearSegmentedColormap.from_list("rain", ["#f3e6c0", "#d9d79a", "#9ccf8f", "#4fb39a", "#2b83ba", "#2c4f9e", "#3b2a78"])
 

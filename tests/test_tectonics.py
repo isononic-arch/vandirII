@@ -58,8 +58,9 @@ def test_latitude_carries_on_south_of_the_old_edge(world):
     assert world.lat.min() < 20 and world.lat.max() > 60
 
 
-def test_coral_grows_only_in_warm_shallow_water_and_stays_low(world):
-    h = np.full(world.X.shape, -20.0)
+def test_coral_grows_only_in_warm_shallow_water_and_stays_low():
+    world = World(256)                                            # a reef rim is a few hundred metres wide: it needs a fine grid
+    h = np.full(world.X.shape, -8.0)
     h[:, : world.nx // 2] = -400.0
     out, built = reef.grow(h, np.zeros_like(h), world)
     c = world.cfg["carbonate"]
@@ -67,3 +68,27 @@ def test_coral_grows_only_in_warm_shallow_water_and_stays_low(world):
     assert world.lat[built].max() < c["warm_south_of_deg"] + 2
     assert out.max() <= c["cay_height_m"][1] + 1e-6
     assert not built[:, : world.nx // 2 - 2][world.lat[:, : world.nx // 2 - 2] > 40].any()
+
+
+def test_new_vincentia_is_a_small_pair_off_the_west_coast(world):
+    # settled by Nick on 17 December 2026: small, two pieces, in the open ocean west of West
+    pair = [v for v in world.design.volcanoes if v["land"] == "vincentia"]
+    assert len(pair) == 2
+    west = [p for p in world.design.provinces if p["name"] == "west"][0]
+    west_edge = min(x for x, _ in west["outline"])
+    for v in pair:
+        assert max(x for x, _, _ in v["vents"]) < west_edge - 8, "must stand clear of West's coast"
+        assert v["radius_km"] < 6
+
+
+def test_arc_islands_follow_one_curve_in_order(world):
+    # the arc copies the real Lesser Antilles: its volcanoes sit along one line, not scattered over a ridge
+    from sim.tectonics import curve
+    ch = next(c for c in world.cfg["chains"] if c["name"] == "arc")
+    line = curve(ch["line"], step_km=0.25)
+    for st in ch["stations"]:
+        if st["kind"] != "volcano" or abs(st.get("off_km", 0)) > 2:
+            continue
+        v = next(v for v in world.design.volcanoes if v["name"] == "arc_" + st["name"])
+        d = min(np.hypot(line[:, 0] - x, line[:, 1] - y).min() for x, y, _ in v["vents"])
+        assert d < 2.5, st["name"]

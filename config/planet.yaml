@@ -5,10 +5,13 @@
 # The story in one paragraph. An ocean plate in the west slides north-east against the edge of a small
 # continent. The squeeze raises a coastal mountain chain (North and West), which a long sideways-slipping
 # fault cuts in two at the strait. Behind the chain lies a shallow shelf sea, like the Irish Sea or the
-# Adriatic, with one raised block standing in it (New Vincentia). East is the old continent itself: a young
+# Adriatic. East is the old continent itself: a young
 # alpine chain along its west, a dry high basin, an old worn massif, scarplands and a limestone south.
-# South-west is a hotspot volcano on the deep ocean floor. In the far south a second plate dives north
-# under the ocean floor and feeds a double island chain like the Lesser Antilles.
+# South-west is a hotspot volcano on the deep ocean floor. The plate carries each volcano away to the
+# north-west as it ages, so the hotspot's older work lies that way: South-west's worn north-western shield,
+# and beyond it New Vincentia, a small old volcanic island in two pieces off the west coast, like St Kitts
+# and Nevis. In the far south a second plate dives north under the ocean floor and feeds an island arc laid
+# out on the pattern of the real Lesser Antilles, at about a quarter of their length.
 
 lands: [north, west, vincentia, east, southwest, arc]
 
@@ -37,30 +40,16 @@ seafloor:
       outline: [[6, -66], [26, -64], [32, -55], [18, -51], [8, -55]]
       depth_m: -48
       edge_km: 3
-    - name: arc_ridge             # the swell the island chain stands on
-      outline: [[-100, 64], [-78, 62], [-50, 74], [-22, 82], [8, 80], [40, 66], [70, 56], [96, 54], [100, 74], [78, 84],
-                [50, 98], [14, 112], [-24, 114], [-58, 104], [-84, 90], [-102, 84]]
-      depth_m: -520
+    - name: arc_ridge             # the swell the island arc stands on
+      line: &arc_line [[-98, 71], [-80, 81], [-58, 89], [-34, 94], [-10, 95], [12, 91], [32, 83], [48, 73], [60, 62], [70, 50]]
+      half_width_km: 9
+      depth_m: -560
+      edge_km: 6
+    - name: trench                # where the southern plate goes down, on the outside of the arc
+      line: [[-109, 100], [-84, 113], [-58, 123], [-34, 128], [-8, 129], [18, 124], [42, 114], [62, 101], [78, 86], [92, 68]]
+      half_width_km: 6
+      depth_m: -1560
       edge_km: 7
-    - name: grenadine_bank        # a drowned platform that carries a swarm of islets
-      outline: [[-70, 76], [-52, 82], [-40, 90], [-44, 97], [-60, 92], [-74, 84]]
-      depth_m: -32
-      edge_km: 2
-      rough_m: 26
-    - name: east_bank             # a shallow carbonate bank cut by a deep tongue of ocean, like the Great Bahama Bank
-      outline: [[50, 62], [64, 55], [80, 56], [86, 63], [78, 69], [71, 64], [63, 68], [65, 79], [55, 80], [48, 72]]
-      depth_m: -9
-      edge_km: 1.2
-      rough_m: 5
-    - name: little_bank           # a second, smaller bank across the channel
-      outline: [[82, 71], [93, 67], [100, 74], [93, 82], [81, 80]]
-      depth_m: -9
-      edge_km: 1.2
-      rough_m: 5
-    - name: trench                # where the southern plate goes down
-      outline: [[-109, 112], [-70, 120], [-30, 127], [10, 126], [50, 114], [90, 100], [109, 96], [109, 133], [-109, 133]]
-      depth_m: -1550
-      edge_km: 8
 
 # Rock recipes. "units" repeat through the pile with the given thicknesses [m].
 recipes:
@@ -153,40 +142,15 @@ provinces:
 
   - name: strait                  # the fault strait between North and West: crushed rock, sunk and drowned. The Great Glen, Cook Strait
     land: west
-    outline: [[-86, -49], [-78, -47.2], [-64, -44.6], [-50, -40.2], [-38, -36.6], [-30, -35.6],
-              [-30, -32.4], [-38, -33.4], [-50, -37], [-64, -41.4], [-78, -44], [-86, -45.8]]
+    outline: [[-88, -50], [-78, -47.9], [-64, -45.3], [-50, -41], [-38, -37.4], [-28, -36.2],
+              [-28, -31.6], [-38, -32.6], [-50, -36.2], [-64, -40.7], [-78, -43.4], [-88, -45.4]]
     uplift: -0.08
     start_m: -80
     edge_km: 0.8
     after_belts: true
     rock: *young
 
-  # ---------------- New Vincentia: one island in two pieces, in the inner sea off East's north-west coast.
-  - name: vincentia_north         # the hard half: rocky hills of old gneiss and granite. Anglesey, Jersey
-    land: vincentia
-    outline: [[-27.5, -30], [-22, -31.8], [-17.5, -28.2], [-18.5, -23.6], [-23, -22.8], [-27.5, -24.6]]
-    uplift: 0.13
-    edge_km: 0.9
-    rock: *basement
-  - name: vincentia_south         # the soft half: a chalk tableland ending in white cliffs. Isle of Wight, Ruegen
-    land: vincentia
-    outline: [[-24.6, -21.5], [-19.4, -22.2], [-15, -19], [-13.8, -13], [-18, -10.4], [-23.2, -13], [-25.6, -17.4]]
-    uplift: 0.115
-    start_m: 170
-    runoff_share: 0.45
-    edge_km: 0.9
-    rock: {units: [chalk, clay, limestone, clay], thick: [110, 45, 60, 70], dip: [140, 16]}
-
-  - name: vincentia_gap           # the narrow tidal channel that splits the island, along a fault. Menai Strait
-    land: vincentia
-    outline: [[-29, -24.3], [-25, -22.9], [-19, -23.5], [-13, -25.2], [-13, -24.2], [-19, -22.4], [-25, -21.8], [-29, -23.2]]
-    uplift: -0.03
-    start_m: -60
-    edge_km: 0.3
-    after_belts: true
-    rock: *young
-
-  # ---------------- East: the old continent. Western Europe in small.
+  # ---------------- East: the old continent.  # ---------------- East: the old continent. Western Europe in small.
   - name: east
     land: east
     outline: [[-2, -38], [1, -47], [7, -49], [10, -42], [16, -38], [21, -31], [25, -37], [34, -41], [44, -46], [52, -43], [56, -34],
@@ -216,7 +180,7 @@ provinces:
   - name: east_scarplands         # gently tilted chalk, clay and limestone worn into long scarps: Paris Basin, the Weald
     land: east
     outline: [[10, -40], [17, -37], [22, -33], [27, -38], [36, -41], [46, -44], [50, -40], [47, -32], [39, -27], [29, -27], [20, -25], [13, -30]]
-    uplift: 0.095
+    uplift: 0.16
     edge_km: 2.5
     runoff_share: 0.6
     rock: {units: [chalk, clay, limestone, clay, sandstone, clay], thick: [70, 40, 45, 50, 40, 45], dip: [350, 13]}
@@ -230,14 +194,14 @@ provinces:
   - name: east_basin              # a high dry basin of flat beds, mesas and badlands: the Spanish Meseta, the Ebro basin
     land: east
     outline: [[20, -22], [28, -25], [36, -22], [39, -12], [38, -2], [32, 4], [24, 3], [20, -6], [19, -14]]
-    uplift: 0.20
+    uplift: 0.3
     start_m: 520
     edge_km: 2.5
     rock: {units: [sandstone, shale, limestone, shale], thick: [35, 80, 25, 90], dip: [90, 3], cap: {unit: basalt, size_km: 9, above: 0.9, over_m: 420}}
   - name: east_massif             # an old worn upland of granite and gneiss, domed up again: the Massif Central
     land: east
     outline: [[39, -25], [46, -29], [54, -25], [57, -14], [55, -4], [48, 2], [41, 0], [39.5, -11]]
-    uplift: 0.09
+    uplift: 0.12
     start_m: 620
     edge_km: 3.0
     rough: [0.3, 8]
@@ -300,26 +264,26 @@ provinces:
 belts:
   north_spine:                    # close to the west coast, so the west side is short and steep: fjord country
     line: [[-63, -85], [-65.5, -74], [-67.5, -64], [-67, -54], [-62.5, -47]]
-    uplift: 0.72
+    uplift: 0.56
     half_width_km: [7.0, 4.2]
     strands_km: 5.5
     taper_km: 5
   west_coast_range:
     line: [[-76.5, -41], [-74.5, -36], [-71.5, -29], [-68.5, -23], [-65.5, -18.5]]
-    uplift: 1.35
+    uplift: 1.05
     half_width_km: [5.0, 4.3]
     strands_km: 4.5
     taper_km: 5
   east_alps:                      # the big range of the east, curved like the western Alps
-    line: [[10, -35], [7.5, -26], [8.5, -15], [11.5, -4], [15.5, 6], [18.5, 14]]
-    uplift: 1.0
+    line: [[10, -35], [7.5, -26], [8.5, -15], [11.5, -4], [14.5, 3.5], [16, 7]]
+    uplift: 0.85
     half_width_km: [5.5, 4.8]
     strands_km: 4.2
     strand_depth: 0.4
     taper_km: 6
   east_rim:                       # an older, lower range along the east coast, steep to the sea: the Vosges, the Cevennes edge
     line: [[51, -37], [55.5, -27], [57.5, -15], [55.5, -4], [51.5, 6]]
-    uplift: 0.42
+    uplift: 0.34
     half_width_km: [2.8, 4.5]
     taper_km: 6
 belt_saddles: 0.4                 # how much uplift varies along a belt, giving peaks and passes
@@ -331,7 +295,6 @@ faults:
   north_cross_1:  {line: [[-80, -63], [-70, -66], [-60, -66.5], [-49, -72]], strength: 0.7}
   north_cross_2:  {line: [[-76, -54], [-66, -57.5], [-55, -56], [-43, -59]], strength: 0.7}
   west_inlet:     {line: [[-84, -30.6], [-76, -31.4], [-71, -28], [-64, -25], [-56, -25.5]], strength: 0.8}
-  vincentia_gap:  {line: [[-31, -24.4], [-25, -22.3], [-19, -22.9], [-12, -25]], strength: 1.0, wander: 0.7, step_km: 0.15}
   east_long:      {line: [[13, -32], [11.5, -22], [13, -12], [16, -2], [19.5, 8]], strength: 0.8}
   east_graben_w:  {line: [[43.3, -30], [44.3, -20], [43.8, -9], [42.5, -2]], strength: 0.7}
   east_cross:     {line: [[-4, -19], [8, -16.5], [20, -19], [30, -16]], strength: 0.6}
@@ -406,82 +369,78 @@ volcanoes:
     radius_km: 1.2
     age_myr: 0.04
     shape: strato
-  # the two high islands of the inner arc: Montserrat, Nevis, St Vincent
-  - name: arc_soufriere
-    land: arc
-    vents: [[-22, 92, 1.0], [-19.5, 95, 0.7], [-24, 89.5, 0.55]]
-    summit_m: 1250
-    radius_km: 9.5
-    floor_m: -140
-    age_myr: 0.5
-    shape: strato
-    runoff_share: 0.6
-  - name: arc_morne
-    land: arc
-    vents: [[12, 90, 1.0], [15, 88, 0.6]]
-    summit_m: 1000
-    radius_km: 8.5
-    floor_m: -140
-    age_myr: 0.7
-    shape: strato
-    runoff_share: 0.6
 
-# Island chains drawn by rule along a curve. size is summit height [m] for volcanoes, area [km2] for limestone tables.
+# Island chains. "stations" are islands set at named places along a curve (at_km along it, off_km to its
+# right-hand side); the others are swarms drawn by rule. The southern arc copies the order, spacing and
+# relative sizes of the real Lesser Antilles (studies/reference: lesser_antilles), at about 1/4 of their length.
 chains:
-  - name: arc_inner               # the live volcanic line: Saba to Grenada
-    kind: volcano
-    land: arc
-    line: [[-92, 70], [-70, 80], [-46, 89], [-20, 93], [10, 90], [34, 80], [52, 70]]
-    count: 11
-    jitter: 0.3
-    scatter_km: 1.2
-    size: [260, 760]
-    taper: 0.3
-    radius_km: [3.0, 7.0]
-    age_myr: [0.1, 1.6]
-    floor_m: -140
-    shape: strato
+  - name: vincentia               # New Vincentia: a small old volcanic island in two pieces. St Kitts and Nevis
+    land: vincentia
+    line: [[-103.5, -33], [-101.5, -27], [-100, -21.5], [-99.3, -18]]
+    floor_m: -500
+    lobes: 0.10
     runoff_share: 0.6
-  - name: arc_outer               # the older outer line, capped with limestone: Anguilla, Antigua, Marie-Galante
-    kind: limestone
+    shelf_km: 1.5                 # a cold open ocean with no coral: the swell cuts a wide rock shelf and tall cliffs
+    stations:
+      - {name: main, kind: volcano, at_km: 5.0, width_km: 2.6, length_km: 6.4, summit_m: 640, peak: 0.3, age_myr: 0.16}
+      - {name: cone, kind: volcano, at_km: 11.3, width_km: 2.5, summit_m: 560, age_myr: 0.07}
+  - name: arc                     # west to east = Grenada to Saba; the outer limestone line is on the right (trench) side
     land: arc
-    line: [[-30, 104], [-6, 104], [18, 98], [40, 88], [58, 78]]
-    count: 6
-    jitter: 0.35
-    scatter_km: 1.5
-    size: [6, 38]
-    taper: 0.3
-    uplift: [0.010, 0.022]
-    start_m: [110, 190]
-    edge_km: 0.5
-    runoff_share: 0.2
-    rock: {units: [limestone, clay], thick: [190, 25], dip: [200, 8]}
-  - name: arc_islets              # the swarm on the drowned platform: the Grenadines, the Virgin Islands
+    line: *arc_line
+    floor_m: -520
+    lobes: 0.12
+    runoff_share: 0.6
+    rock: {units: [limestone, clay], thick: [190, 25]}
+    stations:
+      # the volcanic line. Ages are how long each has stood without fresh lava: older means more cut up
+      - {name: grenada,    kind: volcano, at_km: 10,  width_km: 4.6, length_km: 7.6,  summit_m: 560,  age_myr: 0.2}
+      - {name: st_vincent, kind: volcano, at_km: 41,  width_km: 4.6, length_km: 7.0,  summit_m: 760,  age_myr: 0.06, peak: 0.2}
+      - {name: st_lucia,   kind: volcano, at_km: 59,  width_km: 5.6, length_km: 10.0, summit_m: 700,  age_myr: 0.25}
+      - {name: martinique, kind: volcano, at_km: 79,  width_km: 7.2, length_km: 14.0, summit_m: 960,  age_myr: 0.12, peak: 0.9}
+      - {name: dominica,   kind: volcano, at_km: 101, width_km: 6.4, length_km: 11.0, summit_m: 1000, age_myr: 0.1}
+      - {name: basse_terre, kind: volcano, at_km: 121, off_km: -1.8, width_km: 7.4, length_km: 12.0, summit_m: 1060, age_myr: 0.08, peak: 0.25}
+      - {name: saintes,    kind: volcano, at_km: 113, off_km: 3.8, width_km: 1.0, summit_m: 170, floor_m: -80, age_myr: 0.1}
+      - {name: montserrat, kind: volcano, at_km: 139, width_km: 2.5, length_km: 3.6, summit_m: 520, age_myr: 0.04}
+      - {name: nevis,      kind: volcano, at_km: 148.4, width_km: 2.4, summit_m: 500, age_myr: 0.08}
+      - {name: st_kitts,   kind: volcano, at_km: 154.5, width_km: 2.8, length_km: 6.2, summit_m: 600, age_myr: 0.1, peak: 0.7}
+      - {name: statia,     kind: volcano, at_km: 166, width_km: 1.3, length_km: 1.6, summit_m: 260, age_myr: 0.05}
+      - {name: saba,       kind: volcano, at_km: 176, width_km: 1.1, summit_m: 380, concave: 1.6, age_myr: 0.04}
+      # the limestone half of the two-part island, joined to Basse-Terre across a narrow channel: Grande-Terre
+      - {name: guadeloupe_shelf, kind: bank, at_km: 119, off_km: 7.5, area_km2: 150, elong: 1.4, turn_deg: 80, depth_m: -45}
+      - {name: grande_terre, kind: limestone, at_km: 124, off_km: 5.6, area_km2: 34, elong: 1.3, top_m: 95, floor_m: -45, age_myr: 0.5, terraces_m: 30}
+      - {name: marie_galante, kind: limestone, at_km: 113.5, off_km: 10.5, area_km2: 9, elong: 1.1, top_m: 150, floor_m: -45, age_myr: 0.5, ragged: 0.08, terraces_m: 45}
+      # the older outer line, on wide shallow banks: Antigua and Barbuda, then St Martin, St Barts and Anguilla
+      - {name: antigua_bank, kind: bank, at_km: 143, off_km: 15.5, area_km2: 150, elong: 1.8, turn_deg: 70, depth_m: -27, top_m: -21, reef: false}
+      - {name: antigua_hills, kind: volcano, at_km: 138.5, off_km: 11.8, width_km: 3.0, length_km: 3.8, summit_m: 360, concave: 0.6, floor_m: -27, age_myr: 0.3}
+      - {name: antigua_lime, kind: limestone, at_km: 141, off_km: 13.8, area_km2: 10, elong: 1.4, top_m: 80, floor_m: -27, age_myr: 0.6}
+      - {name: barbuda,    kind: limestone, at_km: 147, off_km: 19.5, area_km2: 9, elong: 1.3, top_m: 28, rim: 0.5, floor_m: -27, age_myr: 0.25}
+      - {name: anguilla_bank, kind: bank, at_km: 171, off_km: 12, area_km2: 110, elong: 2.0, depth_m: -30, top_m: -24, reef: false}
+      - {name: st_barts,   kind: volcano, at_km: 165, off_km: 9.5, width_km: 1.3, length_km: 1.9, summit_m: 240, concave: 0.6, floor_m: -30, age_myr: 0.25}
+      - {name: st_martin,  kind: volcano, at_km: 170, off_km: 10.5, width_km: 2.6, length_km: 3.0, summit_m: 340, concave: 0.6, floor_m: -30, age_myr: 0.3}
+      - {name: anguilla,   kind: limestone, at_km: 176, off_km: 14, area_km2: 5.5, elong: 3.2, top_m: 50, rim: 0.5, floor_m: -30, age_myr: 0.3}
+      # a drowned atoll beside the last volcano: Saba Bank
+      - {name: saba_bank,  kind: bank, at_km: 171, off_km: -9, area_km2: 60, elong: 1.3, depth_m: -24, top_m: -19, reef: false}
+      # the platform that carries the islet swarm: the Grenadines
+      - {name: grenadine_bank, kind: bank, at_km: 25.5, area_km2: 170, elong: 2.8, depth_m: -40}
+      # one island alone on the outer side, coral limestone raised in steps on scraped-up sea-floor mud: Barbados
+      - {name: barbados_rise, kind: bank, at_km: 86, off_km: 21, area_km2: 260, elong: 2.2, depth_m: -380}
+      - {name: barbados,   kind: limestone, at_km: 86, off_km: 21, area_km2: 27, elong: 1.35, turn_deg: -25, top_m: 260, rim: 0.6, floor_m: -380, age_myr: 0.5, terraces_m: 50, uplift: 0.05,
+         rock: {units: [limestone, clay], thick: [70, 400]}}
+  - name: grenadines              # 20 islets on the drowned platform between two high islands
     kind: volcano
     land: arc
-    line: [[-72, 80], [-60, 86], [-50, 89], [-42, 93]]
-    count: 14
+    line: *arc_line
+    span_km: [16, 36]
+    count: 20
     jitter: 0.45
-    scatter_km: 2.6
-    size: [60, 280]
+    scatter_km: 2.0
+    size: [50, 230]
     taper: 0.0
-    radius_km: [0.8, 3.5]
-    age_myr: [0.8, 2.5]
+    radius_km: [0.5, 3.6]
+    age_myr: [0.08, 0.3]
     shape: strato
-    floor_m: -30
+    floor_m: -40
     runoff_share: 0.7
-  - name: arc_seamounts           # worn-down volcanoes far along the chain that now carry atolls: reefs are added later
-    kind: volcano
-    land: arc
-    line: [[66, 92], [80, 88], [96, 86]]
-    count: 3
-    jitter: 0.2
-    scatter_km: 1.5
-    size: [-25, -12]
-    taper: 0.0
-    radius_km: [5.5, 0.0]
-    age_myr: [5.5, 6.0]
-    shape: strato
 
 # Rock. k is erodibility relative to the reference; slope is the steepest face the rock holds (rise over run).
 rock:
@@ -526,22 +485,20 @@ climate:
 carbonate:
   warm_south_of_deg: 29.5         # reefs grow south of this latitude (the real limit is about 30 N)
   wind_from_deg: 67               # the trade wind, from east-north-east
-  max_depth_m: 38                 # coral keeps up with the sea on floors shallower than this
+  reef_shelter: 0.3               # share of the open-sea wave attack that reaches a shore behind coral
+  max_depth_m: 16                 # coral keeps up with the sea on floors shallower than this
   min_platform_km2: 0.35
   river_gap_m3_s: 1.5             # rivers larger than this keep coral away from their mouths
   river_gap_km: 0.5
-  fringe_km: 0.45                 # width of the reef flat that hugs a shore
+  fringe_km: 0.2                  # width of the reef flat that hugs a shore
   flat_m: -1.6
   rim_km: 0.3                     # width of the reef crest at a platform's seaward edge
   crest_m: -0.3
   cay_spacing_km: 1.5
   cay_width_km: 0.35
-  cay_gate: 0.55                  # higher = fewer cays
+  cay_gate: 0.9                   # higher = fewer cays
   cay_height_m: [1.0, 4.0]
-  banks:
-    - {area: east_bank, top_m: -5.5}                    # a Bahama-style bank: a few metres of water over white sand
-    - {area: little_bank, top_m: -7}
-    - {area: grenadine_bank, top_m: -22, reef: false}   # a drowned platform: too deep for a rim, patch reefs only
+  # banks are declared with the island chains, as stations of kind "bank"
 
 # Time. The long run is done coarse, then the grid is refined and run on.
 run:
