@@ -93,3 +93,35 @@ def test_vectors_round_trip_and_paint():
     geo = R.geometry(out)
     o = R.paint(geo, out["h"] - out["riv_dh"], DX, 0.0, 0.0, None, 16.0, out["ocean"])
     assert np.isfinite(o["water"]).any()
+
+
+def test_no_river_runs_out_into_the_sea():
+    """A river stops where it meets the sea: no node of any line lies more than about 300 m inside the final sea."""
+    from scipy import ndimage as ndi
+    d = valley(0.0002, 60.0)
+    d["ocean"][:, -30:] = True                                # a long drowned reach: a fjord-like arm of sea
+    d["h"][d["ocean"]] = -20.0
+    out = R.apply(dict(d), {"rivers": {"years": 800}}, log=lambda *a: None)
+    inside = ndi.distance_transform_edt(out["ocean"]) * DX
+    r = np.clip((np.asarray(out["riv_y"]) // DX).astype(int), 0, d["h"].shape[0] - 1)
+    c = np.clip((np.asarray(out["riv_x"]) // DX).astype(int), 0, d["h"].shape[1] - 1)
+    assert len(r) and inside[r, c].max() <= 300.0
+
+
+def test_patches_round_trip():
+    p = dict(kind="braid", x0=100.0, z0=200.0, cell=10.0, h=np.ones((4, 5)), water=np.full((4, 5), np.nan), cls=np.zeros((4, 5), np.uint8))
+    v = R.patch_arrays([p])
+    q = R.patches_of(v)
+    assert len(q) == 1 and q[0]["kind"] == "braid" and q[0]["h"].shape == (4, 5) and q[0]["x0"] == 100.0
+
+
+def test_braid_model_makes_threads():
+    """The Murray and Paola cellular model on a steep gravel plain splits the flow into more than one thread."""
+    from sim import cells
+    c = R.config(None)
+    n = 300
+    x = np.linspace(0, 6000, n); y = np.full(n, 3000.0)
+    h = (60.0 - 0.006 * np.arange(100)[None, :] * DX) * np.ones((100, 1))
+    zb = 60.0 - 0.006 * x
+    p = cells.braid_patch(x, y, np.full(n, 90.0), zb, 165.0, h, DX, 0.0, 0.0, c, np.random.default_rng(1))
+    assert p is not None and p["threads"] > 1.3

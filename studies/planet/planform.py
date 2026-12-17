@@ -189,12 +189,17 @@ def after_img(res, box, px):
     return np.clip(img, 0, 1)
 
 
+CENTRE = {"tagliamento": (0.5, 0.3)}                                         # crop centre (row, column share): the braid plain
+
+
 def real_img(name, km_w, km_h):
     d = np.load(REF / f"{name}.npz")
     h, cell = d["height"].astype(np.float64), float(d["cell_m"])
     ny, nx = h.shape
     wy, wx = int(km_h * 1000 / cell), int(km_w * 1000 / cell)
-    r0, c0 = max(0, (ny - wy) // 2), max(0, (nx - wx) // 2)
+    fr, fc = CENTRE.get(name, (0.5, 0.5))
+    r0 = int(np.clip(fr * ny - wy / 2, 0, max(ny - wy, 0)))
+    c0 = int(np.clip(fc * nx - wx / 2, 0, max(nx - wx, 0)))
     h = h[r0: r0 + wy, c0: c0 + wx]
     sea = h <= 0.2
     floor = ndi.minimum_filter(h, int(1500 / cell) | 1)
@@ -210,22 +215,26 @@ def pick_views(res):
     rs = runs(res, 1.5)
     views = {}
     best = lambda kind, key: max((r for r in rs if r[0] == kind), key=key, default=None)
-    t = best("tidal", lambda r: float(r[3].max()))
+    t = best("tidal", lambda r: float(np.median(r[3])))                       # the biggest river's tidal reach
     if t:
         i = len(t[1]) // 2
-        views["estuary"] = ("estuary / tidal mouth", t[1][i], t[2][i], 10.0)
+        views["estuary"] = ("biggest river's estuary", t[1][i], t[2][i], 16.0)
     m = best("meandering", lambda r: R.length(r[1], r[2]))
     if m:
         i = len(m[1]) // 2
         views["meander"] = ("lowland meandering reach", m[1][i], m[2][i], 10.0)
-    b = best("braided", lambda r: float(np.median(r[3])) * R.length(r[1], r[2]))
-    if b:
-        i = len(b[1]) // 2
-        views["braid"] = ("braided reach at a mountain front", b[1][i], b[2][i], 8.0)
-    dl = [L for L in res.lines if L["kind"][0] == K["delta"] and res.on_land(L["x"][0], L["y"][0])]
-    if dl:
-        x = np.concatenate([L["x"] for L in dl]); y = np.concatenate([L["y"] for L in dl])
-        views["delta"] = ("delta", float(x.mean()), float(y.mean()), 12.0)
+    pt = R.patches_of(res.d)
+    pc = lambda p: (p["x0"] + 0.5 * p["h"].shape[1] * p["cell"], p["z0"] + 0.5 * p["h"].shape[0] * p["cell"])
+    bp = [p for p in pt if p["kind"] == "braid"]
+    if bp:
+        p = max(bp, key=lambda p: np.isfinite(p["h"]).sum() * p["cell"] ** 2)
+        views["braid"] = ("braided reach (cellular model)", *pc(p), 8.0)
+    dp = [p for p in pt if p["kind"] == "delta"]
+    if dp:
+        p = max(dp, key=lambda p: (p["cls"] == 8).sum() * p["cell"] ** 2)
+        built = np.argwhere(p["cls"] == 8)
+        cy, cx = (built.mean(0) if len(built) else np.array(p["h"].shape) / 2) * p["cell"]
+        views["delta"] = ("delta (cellular model)", p["x0"] + cx, p["z0"] + cy, 6.0)
     big = max((L for L in res.lines if L["kind"][0] in (0, 1, 2, 3, 10) and res.on_land(L["x"][-1], L["y"][-1])),
               key=lambda L: float(L["q"].max()), default=None)
     if big is not None:
@@ -287,6 +296,7 @@ def main():
              ("rhone_delta", "delta", 16, "Rhone delta (the Camargue), France", "A quiet sea keeps the river's sand: a plain pushed out to sea, lagoons, a smooth front."),
              ("gironde", "estuary", 16, "Gironde estuary, France", "A tidal mouth widens toward the sea between mud flats."),
              ("allier_moulins", "mouth", 12, "Allier near Moulins, France", "Our biggest river's lower course beside a real river of similar width.")]
+    flat = {"tisza", "tagliamento", "allier_moulins"}                        # where the elevation data shows the river only as a flat strip
     rows = [p for p in pairs if (REF / f"{p[0]}.npz").exists() and p[1] in views]
     if rows:
         fig, ax = plt.subplots(len(rows), 2, figsize=(14, 6.2 * len(rows)), dpi=100, squeeze=False)
@@ -297,7 +307,8 @@ def main():
             ax[i][0].set_title(f"REAL: {label}, {km} km across", fontsize=10)
             ax[i][1].imshow(after_img(res, box_of(cx, cy, km), 10.0), interpolation="lanczos")
             ax[i][1].set_title(f"OURS (PROPOSAL): {name}, {km} km across", fontsize=10)
-            ax[i][0].set_xlabel(line, fontsize=10)
+            ax[i][0].set_xlabel(line + ("\n(The elevation data shows the river itself only as a flat strip, tinted blue; the valley form is what to compare.)"
+                                        if ref in flat else ""), fontsize=10)
             for j in (0, 1):
                 ax[i][j].set_xticks([]); ax[i][j].set_yticks([])
         fig.suptitle("Rivers: real places beside ours at the same scale (left: real elevation data, flat water tinted; right: ours)", fontsize=12)
