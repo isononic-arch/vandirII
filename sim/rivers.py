@@ -772,7 +772,7 @@ def vectors(prod):
             add(t["x"], t["y"], t["b"], D, t["zbank"], t["zbank"] - 0.5 * D, 7, 0.0)
     if not out["x"]:
         add(np.zeros(0), np.zeros(0), 0.0, 0.0, 0.0, 0.0, 0, 0.0)
-    v = {("riv_" + k): np.concatenate(a).astype(np.float32 if k not in ("line", "kind") else np.int32) for k, a in out.items()}
+    v = {("riv_" + ("level" if k == "water" else k)): np.concatenate(a).astype(np.float32 if k not in ("line", "kind") else np.int32) for k, a in out.items()}
     v["riv_kinds"] = np.array(kinds)
     v["riv_parent"] = parents.astype(np.int32)
     return v

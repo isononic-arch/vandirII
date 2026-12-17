@@ -179,7 +179,11 @@ def run(levels=None, log=print, box=None, tag=None):
         lake_level = np.where(g["lakes"], g["lake_level"], np.nan)
         log(f"ice ages: {time.time() - t0:.0f} s; ice reached {(g['ice_max'] > 1).sum() * dx * dx / 1e6:.0f} km2, "
             f"{g['lakes'].sum() * dx * dx / 1e6:.1f} km2 of new lakes")
+    h_was = h.copy()
     shore_sort(h, sed, dx, keep=carved)                         # waves smooth the loose sand at the shoreline
+    surf = np.where(h != h_was, h, surf)                        # the old water surface no longer fits ground the waves moved
+    sea_was, ocean = ocean, ocean & (h < 0.0)                   # ground the sea cycle, ice or sand has since raised is land,
+    q = carry_flow(q, recv, sea_was & ~ocean, ~ocean)           # and the river crosses it at its full flow
     riv = {}
     if (cfg.get("rivers") or {}).get("enabled", False):         # meanders, oxbows, floodplains, braids and deltas (sim/rivers.py)
         from sim import rivers
@@ -196,12 +200,30 @@ def run(levels=None, log=print, box=None, tag=None):
     units[coral] = w.unit_id["reef"]
     OUT.mkdir(parents=True, exist_ok=True)
     name = (f"L0_{dx}" if tag is None else f"L0_{dx}_{tag}") + os.environ.get("VANDIR_TAG", "") + ".npz"   # VANDIR_TAG names a trial
-    ocean = ocean & (h < 0.0)                                   # ground the sea cycle, ice or sand has since raised is land
+    ocean = ocean & (h < 0.0)
     np.savez_compressed(OUT / name, h=h.astype(np.float32), sed=sed, q=q.astype(np.float32), surf=surf.astype(np.float32), ocean=ocean,
                         recv=recv.astype(np.int32),             # each cell's downstream neighbour (row * width + column) at the last river step
                         units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32), dx=dx, x0=w.x0, z0=w.z0,
                         land_id=w.land_id, lands=np.array(w.lands), kept=kept, **riv)
     return OUT / name
+
+
+def carry_flow(q, recv, gap, land, reach=96):
+    """Carry each river's flow down across `gap` cells: land now, but sea when the river step last ran (bay-head
+    flats), where the kernel's flow is not a river's. Follows the downstream links for up to `reach` cells."""
+    q = np.array(q, np.float64)
+    flat, r = q.ravel(), recv.ravel()
+    q[gap] = 0.0
+    src = np.flatnonzero(land.ravel() & (r >= 0))
+    src = src[gap.ravel()[r[src]]]
+    for _ in range(reach):
+        if src.size == 0:
+            break
+        np.maximum.at(flat, r[src], flat[src])
+        nxt = r[src]
+        nxt = nxt[r[nxt] >= 0]
+        src = np.unique(nxt[gap.ravel()[r[nxt]]])
+    return q
 
 
 def h_land_mask(h, base):

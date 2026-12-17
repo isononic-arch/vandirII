@@ -623,11 +623,11 @@ run:
     - [-110, 5000, 6, false, 0.06]    # the last ice-age low: rivers flush their valley mouths again
     - [0, 2500, 3, true, 0.5]         # today: the sea drowns the valley mouths and rivers start to fill them
   river_boost:                    # life-size rivers (DECISIONS.md, 17 December; PROPOSAL). The lands are squeezed, so a basin here is
-    from_m3s: 0.12                # far smaller than the real basin it stands for. Above this flow (a creek 2 to 3 m wide) a river's
-    power: 1.1                    # flow is multiplied by (flow / from_m3s) ^ power: East's trunk rivers reach mouths of 150 to 230 m
-    max: 400                      # the boost never exceeds this
-    cut_share: 0.5                # down-cutting sees boost ^ cut_share: big rivers run on their own sand and cut rock slowly
-    mouth_load: 1.0               # sand handed to the sea is multiplied by boost ^ mouth_load, so drowned valley mouths fill
+    from_m3s: 0.5                 # far smaller than the real basin it stands for. Above this flow (a stream about 5 m wide) a river's
+    power: 1.5                    # flow is multiplied by (flow / from_m3s) ^ power: small streams stay small, and East's trunk
+    max: 400                      # river reaches about 190 m. The boost never exceeds max
+    cut_share: 0.25               # down-cutting sees boost ^ cut_share: big rivers run on their own sand and cut rock slowly
+    mouth_load: 1.0               # in the last sea-level cycle, sand handed to the sea is multiplied by boost ^ mouth_load
   lee_wave_share: 0.3             # share of the wave attack that reaches a shore with land a few km upwind of it (swell follows the wind)
   wave_fetch_km: 5.0              # how far upwind the sea must be open for a shore to count as exposed
   climate_every: 20               # steps between rainfall updates
