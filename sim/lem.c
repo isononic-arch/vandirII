@@ -85,7 +85,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
     #define KS(k) ((k)*sratio<Ksed?((k)*sratio>(k)?(k)*sratio:(k)):((Ksed>(k))?Ksed:(k)))
     int N=nx*ny;
     int *recv=malloc(N*sizeof(int)), *order=malloc(N*sizeof(int)), *parent=malloc(N*sizeof(int)), *don=malloc(N*sizeof(int)), *act=malloc(N*sizeof(int));
-    char *state=malloc(N); unsigned char *ocean=malloc(N), *wet=malloc(N);
+    char *state=malloc(N); unsigned char *ocean=malloc(N), *wet=malloc(N), *lake=malloc(N);
     float *dist=malloc(N*sizeof(float)), *ero=malloc(N*sizeof(float)), *D=malloc(N*sizeof(float)), *zeq=malloc(N*sizeof(float));
     double *surf=malloc(N*sizeof(double)), *snew=malloc(N*sizeof(double)), *q=malloc(N*sizeof(double)), *qs=malloc(N*sizeof(double)), *msrc=malloc(N*sizeof(double)), *tmp=malloc(N*sizeof(double)), *qn=malloc(N*sizeof(double));
     Node *hp=malloc((N+8)*sizeof(Node));
@@ -142,6 +142,9 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
             if(s<rock){ s=(rock+fr*sr)/(1.0+fr); if(s>rock)s=rock; }
             snew[i]=s;
             if(s<h[i]){ double e=h[i]-s; ero[i]=(float)e; sed[i]=sed[i]>e?(float)(sed[i]-e):0; h[i]=s; } }
+        // A lake is where the water stands above the ground once the rivers have cut. Ground lowered after this by bank
+        // erosion or slope failure is not a lake: its debris must travel on down the river, not settle back where it fell.
+        for(int i=0;i<N;i++) lake[i]=snew[i]>h[i]+1e-3;
         // ---- lateral erosion. Above a drainage area of alat km2 a river wears at the bank on the outside of each bend
         // (on a straight reach, at one side at random). Retreat = klat x (vertical stream power) x sqrt(area)/bend radius
         // (Langston and Tucker 2018, eq. 13), slowed where the bank stands higher than the river is deep.
@@ -163,7 +166,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
             for(int j=0;j<8;j++){ int n=i+oy[j]*nx+ox[j]; z3[4+oy[j]*3+ox[j]]=(ocean[n]&&h[n]<sea)?sea:h[n]; }
             double lim=facet_limit(z3,4,3,dx,Sc[i]);
             if(h[i]>lim){ double e=h[i]-lim; ero[i]+=(float)e; sed[i]=sed[i]>e?(float)(sed[i]-e):0; h[i]=lim; } }
-        for(int i=0;i<N;i++) surf[i]=snew[i]>h[i]?snew[i]:h[i];
+        for(int i=0;i<N;i++) surf[i]=(lake[i]&&snew[i]>h[i])?snew[i]:h[i];
         // ---- sediment
         memset(qs,0,N*sizeof(double)); memset(msrc,0,N*sizeof(double));
         for(int k=N-1;k>=0;k--){ int i=order[k]; int r=recv[i]; if(ocean[i]||r<0)continue;
@@ -242,6 +245,6 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
                 h[i]=tmp[i]+c*(s-4*tmp[i]); } }
     }
     memcpy(q_out,q,N*sizeof(double)); memcpy(surf_out,surf,N*sizeof(double)); memcpy(ocean_out,ocean,N); memcpy(recv_out,recv,N*sizeof(int));
-    free(recv);free(order);free(parent);free(don);free(act);free(state);free(ocean);free(wet);free(dist);free(ero);free(D);free(zeq);
+    free(recv);free(order);free(parent);free(don);free(act);free(state);free(ocean);free(wet);free(lake);free(dist);free(ero);free(D);free(zeq);
     free(surf);free(snew);free(q);free(qs);free(msrc);free(tmp);free(qn);free(hp);
 }

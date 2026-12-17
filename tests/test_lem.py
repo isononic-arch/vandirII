@@ -151,3 +151,23 @@ def test_river_boost_grows_downstream_and_leaves_creeks_alone():
     assert np.allclose(out[1.0][creek], out[0.0][creek])                 # below the threshold nothing changes
     big = out[0.0] > 1.0 * 3.156e7
     assert big.any() and (out[1.0][big] > 5.0 * out[0.0][big]).all()     # at 1 m3/s the boost is already (1 / 0.12) = 8 times
+
+
+def test_steep_uplifting_ridge_sheds_its_loose_cover():
+    # A ridge rising 1 mm/yr against slope failure. Its flanks stand at the rock's limit (about 39 degrees), and a real
+    # slope that steep keeps no more than a few metres of loose cover: what fails falls into the drainage. The old kernel
+    # took ground lowered by slope failure for a lake and refilled it in place with its own debris, so the high flanks
+    # ended under 100 m or more of "sediment".
+    n = 96
+    y, x = np.mgrid[:n, :n]
+    d = np.minimum(np.abs(x - n / 2 + 0.3), 0.32 * n) * DX                 # a ridge running north-south, sea on both sides
+    h = (300.0 - 0.6 * d + 2.0 * np.sin(y * 0.7) + np.random.default_rng(2).normal(0, 1, (n, n))).astype(np.float64)
+    h[:, :2] = h[:, -2:] = h[:2, :] = h[-2:, :] = -50.0
+    a = fields(h, k=2e-6, sc=0.8, p=1.0)
+    a["U"][2:-2, 2:-2] = 1e-3
+    run(h, a, iters=40, dt=5000.0, par=Params(kw=0.0))
+    gy, gx = np.gradient(h, DX)
+    steep = (np.hypot(gx, gy) > np.tan(np.radians(25))) & (h > 0.6 * h.max())
+    assert steep.sum() > 50
+    assert np.median(a["sed"][steep]) < 3.0
+    assert (a["sed"][steep] > 10.0).mean() < 0.05
