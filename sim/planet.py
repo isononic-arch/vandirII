@@ -183,7 +183,7 @@ def run(levels=None, log=print, box=None, tag=None):
     h_was = h.copy()
     shore_sort(h, sed, dx, keep=carved)                         # waves smooth the loose sand at the shoreline
     surf = np.where(h != h_was, h, surf)                        # the old water surface no longer fits ground the waves moved
-    ocean = ocean & (h < 0.0)                                   # ground the sea cycle, ice or sand has since raised is land,
+    ocean = sea_mask(h, ocean)                                  # ground the sea cycle, ice or sand has since raised is land,
     q = carry_flow(q, recv, sea_was & ~ocean, ~ocean)           # and the river crosses it at its full flow
     riv = {}
     if (cfg.get("rivers") or {}).get("enabled", False):         # meanders, oxbows, floodplains, braids and deltas (sim/rivers.py)
@@ -200,12 +200,20 @@ def run(levels=None, log=print, box=None, tag=None):
     units[coral] = w.unit_id["reef"]
     OUT.mkdir(parents=True, exist_ok=True)
     name = (f"L0_{dx}" if tag is None else f"L0_{dx}_{tag}") + os.environ.get("VANDIR_TAG", "") + ".npz"   # VANDIR_TAG names a trial
-    ocean = ocean & (h < 0.0)
+    ocean = sea_mask(h, ocean)
     np.savez_compressed(OUT / name, h=h.astype(np.float32), sed=sed, q=q.astype(np.float32), surf=surf.astype(np.float32), ocean=ocean,
                         recv=recv.astype(np.int32),             # each cell's downstream neighbour (row * width + column) at the last river step
                         units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32), dx=dx, x0=w.x0, z0=w.z0,
                         land_id=w.land_id, lands=np.array(w.lands), kept=kept, **riv)
     return OUT / name
+
+
+def sea_mask(h, ocean):
+    """The sea: ground below sea level that is joined to water already known to be sea. Ground since raised above
+    the sea is land, and ground since lowered below it beside the sea (ice-cut inlets, wave-cut sand) is sea."""
+    lab, _ = ndi.label(h < 0.0, structure=np.ones((3, 3)))
+    keep = np.unique(lab[ocean & (h < 0.0)])
+    return np.isin(lab, keep[keep > 0])
 
 
 def carry_flow(q, recv, gap, land, reach=96):
