@@ -631,3 +631,24 @@ run:
   lee_wave_share: 0.3             # share of the wave attack that reaches a shore with land a few km upwind of it (swell follows the wind)
   wave_fetch_km: 5.0              # how far upwind the sea must be open for a shore to count as exposed
   climate_every: 20               # steps between rainfall updates
+
+rivers:                           # river planform after the erosion run (sim/rivers.py; PROPOSAL, 17 Dec 2026)
+  enabled: true
+  min_width_m: 25                 # narrower rivers stay as the erosion model drew them
+  width_coef: 7.0                 # width m = 7 sqrt(flow m3/s), as studies/planet/rivers.py (Leopold and Maddock 1953)
+  depth_coef: 0.3                 # bankfull depth m = 0.3 width^0.6
+  depth_exp: 0.6
+  years: 3000                     # model years of bend migration (Ikeda, Parker and Sawai 1981; Howard and Knutson 1984)
+  dt_years: 2.0
+  migration_per_year: 0.04        # bank migration in widths per year for a bend of radius one width
+  room_above_bank_m: 4.0          # valley floor no higher than this above the bank is room for the meander belt
+  belt_max_widths: 9.0            # the belt reaches at most this many widths either side of the valley axis
+  meander_free_below: 0.6         # share of the Leopold and Wolman braid slope below which a river meanders freely
+  meander_none_above: 1.6         # ... and above which it is held straight (or braids, on loose sediment)
+  braid_min_sed_m: 0.5
+  oxbow_keep_years: 1200          # older cut-off loops have silted up into floodplain
+  delta_kept: 2.0                 # mouths on coasts keeping at least this share of sand (kept_share) build deltas
+  delta_branches: 3
+  delta_main_share: 0.7
+  estuary_flare_km: 4.0
+  estuary_flare_max: 3.0

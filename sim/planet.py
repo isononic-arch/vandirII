@@ -180,6 +180,13 @@ def run(levels=None, log=print, box=None, tag=None):
         log(f"ice ages: {time.time() - t0:.0f} s; ice reached {(g['ice_max'] > 1).sum() * dx * dx / 1e6:.0f} km2, "
             f"{g['lakes'].sum() * dx * dx / 1e6:.1f} km2 of new lakes")
     shore_sort(h, sed, dx, keep=carved)                         # waves smooth the loose sand at the shoreline
+    riv = {}
+    if (cfg.get("rivers") or {}).get("enabled", False):         # meanders, oxbows, floodplains, braids and deltas (sim/rivers.py)
+        from sim import rivers
+        rv = rivers.apply(dict(h=h, sed=sed, q=q, surf=np.maximum(surf, h), ocean=ocean, dx=dx, x0=w.x0, z0=w.z0), cfg, kept, log=log)
+        rv.pop("_prod", None)
+        h, sed, surf = rv["h"].astype(np.float64), rv["sed"], rv["surf"]
+        riv = {k: v for k, v in rv.items() if k.startswith("riv_")}
     h, coral = reef.grow(h, q, w)                               # coral builds on what erosion left
     surf = np.maximum(surf, h)
     if lake_level is not None:                                  # lakes the ice dug (the river step's lakes are refilled by it)
@@ -193,7 +200,7 @@ def run(levels=None, log=print, box=None, tag=None):
     np.savez_compressed(OUT / name, h=h.astype(np.float32), sed=sed, q=q.astype(np.float32), surf=surf.astype(np.float32), ocean=ocean,
                         recv=recv.astype(np.int32),             # each cell's downstream neighbour (row * width + column) at the last river step
                         units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32), dx=dx, x0=w.x0, z0=w.z0,
-                        land_id=w.land_id, lands=np.array(w.lands))
+                        land_id=w.land_id, lands=np.array(w.lands), kept=kept, **riv)
     return OUT / name
 
 
