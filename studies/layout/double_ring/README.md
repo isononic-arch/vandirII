@@ -17,7 +17,8 @@ Rough, hand-placed sketches from the review session of 17 December 2026. Everyth
 - **South.** A big island of about 730 km2, the largest piece of the outer ring. Swamp and mangrove sit on its calm inner shore.
 - **One trench.** It runs down the west coast and round the south, outside the outer ring.
 - **Atoll trail.** A hotspot trail in the open south-east ocean. Its young end is a live volcano in the far south. Northward the islands shrink into atolls, then drowned banks, then nothing.
-- **Two mid-size islands** in the inner warm sea.
+- **Two mid-size islands** of about 85 km2 each in the inner warm sea.
+- **Barrier islands and islets.** Pale yellow strips in `real_coast_sketch.png` mark where a simple rule finds a low sandy coast facing open water. Orange dots are sketched islets. The model builds neither yet.
 
 The real pattern is the Banda arc: small volcanoes inside, big islands without volcanoes outside (Timor, Tanimbar, Seram). The Aegean does the same, with Crete sheltering Santorini. The atoll trail follows the Society Islands and the Hawaii to Midway chain.
 
