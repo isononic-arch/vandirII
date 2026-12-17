@@ -119,6 +119,11 @@ class Params:
     joint_km: float = 0.9               # the size of strong and weak patches of rock, km
     cfl: float = 2.0                    # most erosion in one substep, m
     trunk_power: float = 0.0       # erosive power (Q/w over q_ref, to the m) below which erosion fades: slow sheet ice is frozen to its bed
+    cirque_power: float = 0.0      # erosive power given to thin, steep ice near the snowline (cirques), whatever its flux
+    cirque_ice_m: float = 250.0    # ice thinner than this counts as cirque ice
+    cirque_band_m: float = 350.0   # how far above or below the snowline cirques form, m
+    cirque_hollow_m: float = 10.0  # a cirque starts only where the ground lies this far below its 7-cell surroundings
+    scour_power: float = 0.0       # weak erosive power everywhere under grounded ice on land: areal scour
     shelf_gate: float = 1.0        # on ground below today's sea (the shelf, dry or not in the ice age) erosion starts only above this many times the trunk power: the shelf stays smooth
     lake_keep_m: float = 0.0       # a lake stays only if this deep and dug this deep by the ice; shallower hollows fill with peat
     lake_cells: int = 3            # and covers at least this many cells
@@ -334,6 +339,17 @@ def carve(h, rain, temp, dx, par: Params = Params(), erod=None, sed=None, origin
                 shelf = h0 < 0                                              # on today's shelf only ice streams cut troughs,
                 tp = par.trunk_power * np.where(shelf, par.shelf_gate, 1.0)      # and slower ice there does not erode at all
                 Qext *= np.clip(np.where(shelf, Qext / tp - 1.0, Qext / tp), 0.0, 1.0)   # selective linear erosion (Sugden 1978)
+                land_ice = covered & ~shelf
+                if par.cirque_power > 0:                                    # cirques: thin, steep ice near the snowline at valley
+                    gyb, gxb = np.gradient(z, dxi)                          # heads still quarries its headwall (Evans 2006)
+                    sb = np.hypot(gxb, gyb)
+                    thin = np.clip(1.0 - H_new / par.cirque_ice_m, 0.0, 1.0)
+                    near = np.abs(z - ela) < par.cirque_band_m
+                    near &= ndi.uniform_filter(z, 7) - z > par.cirque_hollow_m    # only in hollows (valley heads), not on walls or summits
+                    cq = par.cirque_power * np.clip(sb / 0.35, 0.0, 1.0) * thin * (land_ice & near)
+                    Qext = np.maximum(Qext, cq)
+                if par.scour_power > 0:                                     # areal scour under the plateau ice: knobs and rock
+                    Qext = np.maximum(Qext, par.scour_power * land_ice)     # basins along weak joints (knock-and-lochan)
             if par.geothermal > 0:                                          # frozen beds do not slide (selective linear erosion)
                 hb = np.maximum(sext - z, 0.0)
                 t_surf = temp - cool - par.lapse * (np.maximum(sext, z) - h0)
