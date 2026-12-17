@@ -18,7 +18,7 @@ RAIN = LinearSegmentedColormap.from_list("rain", ["#f3e6c0", "#d9d79a", "#9ccf8f
 
 # Land cover by warmth (rows, deg C) and wetness (columns, rain over potential evaporation).
 _T = [-4.0, 0.5, 5.0, 10.0, 16.0, 24.0]
-_W = [0.12, 0.35, 0.7, 1.3, 3.0]
+_W = [0.12, 0.30, 0.55, 1.1, 3.0]
 _COVER = [
     ["#9b9a97", "#9b9a97", "#a3a29c", "#a8a8a2", "#b0b0ac"],     # frost-shattered rock
     ["#8d8a72", "#8b8d6c", "#7f8c62", "#74875e", "#6d8560"],     # tundra and moor

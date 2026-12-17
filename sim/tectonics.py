@@ -278,7 +278,7 @@ class Design:
         for v in self.volcanoes:
             vents = np.asarray(v["vents"], float)
             R = v["radius_km"]
-            sl = self.window(vents[:, :2], R * 1.5 + 1)
+            sl = self.window(vents[:, :2], R * 2.3 + 1)
             X, Y = self.X[sl], self.Y[sl]
             lobes = np.clip(np.exp(0.22 * self.noise("lobes_" + v["name"], X, Y, max(R / 1.6, 1.0), 3)), 0.7, 1.5)
             r0, c0 = self.rc(vents[:1, :2])
@@ -287,13 +287,14 @@ class Design:
                 floor = float(np.clip(h0[int(np.clip(r0[0], 0, self.ny - 1)), int(np.clip(c0[0], 0, self.nx - 1))], -1200, -60))
             additive = bool(v.get("on_land"))
             height = v["summit_m"] - (0.0 if additive else floor)
+            skirt = max(1.2, 900.0 / max(height, 1.0))                    # how fast the flank drops once past its foot
             f = np.full(X.shape, -10.0, np.float32)
             for vx, vy, wt in vents:                                      # past its foot the flank carries on down to the sea floor
                 t = np.hypot(X - vx, Y - vy) * lobes / R
                 if v.get("shape", "shield") == "strato":
-                    g = np.where(t < 1, (np.exp(-2.2 * t) - np.exp(-2.2)) / (1 - np.exp(-2.2)), -0.3 * (t - 1))
+                    g = np.where(t < 1, (np.exp(-2.2 * t) - np.exp(-2.2)) / (1 - np.exp(-2.2)), -skirt * (t - 1))
                 else:
-                    g = 1 - t ** 0.9
+                    g = np.where(t < 1, 1 - t ** 0.9, -skirt * (t - 1))
                 f = np.maximum(f, wt * g)
             for rift in v.get("rifts", []):
                 d = self.dist_window(curve(rift), sl)

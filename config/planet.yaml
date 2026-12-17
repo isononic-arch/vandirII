@@ -71,7 +71,8 @@ recipes:
   young: &young {units: [young_beds], thick: [100]}
 
 # Provinces: blocks of crust, painted in order, later ones over earlier ones.
-# uplift mm/yr; start_m = height above the long-term low sea (-70 m) when the run begins (default 40).
+# uplift mm/yr; start_m = height above the long-term sea level (run.base_level_m) when the run begins (default 40).
+# Where rain is scarce or sinks into limestone, little is worn away, so height is roughly start + uplift x time.
 provinces:
   # ---------------- North: an alpine fjord coast on hard old rock. Western Norway, south-east Alaska.
   - name: north
@@ -98,7 +99,7 @@ provinces:
     land: north
     outline: [[-76, -82], [-72, -83], [-74.5, -72], [-77, -62], [-79, -53], [-76, -47.5], [-81, -48], [-83.5, -58], [-81.5, -70], [-79, -79]]
     uplift: 0.0
-    start_m: 62
+    start_m: 24
     start_rough_m: 26
     edge_km: 1.0
     rock: *basement
@@ -118,8 +119,8 @@ provinces:
     rock: *greywacke
   - name: west_core               # the hard granite and gneiss heart of the coastal range
     land: west
-    outline: [[-77.5, -40], [-76, -35], [-73.5, -28.5], [-70, -21.5], [-65, -15.5], [-57, -12.5], [-55.5, -15.5], [-62, -18],
-              [-66.5, -23], [-70, -29.5], [-73, -36], [-75, -41]]
+    outline: [[-77.5, -40], [-76, -35], [-73.5, -28.5], [-70.5, -22], [-67.5, -17], [-63.5, -18.5],
+              [-66.5, -23.5], [-70, -29.5], [-73, -36], [-75, -41]]
     uplift: 0.10
     edge_km: 1.0
     rock: *basement
@@ -132,7 +133,7 @@ provinces:
   - name: west_lowland            # a glacial lowland of sounds and low islands behind the range: Puget Sound
     land: west
     outline: [[-66, -37], [-58, -37], [-51, -35.5], [-46.5, -29], [-48.5, -22], [-55, -24], [-60, -29], [-64, -33]]
-    uplift: 0.075
+    uplift: 0.06
     edge_km: 2.0
     rock: *lowland_beds
   - name: west_south              # an old low granite upland with drowned river mouths: Brittany, Galicia
@@ -145,8 +146,18 @@ provinces:
     land: west
     outline: [[-82.5, -31.6], [-77, -32.4], [-73, -31], [-70.2, -28.2], [-71.2, -27], [-74, -29.2], [-77.5, -30.4], [-82.5, -29.8]]
     uplift: -0.06
-    start_m: -25
+    start_m: -65
     edge_km: 0.6
+    after_belts: true
+    rock: *young
+
+  - name: strait                  # the fault strait between North and West: crushed rock, sunk and drowned. The Great Glen, Cook Strait
+    land: west
+    outline: [[-86, -49], [-78, -47.2], [-64, -44.6], [-50, -40.2], [-38, -36.6], [-30, -35.6],
+              [-30, -32.4], [-38, -33.4], [-50, -37], [-64, -41.4], [-78, -44], [-86, -45.8]]
+    uplift: -0.08
+    start_m: -80
+    edge_km: 0.8
     after_belts: true
     rock: *young
 
@@ -154,17 +165,26 @@ provinces:
   - name: vincentia_north         # the hard half: rocky hills of old gneiss and granite. Anglesey, Jersey
     land: vincentia
     outline: [[-27.5, -30], [-22, -31.8], [-17.5, -28.2], [-18.5, -23.6], [-23, -22.8], [-27.5, -24.6]]
-    uplift: 0.10
+    uplift: 0.13
     edge_km: 0.9
     rock: *basement
   - name: vincentia_south         # the soft half: a chalk tableland ending in white cliffs. Isle of Wight, Ruegen
     land: vincentia
     outline: [[-24.6, -21.5], [-19.4, -22.2], [-15, -19], [-13.8, -13], [-18, -10.4], [-23.2, -13], [-25.6, -17.4]]
-    uplift: 0.085
+    uplift: 0.115
     start_m: 170
     runoff_share: 0.45
     edge_km: 0.9
     rock: {units: [chalk, clay, limestone, clay], thick: [110, 45, 60, 70], dip: [140, 16]}
+
+  - name: vincentia_gap           # the narrow tidal channel that splits the island, along a fault. Menai Strait
+    land: vincentia
+    outline: [[-29, -24.3], [-25, -22.9], [-19, -23.5], [-13, -25.2], [-13, -24.2], [-19, -22.4], [-25, -21.8], [-29, -23.2]]
+    uplift: -0.03
+    start_m: -60
+    edge_km: 0.3
+    after_belts: true
+    rock: *young
 
   # ---------------- East: the old continent. Western Europe in small.
   - name: east
@@ -203,8 +223,8 @@ provinces:
   - name: east_foreland           # the sinking foot of the alpine chain: swamp forest, levees and deltas. Colchis, the Po plain
     land: east
     outline: [[-9, -19], [-4, -28], [2, -26], [4, -14], [5, -3], [2, 6], [-4, 3], [-9, -8]]
-    uplift: 0.03
-    start_m: 95
+    uplift: 0.05
+    start_m: 60
     edge_km: 2.0
     rock: *young
   - name: east_basin              # a high dry basin of flat beds, mesas and badlands: the Spanish Meseta, the Ebro basin
@@ -217,7 +237,7 @@ provinces:
   - name: east_massif             # an old worn upland of granite and gneiss, domed up again: the Massif Central
     land: east
     outline: [[39, -25], [46, -29], [54, -25], [57, -14], [55, -4], [48, 2], [41, 0], [39.5, -11]]
-    uplift: 0.30
+    uplift: 0.09
     start_m: 620
     edge_km: 3.0
     rough: [0.3, 8]
@@ -233,7 +253,7 @@ provinces:
   - name: east_causse             # a limestone plateau cut by gorges, ending in sea cliffs: the Causses, Provence
     land: east
     outline: [[24, 3], [32, 4.5], [41, 1.5], [47, 3], [45, 11], [38, 8.5], [31, 8.5], [24, 11.5]]
-    uplift: 0.22
+    uplift: 0.05
     start_m: 430
     runoff_share: 0.3
     edge_km: 2.0
@@ -249,7 +269,7 @@ provinces:
     land: east
     outline: [[20.6, -41], [23.6, -41], [23.3, -35], [22.5, -31], [21.7, -35]]
     uplift: -0.02
-    start_m: -5
+    start_m: -45
     edge_km: 0.8
     after_belts: true
     rock: *young
@@ -257,14 +277,14 @@ provinces:
     land: east
     outline: [[17, 12], [23, 11], [25, 16], [20, 20], [14, 19]]
     uplift: 0.0
-    start_m: 76
+    start_m: 38
     edge_km: 1.5
     after_belts: true
     rock: *young
   - name: east_south_isle         # a limestone island off the south coast: Menorca
     land: east
     outline: [[28, 25], [34, 23], [37.5, 26], [32, 29.5]]
-    uplift: 0.09
+    uplift: 0.035
     edge_km: 0.9
     runoff_share: 0.4
     rock: {units: [limestone, shale], thick: [150, 60], dip: [200, 20]}
@@ -280,26 +300,26 @@ provinces:
 belts:
   north_spine:                    # close to the west coast, so the west side is short and steep: fjord country
     line: [[-63, -85], [-65.5, -74], [-67.5, -64], [-67, -54], [-62.5, -47]]
-    uplift: 1.02
+    uplift: 0.72
     half_width_km: [7.0, 4.2]
     strands_km: 5.5
     taper_km: 5
   west_coast_range:
-    line: [[-76.5, -41], [-74.5, -36], [-71.5, -29], [-68, -22], [-63, -16.5], [-56, -14]]
-    uplift: 1.15
-    half_width_km: [4.2, 3.3]
+    line: [[-76.5, -41], [-74.5, -36], [-71.5, -29], [-68.5, -23], [-65.5, -18.5]]
+    uplift: 1.35
+    half_width_km: [5.0, 4.3]
     strands_km: 4.5
     taper_km: 5
   east_alps:                      # the big range of the east, curved like the western Alps
     line: [[10, -35], [7.5, -26], [8.5, -15], [11.5, -4], [15.5, 6], [18.5, 14]]
-    uplift: 1.08
+    uplift: 1.0
     half_width_km: [5.5, 4.8]
     strands_km: 4.2
     strand_depth: 0.4
     taper_km: 6
   east_rim:                       # an older, lower range along the east coast, steep to the sea: the Vosges, the Cevennes edge
     line: [[51, -37], [55.5, -27], [57.5, -15], [55.5, -4], [51.5, 6]]
-    uplift: 0.5
+    uplift: 0.42
     half_width_km: [2.8, 4.5]
     taper_km: 6
 belt_saddles: 0.4                 # how much uplift varies along a belt, giving peaks and passes
@@ -465,7 +485,7 @@ chains:
 
 # Rock. k is erodibility relative to the reference; slope is the steepest face the rock holds (rise over run).
 rock:
-  reference_k: 1.0e-5
+  reference_k: 1.6e-5
   slope_noise: 0.3                # the failure slope varies from place to place by about this share
   units:
     sea_floor:   {k: 1.0,  slope: 0.6,  colour: "#9aa3ad"}
@@ -494,6 +514,14 @@ rock:
     width_km: 0.12
     weakness: 2.4
 
+# Rain. Read by sim/climate.py. Mountains wring rain from the wind (Smith & Barstad 2004), and the air arrives
+# drier behind them. Calibrated so windward ranges get 2 to 4 m a year and the basin behind East's chain about 0.5 m.
+climate:
+  storm_share: 0.3                # share of the year the rain-bearing wind blows
+  shadow_km: 40                   # how far downwind a range's rain shadow lasts
+  shadow_m: 0.4                   # upwind rain [m/yr] that cuts the rain behind it to about a third
+  floor_share: 0.38               # no place gets less than this share of the open-sea rain at its latitude
+
 # Coral and carbonate banks, grown after the erosion run where the sea is warm. Read by sim/reef.py.
 carbonate:
   warm_south_of_deg: 29.5         # reefs grow south of this latitude (the real limit is about 30 N)
@@ -517,7 +545,7 @@ carbonate:
 
 # Time. The long run is done coarse, then the grid is refined and run on.
 run:
-  base_level_m: -70               # the long-term sea level the rivers cut down to; today's sea drowns their lower valleys
+  base_level_m: -30               # the long-term average sea level the rivers cut down to; today's sea drowns their lower valleys
   levels:                         # cell size in m, years per step, steps
     - [256, 25000, 220]
     - [128, 10000, 60]

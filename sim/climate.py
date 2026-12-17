@@ -30,12 +30,22 @@ def orographic(h: np.ndarray, dx: float, wind_from_deg: float, speed: float = 15
     return np.real(np.fft.ifft2(p))
 
 
+def downwind(s: np.ndarray, dx: float, wind_from_deg: float, length: float) -> np.ndarray:
+    """The average of s over the stretch of air upwind of each place, fading over `length` metres."""
+    ny, nx = s.shape
+    kx, ky = 2 * np.pi * np.fft.fftfreq(nx, dx), 2 * np.pi * np.fft.fftfreq(ny, dx)
+    az = np.deg2rad(wind_from_deg)
+    ux, uy = -np.sin(az), np.cos(az)                                   # the way the air travels; rows run south
+    return np.real(np.fft.ifft2(np.fft.fft2(s) / (1 + 1j * length * (kx[None, :] * ux + ky[:, None] * uy))))
+
+
 def sea_level_temperature(lat: np.ndarray) -> np.ndarray:
     """Annual mean at sea level, deg C: a mild, maritime gradient."""
     return 27.0 - 0.48 * (lat - 15.0)
 
 
-def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_share: float = 0.15):
+def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_share: float = 0.3,
+            shadow_km: float = 50.0, shadow_m: float = 0.45, floor_share: float = 0.38, regions: np.ndarray | None = None):
     """Rainfall (m/yr), temperature (deg C) and runoff (m/yr) over a height raster.
 
     North of about 37 N the wind is from the north-west; south of about 29 N it is the trade wind from the
@@ -49,7 +59,19 @@ def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_
     trade = orographic(hc, dx * f, 65.0, speed=9.0) * SECONDS_PER_YEAR / 1000.0 * storm_share
     w = np.clip((latc - 29.0) / 8.0, 0, 1)
     bg = np.interp(latc, [22, 27, 32, 38, 46, 61], [1.7, 1.25, 0.55, 0.75, 1.25, 1.5])
-    p = np.maximum(bg + w * west + (1 - w) * trade, 0.28 * bg)
+    # air that has rained on a range arrives drier: the shadow lasts tens of km downwind
+    # (filtered twice, so the drying builds up behind the crest and not on the windward slope itself)
+    lag = lambda r, az: downwind(downwind(np.maximum(r, 0), dx * f, az, shadow_km * 500), dx * f, az, shadow_km * 500)
+    if regions is None:
+        spent = w * lag(west, 315.0) + (1 - w) * lag(trade, 65.0)
+    else:                                                              # the sea re-wets the air, so a shadow stays on the land that cast it
+        rc = regions[::f, ::f][: hc.shape[0], : hc.shape[1]] if f > 1 else regions
+        rc = np.pad(rc, ((0, hc.shape[0] - rc.shape[0]), (0, hc.shape[1] - rc.shape[1])), mode="edge")
+        spent = np.zeros_like(hc)
+        for i in np.unique(rc[rc != 255]):
+            m = rc == i
+            spent[m] = (w * lag(west * m, 315.0) + (1 - w) * lag(trade * m, 65.0))[m]
+    p = np.maximum((bg + w * west + (1 - w) * trade) * np.exp(-np.maximum(spent, 0) / shadow_m), floor_share * bg)
     p = ndi.gaussian_filter(p, 0.7)
     if f > 1:
         p = ndi.zoom(p, (h.shape[0] / p.shape[0], h.shape[1] / p.shape[1]), order=1)

@@ -64,7 +64,7 @@ def run(levels=None, log=print):
                     w.build(h, v)
                     built.add(v["name"])
             if s % rc["climate_every"] == 0:
-                _, _, runoff = climate(h - base, dx, w.lat)
+                _, _, runoff = climate(h - base, dx, w.lat, regions=w.land_id, **cfg["climate"])
                 runoff = runoff * w.runoff_share
             K, Sc = w.erodibility(w.rock(h - sed))
             n = min(sub, nsteps - s)
@@ -78,7 +78,7 @@ def run(levels=None, log=print):
     for sea, dt, nsteps, waves, keep in rc["sea_cycle"]:
         par = Params(kw=Params().kw if waves else 0.0, keep=keep)
         for s in range(0, nsteps, 2):
-            _, _, runoff = climate(h - sea, dx, w.lat)
+            _, _, runoff = climate(h - sea, dx, w.lat, regions=w.land_id, **cfg["climate"])
             runoff = runoff * w.runoff_share
             K, Sc = w.erodibility(w.rock(h - sed))
             if waves:
@@ -87,7 +87,7 @@ def run(levels=None, log=print):
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
     h, coral = reef.grow(h, q, w)                               # coral builds on what erosion left
     surf = np.maximum(surf, h)
-    p, t, runoff = climate(h, dx, w.lat)
+    p, t, runoff = climate(h, dx, w.lat, regions=w.land_id, **cfg["climate"])
     units = w.rock(h - sed)
     units[coral] = w.unit_id["reef"]
     OUT.mkdir(parents=True, exist_ok=True)
