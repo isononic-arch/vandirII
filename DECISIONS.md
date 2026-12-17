@@ -48,10 +48,14 @@ None settled yet. The six jobs to compare are listed in `BRIEF.md` under "Tools,
 | 17 Dec 2026 | Rock is a function of place and height, not a surface map | A river cutting down meets the layers in order, so scarps, mesas and gorges form where hard beds crop out |
 | 17 Dec 2026 | Coral and carbonate banks are grown by rule after the erosion run (`sim/reef.py`) | Erosion only lowers land. Reefs build up to the sea surface, so they need their own step |
 | 17 Dec 2026 | The erosion kernel is our own C (`sim/lem.c`). Its comparison against Landlab and fastscapelib is still owed | The brief asks for tool comparisons. Both libraries install from PyPI; neither has been run yet |
+| 17 Dec 2026 | An ice-age step follows the sea-level cycle (`sim/ice.py`): ice grows where the ice-age snowline sits below the land, flows down valleys, deepens and widens them, and melts back. It runs north of 43 N only (proposal) | Rivers alone cannot make fjords, cirques or lake basins. Norway, Fiordland and Patagonia are river valleys that ice overdeepened |
+| 17 Dec 2026 | East's foreland is firm molasse (sandstone over shale) on gently rising ground, and each coastal province states how much river sediment stays at its river mouths (`kept_share`) (proposal) | The earlier soft foreland wore down below sea level and drowned. Real forelands (the Po plain, the Swiss Mittelland) are built of sediment the mountains shed and stand a little above the sea |
+| 17 Dec 2026 | Waves are stronger on the windward shore than in the lee (`run.lee_wave_share`) (proposal) | Windward coasts of real islands are cliffed and the sheltered side keeps shallows and beaches: Barbados' east coast against its west |
+| 17 Dec 2026 | One region can be run alone at full detail (`python3 -m sim.planet full <region>`) for trials. Its results read about 4% higher than the whole-world run | A region takes 1 to 4 minutes; the whole world takes about 14. Settings are tuned on a region and confirmed on the whole world |
 
 ## Provisional, replaced when the layout study is re-run
 
 | Value | Now | Why provisional |
 | --- | --- | --- |
-| World raster extent | 426 x 448 regions (218.1 km x 229.4 km). Block 0,0 is 96.3 km from the north edge | Rounded from the brief's "about 3,400 x 3,000 pixels" at L0, then extended south on 17 Dec 2026 for the island chain. Final once the layout is confirmed |
+| World raster extent | 450 x 448 regions (230.4 km x 229.4 km). Block 0,0 is 96.3 km from the north edge | Rounded from the brief's "about 3,400 x 3,000 pixels" at L0, then extended south for the island chain and 24 regions west for New Vincentia on 17 Dec 2026. Final once the layout is confirmed |
 | World seed | 20261215 | A placeholder. Any integer works; it is fixed once the first reviewed map depends on it |
