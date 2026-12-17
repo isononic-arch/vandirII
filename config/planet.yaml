@@ -632,7 +632,7 @@ run:
   wave_fetch_km: 5.0              # how far upwind the sea must be open for a shore to count as exposed
   climate_every: 20               # steps between rainfall updates
 
-rivers:                           # river planform after the erosion run (sim/rivers.py; PROPOSAL, 17 Dec 2026)
+rivers:                           # river planform after the erosion run (sim/rivers.py, sim/cells.py; PROPOSAL, 17 Dec 2026)
   enabled: true
   min_width_m: 25                 # narrower rivers stay as the erosion model drew them
   width_coef: 7.0                 # width m = 7 sqrt(flow m3/s), as studies/planet/rivers.py (Leopold and Maddock 1953)
@@ -640,15 +640,49 @@ rivers:                           # river planform after the erosion run (sim/ri
   depth_exp: 0.6
   years: 3000                     # model years of bend migration (Ikeda, Parker and Sawai 1981; Howard and Knutson 1984)
   dt_years: 2.0
-  migration_per_year: 0.04        # bank migration in widths per year for a bend of radius one width
+  migration_per_year: 0.06        # bank migration in widths per year for a bend of radius one width
+  seed_amp: 0.4                   # starting bends, in widths, about 12 widths long
+  rock_resistance: 0.6            # banks of rock (little loose sediment) migrate at this share of the rate in sand
+  max_bend: 0.55                  # tightest bend: curvature x width
   room_above_bank_m: 4.0          # valley floor no higher than this above the bank is room for the meander belt
   belt_max_widths: 9.0            # the belt reaches at most this many widths either side of the valley axis
   meander_free_below: 0.6         # share of the Leopold and Wolman braid slope below which a river meanders freely
   meander_none_above: 1.6         # ... and above which it is held straight (or braids, on loose sediment)
-  braid_min_sed_m: 0.5
+  braid_min_sed_m: 0.5            # a steep reach braids only on loose sediment at least this thick
+  braid_min_km: 1.5               # shortest braided reach
+  braid_min_slope: 0.002          # braids only on steep ground at a mountain front (Tagliamento about 0.003-0.005)
+  braid_cells_per_width: 9.0      # braid model cell = river width / this (8 to 24 m)
+  braid_half_widths: 4.0          # the braid model's window reaches this many widths either side of the valley axis
+  braid_iters: 3000               # steps of the Murray and Paola (1994) braid model
+  braid_rate: 0.02                # bed change per step at the inlet, as a share of the depth
+  braid_rough: 0.3                # starting roughness of the gravel floor, in depths
+  braid_inflow_share: 0.6         # the plain's head, where the river spreads its gravel, as a share of the full plain
+  braid_supply: 1.0               # gravel arriving as a multiple of what the inlet can carry
+  braid_wet_share: 0.03           # a cell carrying this share of the river is a thread
+  mp_n: 0.5                       # Murray and Paola: water shared downstream as slope^n
+  mp_m: 2.5                       # ... sand flux = K (Q S + C)^m
+  mp_C: 0.0
+  mp_lateral: 0.1                 # ... and this share moves sideways down the cross-slope
+  mp_maxdz: 0.3                   # most a bed cell changes in one step (m)
+  cell_min_m: 8.0                 # finest patch cell
+  cell_max_m: 24.0                # coarsest patch cell
   oxbow_keep_years: 1200          # older cut-off loops have silted up into floodplain
   delta_kept: 2.0                 # mouths on coasts keeping at least this share of sand (kept_share) build deltas
-  delta_branches: 3
-  delta_main_share: 0.7
-  estuary_flare_km: 4.0
-  estuary_flare_max: 3.0
+  delta_min_width_m: 1000000000 # deltas OFF: the cellular delta model still makes a wedge, not a lobe that passes beside a real delta
+  delta_sand_conc: 0.00002        # sand reaching the mouth as a share of the water's volume
+  delta_years: 3000               # years of building since the sea reached today's level
+  delta_front_depth_m: 8.0        # depth of water the delta front builds into
+  delta_window_km: 8.0            # largest radius of the delta model's window
+  delta_iters: 1500               # steps of the cellular delta model
+  delta_inlet_slope: 0.0002      # bed slope that sets the inlet's sand capacity
+  delta_wave: 0.02                # wave smoothing of the front per step, divided by the coast's kept share
+  delta_wet_share: 0.2            # a delta cell is a channel if its flow per metre is this share of the river's
+  delta_half_angle_deg: 80.0      # the delta window opens this far either side of the river's direction
+  tidal_range_m: 4.0              # spring tidal range on open coasts (PROPOSAL: macro-tidal north and west, like the Severn's neighbours)
+  tidal_zones:                    # ... except in these boxes (x0, x1, y0, y1 km, range m; PROPOSAL)
+    - [-45, -4, -62, 35, 0.5]     # the inner sea between West and East: micro-tidal, like the Baltic's mouth
+    - [-120, 110, 40, 140, 0.8]   # the south: micro-tidal, like the Mediterranean
+  estuary_prism_coef: 100.0       # extra mouth width m = coef x tidal range x sqrt(flow m3/s) (Gironde, Scheldt, Thames)
+  estuary_conv_widths: 4.5        # the funnel narrows by e over this many mouth widths upstream (Savenije 2005)
+  estuary_cut_above_m: 0.3        # the funnel spreads only over ground this little above high water; it never cuts hills
+  tidal_limit_m: 0.5              # the tide reaches up to where the bank stands this far above high water
