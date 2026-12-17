@@ -73,7 +73,7 @@ def test_coral_grows_only_in_warm_shallow_water_and_stays_low():
 def test_new_vincentia_is_a_small_pair_off_the_west_coast(world):
     # settled by Nick on 17 December 2026: small, two pieces, in the open ocean west of West
     pair = [v for v in world.design.volcanoes if v["land"] == "vincentia"]
-    assert len(pair) == 2
+    assert {v['name'] for v in pair} == {'vincentia_main', 'vincentia_tail', 'vincentia_cone'}   # the tail is the main island's peninsula
     west = [p for p in world.design.provinces if p["name"] == "west"][0]
     west_edge = min(x for x, _ in west["outline"])
     for v in pair:

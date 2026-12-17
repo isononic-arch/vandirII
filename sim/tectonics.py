@@ -206,8 +206,11 @@ class Design:
             name = f"{ch['name']}_{st['name']}"
             if st["kind"] == "bank":                                      # a shallow platform of the sea floor
                 r, el = np.sqrt(st["area_km2"] / np.pi), st.get("elong", 1.5)
-                th = np.linspace(0, 2 * np.pi, 13)[:-1]
-                rad = r * (1 + 0.16 * rng.standard_normal(12))
+                th = np.linspace(0, 2 * np.pi, 25)[:-1]
+                wob = rng.standard_normal(24)
+                for _ in range(3):                                        # a rounded, wandering edge, not a polygon
+                    wob = 0.25 * np.roll(wob, 1) + 0.5 * wob + 0.25 * np.roll(wob, -1)
+                rad = r * (1 + 0.5 * wob)
                 ex, ey = rad * np.cos(th) * np.sqrt(el), rad * np.sin(th) / np.sqrt(el)
                 out = np.stack([c[0] + ex * axis[0] - ey * axis[1], c[1] + ex * axis[1] + ey * axis[0]], 1)
                 self.areas.append(dict(name=name, outline=out.tolist(), depth_m=st["depth_m"], edge_km=st.get("edge_km", 1.2), rough_m=st.get("rough_m", 5)))

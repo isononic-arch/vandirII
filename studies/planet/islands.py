@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCALE = 4.2
 # real place, simulated frame centre in world km, simulated frame width in km, heights tinted up to, titles
 PAIRS = [("lesser_antilles", (-4, 86), 200, 1500, "The Lesser Antilles, Grenada to Anguilla (frame 800 km tall, north up)", "The island arc (frame 200 km wide, north up)"),
-         ("st_kitts_nevis", (-101.2, -25.5), 15.2, 1200, "St Kitts and Nevis (64 km wide)", "New Vincentia (15 km wide)"),
+         ("st_kitts_nevis", (-101.2, -25.5), 17.0, 1200, "St Kitts and Nevis (64 km wide)", "New Vincentia (17 km wide)"),
          ("leeward_north", (52, 76), 54, 1200, "Northern Leewards: Guadeloupe corner to Anguilla (230 km wide)", "The arc's north-east end (54 km wide)"),
          ("grenadines", (-80, 80), 26, 900, "The Grenadines (110 km tall)", "The islet swarm (26 km wide)")]
 
@@ -33,6 +33,9 @@ def main(dx: int = 64):
         rh, rdx = r["height"].astype(float), float(r["cell_m"])
         ax[row, 0].imshow(maps.relief(rh, rh <= 0, rdx, top=top * 1.0))
         ax[row, 0].set_title("REAL: " + t_real, fontsize=11)
+        if place == "st_kitts_nevis":                                 # centre the frame on the island itself
+            rr, cc = np.nonzero((d["land_id"] == list(d["lands"]).index("vincentia")) & (h > 0))
+            cx, cy = x0 + cc.mean() * dx / 1000, z0 + rr.mean() * dx / 1000
         hk = wk * rh.shape[0] / rh.shape[1] if place != "lesser_antilles" else wk * 0.6
         i0, i1 = int((cy - hk / 2 - z0) * 1000 / dx), int((cy + hk / 2 - z0) * 1000 / dx)
         j0, j1 = int((cx - wk / 2 - x0) * 1000 / dx), int((cx + wk / 2 - x0) * 1000 / dx)

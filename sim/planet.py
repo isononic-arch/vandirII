@@ -33,6 +33,37 @@ def exposure(ocean: np.ndarray, dx: float) -> np.ndarray:
     return np.clip(4.0 * near * wide, 0, 1).astype(np.float32)
 
 
+def shore_sort(h: np.ndarray, sed: np.ndarray, dx: float, sea: float = 0.0) -> None:
+    """Waves and tides spread loose sand at the shoreline into smooth bars and flats. Changes h and sed in place.
+
+    The delta walker in the erosion kernel drops river sand cell by cell, which leaves a stipple of
+    one-cell islets and pools at river mouths. Real shores of loose sand are smooth: within a few metres
+    of sea level the sand surface is averaged over about 250 m, never cutting into rock, and sand islets
+    too small to survive a storm are left as shoals just under the water.
+    """
+    rock = h - sed
+    for _ in range(3):
+        band = (sed > 0.3) & (np.abs(h - sea) < 5.0)
+        smooth = ndi.gaussian_filter(h, 250.0 / dx)
+        h[band] = np.maximum(rock[band], smooth[band])
+    for land_side in (True, False):                                 # sand islets, then pools cut off behind sand
+        m = (h > sea) if land_side else (h <= sea)
+        lab, n = ndi.label(m)
+        if not n:
+            continue
+        size = np.bincount(lab.ravel(), minlength=n + 1) * dx * dx
+        top = ndi.maximum(sed, lab, np.arange(n + 1))
+        small = (size < 60000.0) & (top > 0.3)
+        small[0] = False
+        cells = small[lab] & (sed > 0.3)
+        if land_side:
+            h[cells] = np.maximum(rock[cells], sea - 0.6)
+        else:
+            h[cells] = np.maximum(h[cells], sea + 0.4)
+    np.subtract(h, rock, out=rock)
+    sed[:] = np.clip(rock, 0, None)
+
+
 def refine(a: np.ndarray, shape, order=3) -> np.ndarray:
     return ndi.zoom(a, (shape[0] / a.shape[0], shape[1] / a.shape[1]), order=order)
 
@@ -92,6 +123,7 @@ def run(levels=None, log=print):
                 expo *= np.where(w.lat < cb["warm_south_of_deg"], cb.get("reef_shelter", 1.0), 1.0).astype(np.float32)   # reefs break the swell
             q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par)
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
+    shore_sort(h, sed, dx)                                      # waves smooth the loose sand at the shoreline
     h, coral = reef.grow(h, q, w)                               # coral builds on what erosion left
     surf = np.maximum(surf, h)
     p, t, runoff = climate(h, dx, w.lat, regions=w.land_id, **cfg["climate"])

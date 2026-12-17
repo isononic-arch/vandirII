@@ -87,8 +87,8 @@ provinces:
   - name: north_strandflat        # a wave-cut rock shelf at sea level with hundreds of skerries, as off Norway
     land: north
     outline: [[-76, -82], [-72, -83], [-74.5, -72], [-77, -62], [-79, -53], [-76, -47.5], [-81, -48], [-83.5, -58], [-81.5, -70], [-79, -79]]
-    uplift: 0.0
-    start_m: 24
+    uplift: 0.012
+    start_m: 30
     start_rough_m: 26
     edge_km: 1.0
     rock: *basement
@@ -187,8 +187,8 @@ provinces:
   - name: east_foreland           # the sinking foot of the alpine chain: swamp forest, levees and deltas. Colchis, the Po plain
     land: east
     outline: [[-9, -19], [-4, -28], [2, -26], [4, -14], [5, -3], [2, 6], [-4, 3], [-9, -8]]
-    uplift: 0.05
-    start_m: 60
+    uplift: 0.09
+    start_m: 95
     edge_km: 2.0
     rock: *young
   - name: east_basin              # a high dry basin of flat beds, mesas and badlands: the Spanish Meseta, the Ebro basin
@@ -264,19 +264,19 @@ provinces:
 belts:
   north_spine:                    # close to the west coast, so the west side is short and steep: fjord country
     line: [[-63, -85], [-65.5, -74], [-67.5, -64], [-67, -54], [-62.5, -47]]
-    uplift: 0.56
+    uplift: 0.52
     half_width_km: [7.0, 4.2]
     strands_km: 5.5
     taper_km: 5
   west_coast_range:
     line: [[-76.5, -41], [-74.5, -36], [-71.5, -29], [-68.5, -23], [-65.5, -18.5]]
-    uplift: 1.05
+    uplift: 0.80
     half_width_km: [5.0, 4.3]
     strands_km: 4.5
     taper_km: 5
   east_alps:                      # the big range of the east, curved like the western Alps
     line: [[10, -35], [7.5, -26], [8.5, -15], [11.5, -4], [14.5, 3.5], [16, 7]]
-    uplift: 0.85
+    uplift: 0.66
     half_width_km: [5.5, 4.8]
     strands_km: 4.2
     strand_depth: 0.4
@@ -382,8 +382,9 @@ chains:
     runoff_share: 0.6
     shelf_km: 1.5                 # a cold open ocean with no coral: the swell cuts a wide rock shelf and tall cliffs
     stations:
-      - {name: main, kind: volcano, at_km: 5.0, width_km: 2.6, length_km: 6.4, summit_m: 640, peak: 0.3, age_myr: 0.16}
-      - {name: cone, kind: volcano, at_km: 11.3, width_km: 2.5, summit_m: 560, age_myr: 0.07}
+      - {name: main, kind: volcano, at_km: 4.6, width_km: 2.5, length_km: 5.6, summit_m: 640, peak: 0.3, age_myr: 0.16}
+      - {name: tail, kind: volcano, at_km: 7.7, width_km: 0.9, length_km: 2.6, summit_m: 240, shelf_km: 1.2, age_myr: 0.16}   # the low hilly peninsula that points at the cone
+      - {name: cone, kind: volcano, at_km: 11.5, width_km: 2.4, summit_m: 560, age_myr: 0.07}
   - name: arc                     # west to east = Grenada to Saba; the outer limestone line is on the right (trench) side
     land: arc
     line: *arc_line
@@ -407,7 +408,7 @@ chains:
       - {name: saba,       kind: volcano, at_km: 176, width_km: 1.1, summit_m: 380, concave: 1.6, age_myr: 0.04}
       # the limestone half of the two-part island, joined to Basse-Terre across a narrow channel: Grande-Terre
       - {name: guadeloupe_shelf, kind: bank, at_km: 119, off_km: 7.5, area_km2: 150, elong: 1.4, turn_deg: 80, depth_m: -45}
-      - {name: grande_terre, kind: limestone, at_km: 124, off_km: 5.6, area_km2: 34, elong: 1.3, top_m: 95, floor_m: -45, age_myr: 0.5, terraces_m: 30}
+      - {name: grande_terre, kind: limestone, at_km: 124, off_km: 5.6, area_km2: 46, elong: 1.3, top_m: 95, floor_m: -45, age_myr: 0.5, terraces_m: 30}
       - {name: marie_galante, kind: limestone, at_km: 113.5, off_km: 10.5, area_km2: 9, elong: 1.1, top_m: 150, floor_m: -45, age_myr: 0.5, ragged: 0.08, terraces_m: 45}
       # the older outer line, on wide shallow banks: Antigua and Barbuda, then St Martin, St Barts and Anguilla
       - {name: antigua_bank, kind: bank, at_km: 143, off_km: 15.5, area_km2: 150, elong: 1.8, turn_deg: 70, depth_m: -27, top_m: -21, reef: false}
@@ -423,8 +424,8 @@ chains:
       # the platform that carries the islet swarm: the Grenadines
       - {name: grenadine_bank, kind: bank, at_km: 25.5, area_km2: 170, elong: 2.8, depth_m: -40}
       # one island alone on the outer side, coral limestone raised in steps on scraped-up sea-floor mud: Barbados
-      - {name: barbados_rise, kind: bank, at_km: 86, off_km: 21, area_km2: 260, elong: 2.2, depth_m: -380}
-      - {name: barbados,   kind: limestone, at_km: 86, off_km: 21, area_km2: 27, elong: 1.35, turn_deg: -25, top_m: 260, rim: 0.6, floor_m: -380, age_myr: 0.5, terraces_m: 50, uplift: 0.05,
+      - {name: barbados_rise, kind: bank, at_km: 86, off_km: 21, area_km2: 200, elong: 2.0, depth_m: -300, edge_km: 3}
+      - {name: barbados,   kind: limestone, at_km: 86, off_km: 21, area_km2: 16, elong: 1.25, turn_deg: -25, top_m: 240, rim: 0.4, ragged: 0.1, floor_m: -300, age_myr: 0.35, terraces_m: 50, uplift: 0.04,
          rock: {units: [limestone, clay], thick: [70, 400]}}
   - name: grenadines              # 20 islets on the drowned platform between two high islands
     kind: volcano
