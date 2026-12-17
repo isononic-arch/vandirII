@@ -350,6 +350,16 @@
    "height_km": 40,
    "cell_m": 32,
    "note": "lower Mississippi meander belt and oxbows (form only; ~1 km wide)"
+  },
+  {
+   "name": "devon_south",
+   "set": "R",
+   "lat": 50.5,
+   "lon": -3.75,
+   "width_km": 64,
+   "height_km": 56,
+   "cell_m": 64,
+   "note": "river country with drowned mouths (rias): Dart, Teign, Exe, Tamar, Avon; basins of 100 to 1,000 km2 with mouths 300 m to 2 km wide"
   }
  ]
 }

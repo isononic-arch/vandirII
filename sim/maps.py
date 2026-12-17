@@ -55,14 +55,48 @@ def _sea_rgb(h, dx):
     return np.clip(rgb * (0.82 + 0.3 * s), 0, 1)
 
 
-def _water_overlay(img, q, surf, h, ocean, dx, river_from=None):
-    """Lakes as flat blue; rivers as blue lines that strengthen with flow."""
+def natural_flow(q, boost=None):
+    """Undo the erosion run's life-size boost (DECISIONS.md, 17 December) to get the flow the rain really supplies.
+
+    boost is the config's run.river_boost dict; q is in m3/yr. Below from_m3s the boost is 1; above it the stored flow is
+    qn x min((qn / q0) ^ p, max), which is inverted exactly. The map draws rivers from this, so that what is drawn follows
+    the basin and its rain, not the boost.
+    """
+    if not boost or float(boost.get("power", 0.0)) <= 0:
+        return q
+    q0, p, bmax = float(boost.get("from_m3s", 0.5)) * 3.156e7, float(boost["power"]), float(boost.get("max", 400.0))
+    q = np.asarray(q, np.float64)
+    qn = np.where(q > q0, q0 * (q / q0) ** (1.0 / (1.0 + p)), q)
+    capped = qn > q0 * bmax ** (1.0 / p)
+    return np.where(capped, q / bmax, qn)
+
+
+def _water_overlay(img, q, surf, h, ocean, dx, river_from=None, boost=None):
+    """Lakes as flat blue; rivers as blue lines that strengthen with flow.
+
+    With boost given, rivers are drawn from the natural flow: a stream shows from about 0.05 m3/s (a basin of a few km2
+    in wet country, the density of rivers on a 1:250,000 map of Devon or Brittany) and its drawn width grows as the
+    square root of flow, as real channel width does (Leopold and Maddock 1953). The line is softened so the cell-to-cell
+    path of the erosion run does not show as a staircase.
+    """
     lake = (~ocean) & (surf - h > 1.0)
     lake = ndi.binary_opening(lake, iterations=1) if dx <= 64 else lake
-    q_min = river_from or 6e6 * (dx / 64.0) ** 0.5
-    a = np.clip(np.log10(np.maximum(q, 1.0) / q_min) / 1.6, 0, 1) * (~ocean)
-    if dx <= 64:
-        a = np.maximum(a, 0.6 * ndi.maximum_filter(a * (a > 0.9), 3))                # the largest rivers get some width
+    if boost:
+        qn = natural_flow(q, boost) / 3.156e7 * (~ocean)                                # m3/s
+        a = np.clip(np.log10(np.maximum(qn, 1e-6) / 0.05) / 1.3, 0, 1)
+        wpx = np.clip(np.sqrt(np.maximum(qn, 0) / 2.0), 0, 3.0)                         # drawn half-width in cells
+        wide = np.zeros_like(a)
+        for r in (1, 2, 3):
+            m = wpx >= r
+            if m.any():
+                wide = np.maximum(wide, ndi.grey_dilation(a * m, size=2 * r + 1))
+        a = np.maximum(a, 0.8 * wide)
+        a = np.clip(ndi.gaussian_filter(a, 0.6) * 1.6, 0, 1) * (~ocean)
+    else:
+        q_min = river_from or 6e6 * (dx / 64.0) ** 0.5
+        a = np.clip(np.log10(np.maximum(q, 1.0) / q_min) / 1.6, 0, 1) * (~ocean)
+        if dx <= 64:
+            a = np.maximum(a, 0.6 * ndi.maximum_filter(a * (a > 0.9), 3))                # the largest rivers get some width
     blue = np.array(to_rgb("#2f6fb3"))
     img = img * (1 - 0.85 * a[..., None]) + blue * 0.85 * a[..., None]
     img[lake] = to_rgb("#4d8fc4")
@@ -73,7 +107,7 @@ def _near(mask, cells):
     return ndi.binary_dilation(mask, iterations=max(1, int(round(cells)))) if mask.any() else mask
 
 
-def natural(h, ocean, rain, temp, q, surf, dx, river_from=None, sed=None, units=None, unit_names=None, lat=None):
+def natural(h, ocean, rain, temp, q, surf, dx, river_from=None, sed=None, units=None, unit_names=None, lat=None, boost=None):
     """What the land would look like from above: cover from climate, lit relief, water.
 
     With sed, units (and their names) and lat it also shows what the coast is made of: sand beaches, coral reef
@@ -131,7 +165,7 @@ def natural(h, ocean, rain, temp, q, surf, dx, river_from=None, sed=None, units=
             surf_l = ndi.gaussian_filter(surf_l, 0.5)[..., None] * warm[..., None] * 0.5
             sea = sea * (1 - surf_l) + surf_l
     img = np.where(ocean[..., None], sea, rgb)
-    return _coast(_water_overlay(img, q, surf, h, ocean, dx, river_from), ocean)
+    return _coast(_water_overlay(img, q, surf, h, ocean, dx, river_from, boost), ocean)
 
 
 def relief(h, ocean, dx, top=None, q=None, surf=None):
