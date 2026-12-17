@@ -87,7 +87,7 @@ in one and not the other. Treat widths and small islands here as "about", until 
 
 | Option | Result |
 |---|---|
-| E1 rift gulf | **Held.** A gulf 4 to 5 km wide and about 20 km long; the east range is a peninsula. Side effect: the trunk river now ends at the gulf's head, so the old delta plain on the south coast (about 170 km2) is gone. The Colorado does the same at the head of the Gulf of California. |
+| E1 rift gulf | **Held.** A gulf 4 to 5 km wide and about 20 km long; the east range is a peninsula. Side effect: the trunk river now ends at the gulf's head, so the old delta plain on the south coast (about 170 km2) is gone. The Colorado does the same at the head of the Gulf of California. **Nick, 17 December: keep the gulf, the lost delta plain is accepted.** |
 | E2 lagoon coast and delta | **Not built.** Sand bars and a delta need the coast step and a river mouth there. |
 | E3 Dalmatian islands | **Held.** Four limestone islands, about 1 to 19 km2. |
 | E4 estuary, chalk island, spit | **In part.** Chalk island held (about 20 km2). The estuary is a notch with mud flats. Spit: coast step. |
