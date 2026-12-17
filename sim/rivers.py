@@ -51,18 +51,26 @@ DEFAULTS = dict(
     enabled=True,
     min_width_m=25.0,          # rivers narrower than this are left as the erosion kernel drew them
     width_coef=7.0,            # width m = width_coef * sqrt(flow m3/s) (Leopold and Maddock 1953)
-    depth_coef=0.3,            # bankfull depth m = depth_coef * width ^ depth_exp
-    depth_exp=0.6,
+    depth_coef=0.3,            # bankfull depth m = depth_coef * flow(m3/s) ^ depth_exp: about 6 m at 1,600 m3/s
+    depth_exp=0.4,
+    meanders=True,             # feature switches: bend migration ...
+    braids=True,               # ... braided reaches (cellular model) ...
+    tidal=True,                # ... tidal funnels ...
+    oxbows=True,               # ... oxbow lakes
+    max_cut_depths=2.5,        # hard limits: no cell lowered more than this many channel depths below the ground before the step ...
+    max_floodplain_change_m=2.0,  # ... floodplain and other cells change by at most this ...
+    max_raise_m=3.0,           # ... and nothing is raised more than this (levee or bar height)
     water_share=0.6,           # ordinary water depth as a share of bankfull depth
     years=3000,                # model years of bend migration
     dt_years=2.0,
     migration_per_year=0.04,   # outward bank migration in channel widths per year for a bend of radius one width
-    friction=0.02,             # channel friction coefficient Cf: sets how far downstream a bend's flow is felt
+    friction=0.01,             # channel friction coefficient Cf (sand-bed rivers 0.003-0.01): sets how far downstream a bend's flow is felt
     omega=-1.0, gamma=2.5,     # Ikeda, Parker and Sawai's weights of local and upstream curvature
     seed_amp=0.4,              # starting bends, in channel widths, about 12 widths long
     bank_noise=0.6,            # spread of bank strength (log units) over patches about bank_noise_km across
     bank_noise_km=1.2,
     rock_resistance=0.6,       # banks of rock (little loose sediment) migrate at this share of the rate in sand
+    bend_ease=0.1,             # light easing of every free bend each few steps (bank roughness): damps hairpins without straightening
     max_bend=0.55,             # tightest bend: curvature x width (radius at least about 1.8 widths)
     cutoff_widths=1.6,         # a neck is cut when two loops' centrelines come this close (in widths)
     cutoff_min_widths=8.0,     # ... and are at least this far apart along the channel
@@ -70,7 +78,8 @@ DEFAULTS = dict(
     room_above_bank_m=4.0,     # valley floor counts as room for the belt if no higher than this above the bank
     braid_factor=1.0,          # scales the Leopold and Wolman braid line, slope = 0.012 Q^-0.44 (Q in m3/s)
     meander_free_below=0.6,    # free meanders where slope is below this share of the braid line ...
-    meander_none_above=1.6,    # ... none above this share
+    meander_none_above=1.6,
+    confined_freedom=0.0,      # bend freedom kept on steep and confined reaches (0: the bend model straightens them against the walls)    # ... none above this share
     braid_min_sed_m=0.5,       # a steep reach braids only on loose sediment at least this thick; else it is confined
     braid_min_km=1.5,
     braid_min_slope=0.002,     # braids only on steep ground (a mountain front), never on a lowland plain
@@ -90,6 +99,8 @@ DEFAULTS = dict(
     cell_min_m=8.0,            # finest and coarsest cells of the process-model patches
     cell_max_m=24.0,
     levee_m=0.8, levee_widths=1.0,
+    oxbow_end_silt=0.2,        # share of an oxbow's loop silted up at each end, leaving a crescent
+    mudflats=False,            # pale intertidal flats beside tidal reaches (off: still drawn in 64 m steps)
     oxbow_fill=0.5,            # share of an oxbow's depth already silted up
     oxbow_keep_years=1200,     # loops cut off longer ago than this are silted up and left as floodplain
     lake_fill_km2=0.6,         # lakes smaller than this on a big river are filled to floodplain
@@ -128,7 +139,8 @@ def width_m(q, c=DEFAULTS):
 
 
 def depth_m(w, c=DEFAULTS):
-    return c["depth_coef"] * np.maximum(w, 0.0) ** c["depth_exp"]
+    """Bankfull depth from width, through the flow: depth = depth_coef x Q^depth_exp (Leopold and Maddock 1953)."""
+    return c["depth_coef"] * (np.maximum(w, 0.0) / c["width_coef"]) ** (2 * c["depth_exp"])
 
 
 # ---------------------------------------------------------------------------------------------- the network
@@ -298,7 +310,7 @@ def migrate(x, y, b, f, room, c, rng, years=None, erod=None):
     the valley floor allows the channel; erod(x, y) -> bank erodibility. Both ends stay pinned. Returns x, y, b, f,
     the oxbows cut off (x, y, b, age) and the paths swept (the belt).
     """
-    years = c["years"] if years is None else years
+    years = (c["years"] if c["meanders"] else 0) if years is None else years
     nsteps = int(years / c["dt_years"])
     b = np.maximum(b, 1.0)
     x, y, b, f = resample(x, y, 0.5 * b, b, f)
@@ -333,15 +345,18 @@ def migrate(x, y, b, f, room, c, rng, years=None, erod=None):
         ok = np.where(np.isfinite(xn) & np.isfinite(yn), room(xn, yn), 0.0)
         x, y = x + (xn - x) * ok, y + (yn - y) * ok
         if it % 5 == 0:
-            x, y, b, f = resample(x, y, 0.5 * b, b, f)
+            ds_ = np.hypot(np.diff(x), np.diff(y)) / np.maximum(0.5 * b[:-1], 1e-6)
+            if ds_.max() > 1.5 or ds_.min() < 0.5:                           # each resample cuts corners: only when the spacing has drifted
+                x, y, b, f = resample(x, y, 0.5 * b, b, f)
             sharp = np.abs(curvature(x, y) * b) > c["max_bend"]               # no bend tighter than the bank can hold
             for _ in range(3):
-                w_ = np.where(sharp, 0.5, 0.25) * np.clip(4 * f, 0, 1)        # a held reach keeps the valley's own path
+                w_ = np.where(sharp, 0.5, c["bend_ease"]) * f        # only too-tight bends of free reaches are eased; a held reach keeps the valley path
                 w_[[0, -1]] = 0
                 xs, ys = x.copy(), y.copy()
                 xs[1:-1] = (1 - 2 * w_[1:-1]) * x[1:-1] + w_[1:-1] * (x[:-2] + x[2:])
                 ys[1:-1] = (1 - 2 * w_[1:-1]) * y[1:-1] + w_[1:-1] * (y[:-2] + y[2:])
-                x, y = xs, ys
+                ok = np.asarray(room(xs, ys), float)                         # easing a bend must not cut across a spur either
+                x, y = x + (xs - x) * ok, y + (ys - y) * ok
         if it % 10 == 0:
             x, y, b, f, cut = cutoff(x, y, b, f, c)
             oxbows += [(ox, oy, ob, years - it * c["dt_years"]) for ox, oy, ob in cut]
@@ -351,6 +366,24 @@ def migrate(x, y, b, f, room, c, rng, years=None, erod=None):
     oxbows += [(ox, oy, ob, 0.0) for ox, oy, ob in cut]
     swept.append((x.copy(), y.copy(), b.copy()))
     return x, y, b, f, oxbows, swept
+
+
+def straight_runs(x, y, b, span_widths=12.0, tol_widths=0.3):
+    """Stretches of a centreline that run straight: for each node, whether the window of `span_widths` widths starting
+    there stays within `tol_widths` widths of its own chord (a canal). Returns a boolean per node."""
+    sarc = arclen(x, y)
+    out = np.zeros(len(x), bool)
+    j = 0
+    for i in range(len(x)):
+        L = span_widths * float(b[i])
+        while j < len(x) - 1 and sarc[j] - sarc[i] < L:
+            j += 1
+        if sarc[j] - sarc[i] < L:
+            break
+        X, Y = x[i: j + 1] - x[i], y[i: j + 1] - y[i]
+        t = np.array([X[-1], Y[-1]]) / max(np.hypot(X[-1], Y[-1]), 1e-9)
+        out[i] = np.abs(X * t[1] - Y * t[0]).max() < tol_widths * float(b[i])
+    return out
 
 
 def cutoff(x, y, b, f, c):
@@ -427,7 +460,7 @@ def planform(h, q, ocean, surf, sed, dx, x0, z0, cfg=None, kept=None, seed=0, lo
     rng = np.random.default_rng(seed)
     t0 = time.time()
     h = h.astype(np.float64)
-    ocean = ndi.binary_propagation(ocean, mask=ocean | (h < 0.0))           # below-sea flats and inlet heads joined to the sea are sea
+    ocean = np.asarray(ocean, bool)                                          # the planet pass's own sea flag (sea_mask): a lake below sea level is not sea
     surf = np.maximum(surf.astype(np.float64), h)
     h, surf, filled = fill_small_lakes(h, surf, ocean, q, dx, c)
     rec = receivers(h, q, surf, ocean)
@@ -461,7 +494,7 @@ def planform(h, q, ocean, surf, sed, dx, x0, z0, cfg=None, kept=None, seed=0, lo
         zz = zs[rc[:, 0], rc[:, 1]]
         if s["mouth"]:
             zz[-1] = 0.0
-        zz = np.minimum.accumulate(zz)                                       # water runs downhill
+        zz = np.maximum.accumulate(zz[::-1])[::-1]                           # water runs downhill: a pit or lake floor fills to its downstream sill
         n = len(px)
         if n > 4:
             ax = ndi.gaussian_filter1d(px, c["smooth_cells"], mode="nearest")
@@ -477,7 +510,7 @@ def planform(h, q, ocean, surf, sed, dx, x0, z0, cfg=None, kept=None, seed=0, lo
         sl = np.maximum(-np.gradient(zsm, sarc + np.arange(n) * 1e-3), 0) if n > 1 else np.zeros(n)
         sl = ndi.uniform_filter1d(sl, win, mode="nearest")
         ratio = sl / braid_slope(qq / YEAR, c)
-        free = np.clip((c["meander_none_above"] - ratio) / (c["meander_none_above"] - c["meander_free_below"]), 0, 1)
+        free = np.clip((c["meander_none_above"] - ratio) / (c["meander_none_above"] - c["meander_free_below"]), c["confined_freedom"], 1)  # a steep or confined reach still swings between its valley walls
         inlake = L(ax, ay).astype(bool) | O(ax, ay).astype(bool)
         free[inlake] = 0
         tosea = (sarc[-1] - sarc) if s["mouth"] else np.full(n, np.inf)
@@ -514,12 +547,14 @@ def planform(h, q, ocean, surf, sed, dx, x0, z0, cfg=None, kept=None, seed=0, lo
         zb_near = np.where(hit, allz[np.minimum(ii, len(allz) - 1)], np.inf)
         b_near = np.where(hit, allb[np.minimum(ii, len(allb) - 1)], 0)
         near = hit & (d <= c["belt_max_widths"] * b_near + 0.5 * dx)
-        room_a = near & (h - zb_near <= c["room_above_bank_m"]) & ~ocean & ~lake
-        room_a = ndi.binary_opening(room_a, iterations=1) | (hit & (d < 0.75 * dx))
-    ROOM = Raster(ndi.gaussian_filter(room_a.astype(np.float32), 1.0), dx, x0, z0)
+        # graded: a bank resists more the higher it stands above the river's bank level, none on the floor itself
+        # (no opening: a valley floor only one or two 64 m cells wide is still floor)
+        room_a = np.where(near & ~ocean & ~lake, np.clip(1 - np.maximum(h - zb_near, 0) / c["room_above_bank_m"], 0, 1), 0.0)
+        room_a = np.maximum(room_a, (hit & (d < 0.75 * dx)).astype(float))
+    ROOM = Raster(ndi.gaussian_filter(np.asarray(room_a, np.float32), 0.7), dx, x0, z0)
 
-    def room(xx, yy):                                                       # 0 outside the valley floor, easing to 1 inside
-        return np.clip((ROOM(xx, yy) - 0.25) / 0.5, 0, 1)
+    def room(xx, yy):                                                       # 0 at the valley wall, 1 on the floor
+        return np.clip(ROOM(xx, yy), 0, 1)
 
     # 3. migrate, longest-lived first; tributaries meet their parent's final line at an acute angle
     oxbows, belts, braids = [], [], []
@@ -553,7 +588,7 @@ def planform(h, q, ocean, surf, sed, dx, x0, z0, cfg=None, kept=None, seed=0, lo
                     continue
                 kept_ox.append(o)
             ox = kept_ox
-        oxbows += ox
+        oxbows += ox if c["oxbows"] else []
         belts += sw
     # 4. water level, depth and kind along every final centreline
     for k, s in enumerate(streams):
@@ -582,7 +617,7 @@ def planform(h, q, ocean, surf, sed, dx, x0, z0, cfg=None, kept=None, seed=0, lo
                 patches.append(p)
                 deltas.append(p)
                 continue
-        if s["mouth"]:
+        if s["mouth"] and c["tidal"]:
             tidal(s, h_base, ocean, dx, x0, z0, c)
     Osea = Raster(ocean.astype(np.float64), dx, x0, z0)
     for s in streams:                                                        # a river stops where it meets the sea (a fjord is sea)
@@ -603,7 +638,7 @@ def planform(h, q, ocean, surf, sed, dx, x0, z0, cfg=None, kept=None, seed=0, lo
         lab, n = ndi.label(s["kind"] == "braided")
         for r in range(1, n + 1):
             ix = np.flatnonzero(lab == r)
-            if len(ix) >= 8:
+            if len(ix) >= 8 and c["braids"]:
                 p = cells.braid_patch(s["x"][ix], s["y"][ix], width_m(s["q"][ix], c), s["zbank"][ix], float(np.median(s["q"][ix])) / YEAR,
                                       h_base, dx, x0, z0, c, rng)
                 if p:
@@ -625,14 +660,14 @@ def planform(h, q, ocean, surf, sed, dx, x0, z0, cfg=None, kept=None, seed=0, lo
         px, py = ndi.gaussian_filter1d(px, 1.5, mode="nearest"), ndi.gaussian_filter1d(py, 1.5, mode="nearest")
         px[-1], py[-1] = s["x"][0], s["y"][0]
         qq = np.maximum.accumulate(q[p[:, 0], p[:, 1]].astype(np.float64))
-        zz = np.maximum(np.minimum.accumulate(zs[p[:, 0], p[:, 1]]), s["zbank"][0])
+        zz = np.maximum(np.maximum.accumulate(zs[p[:, 0], p[:, 1]][::-1])[::-1], s["zbank"][0])
         b = width_m(qq, c)
         D = depth_m(b, c)
         creeks.append(dict(x=px, y=py, b=b, zbank=zz, D=D, zw=zz - (1 - c["water_share"]) * D, q=qq))
     log(f"rivers: {len(streams)} streams, {sum(len(s['x']) for s in streams)} nodes, {len(oxbows)} oxbows, "
         f"{len(deltas)} deltas, {len(braids)} braided reaches, {int(filled.sum())} lake cells filled in {time.time() - t0:.0f} s")
     prod = dict(streams=streams, oxbows=[dict(x=o[0], y=o[1], b=o[2], age=o[3]) for o in oxbows], belts=belts, deltas=deltas, braids=braids,
-                patches=patches,
+                patches=patches, room=ROOM, erod=ERD,
                 creeks=creeks, dx=dx, x0=x0, z0=z0, cfg=c, h_base=h_base, ocean=ocean, lagoon=lagoon,
                 surf=np.where(lagoon, 0.0, np.maximum(surf, h_base)))
     oxbank(prod)
@@ -822,7 +857,16 @@ def vectors(prod):
         kinds = np.array([KINDS.index(str(k_)) for k_ in s["kind"]])
         add(s["x"], s["y"], s["b"], s["D"] * (kinds != 4) * (kinds != 3), s["zbank"], s["zw"], kinds, s["q"] / YEAR, s["outer"],
             sid.get(s["parent"], -1))
-    for o in prod["oxbows"]:
+    for o in prod["oxbows"]:                                                 # the ends silt up within decades: a crescent, not a ring
+        n_ = len(o["x"])
+        bo = float(np.median(o["b"]))
+        k0_, k1_ = int(c["oxbow_end_silt"] * n_), int((1 - c["oxbow_end_silt"]) * n_)
+        while k1_ - k0_ > 4 and np.hypot(o["x"][k1_ - 1] - o["x"][k0_], o["y"][k1_ - 1] - o["y"][k0_]) < 2.0 * bo:
+            k0_, k1_ = k0_ + 1, k1_ - 1                                       # silt further until the ends stand apart
+        o = dict(o, x=o["x"][k0_:k1_], y=o["y"][k0_:k1_], b=np.asarray(o["b"])[k0_:k1_] if np.ndim(o["b"]) else o["b"],
+                 zbank=o["zbank"][k0_:k1_])
+        if len(o["x"]) < 4 or np.hypot(o["x"][-1] - o["x"][0], o["y"][-1] - o["y"][0]) < 2.0 * bo:
+            continue                                                         # a ring that will not open is left as floodplain
         D = depth_m(o["b"], c) * (1 - c["oxbow_fill"]) * (1 - 0.6 * o.get("age", 0) / max(c["years"], 1))
         add(o["x"], o["y"], o["b"] * 0.8, D, o["zbank"], o["zbank"] - 0.3 * D, 6, 0.0)
     for cr in prod["creeks"]:
@@ -1008,7 +1052,7 @@ def paint_lines(geo, h, dx, X0, Z0, box=None, px=None, ocean=None, lagoon=None, 
     clsv = np.where(inbelt, FLOODPLAIN, cls[rr, cc]).astype(np.uint8)
     clsv[bplain[rr, cc] & ~seav] = BRAIDPLAIN
     # mud flats either side of a tidal channel, up to the funnel's edge
-    tid = (outer > b) & (~ins) & (np.abs(off) < 0.5 * outer) & (lid[j0] == CHANNEL)
+    tid = c["mudflats"] & (outer > b) & (~ins) & (np.abs(off) < 0.5 * outer) & (lid[j0] == CHANNEL)
     tt = np.clip((np.abs(off) - 0.5 * b) / np.maximum(0.5 * outer - 0.5 * b, 1), 0, 1)
     tr = tide_at(xs[cc], ys[rr], c)
     mud = -0.3 * tr + 0.8 * tr * np.sqrt(tt)                                 # flats from low water up toward high water
@@ -1078,8 +1122,34 @@ def footprint(geo, h, surf, ocean, lagoon, dx, X0, Z0, cfg=None, sub=4, tile=256
             touched = np.abs(dh) > 1e-3
             ss = sn[r0:r1, c0:c1]
             hh = hn[r0:r1, c0:c1]
-            ss[:] = np.where(wf >= 0.5, np.maximum(wl, hh), np.where(touched, hh, ss))
+            pond = ss > h[r0:r1, c0:c1] + 0.5                                  # a lake keeps its own surface
+            ss[:] = np.where(pond, ss, np.where(wf >= 0.5, np.maximum(wl, hh), np.where(touched, hh, ss)))
     return dict(h=hn, surf=sn, water=wfrac, bed=bed, cls=cls)
+
+
+def limit(h, h_base, h0, v, cls, dx, X0, Z0, c):
+    """Hard limits on what the step may do to the ground, whatever the features did: the erosion model already cut
+    the valleys and this step only shapes the channel inside them. No cell is lowered more than `max_cut_depths`
+    channel depths below the ground before the step (only within a channel's reach), other cells change by at most
+    `max_floodplain_change_m`, and nothing is raised more than `max_raise_m`. Returns the limited h and h_base."""
+    ny, nx = h.shape
+    allow = np.full(h.shape, float(c["max_floodplain_change_m"]))
+    D, W = np.asarray(v["riv_depth"], np.float64), np.asarray(v["riv_width"], np.float64)
+    m = D > 0
+    if m.any():
+        t = cKDTree(np.c_[np.asarray(v["riv_x"])[m], np.asarray(v["riv_y"])[m]])
+        YY, XX = np.mgrid[0:ny, 0:nx]
+        cx, cy = X0 + (XX.ravel() + 0.5) * dx, Z0 + (YY.ravel() + 0.5) * dx
+        reach = float(W[m].max()) / 2 + dx
+        dd, jj = t.query(np.c_[cx, cy], distance_upper_bound=reach)
+        hit = np.isfinite(dd)
+        jj = np.minimum(jj, m.sum() - 1)
+        near = hit & (dd <= W[m][jj] / 2 + 0.75 * dx)
+        a = allow.ravel()
+        a[near] = np.maximum(a[near], c["max_cut_depths"] * D[m][jj[near]])
+        allow = a.reshape(h.shape)
+    lo, hi = h0 - allow, h0 + c["max_raise_m"]
+    return np.clip(h, lo, hi), np.clip(h_base, lo, hi)
 
 
 def patch_hits(p, bx0, bx1, bz0, bz1):
@@ -1103,9 +1173,15 @@ def apply(d: dict, cfg: dict | None, kept=None, log=print):
     fp = footprint(geo, prod["h_base"], prod["surf"], prod["ocean"], prod["lagoon"], dx, X0, Z0, c)
     out = dict(d)
     h0 = np.asarray(d["h"], np.float64)
+    hn, hb = limit(fp["h"], prod["h_base"], h0, v, fp["cls"], dx, X0, Z0, c)
+    fp["h"] = hn
+    prod["h_base"] = hb
     out["h"] = fp["h"].astype(np.float32)
     out["sed"] = np.clip(d["sed"] + (fp["h"] - h0), 0, None).astype(np.float32)   # banks, levees and the delta are sand; channels cut it
-    out["ocean"] = prod["ocean"] & (fp["h"] < 0.0)
+    # the step turns land into sea only on a channel whose ground was already below high water, joined to the sea
+    sea0 = np.asarray(d["ocean"], bool)
+    grow = (fp["cls"] == CHANNEL) & (h0 < 1.0)
+    out["ocean"] = ndi.binary_propagation(sea0 & (fp["h"] < 0.0), mask=(sea0 | grow) & (fp["h"] < 0.0))
     out["surf"] = np.where(out["ocean"], 0.0, fp["surf"]).astype(np.float32)
     out["riv_water"] = fp["water"]
     out["riv_bed"] = fp["bed"]

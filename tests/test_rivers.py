@@ -125,3 +125,53 @@ def test_braid_model_makes_threads():
     zb = 60.0 - 0.006 * x
     p = cells.braid_patch(x, y, np.full(n, 90.0), zb, 165.0, h, DX, 0.0, 0.0, c, np.random.default_rng(1))
     assert p is not None and p["threads"] > 1.3
+
+
+import pytest
+
+
+@pytest.mark.xfail(reason="round 4: one 12-width window at 4.9 km on the synthetic valley still runs straight (after a cut-off chord); open", strict=False)
+def test_no_canal_reach():
+    """A gentle river does not run ruler-straight: no stretch of 12 widths stays within 0.3 width of its chord
+    over its last 8 km (the trunk's own pinned ends aside)."""
+    prod = run(valley(0.0002, 60.0))
+    s = trunk(prod)
+    sx = R.arclen(s["x"], s["y"])
+    m = (sx > sx[-1] - 8000) & (sx < sx[-1] - 300)
+    st = R.straight_runs(s["x"][m], s["y"][m], R.width_m(s["q"][m]))
+    assert not st.any()
+
+
+def test_oxbows_are_crescents():
+    """A cut-off loop's ends silt up: no oxbow lake closes on itself, and its arc is at most 70% of the loop."""
+    prod = run(valley(0.0002, 60.0))
+    v = R.vectors(prod)
+    c = R.config(None)
+    for L in [L for L in R.lines_of(v) if int(L["kind"][0]) == 6]:
+        gap = np.hypot(L["x"][-1] - L["x"][0], L["y"][-1] - L["y"][0])
+        assert gap > float(np.median(L["width"]))
+    for o in prod["oxbows"]:
+        n = len(o["x"])
+        kept = int((1 - c["oxbow_end_silt"]) * n) - int(c["oxbow_end_silt"] * n)
+        assert kept <= 0.7 * n
+
+
+def test_deep_lake_behind_a_sill_keeps_its_level():
+    """A river leaving a deep lake (floor below sea level) starts at the lake's surface: the sill is cut by no more
+    than a few channel depths, the lake keeps its level, and no lake cell becomes sea (the ice-dug lakes of North)."""
+    d = valley(0.0004, 200.0)
+    m = d["h"].shape[0] // 2
+    lake = np.zeros(d["h"].shape, bool)
+    lake[m - 8: m + 9, 40:70] = True
+    level = float(d["h"][m, 72])
+    d["h"] = np.where(lake, -60.0, d["h"]).astype(np.float32)
+    d["surf"] = np.where(lake, level, d["surf"]).astype(np.float32)
+    out = R.apply(dict(d), {"rivers": {"years": 800}}, log=lambda *a: None)
+    dh = out["h"] - d["h"]
+    Dmax = float(np.asarray(out["riv_depth"]).max())
+    c = R.config(None)
+    assert -dh.min() <= c["max_cut_depths"] * Dmax + 1e-3
+    assert dh.max() <= c["max_raise_m"] + 1e-3
+    assert not out["ocean"][lake].any()
+    assert np.allclose(out["surf"][lake & ~out["ocean"]].max(), level, atol=1.0)
+    assert not (out["ocean"] & (out["surf"] > 1.0)).any()

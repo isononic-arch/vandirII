@@ -637,8 +637,15 @@ rivers:                           # river planform after the erosion run (sim/ri
   enabled: true
   min_width_m: 25                 # narrower rivers stay as the erosion model drew them
   width_coef: 7.0                 # width m = 7 sqrt(flow m3/s), as studies/planet/rivers.py (Leopold and Maddock 1953)
-  depth_coef: 0.3                 # bankfull depth m = 0.3 width^0.6
-  depth_exp: 0.6
+  depth_coef: 0.3                 # bankfull depth m = 0.3 Q^0.4 (Q in m3/s; Leopold and Maddock 1953): about 6 m at 1,600 m3/s
+  depth_exp: 0.4
+  meanders: true                  # feature switches: bend migration (off: the erosion model's path, smoothed)
+  braids: false                   # braided reaches (cellular model) OFF: on real terrain the patch is a wedge with one channel
+  tidal: true                     # tidal funnels at mouths
+  oxbows: true                    # cut-off loops kept as lakes
+  max_cut_depths: 2.5             # hard limit: no cell lowered more than this many channel depths below the ground before the step
+  max_floodplain_change_m: 2.0    # hard limit: other cells change by at most this
+  max_raise_m: 3.0                # hard limit: nothing raised more than this (levee or bar height)
   years: 3000                     # model years of bend migration (Ikeda, Parker and Sawai 1981; Howard and Knutson 1984)
   dt_years: 2.0
   migration_per_year: 0.06        # bank migration in widths per year for a bend of radius one width
@@ -649,9 +656,10 @@ rivers:                           # river planform after the erosion run (sim/ri
   belt_max_widths: 9.0            # the belt reaches at most this many widths either side of the valley axis
   meander_free_below: 0.6         # share of the Leopold and Wolman braid slope below which a river meanders freely
   meander_none_above: 1.6         # ... and above which it is held straight (or braids, on loose sediment)
+  confined_freedom: 0.0           # bend freedom on steep/confined reaches (0: with walls the bend model straightens them)
   braid_min_sed_m: 0.5            # a steep reach braids only on loose sediment at least this thick
   braid_min_km: 1.5               # shortest braided reach
-  braid_min_slope: 0.002          # braids only on steep ground at a mountain front (Tagliamento about 0.003-0.005)
+  braid_min_slope: 1.0            # braids OFF (1.0): on real terrain the patch is a wedge with one channel; 0.002 to switch on
   braid_cells_per_width: 9.0      # braid model cell = river width / this (8 to 24 m)
   braid_half_widths: 4.0          # the braid model's window reaches this many widths either side of the valley axis
   braid_iters: 3000               # steps of the Murray and Paola (1994) braid model
@@ -667,6 +675,8 @@ rivers:                           # river planform after the erosion run (sim/ri
   mp_maxdz: 0.3                   # most a bed cell changes in one step (m)
   cell_min_m: 8.0                 # finest patch cell
   cell_max_m: 24.0                # coarsest patch cell
+  oxbow_end_silt: 0.2             # share of each oxbow loop silted at each end: a crescent, not a ring
+  mudflats: false                 # pale intertidal flats OFF: still drawn in 64 m steps
   oxbow_keep_years: 1200          # older cut-off loops have silted up into floodplain
   delta_kept: 2.0                 # mouths on coasts keeping at least this share of sand (kept_share) build deltas
   delta_min_width_m: 1000000000 # deltas OFF: the cellular delta model still makes a wedge, not a lobe that passes beside a real delta
