@@ -6,6 +6,27 @@ Every locked choice, with its reason, written once. `BRIEF.md` is the source of 
 
 The table under "Decisions" in `BRIEF.md`. It is not repeated here, so the two cannot drift apart.
 
+## Settled by Nick, 17 December 2026
+
+These overtake parts of `BRIEF.md`. The brief sections they touch are listed below the table and still need rewriting there.
+
+| Choice | What Nick said | What it changes |
+| --- | --- | --- |
+| The world shape is advice, not a mould | "Things can move as much as you need them to." Wanted: a big western coastal range, the same number of landmasses in generally similar places, a big range in the east and maybe more, and room for all the old biomes | Coastlines come out of the simulation. `inputs/world_shape/` is kept as a reference for where the landmasses sit, and is no longer read by any code |
+| The test of success | "I want to feel like I'm looking at a real tectonics hydrology geology driven GIS image of a real world" | Every map is compared with real terrain, by eye and by `studies/planet/metrics.py` |
+| Scale | The world carries the variety of Western Europe, compressed into about today's size at 1 block = 1 m | Each landmass is built from several distinct kinds of country. Mountains take a smaller share of the land and lowlands a larger one |
+| New Vincentia | A new island in two pieces, a decent distance off the central north-west coast of East | Added in the inner sea, about 15 km off East. East moved about 8 km east to open the water |
+| The southern chain | Much denser, and Caribbean in variety and type. Add sea and land for it | The world grows 72 regions (36.9 km) to the south. The chain becomes a double arc with volcanic islands, limestone islands, banks, cays and atolls, in place of the brief's Hawaii-style chain |
+| New Vanton | A west-coast harbour city with a peninsula, shelter, an inlet and a river. The New York and Boston feel is liked, and may be departed from | The harbour is derived from the regional result, not drawn to a recipe. The rule-drawn rebuild was rejected and is not in the repository |
+| No straight lines | "I see a couple of straight lines completely" | Faults are drawn curved and broken into stepping segments, joints bend and break off, and every drawn shape passes through a warp. `tests/test_tectonics.py` and the metrics tool check it |
+| Work from real sources | "Reference real sources and deep research to improve your worldgen" | `studies/research/` holds the cited reviews. `studies/reference/` fetches real elevation data to compare against |
+
+Brief sections now out of date: the decisions table rows for Shape and New Vanton; the landmass table (sizes, the island arc's character, and New Vincentia is missing); the seas table; the latitude range (the south edge is now near 14 N); pipeline step 1 (the coastline band); the New Vanton section's harbour recipe and fit checks; the world raster size.
+
+## Proposals awaiting Nick
+
+All of `config/planet.yaml`: the tectonic story, every province and its rock, the belts, the faults, the volcanoes, the island chains and the coral rules. The one-paragraph story is at the top of that file.
+
 ## Tool comparisons
 
 None settled yet. The six jobs to compare are listed in `BRIEF.md` under "Tools, environments and repository". Each entry here will name the test tile, the candidates, the winner and the reason.
@@ -19,9 +40,15 @@ None settled yet. The six jobs to compare are listed in `BRIEF.md` under "Tools,
 | 16 Dec 2026 | Stage and tile seeds are SHA-256 hashes of the world seed, the stage name and the tile | Python's built-in hash differs between runs and machines. The cloud and the PC must produce the same tile |
 | 16 Dec 2026 | Random fields that cross tile edges are keyed on world position, not on a tile seed | A tile's overlap margin must hold the same values as its neighbour's interior, or seams appear |
 
+| 17 Dec 2026 | The planet pass (L0) is a landscape evolution model: uplift against river cutting, slope failure, sediment, waves and a sea-level cycle, run at 256 m, then 128 m, then 64 m | The brief's first pillar: causes before appearances. Coarse-to-fine lets rivers organise over millions of years cheaply and adds detail last |
+| 17 Dec 2026 | The design is drawn as provinces, belts, faults and volcanoes in `config/planet.yaml`, painted once on a fixed 128 m raster and read through a warp | Every resolution sees the same world, the whole design is data, and no drawn line survives as a straight line |
+| 17 Dec 2026 | Rock is a function of place and height, not a surface map | A river cutting down meets the layers in order, so scarps, mesas and gorges form where hard beds crop out |
+| 17 Dec 2026 | Coral and carbonate banks are grown by rule after the erosion run (`sim/reef.py`) | Erosion only lowers land. Reefs build up to the sea surface, so they need their own step |
+| 17 Dec 2026 | The erosion kernel is our own C (`sim/lem.c`). Its comparison against Landlab and fastscapelib is still owed | The brief asks for tool comparisons. Both libraries install from PyPI; neither has been run yet |
+
 ## Provisional, replaced when the layout study is re-run
 
 | Value | Now | Why provisional |
 | --- | --- | --- |
-| World raster extent | 426 x 376 regions (218.1 km x 192.5 km), centred on block 0,0 | Rounded from the brief's "about 3,400 x 3,000 pixels" at L0. The layout study sets the real extent and where each landmass sits in it |
+| World raster extent | 426 x 448 regions (218.1 km x 229.4 km). Block 0,0 is 96.3 km from the north edge | Rounded from the brief's "about 3,400 x 3,000 pixels" at L0, then extended south on 17 Dec 2026 for the island chain. Final once the layout is confirmed |
 | World seed | 20261215 | A placeholder. Any integer works; it is fixed once the first reviewed map depends on it |

@@ -1,0 +1,530 @@
+# The planet pass (L0): where the land rises, what it is made of, and how long rivers work on it.
+# A PROPOSAL until Nick confirms it. Positions are world km: x east, y south, 0,0 at the world's centre.
+# Uplift is mm per year. Read by sim/tectonics.py and sim/planet.py. Sources: studies/research/.
+#
+# The story in one paragraph. An ocean plate in the west slides north-east against the edge of a small
+# continent. The squeeze raises a coastal mountain chain (North and West), which a long sideways-slipping
+# fault cuts in two at the strait. Behind the chain lies a shallow shelf sea, like the Irish Sea or the
+# Adriatic, with one raised block standing in it (New Vincentia). East is the old continent itself: a young
+# alpine chain along its west, a dry high basin, an old worn massif, scarplands and a limestone south.
+# South-west is a hotspot volcano on the deep ocean floor. In the far south a second plate dives north
+# under the ocean floor and feeds a double island chain like the Lesser Antilles.
+
+lands: [north, west, vincentia, east, southwest, arc]
+
+latitude:                         # degrees north, a straight line through these two points
+  north_deg: 61.0
+  north_km: -84.5
+  south_deg: 22.0
+  south_km: 84.5
+
+warp_km: [[2.6, 26], [0.8, 7], [0.22, 1.8]]    # every drawn shape wanders this far [km], over this distance [km]
+
+seafloor:
+  abyss_m: -1150
+  hills_m: 70
+  areas:
+    - name: continental_shelf     # North, West, East and New Vincentia stand on one platform of continental crust
+      outline: [[-82, -100], [-30, -100], [-8, -74], [20, -62], [50, -58], [68, -46], [74, -24], [72, 0], [64, 22], [52, 32],
+                [34, 34], [8, 30], [-12, 22], [-30, 6], [-44, -4], [-66, -5], [-84, -12], [-87, -30], [-86, -48], [-83, -62], [-84, -82]]
+      depth_m: -125
+      edge_km: 6
+    - name: inner_trough          # the deeper middle of the inner sea, west of New Vincentia
+      outline: [[-41, -31], [-35, -35], [-31, -24], [-29, -10], [-26, 4], [-31, 12], [-38, 2], [-42, -14]]
+      depth_m: -260
+      edge_km: 4
+    - name: north_bank            # a shoal north of East, like the Dogger Bank
+      outline: [[6, -66], [26, -64], [32, -55], [18, -51], [8, -55]]
+      depth_m: -48
+      edge_km: 3
+    - name: arc_ridge             # the swell the island chain stands on
+      outline: [[-100, 64], [-78, 62], [-50, 74], [-22, 82], [8, 80], [40, 66], [70, 56], [96, 54], [100, 74], [78, 84],
+                [50, 98], [14, 112], [-24, 114], [-58, 104], [-84, 90], [-102, 84]]
+      depth_m: -520
+      edge_km: 7
+    - name: grenadine_bank        # a drowned platform that carries a swarm of islets
+      outline: [[-70, 76], [-52, 82], [-40, 90], [-44, 97], [-60, 92], [-74, 84]]
+      depth_m: -32
+      edge_km: 2
+      rough_m: 26
+    - name: east_bank             # a shallow carbonate bank cut by a deep tongue of ocean, like the Great Bahama Bank
+      outline: [[50, 62], [64, 55], [80, 56], [86, 63], [78, 69], [71, 64], [63, 68], [65, 79], [55, 80], [48, 72]]
+      depth_m: -9
+      edge_km: 1.2
+      rough_m: 5
+    - name: little_bank           # a second, smaller bank across the channel
+      outline: [[82, 71], [93, 67], [100, 74], [93, 82], [81, 80]]
+      depth_m: -9
+      edge_km: 1.2
+      rough_m: 5
+    - name: trench                # where the southern plate goes down
+      outline: [[-109, 112], [-70, 120], [-30, 127], [10, 126], [50, 114], [90, 100], [109, 96], [109, 133], [-109, 133]]
+      depth_m: -1550
+      edge_km: 8
+
+# Rock recipes. "units" repeat through the pile with the given thicknesses [m].
+recipes:
+  basement: &basement {units: [gneiss], thick: [100], bodies: {unit: granite, size_km: 7, above: 0.85}}
+  granite: &granite {units: [granite], thick: [100], bodies: {unit: gneiss, size_km: 5, above: 1.0}}
+  greywacke: &greywacke {units: [greywacke, shale], thick: [520, 90], folds: [3.4, 300, 35]}
+  lowland_beds: &lowland_beds {units: [sandstone, shale], thick: [70, 150], dip: [100, 14]}
+  young: &young {units: [young_beds], thick: [100]}
+
+# Provinces: blocks of crust, painted in order, later ones over earlier ones.
+# uplift mm/yr; start_m = height above the long-term low sea (-70 m) when the run begins (default 40).
+provinces:
+  # ---------------- North: an alpine fjord coast on hard old rock. Western Norway, south-east Alaska.
+  - name: north
+    land: north
+    outline: [[-67, -86], [-57, -87], [-50, -81], [-47, -70], [-44, -60], [-40, -52], [-36, -45], [-32, -40.5], [-38, -37.5],
+              [-48, -40], [-56, -42.2], [-66, -44.8], [-74, -47.2], [-77.5, -53], [-75, -62], [-73, -72], [-71, -80]]
+    uplift: 0.10
+    rock: *basement
+  - name: north_fjell             # a high rolling plateau left over from an older, flatter land: the Norwegian fjell
+    land: north
+    outline: [[-60, -79], [-54, -77], [-52, -67], [-50, -58], [-53, -50], [-59, -49], [-62, -57], [-62, -68]]
+    uplift: 0.20
+    start_m: 720
+    edge_km: 2.5
+    rock: *basement
+  - name: north_lee               # low moor and forest in the lee, on tilted sandstone and shale
+    land: north
+    outline: [[-50, -79], [-46.5, -70], [-43.5, -60], [-39.5, -52], [-35, -45], [-32, -40.5], [-38, -38], [-46, -40.5],
+              [-48, -49], [-49.5, -60], [-51, -70]]
+    uplift: 0.03
+    edge_km: 2.0
+    rock: {units: [sandstone, shale], thick: [80, 170], dip: [110, 30]}
+  - name: north_strandflat        # a wave-cut rock shelf at sea level with hundreds of skerries, as off Norway
+    land: north
+    outline: [[-76, -82], [-72, -83], [-74.5, -72], [-77, -62], [-79, -53], [-76, -47.5], [-81, -48], [-83.5, -58], [-81.5, -70], [-79, -79]]
+    uplift: 0.0
+    start_m: 62
+    start_rough_m: 26
+    edge_km: 1.0
+    rock: *basement
+  - name: north_isle
+    land: north
+    outline: [[-88, -73], [-84, -75.5], [-82.5, -70], [-86.5, -67.5]]
+    uplift: 0.16
+    edge_km: 0.8
+    rock: *basement
+
+  # ---------------- West: the coastal range and New Vanton. Vancouver Island, Chiloe, Brittany.
+  - name: west
+    land: west
+    outline: [[-79, -43.5], [-76, -43.3], [-74.8, -38], [-72.5, -35], [-66, -36.5], [-58, -36.5], [-51, -35], [-46.5, -29],
+              [-48, -21], [-54, -14], [-62, -11], [-70, -12], [-77, -17], [-80, -24], [-80.5, -32], [-80, -38]]
+    uplift: 0.105
+    rock: *greywacke
+  - name: west_core               # the hard granite and gneiss heart of the coastal range
+    land: west
+    outline: [[-77.5, -40], [-76, -35], [-73.5, -28.5], [-70, -21.5], [-65, -15.5], [-57, -12.5], [-55.5, -15.5], [-62, -18],
+              [-66.5, -23], [-70, -29.5], [-73, -36], [-75, -41]]
+    uplift: 0.10
+    edge_km: 1.0
+    rock: *basement
+  - name: west_horn               # the hard-rock horn that points north and shelters the harbour
+    land: west
+    outline: [[-79.3, -43.8], [-76, -43.6], [-74.6, -38], [-74, -33.5], [-78.5, -33], [-80, -38.5]]
+    uplift: 0.11
+    edge_km: 0.8
+    rock: *granite
+  - name: west_lowland            # a glacial lowland of sounds and low islands behind the range: Puget Sound
+    land: west
+    outline: [[-66, -37], [-58, -37], [-51, -35.5], [-46.5, -29], [-48.5, -22], [-55, -24], [-60, -29], [-64, -33]]
+    uplift: 0.075
+    edge_km: 2.0
+    rock: *lowland_beds
+  - name: west_south              # an old low granite upland with drowned river mouths: Brittany, Galicia
+    land: west
+    outline: [[-64, -19], [-56, -22], [-49, -21], [-52.5, -13.5], [-62, -10.5], [-69, -12]]
+    uplift: 0.05
+    edge_km: 2.0
+    rock: *basement
+  - name: west_inlet              # a fault trough through the range, drowned: New Vanton's harbour inlet
+    land: west
+    outline: [[-82.5, -31.6], [-77, -32.4], [-73, -31], [-70.2, -28.2], [-71.2, -27], [-74, -29.2], [-77.5, -30.4], [-82.5, -29.8]]
+    uplift: -0.06
+    start_m: -25
+    edge_km: 0.6
+    after_belts: true
+    rock: *young
+
+  # ---------------- New Vincentia: one island in two pieces, in the inner sea off East's north-west coast.
+  - name: vincentia_north         # the hard half: rocky hills of old gneiss and granite. Anglesey, Jersey
+    land: vincentia
+    outline: [[-27.5, -30], [-22, -31.8], [-17.5, -28.2], [-18.5, -23.6], [-23, -22.8], [-27.5, -24.6]]
+    uplift: 0.10
+    edge_km: 0.9
+    rock: *basement
+  - name: vincentia_south         # the soft half: a chalk tableland ending in white cliffs. Isle of Wight, Ruegen
+    land: vincentia
+    outline: [[-24.6, -21.5], [-19.4, -22.2], [-15, -19], [-13.8, -13], [-18, -10.4], [-23.2, -13], [-25.6, -17.4]]
+    uplift: 0.085
+    start_m: 170
+    runoff_share: 0.45
+    edge_km: 0.9
+    rock: {units: [chalk, clay, limestone, clay], thick: [110, 45, 60, 70], dip: [140, 16]}
+
+  # ---------------- East: the old continent. Western Europe in small.
+  - name: east
+    land: east
+    outline: [[-2, -38], [1, -47], [7, -49], [10, -42], [16, -38], [21, -31], [25, -37], [34, -41], [44, -46], [52, -43], [56, -34],
+              [60, -23], [59, -12], [60, -2], [56, 8], [56, 18], [54, 27], [49, 28], [46, 20], [44, 12], [38, 8], [31, 8],
+              [24, 12], [17, 18], [10, 23], [4, 18], [1, 8], [-4, 2], [-9, -8], [-9, -18], [-4, -27]]
+    uplift: 0.075
+    rock: {units: [sandstone, shale], thick: [80, 120], folds: [5.0, 120, 20]}
+  - name: east_north_cape         # a granite cape that juts into the northern sea: the Cotentin, Cornwall
+    land: east
+    outline: [[-2, -38], [1, -47], [7, -49], [10, -42], [9, -36], [3, -34]]
+    uplift: 0.08
+    edge_km: 1.2
+    rock: *basement
+  - name: east_alps_front         # sheets of limestone pushed out over the foreland: the Pre-Alps, the Vercors
+    land: east
+    outline: [[4, -32], [8, -33], [5.5, -26], [6, -15], [9, -4], [13, 6], [16, 14], [12, 15], [8, 6], [4, -4], [2, -15], [2, -26]]
+    uplift: 0.08
+    edge_km: 1.0
+    runoff_share: 0.6
+    rock: {units: [limestone, shale], thick: [260, 150], folds: [3.0, 330], along: east_alps}
+  - name: east_alps_core          # the crystalline heart of the chain
+    land: east
+    outline: [[8, -34], [12, -34], [10, -26], [11, -15], [14, -4], [18, 6], [20.5, 13], [16.5, 14], [13, 6], [9, -4], [6, -15], [5.5, -26]]
+    uplift: 0.09
+    edge_km: 0.9
+    rock: *basement
+  - name: east_scarplands         # gently tilted chalk, clay and limestone worn into long scarps: Paris Basin, the Weald
+    land: east
+    outline: [[10, -40], [17, -37], [22, -33], [27, -38], [36, -41], [46, -44], [50, -40], [47, -32], [39, -27], [29, -27], [20, -25], [13, -30]]
+    uplift: 0.095
+    edge_km: 2.5
+    runoff_share: 0.6
+    rock: {units: [chalk, clay, limestone, clay, sandstone, clay], thick: [70, 40, 45, 50, 40, 45], dip: [350, 13]}
+  - name: east_foreland           # the sinking foot of the alpine chain: swamp forest, levees and deltas. Colchis, the Po plain
+    land: east
+    outline: [[-9, -19], [-4, -28], [2, -26], [4, -14], [5, -3], [2, 6], [-4, 3], [-9, -8]]
+    uplift: 0.03
+    start_m: 95
+    edge_km: 2.0
+    rock: *young
+  - name: east_basin              # a high dry basin of flat beds, mesas and badlands: the Spanish Meseta, the Ebro basin
+    land: east
+    outline: [[20, -22], [28, -25], [36, -22], [39, -12], [38, -2], [32, 4], [24, 3], [20, -6], [19, -14]]
+    uplift: 0.20
+    start_m: 520
+    edge_km: 2.5
+    rock: {units: [sandstone, shale, limestone, shale], thick: [35, 80, 25, 90], dip: [90, 3], cap: {unit: basalt, size_km: 9, above: 0.9, over_m: 420}}
+  - name: east_massif             # an old worn upland of granite and gneiss, domed up again: the Massif Central
+    land: east
+    outline: [[39, -25], [46, -29], [54, -25], [57, -14], [55, -4], [48, 2], [41, 0], [39.5, -11]]
+    uplift: 0.30
+    start_m: 620
+    edge_km: 3.0
+    rough: [0.3, 8]
+    rock: *basement
+  - name: east_graben             # a rift valley sunk into the massif, with young volcanoes on its shoulder: Limagne, upper Rhine
+    land: east
+    outline: [[43.5, -26], [46.3, -26.5], [47.2, -17], [46.5, -8], [44, -7.5], [44.5, -17]]
+    uplift: 0.05
+    start_m: 330
+    edge_km: 0.7
+    after_belts: true
+    rock: *young
+  - name: east_causse             # a limestone plateau cut by gorges, ending in sea cliffs: the Causses, Provence
+    land: east
+    outline: [[24, 3], [32, 4.5], [41, 1.5], [47, 3], [45, 11], [38, 8.5], [31, 8.5], [24, 11.5]]
+    uplift: 0.22
+    start_m: 430
+    runoff_share: 0.3
+    edge_km: 2.0
+    rock: {units: [limestone, shale], thick: [330, 60], dip: [180, 9]}
+  - name: east_south_cape         # dry limestone hills on the south-east cape
+    land: east
+    outline: [[47, 3], [55, 8], [56.5, 18], [54, 27], [49, 28], [45.5, 20], [44, 12]]
+    uplift: 0.10
+    edge_km: 1.5
+    runoff_share: 0.5
+    rock: {units: [limestone, shale], thick: [160, 110], folds: [3.2, 180, 60]}
+  - name: east_estuary            # a drowned funnel of a river mouth on the north coast: the Thames, the Gironde
+    land: east
+    outline: [[20.6, -41], [23.6, -41], [23.3, -35], [22.5, -31], [21.7, -35]]
+    uplift: -0.02
+    start_m: -5
+    edge_km: 0.8
+    after_belts: true
+    rock: *young
+  - name: east_delta              # where the basin's river reaches the south coast: the Ebro delta
+    land: east
+    outline: [[17, 12], [23, 11], [25, 16], [20, 20], [14, 19]]
+    uplift: 0.0
+    start_m: 76
+    edge_km: 1.5
+    after_belts: true
+    rock: *young
+  - name: east_south_isle         # a limestone island off the south coast: Menorca
+    land: east
+    outline: [[28, 25], [34, 23], [37.5, 26], [32, 29.5]]
+    uplift: 0.09
+    edge_km: 0.9
+    runoff_share: 0.4
+    rock: {units: [limestone, shale], thick: [150, 60], dip: [200, 20]}
+  - name: east_west_isle          # a granite islet off the north-west cape: Ushant, Scilly
+    land: east
+    outline: [[-10.5, -41], [-7.5, -43], [-6.4, -40], [-9, -38.6]]
+    uplift: 0.07
+    edge_km: 0.7
+    rock: *granite
+
+# Mountain belts: uplift is highest along the line and falls away over the half-widths (left side, right side,
+# looking along the line). Strands are parallel sub-ranges with long valleys between them.
+belts:
+  north_spine:                    # close to the west coast, so the west side is short and steep: fjord country
+    line: [[-63, -85], [-65.5, -74], [-67.5, -64], [-67, -54], [-62.5, -47]]
+    uplift: 1.02
+    half_width_km: [7.0, 4.2]
+    strands_km: 5.5
+    taper_km: 5
+  west_coast_range:
+    line: [[-76.5, -41], [-74.5, -36], [-71.5, -29], [-68, -22], [-63, -16.5], [-56, -14]]
+    uplift: 1.15
+    half_width_km: [4.2, 3.3]
+    strands_km: 4.5
+    taper_km: 5
+  east_alps:                      # the big range of the east, curved like the western Alps
+    line: [[10, -35], [7.5, -26], [8.5, -15], [11.5, -4], [15.5, 6], [18.5, 14]]
+    uplift: 1.08
+    half_width_km: [5.5, 4.8]
+    strands_km: 4.2
+    strand_depth: 0.4
+    taper_km: 6
+  east_rim:                       # an older, lower range along the east coast, steep to the sea: the Vosges, the Cevennes edge
+    line: [[51, -37], [55.5, -27], [57.5, -15], [55.5, -4], [51.5, 6]]
+    uplift: 0.5
+    half_width_km: [2.8, 4.5]
+    taper_km: 6
+belt_saddles: 0.4                 # how much uplift varies along a belt, giving peaks and passes
+
+# Faults: zones of broken rock that weaken with distance. Each is drawn as a curve, then broken into
+# segments that overlap and step sideways, as real faults do.
+faults:
+  strait_fault:   {line: [[-108, -51], [-92, -48.5], [-78, -45.6], [-64, -43], [-50, -38.6], [-38, -35], [-28, -34]], strength: 1.0, segment_km: [5, 11], step_km: 0.25, wander: 0.85}
+  north_cross_1:  {line: [[-80, -63], [-70, -66], [-60, -66.5], [-49, -72]], strength: 0.7}
+  north_cross_2:  {line: [[-76, -54], [-66, -57.5], [-55, -56], [-43, -59]], strength: 0.7}
+  west_inlet:     {line: [[-84, -30.6], [-76, -31.4], [-71, -28], [-64, -25], [-56, -25.5]], strength: 0.8}
+  vincentia_gap:  {line: [[-31, -24.4], [-25, -22.3], [-19, -22.9], [-12, -25]], strength: 1.0, wander: 0.7, step_km: 0.15}
+  east_long:      {line: [[13, -32], [11.5, -22], [13, -12], [16, -2], [19.5, 8]], strength: 0.8}
+  east_graben_w:  {line: [[43.3, -30], [44.3, -20], [43.8, -9], [42.5, -2]], strength: 0.7}
+  east_cross:     {line: [[-4, -19], [8, -16.5], [20, -19], [30, -16]], strength: 0.6}
+fault_half_width_km: 0.2
+fault_weakness: 4.0               # how many times more easily the core of a fault erodes
+
+# Volcanoes: piles built at their own time, then left to the weather. on_land = a small cone set on the land surface.
+volcanoes:
+  - name: southwest_old           # the first, deeply cut shield in the north-west: Anaga on Tenerife, the Na Pali coast
+    land: southwest
+    vents: [[-85, 4, 1.0], [-80, 7, 0.8]]
+    summit_m: 1300
+    radius_km: 15
+    floor_m: -450
+    age_myr: 2.6
+    runoff_share: 0.5
+  - name: southwest_main          # the main shield with a summit caldera: Madeira, La Palma
+    land: southwest
+    vents: [[-74, 16, 1.0], [-67, 20, 0.75]]
+    summit_m: 2250
+    radius_km: 22
+    floor_m: -450
+    age_myr: 0.8
+    runoff_share: 0.32
+    rifts: [[[-84, 11], [-75, 16], [-65, 20]], [[-75, 16], [-73, 27]]]
+    caldera: [-73.5, 16.5, 2.4, 300]
+  - name: southwest_young         # a young, barely cut lava field on the dry south-east: Lanzarote, south Pico
+    land: southwest
+    vents: [[-62, 30, 1.0], [-58, 27, 0.7]]
+    summit_m: 620
+    radius_km: 11
+    floor_m: -300
+    age_myr: 0.06
+    runoff_share: 0.15
+  - name: southwest_isle          # a small old island off the north-east: Porto Santo
+    land: southwest
+    vents: [[-50, -1, 1.0]]
+    summit_m: 360
+    radius_km: 5.5
+    floor_m: -150
+    age_myr: 3.0
+    shape: strato
+  - name: puy_1
+    land: east
+    on_land: true
+    vents: [[42.6, -22, 1.0]]
+    summit_m: 190
+    radius_km: 1.1
+    age_myr: 0.03
+    shape: strato
+  - name: puy_2
+    land: east
+    on_land: true
+    vents: [[42.9, -19.6, 1.0], [43.1, -18.6, 0.8]]
+    summit_m: 240
+    radius_km: 1.3
+    age_myr: 0.02
+    shape: strato
+  - name: puy_3
+    land: east
+    on_land: true
+    vents: [[42.4, -16.4, 1.0]]
+    summit_m: 160
+    radius_km: 0.9
+    age_myr: 0.01
+    shape: strato
+  - name: puy_4
+    land: east
+    on_land: true
+    vents: [[42.8, -13.6, 1.0], [42.2, -12.4, 0.7]]
+    summit_m: 210
+    radius_km: 1.2
+    age_myr: 0.04
+    shape: strato
+  # the two high islands of the inner arc: Montserrat, Nevis, St Vincent
+  - name: arc_soufriere
+    land: arc
+    vents: [[-22, 92, 1.0], [-19.5, 95, 0.7], [-24, 89.5, 0.55]]
+    summit_m: 1250
+    radius_km: 9.5
+    floor_m: -140
+    age_myr: 0.5
+    shape: strato
+    runoff_share: 0.6
+  - name: arc_morne
+    land: arc
+    vents: [[12, 90, 1.0], [15, 88, 0.6]]
+    summit_m: 1000
+    radius_km: 8.5
+    floor_m: -140
+    age_myr: 0.7
+    shape: strato
+    runoff_share: 0.6
+
+# Island chains drawn by rule along a curve. size is summit height [m] for volcanoes, area [km2] for limestone tables.
+chains:
+  - name: arc_inner               # the live volcanic line: Saba to Grenada
+    kind: volcano
+    land: arc
+    line: [[-92, 70], [-70, 80], [-46, 89], [-20, 93], [10, 90], [34, 80], [52, 70]]
+    count: 11
+    jitter: 0.3
+    scatter_km: 1.2
+    size: [260, 760]
+    taper: 0.3
+    radius_km: [3.0, 7.0]
+    age_myr: [0.1, 1.6]
+    floor_m: -140
+    shape: strato
+    runoff_share: 0.6
+  - name: arc_outer               # the older outer line, capped with limestone: Anguilla, Antigua, Marie-Galante
+    kind: limestone
+    land: arc
+    line: [[-30, 104], [-6, 104], [18, 98], [40, 88], [58, 78]]
+    count: 6
+    jitter: 0.35
+    scatter_km: 1.5
+    size: [6, 38]
+    taper: 0.3
+    uplift: [0.010, 0.022]
+    start_m: [110, 190]
+    edge_km: 0.5
+    runoff_share: 0.2
+    rock: {units: [limestone, clay], thick: [190, 25], dip: [200, 8]}
+  - name: arc_islets              # the swarm on the drowned platform: the Grenadines, the Virgin Islands
+    kind: volcano
+    land: arc
+    line: [[-72, 80], [-60, 86], [-50, 89], [-42, 93]]
+    count: 14
+    jitter: 0.45
+    scatter_km: 2.6
+    size: [60, 280]
+    taper: 0.0
+    radius_km: [0.8, 3.5]
+    age_myr: [0.8, 2.5]
+    shape: strato
+    floor_m: -30
+    runoff_share: 0.7
+  - name: arc_seamounts           # worn-down volcanoes far along the chain that now carry atolls: reefs are added later
+    kind: volcano
+    land: arc
+    line: [[66, 92], [80, 88], [96, 86]]
+    count: 3
+    jitter: 0.2
+    scatter_km: 1.5
+    size: [-25, -12]
+    taper: 0.0
+    radius_km: [5.5, 0.0]
+    age_myr: [5.5, 6.0]
+    shape: strato
+
+# Rock. k is erodibility relative to the reference; slope is the steepest face the rock holds (rise over run).
+rock:
+  reference_k: 1.0e-5
+  slope_noise: 0.3                # the failure slope varies from place to place by about this share
+  units:
+    sea_floor:   {k: 1.0,  slope: 0.6,  colour: "#9aa3ad"}
+    gneiss:      {k: 0.45, slope: 0.80, colour: "#c98aa0", jointed: true}
+    granite:     {k: 0.33, slope: 0.90, colour: "#e0667a", jointed: true}
+    greywacke:   {k: 0.9,  slope: 0.62, colour: "#8a9a6b"}
+    sandstone:   {k: 0.6,  slope: 0.70, colour: "#e6c36a"}
+    shale:       {k: 2.2,  slope: 0.42, colour: "#9c8f7a"}
+    limestone:   {k: 0.6,  slope: 0.95, colour: "#6fa8d6"}
+    chalk:       {k: 1.0,  slope: 0.60, colour: "#bfe3c0"}
+    clay:        {k: 3.2,  slope: 0.30, colour: "#8f8fa8"}
+    basalt:      {k: 0.4,  slope: 0.80, colour: "#6b5b8c"}
+    tuff:        {k: 1.1,  slope: 0.50, colour: "#b79fc9"}
+    young_beds:  {k: 3.0,  slope: 0.40, colour: "#f1e3a0"}
+    fault_rock:  {k: 4.0,  slope: 0.40, colour: "#444444"}
+    reef:        {k: 0.7,  slope: 1.0,  colour: "#3fd0c0"}
+  alluvium_colour: "#fbf3c4"
+  volcanic_pile: {units: [basalt, tuff], thick: [112, 58]}
+  joints:                         # long weak seams in hard old rock, in two families that bend and break off
+    azimuths_deg: [28, -58]
+    bend_deg: 22
+    spacing_km: 2.4
+    stretch: 7
+    length_km: 9
+    gate: 0.1
+    width_km: 0.12
+    weakness: 2.4
+
+# Coral and carbonate banks, grown after the erosion run where the sea is warm. Read by sim/reef.py.
+carbonate:
+  warm_south_of_deg: 29.5         # reefs grow south of this latitude (the real limit is about 30 N)
+  wind_from_deg: 67               # the trade wind, from east-north-east
+  max_depth_m: 38                 # coral keeps up with the sea on floors shallower than this
+  min_platform_km2: 0.35
+  river_gap_m3_s: 1.5             # rivers larger than this keep coral away from their mouths
+  river_gap_km: 0.5
+  fringe_km: 0.45                 # width of the reef flat that hugs a shore
+  flat_m: -1.6
+  rim_km: 0.3                     # width of the reef crest at a platform's seaward edge
+  crest_m: -0.3
+  cay_spacing_km: 1.5
+  cay_width_km: 0.35
+  cay_gate: 0.55                  # higher = fewer cays
+  cay_height_m: [1.0, 4.0]
+  banks:
+    - {area: east_bank, top_m: -5.5}                    # a Bahama-style bank: a few metres of water over white sand
+    - {area: little_bank, top_m: -7}
+    - {area: grenadine_bank, top_m: -22, reef: false}   # a drowned platform: too deep for a rim, patch reefs only
+
+# Time. The long run is done coarse, then the grid is refined and run on.
+run:
+  base_level_m: -70               # the long-term sea level the rivers cut down to; today's sea drowns their lower valleys
+  levels:                         # cell size in m, years per step, steps
+    - [256, 25000, 220]
+    - [128, 10000, 60]
+    - [64, 5000, 36]
+  sea_cycle:                      # run at the finest level: [sea level m, years per step, steps, waves on, share of river sediment kept near shore]
+    - [-110, 5000, 8, false, 0.06]    # an ice-age low: rivers cut across the shelf
+    - [0, 5000, 30, true, 0.15]       # every warm high of the past lumped together: waves cut exposed shores back
+    - [-110, 5000, 6, false, 0.06]    # the last ice-age low: rivers flush their valley mouths again
+    - [0, 2500, 3, true, 0.5]         # today: the sea drowns the valley mouths and rivers start to fill them
+  climate_every: 20               # steps between rainfall updates

@@ -27,8 +27,9 @@ def test_levels_cover_the_same_ground(grid):
 
 def test_planet_level_matches_the_brief(grid):
     w = grid.world("L0")
-    # "about 3,400 x 3,000 pixels", and room for 192 km by 169 km of land
-    assert abs(w.width - 3400) <= 50 and abs(w.height - 3000) <= 50
+    # "about 3,400 x 3,000 pixels", and room for 192 km by 169 km of land;
+    # on 17 Dec 2026 Nick added sea in the south for the island chain: 72 more regions, 576 more pixels
+    assert abs(w.width - 3400) <= 50 and abs(w.height - (3000 + 576)) <= 50
     assert w.width * w.scale >= 192_000 and w.height * w.scale >= 169_000
 
 

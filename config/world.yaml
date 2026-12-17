@@ -10,9 +10,10 @@ grid:
 
   # North-west corner of the world rasters, in blocks. Must lie on region lines.
   # PROVISIONAL: the brief's "about 3,400 x 3,000 pixels" at L0, rounded up to an
-  # even number of regions and centred on block 0,0. Replaced by the layout study.
+  # even number of regions around block 0,0, then extended 72 regions (36.9 km) south
+  # on 17 Dec 2026 to make room for the denser tropical island chain.
   origin_block: [-109056, -96256]   # x, z
-  size_regions: [426, 376]          # east-west, north-south
+  size_regions: [426, 448]          # east-west, north-south
 
   # Blocks per pixel at each resolution level.
   levels:

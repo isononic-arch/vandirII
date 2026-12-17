@@ -1,0 +1,108 @@
+"""The planet pass (L0): uplift against rivers, with rainfall that answers to the mountains.
+
+Runs coarse for millions of years, refines the grid twice, then plays the last swing of sea level:
+down while the rivers cut across the shelf, and back up to drown their lower valleys.
+
+    python3 -m sim.planet            ->  out/planet/L0.npz
+"""
+
+from __future__ import annotations
+
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+from scipy import ndimage as ndi
+
+from sim import reef
+from sim.climate import climate
+from sim.grid import Grid
+from sim.lem import Params, step
+from sim.tectonics import ROOT, World, load_config
+
+OUT = ROOT / "out" / "planet"
+
+
+def exposure(ocean: np.ndarray, dx: float) -> np.ndarray:
+    """How open each place is to waves, 0 to 1: the share of sea nearby and in the wider neighbourhood."""
+    o = ocean.astype(np.float32)
+    near = ndi.uniform_filter(o, max(3, int(round(1500 / dx)) | 1))
+    wide = ndi.uniform_filter(ndi.zoom(o, 0.25, order=1), max(3, int(round(9000 / dx / 4)) | 1))
+    wide = ndi.zoom(wide, (o.shape[0] / wide.shape[0], o.shape[1] / wide.shape[1]), order=1)
+    return np.clip(4.0 * near * wide, 0, 1).astype(np.float32)
+
+
+def refine(a: np.ndarray, shape, order=3) -> np.ndarray:
+    return ndi.zoom(a, (shape[0] / a.shape[0], shape[1] / a.shape[1]), order=order)
+
+
+def run(levels=None, log=print):
+    cfg, grid = load_config(), Grid.load()
+    rc = cfg["run"]
+    levels = levels or rc["levels"]
+    base = float(rc["base_level_m"])
+    total = sum(dt * n for _, dt, n in levels)
+    built = set()
+    par = Params(kw=0.0, keep=0.06)
+    t_now, h, sed, w = 0.0, None, None, None
+    for dx, dt, nsteps in levels:
+        t0 = time.time()
+        w = World(dx, grid, cfg)
+        if h is None:
+            h, sed = w.h0.astype(np.float64), np.zeros(w.h0.shape, np.float32)
+        else:
+            h = refine(h, w.X.shape).astype(np.float64) + 1.5 * w.noise("refine", 4 * dx / 1000.0, 2) * (h_land_mask(refine(h, w.X.shape), base))
+            sed = np.clip(refine(sed, w.X.shape, 1), 0, None).astype(np.float32)
+        expo = np.zeros(h.shape, np.float32)
+        wave = np.zeros(h.shape, np.float32)
+        runoff = np.full(h.shape, par.p0, np.float32)
+        sub = 4
+        for s in range(0, nsteps, sub):
+            for v in w.vol:                                      # a volcano is built when its time comes
+                if v["name"] not in built and total - t_now <= v["age"]:
+                    w.build(h, v)
+                    built.add(v["name"])
+            if s % rc["climate_every"] == 0:
+                _, _, runoff = climate(h - base, dx, w.lat)
+                runoff = runoff * w.runoff_share
+            K, Sc = w.erodibility(w.rock(h - sed))
+            n = min(sub, nsteps - s)
+            q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, n, dt, base, par)
+            t_now += n * dt
+        land = ~ocean
+        log(f"{dx} m: {nsteps} steps of {dt} yr in {time.time() - t0:.0f} s; highest {h.max() - base:.0f} m above the low sea; land {land.sum() * dx * dx / 1e6:.0f} km2")
+
+    # the last swing of sea level, at the finest level
+    dx = levels[-1][0]
+    for sea, dt, nsteps, waves, keep in rc["sea_cycle"]:
+        par = Params(kw=Params().kw if waves else 0.0, keep=keep)
+        for s in range(0, nsteps, 2):
+            _, _, runoff = climate(h - sea, dx, w.lat)
+            runoff = runoff * w.runoff_share
+            K, Sc = w.erodibility(w.rock(h - sed))
+            if waves:
+                expo = exposure(h < sea, dx)
+            q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par)
+        log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
+    h, coral = reef.grow(h, q, w)                               # coral builds on what erosion left
+    surf = np.maximum(surf, h)
+    p, t, runoff = climate(h, dx, w.lat)
+    units = w.rock(h - sed)
+    units[coral] = w.unit_id["reef"]
+    OUT.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(OUT / f"L0_{dx}.npz", h=h.astype(np.float32), sed=sed, q=q.astype(np.float32), surf=surf.astype(np.float32), ocean=ocean,
+                        units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32), dx=dx, x0=grid.x0, z0=grid.z0,
+                        land_id=w.land_id, lands=np.array(w.lands))
+    return OUT / f"L0_{dx}.npz"
+
+
+def h_land_mask(h, base):
+    return (h > base).astype(np.float64)
+
+
+if __name__ == "__main__":
+    lv = None
+    if len(sys.argv) > 1:                                    # "coarse" stops at the first level, "medium" at the second
+        lv = load_config()["run"]["levels"][: {"coarse": 1, "medium": 2}[sys.argv[1]]]
+    print(run(lv))

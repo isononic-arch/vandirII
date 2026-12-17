@@ -1,0 +1,27 @@
+{
+  "_note": "Real-world reference places. Centres for corsica_north, skye, mallorca and faroe were moved from the first request to frame the island better. lat/lon are the grid centre in degrees (south and west negative); width_km x height_km is the extent; cell_m is the output cell size.",
+  "places": [
+    {"name": "yakushima",              "set": "A", "lat": 30.34,  "lon": 130.52,  "width_km": 48,  "height_km": 48,  "cell_m": 64, "note": "small granite island reaching 1,936 m"},
+    {"name": "kauai",                  "set": "A", "lat": 22.07,  "lon": -159.52, "width_km": 64,  "height_km": 64,  "cell_m": 64, "note": "eroded shield volcano"},
+    {"name": "madeira",                "set": "A", "lat": 32.75,  "lon": -16.98,  "width_km": 80,  "height_km": 48,  "cell_m": 64, "note": "volcanic island"},
+    {"name": "tenerife",               "set": "A", "lat": 28.28,  "lon": -16.57,  "width_km": 96,  "height_km": 80,  "cell_m": 64, "note": "volcanic island with Teide"},
+    {"name": "corsica_north",          "set": "A", "lat": 42.53,  "lon": 9.05,    "width_km": 96,  "height_km": 112, "cell_m": 64, "note": "granite mountains to 2,700 m"},
+    {"name": "skye",                   "set": "A", "lat": 57.36,  "lon": -6.22,   "width_km": 96,  "height_km": 80,  "cell_m": 64, "note": "glaciated island"},
+    {"name": "lofoten",                "set": "A", "lat": 68.15,  "lon": 13.75,   "width_km": 112, "height_km": 80,  "cell_m": 64, "note": "alpine fjord islands"},
+    {"name": "sunnmore",               "set": "A", "lat": 62.25,  "lon": 6.60,    "width_km": 112, "height_km": 96,  "cell_m": 64, "note": "fjord coast"},
+    {"name": "faroe",                  "set": "A", "lat": 61.90,  "lon": -6.95,   "width_km": 96,  "height_km": 112, "cell_m": 64, "note": "glaciated basalt islands"},
+    {"name": "olympic",                "set": "A", "lat": 47.80,  "lon": -123.70, "width_km": 128, "height_km": 128, "cell_m": 64, "note": "coastal range with a rain shadow"},
+    {"name": "vancouver_island_south", "set": "A", "lat": 48.85,  "lon": -124.10, "width_km": 128, "height_km": 96,  "cell_m": 64, "note": "folded coastal ranges"},
+    {"name": "chiloe",                 "set": "A", "lat": -42.60, "lon": -73.90,  "width_km": 96,  "height_km": 176, "cell_m": 64, "note": "glaciated island, Chile"},
+    {"name": "tahiti",                 "set": "A", "lat": -17.65, "lon": -149.45, "width_km": 80,  "height_km": 64,  "cell_m": 64, "note": "volcanic island"},
+    {"name": "bora_bora",              "set": "A", "lat": -16.50, "lon": -151.74, "width_km": 24,  "height_km": 24,  "cell_m": 64, "note": "almost-atoll with lagoon"},
+    {"name": "mallorca",               "set": "A", "lat": 39.62,  "lon": 2.90,    "width_km": 112, "height_km": 96,  "cell_m": 64, "note": "limestone ranges and plain"},
+
+    {"name": "new_york_harbor",        "set": "B", "lat": 40.66,  "lon": -74.04,  "width_km": 32,  "height_km": 32,  "cell_m": 16, "note": "the Narrows, Upper Bay, lower Manhattan"},
+    {"name": "boston_harbor",          "set": "B", "lat": 42.32,  "lon": -70.97,  "width_km": 28,  "height_km": 24,  "cell_m": 16, "note": "drumlin islands"},
+    {"name": "halifax",                "set": "B", "lat": 44.64,  "lon": -63.57,  "width_km": 24,  "height_km": 24,  "cell_m": 16, "note": "drowned glacial harbour"},
+    {"name": "casco_bay",              "set": "B", "lat": 43.70,  "lon": -70.15,  "width_km": 32,  "height_km": 32,  "cell_m": 16, "note": "drowned ridges and islands"},
+    {"name": "seattle",                "set": "B", "lat": 47.60,  "lon": -122.38, "width_km": 32,  "height_km": 32,  "cell_m": 16, "note": "Puget Sound, glacial troughs and drumlinised uplands"},
+    {"name": "sydney_harbour",         "set": "B", "lat": -33.85, "lon": 151.24,  "width_km": 28,  "height_km": 24,  "cell_m": 16, "note": "drowned river valley (ria)"}
+  ]
+}
