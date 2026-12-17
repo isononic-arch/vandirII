@@ -1,14 +1,15 @@
 """Outer-shape options for the four main lands, written into config/planet.yaml. A PROPOSAL (Nick, 17 December: "Build all of them").
 
 Every piece is given in world km, where it should come out on the map, read off the whole-map run of commit a3b6825.
-The builder shows the design at x + warp(x), so each point is written at x + warp(x).
+The builder shows the design at x + warp(x), so each point is written at x + the widest part of that warp.
+Islands and bays are irregular outlines (blob, eel, wobble below), never ovals: the first build's ovals looked stamped on.
 Usage, from the repository root: python3 studies/layout/outer_shapes/build.py
 It rewrites only its own blocks, between the lines "# >>> outer shapes" and "# <<< outer shapes", and three single
 values named at the bottom of this file. Run it again after changing a piece.
 
 What the whole-map model cannot hold, so is NOT built here (left for the brief's "coasts and reefs" step):
-sand bars, spits and deltas (E2, E4's spit, E7, W4, N2's hook), S3's half-drowned crater crescent (Molokini is 0.5 km
-across) and anything else thinner than about 0.8 km.
+sand bars, spits and deltas (E2, E4's spit, E7, W4, N2's hook), S3's lava islets and crater crescent (Molokini is 0.5 km
+across), New Vanton's strait and harbour islands (the 20 m harbour rebuild) and anything else thinner than about 0.8 km.
 Lessons from the runs (17 December):
 - water stays open only if it is at least about 1.5 km wide and sinks fast (0.055 mm/yr); below a mountain coast it also
   needs kept_share well under 1, or the rivers fill it with hundreds of metres of sediment and it ends as mud flats;
@@ -19,10 +20,13 @@ Lessons from the runs (17 December):
   10 to 60 m of relief and half of it drowned), and hard-rock headlands where it meets the open sea;
 - a sunk wedge below mountains fills with 300 to 400 m of sediment whatever kept_share says: rias are made the other way,
   by pushing hard-rock fingers out to sea; a giant flank collapse wider than about 20 degrees eats a whole cape;
-- volcano vents need the warp, as provinces do.
+- volcano vents need the warp, as provinces do;
+- straight-sided sunk blocks show as dark rectangles on the sea floor: give water a wandering outline, a soft edge
+  (edge_km 0.7 to 2) and a start no deeper than the sea around it.
 """
-import pathlib, re, sys
+import pathlib, re, sys, zlib
 import numpy as np
+from scipy import ndimage as ndi
 sys.path.insert(0, ".")
 from sim.tectonics import Noise, load_config, Grid
 
@@ -35,9 +39,11 @@ cfg = load_config(); noise = Noise(Grid.load()); MIN = 2.5 * cfg["run"]["levels"
 
 
 def warp(q):
+    """Only the builder's widest warp is undone, so a piece lands within about 1 km of where it is drawn and keeps the
+    same small-scale wobble as every native coast. Undoing all three made ruler-drawn shapes (Nick, 17 December)."""
     q = np.array(q, np.float32); X, Y = q[:, 0].copy(), q[:, 1].copy()
-    for amp, wl in cfg["warp_km"]:
-        q[:, 0] += amp * noise(f"warp_x_{wl}", X, Y, wl, 2, MIN); q[:, 1] += amp * noise(f"warp_y_{wl}", X, Y, wl, 2, MIN)
+    amp, wl = cfg["warp_km"][0]
+    q[:, 0] += amp * noise(f"warp_x_{wl}", X, Y, wl, 2, MIN); q[:, 1] += amp * noise(f"warp_y_{wl}", X, Y, wl, 2, MIN)
     return q
 
 
@@ -45,93 +51,124 @@ def W(pts, step=0.5):
     q = np.array(pts, np.float32); src = np.vstack([q, q[:1]]); out = []
     for a, b in zip(src[:-1], src[1:]):
         k = max(1, int(np.hypot(*(b - a)) / step)); out += [a + (b - a) * i / k for i in range(k)]
-    return "[" + ", ".join("[%.2f, %.2f]" % tuple(r) for r in warp(out)) + "]"
+    keep = []                                            # the builder's spline refuses points that coincide
+    for r in np.round(warp(out), 2):
+        if not keep or np.hypot(*(r - keep[-1])) > 0.12: keep.append(r)
+    while len(keep) > 3 and np.hypot(*(keep[0] - keep[-1])) <= 0.12: keep.pop()
+    return "[" + ", ".join("[%.2f, %.2f]" % tuple(r) for r in keep) + "]"
 
 
 def P(x, y): return [round(float(v), 2) for v in warp([(x, y)])[0]]
 
 
-def channel(line, width):
-    p = np.array(line, float); t = np.gradient(p, axis=0); n = np.stack([-t[:, 1], t[:, 0]], 1) / np.hypot(t[:, 0], t[:, 1])[:, None]
-    w = np.broadcast_to(np.asarray(width, float), (len(p),))[:, None] / 2
-    return np.vstack([p + n * w, (p - n * w)[::-1]]).tolist()
+def rng(name): return np.random.default_rng(zlib.crc32(name.encode()))
 
 
-def oval(x, y, a, b, turn_deg=0.0, k=12):
-    """An oval with half-axes a and b km, its long axis turned clockwise on the map from east."""
-    th = np.linspace(0, 2 * np.pi, k, endpoint=False); c, s = np.cos(np.deg2rad(turn_deg)), np.sin(np.deg2rad(turn_deg))
-    return [(x + a * np.cos(t) * c - b * np.sin(t) * s, y + a * np.cos(t) * s + b * np.sin(t) * c) for t in th]
+def smooth_noise(r, n, sigma, wrap=False):
+    v = ndi.gaussian_filter1d(r.standard_normal(n), max(sigma, 0.5), mode="wrap" if wrap else "nearest")
+    return v / (np.abs(v).max() + 1e-9)
 
 
-def ridge(a, b, width):
-    """A long island or finger from a to b."""
-    a, b = np.array(a, float), np.array(b, float); d = b - a
-    return oval(*(a + d / 2), np.hypot(*d) / 2, width / 2, np.degrees(np.arctan2(d[1], d[0])), 14)
+def blob(name, x, y, a, b, turn_deg=0.0, lump=0.3, k=44):
+    """An irregular island or bay: half-axes a and b km, long axis turned clockwise from east, lobes and bights from the name."""
+    r = rng(name); th = np.linspace(0, 2 * np.pi, k, endpoint=False); m = np.ones(k)
+    for h, amp in ((2, 0.5), (3, 1.0), (4, 0.7), (5, 0.5), (7, 0.4), (9, 0.3), (13, 0.2)):
+        m += lump * amp * r.uniform(0.4, 1.0) * np.cos(h * th + r.uniform(0, 2 * np.pi)) / 1.5
+    m = np.clip(m, 0.45, 1.7); c, s = np.cos(np.deg2rad(turn_deg)), np.sin(np.deg2rad(turn_deg)); px, py = a * m * np.cos(th), b * m * np.sin(th)
+    return np.stack([x + px * c - py * s, y + px * s + py * c], 1).tolist()
 
 
-SINK, DEEP = -0.055, -60          # a block that stays water: mm/yr and start height above the long-term sea level
+def eel(name, line, widths, lump=0.3, taper=(True, True), step=0.4):
+    """A long island, finger or inlet along a bent line: its width varies, each side wanders on its own, the ends come to a point."""
+    r = rng(name); q = np.array(line, float); d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); s = np.arange(0, d[-1] + step / 2, step); n = len(s)
+    c = np.stack([ndi.gaussian_filter1d(np.interp(s, d, q[:, i]), 2.5, mode="nearest") for i in (0, 1)], 1)
+    w = np.interp(s, d, np.broadcast_to(np.asarray(widths, float), (len(q),))) / 2
+    f = np.ones(n)
+    if taper[0]: f *= np.sqrt(np.clip((s + 0.15) / (1.4 * w), 0, 1))
+    if taper[1]: f *= np.sqrt(np.clip((d[-1] - s + 0.15) / (1.4 * w), 0, 1))
+    tg = np.gradient(c, axis=0); nr = np.stack([-tg[:, 1], tg[:, 0]], 1) / np.hypot(tg[:, 0], tg[:, 1])[:, None]
+    c = c + nr * (0.35 * lump * w * smooth_noise(r, n, 3.0 / step))[:, None]
+    def side():                                          # a wandering shore with a few coves and points of its own
+        m = 1 + lump * (0.7 * smooth_noise(r, n, 1.4 / step) + 0.5 * smooth_noise(r, n, 0.45 / step))
+        for _ in range(max(1, int(d[-1] / 3.0))):
+            m -= r.uniform(0.3, 0.6) * (lump / 0.35) * np.exp(-((s - r.uniform(0.15, 0.85) * d[-1]) / r.uniform(0.35, 0.8)) ** 2) * r.choice([1, 1, -0.6])
+        return np.clip(m, 0.3, 1.8)
+    L = c + nr * (w * f * side())[:, None]; R = c - nr * (w * f * side())[:, None]
+    return np.vstack([L, R[::-1]]).tolist()
+
+
+def wobble(name, pts, amp=0.35, wl=3.0, step=0.4):
+    """A hand-drawn outline with its straight sides made to wander by about amp km."""
+    q = np.array(pts, float); src = np.vstack([q, q[:1]]); out = []
+    for a, b in zip(src[:-1], src[1:]):
+        k = max(1, int(np.hypot(*(b - a)) / step)); out += [a + (b - a) * i / k for i in range(k)]
+    out = np.array(out); out = np.stack([ndi.gaussian_filter1d(out[:, i], 2.0, mode="wrap") for i in (0, 1)], 1)
+    tg = np.roll(out, -1, 0) - np.roll(out, 1, 0); nr = np.stack([-tg[:, 1], tg[:, 0]], 1) / (np.hypot(tg[:, 0], tg[:, 1])[:, None] + 1e-9)
+    return (out + nr * (amp * smooth_noise(rng(name), len(out), wl / step / 2.5, wrap=True))[:, None]).tolist()
+
+
+SINK = -0.055                     # a block that stays water, mm/yr
 LIME = "{units: [limestone, shale], thick: [160, 110], folds: [3.2, 180, 60]}"
 HARDLIME = "{units: [limestone, shale], thick: [260, 40], folds: [3.2, 120, 60]}"
 TILL = "*lowland_beds"
+ROCKY = ["start_rough_m: 30", "rough: [0.7, 1.5]"]          # lumpy ground, so each island's shore is its own
+SOFT = ["rough: [0.5, 4.0]"]                               # an uneven floor under sunk water
 # (name, land, outline, uplift, start_m or None, edge_km, rock, extra yaml lines, comment)
 PIECES = [
     # ------------------------------------------------------------------ WEST
-    ("west_harbour_basin", "west", [(-80.6, -32.6), (-76, -33.2), (-72.8, -31.2), (-71.2, -27.6), (-72, -24), (-75, -22.8), (-79, -23.4), (-81.2, -27)],
+    ("west_harbour_basin", "west", wobble("basin", [(-80.6, -32.6), (-76, -33.2), (-72.8, -31.2), (-71.2, -27.6), (-72, -24), (-75, -22.8), (-79, -23.4), (-81.2, -27)], 0.5, 4),
      0.32, 110, 2.0, "*greywacke", [], "W1: a basin of low hills round New Vanton, so the mountains stand back from the harbour. The Boston Basin, Halifax"),
-    ("west_harbour_head_n", "west", oval(-80.2, -31.3, 1.7, 1.3, 20), 0.3, 170, 0.5, "*granite", [], "W1: hard-rock heads either side of the harbour mouth, which keep the swell out. Point Loma, the heads of Sydney and Halifax"),
-    ("west_harbour_head_s", "west", oval(-80.5, -26.4, 1.5, 2.0, 0), 0.3, 170, 0.5, "*granite", [], None),
-    ("west_harbour_bay", "west", oval(-77.0, -28.9, 2.5, 1.5, -6), SINK, DEEP, 0.5, TILL, ["kept_share: 0.3"],
-     "W1: the harbour's main water. The city-scale narrows, ridge and islands are the 20 m harbour rebuild's work, not this model's"),
-    ("west_harbour_mouth", "west", channel([(-81.6, -28.6), (-80.2, -28.8), (-79.0, -28.9)], [2.4, 1.6, 1.6]), SINK, DEEP, 0.4, "*greywacke", ["kept_share: 0.3"],
+    ("west_harbour_head_n", "west", blob("head_n", -80.2, -31.3, 1.7, 1.3, 20), 0.3, 170, 0.6, "*granite", ROCKY, "W1: hard-rock heads either side of the harbour mouth, which keep the swell out. Point Loma, the heads of Sydney and Halifax"),
+    ("west_harbour_head_s", "west", blob("head_s", -80.5, -26.4, 1.5, 2.0, 0), 0.3, 170, 0.6, "*granite", ROCKY, None),
+    ("west_harbour_bay", "west", blob("bay", -77.0, -28.9, 2.6, 1.5, -6, 0.22), SINK, -45, 0.8, TILL, ["kept_share: 0.3"] + SOFT,
+     "W1: the harbour's main water. The narrows, the ridge, the islands and the strait to the inner sea are the 20 m harbour rebuild's work: at this level the strait silted shut"),
+    ("west_harbour_mouth", "west", eel("mouth", [(-82.2, -28.5), (-80.2, -28.8), (-78.6, -28.9)], [2.6, 1.6, 1.8], 0.2, (False, False)), SINK, -45, 0.6, "*greywacke", ["kept_share: 0.3"],
      "W1: the harbour mouth, about 1.6 km wide. New York's Narrows are 1.6 km"),
-    ("west_harbour_strait", "west", channel([(-75.0, -28.8), (-72.9, -28.3), (-70.9, -30.0), (-69.6, -33.0), (-68.8, -36.0), (-68.4, -38.0)], 1.5), SINK, DEEP, 0.4, "*greywacke", ["kept_share: 0.3"],
-     "W1: the tidal strait through to the inner sea, which the brief asks for; the horn north of it becomes an island. The East River"),
-    ("west_skerry_1", "west", oval(-85.0, -33.6, 1.7, 1.2, 70), 0.15, 140, 0.4, "*granite", [], "W1: bedrock islands a few km off the harbour mouth. Boston's Brewsters, Casco Bay. Drift and sand islands wait for the coast step"),
-    ("west_skerry_2", "west", oval(-85.6, -27.6, 1.5, 1.1, 85), 0.15, 130, 0.4, "*granite", [], None),
-    ("west_finger_1", "west", channel([(-79.5, -22.6), (-83.5, -23.6), (-86.5, -23.4)], [3.2, 2.6, 1.8]), 0.25, 220, 0.5, "*basement", [], "W2: hard-rock finger peninsulas with long drowned valleys between. Kerry and Cork, Galicia's rias"),
-    ("west_finger_2", "west", channel([(-80.0, -17.6), (-84.0, -17.9), (-87.5, -19.0)], [3.4, 2.8, 2.0]), 0.25, 240, 0.5, "*basement", [], None),
-    ("west_finger_3", "west", channel([(-77.5, -12.6), (-81.0, -12.2), (-84.0, -13.4)], [3.0, 2.6, 1.8]), 0.25, 200, 0.5, "*basement", [], None),
-    ("west_ria_1", "west", [(-82.0, -21.2), (-82.0, -19.4), (-76.3, -19.5), (-76.7, -20.9)], SINK, DEEP, 0.4, "*basement", ["kept_share: 0.2"], "W2: the valley heads between the fingers, sunk; rivers fill them to tidal flats"),
-    ("west_ria_2", "west", [(-81.6, -16.0), (-80.5, -14.0), (-74.4, -15.4), (-74.9, -16.9)], SINK, DEEP, 0.4, "*basement", ["kept_share: 0.2"], None),
-    ("west_skellig_1", "west", oval(-88.6, -23.9, 0.95, 0.7, 20), 0.03, 130, 0.25, "*granite", [], "W2: rock islets off the finger tips. The Skelligs, the Blaskets"),
-    ("west_skellig_2", "west", oval(-89.7, -19.6, 0.85, 0.65, -30), 0.03, 120, 0.25, "*granite", [], None),
-    ("west_skellig_3", "west", oval(-86.0, -14.0, 0.8, 0.6, 50), 0.03, 110, 0.25, "*granite", [], None),
-    ("west_sound_1", "west", [(-46.2, -34.4), (-45.8, -32.4), (-51.5, -30.0), (-52.1, -31.6)], SINK, DEEP, 0.4, TILL, [], "W3: sounds biting into the sheltered east coast. Puget Sound, Hood Canal"),
-    ("west_sound_2", "west", [(-46.4, -23.8), (-46.2, -21.6), (-52.5, -20.2), (-53.7, -23.0), (-52.4, -22.0)], SINK, DEEP, 0.4, TILL, [], None),
-    ("west_sound_3", "west", [(-47.0, -13.8), (-46.6, -11.8), (-51.6, -12.2), (-51.9, -14.0)], SINK, DEEP, 0.4, TILL, [], None),
-    ("west_isle_1", "west", ridge((-44.6, -33.8), (-43.6, -28.4), 2.8), 0.03, 90, 0.4, "*basement", [], "W3: wooded rock islands on the inner-sea side. The San Juan Islands, Chiloe's inner archipelago"),
-    ("west_isle_2", "west", oval(-42.6, -24.6, 2.0, 1.4, 70), 0.03, 85, 0.4, "*basement", [], None),
-    ("west_isle_3", "west", ridge((-44.2, -21.2), (-44.9, -16.6), 2.6), 0.03, 90, 0.4, "*basement", [], None),
-    ("west_isle_4", "west", oval(-42.2, -14.4, 1.6, 1.2, 100), 0.03, 80, 0.4, "*basement", [], None),
-    ("west_isle_5", "west", oval(-40.9, -29.6, 1.3, 1.0, 60), 0.03, 75, 0.35, "*basement", [], None),
+    ("west_finger_1", "west", eel("wf1", [(-79.5, -22.6), (-83.5, -23.6), (-86.5, -23.4)], [3.2, 2.6, 1.8], 0.3, (False, True)), 0.25, 220, 0.6, "*basement", ROCKY, "W2: hard-rock finger peninsulas with long drowned valleys between. Kerry and Cork, Galicia's rias"),
+    ("west_finger_2", "west", eel("wf2", [(-80.0, -17.6), (-84.0, -17.9), (-87.5, -19.0)], [3.4, 2.8, 2.0], 0.3, (False, True)), 0.25, 240, 0.6, "*basement", ROCKY, None),
+    ("west_finger_3", "west", eel("wf3", [(-77.5, -12.6), (-81.0, -12.2), (-84.0, -13.4)], [3.0, 2.6, 1.8], 0.3, (False, True)), 0.25, 200, 0.6, "*basement", ROCKY, None),
+    ("west_ria_1", "west", eel("ria1", [(-82.4, -20.4), (-79.5, -20.1), (-76.4, -20.3)], [2.2, 1.8, 1.4], 0.25, (False, True)), SINK, -40, 0.7, "*basement", ["kept_share: 0.2"], "W2: the valley heads between the fingers, sunk; rivers fill them to tidal flats"),
+    ("west_ria_2", "west", eel("ria2", [(-81.4, -15.0), (-78.4, -15.1), (-74.6, -16.2)], [2.4, 1.9, 1.4], 0.25, (False, True)), SINK, -40, 0.7, "*basement", ["kept_share: 0.2"], None),
+    ("west_skellig_1", "west", blob("sk1", -88.7, -24.1, 1.0, 0.7, 20, 0.35), 0.05, 150, 0.3, "*granite", [], "W2: rock islets off the finger tips. The Skelligs, the Blaskets"),
+    ("west_skellig_2", "west", blob("sk2", -89.8, -19.9, 0.7, 0.5, -30, 0.35), 0.05, 130, 0.3, "*granite", [], None),
+    ("west_sound_1", "west", eel("snd1", [(-47.2, -33.2), (-49.6, -31.6), (-52.2, -30.6)], [2.8, 2.1, 1.5], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, "W3: sounds biting into the sheltered east coast. Puget Sound, Hood Canal"),
+    ("west_sound_2", "west", eel("snd2", [(-46.8, -22.8), (-50.0, -21.4), (-53.2, -21.8)], [3.0, 2.3, 1.5], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, None),
+    ("west_sound_3", "west", eel("snd3", [(-47.4, -12.8), (-49.4, -13.4), (-51.6, -12.8)], [2.4, 1.9, 1.4], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, None),
+    ("west_isle_1", "west", eel("wi1", [(-44.9, -33.6), (-44.0, -31.2), (-43.9, -28.8)], [1.8, 3.1, 1.9], 0.4), 0.04, 100, 0.6, "*basement", ROCKY, "W3: wooded rock islands on the inner-sea side, one big, the rest small. The San Juan Islands, Chiloe's inner archipelago"),
+    ("west_isle_2", "west", blob("wi2", -42.3, -25.2, 1.7, 1.2, 60, 0.38), 0.04, 90, 0.5, "*basement", ROCKY, None),
+    ("west_isle_3", "west", eel("wi3", [(-44.0, -21.0), (-44.9, -19.2), (-44.6, -17.2)], [1.5, 2.5, 1.5], 0.4), 0.04, 95, 0.6, "*basement", ROCKY, None),
+    ("west_isle_4", "west", blob("wi4", -42.1, -14.9, 1.2, 0.9, 110, 0.38), 0.04, 85, 0.5, "*basement", ROCKY, None),
+    ("west_isle_5", "west", blob("wi5", -41.0, -29.9, 1.0, 0.8, 40, 0.38), 0.04, 80, 0.4, "*basement", ROCKY, None),
+    ("west_isle_6", "west", blob("wi6", -42.4, -21.9, 0.8, 0.6, 150, 0.38), 0.04, 80, 0.4, "*basement", ROCKY, None),
     # ------------------------------------------------------------------ EAST
-    ("east_rift_gulf", "east", [(43.8, 24.5), (48.6, 24.0), (48.2, 13), (47, 3), (45.8, -5), (44.4, -5), (44.2, 3), (44, 13)], SINK, -70, 1.5, TILL, [],
+    ("east_rift_gulf", "east", wobble("gulf", [(43.6, 24.5), (48.8, 24.0), (48.4, 17), (47.6, 10), (46.8, 3), (45.9, -3.5), (45.1, -5), (44.4, -3.5), (44.5, 3), (44.4, 10), (43.9, 17)], 0.6, 6), SINK, -55, 2.0, TILL, SOFT,
      "E1: a long sunk gulf up the eastern lowland; the east range becomes a peninsula. The Gulf of California, the Gulf of Corinth"),
-    ("east_dalmatia_1", "east", ridge((-11.5, 17), (-7.5, 25.5), 2.5), 0.05, 200, 0.4, HARDLIME, ["runoff_share: 0.5", "rough: [0.7, 2.0]"], "E3: long limestone islands where the alpine folds run out to sea. Brac, Hvar, the Kornati"),
-    ("east_dalmatia_2", "east", ridge((-15, 21), (-12.5, 26.5), 2.3), 0.05, 180, 0.4, HARDLIME, ["runoff_share: 0.5", "rough: [0.7, 2.0]"], None),
-    ("east_dalmatia_3", "east", ridge((-8.5, 12.5), (-6.7, 16.8), 2.2), 0.05, 190, 0.4, HARDLIME, ["runoff_share: 0.5", "rough: [0.7, 2.0]"], None),
-    ("east_chalk_isle", "east", oval(31, -51, 4.4, 2.3, -8), 0.07, 160, 0.4, "{units: [limestone, chalk, clay], thick: [40, 170, 30], dip: [350, 28]}", ["runoff_share: 0.4"],
+    ("east_dalmatia_1", "east", eel("d1", [(-11.8, 16.6), (-10.4, 20.5), (-8.6, 23.4), (-7.2, 25.8)], [1.8, 2.8, 2.6, 1.6], 0.3), 0.05, 200, 0.5, HARDLIME, ["runoff_share: 0.5"] + ROCKY, "E3: long limestone islands where the alpine folds run out to sea. Brac, Hvar, the Kornati"),
+    ("east_dalmatia_2", "east", eel("d2", [(-15.2, 20.6), (-14.2, 23.4), (-12.4, 26.4)], [1.8, 2.6, 1.8], 0.3), 0.05, 180, 0.5, HARDLIME, ["runoff_share: 0.5"] + ROCKY, None),
+    ("east_dalmatia_3", "east", eel("d3", [(-8.6, 12.2), (-7.6, 14.6), (-6.6, 16.8)], [1.6, 2.4, 1.6], 0.3), 0.05, 190, 0.5, HARDLIME, ["runoff_share: 0.5"] + ROCKY, None),
+    ("east_dalmatia_4", "east", blob("d4", -12.9, 18.2, 1.0, 0.75, 65, 0.35), 0.05, 160, 0.4, HARDLIME, ["runoff_share: 0.5"], None),
+    ("east_chalk_isle", "east", blob("chalk", 31, -51, 4.3, 2.3, -8, 0.24), 0.07, 160, 0.6, "{units: [limestone, chalk, clay], thick: [40, 170, 30], dip: [350, 28]}", ["runoff_share: 0.4"] + ROCKY,
      "E4: a chalk island off the north coast. The Isle of Wight"),
-    ("east_dome_bay", "east", [(60.2, 1.6), (64.8, 3.1), (64.8, 4.5), (62.6, 4.7), (63.4, 7.2), (60.6, 8.2), (58.8, 5.2)], SINK, DEEP, 0.4, "*granite", [],
-     "E5: a round bay behind a narrow mouth in granite. Guanabara Bay at Rio"),
-    ("east_dome_1", "east", oval(66.3, 3.3, 0.55, 0.45), 0.03, 170, 0.25, "*granite", [], "E5: granite dome islets outside the bay. The Sugarloaf, the Cagarras"),
-    ("east_dome_2", "east", oval(66.7, 5.6, 0.45, 0.35), 0.03, 130, 0.25, "*granite", [], None),
-    ("east_finger_1", "east", channel([(51.0, 21), (50.6, 25.5), (49.4, 29.5)], [3.6, 3.0, 2.0]), 0.06, 170, 0.5, LIME, ["runoff_share: 0.5", "rough: [0.9, 2.0]"], "E6: three unequal limestone fingers, fanned out, on the dry south-east corner. Halkidiki, the Mani"),
-    ("east_finger_2", "east", channel([(55.4, 21), (56.2, 26), (57.6, 31), (58.2, 34.5)], [3.8, 3.2, 2.8, 2.0]), 0.06, 190, 0.5, LIME, ["runoff_share: 0.5", "rough: [0.9, 2.0]"], None),
-    ("east_finger_3", "east", channel([(60.0, 19.5), (63.0, 22.5), (66.5, 24.5)], [3.6, 3.0, 2.2]), 0.06, 170, 0.5, LIME, ["runoff_share: 0.5", "rough: [0.9, 2.0]"], None),
+    ("east_dome_bay", "east", blob("domebay", 61.3, 5.3, 2.3, 2.6, 0, 0.25), SINK, -40, 0.8, "*granite", SOFT, "E5: a round bay behind a narrow mouth in granite. Guanabara Bay at Rio"),
+    ("east_dome_mouth", "east", eel("domemouth", [(62.6, 4.2), (64.0, 3.7), (65.6, 3.6)], [1.7, 1.5, 2.0], 0.2, (False, False)), SINK, -40, 0.6, "*granite", [], None),
+    ("east_dome_1", "east", blob("dome1", 66.6, 2.2, 0.6, 0.5, 30, 0.3), 0.05, 190, 0.3, "*granite", [], "E5: granite dome islets outside the bay. The Sugarloaf, the Cagarras"),
+    ("east_dome_2", "east", blob("dome2", 67.0, 5.6, 0.45, 0.4, 0, 0.3), 0.05, 140, 0.3, "*granite", [], None),
+    ("east_finger_1", "east", eel("ef1", [(51.0, 21), (50.6, 25.5), (49.4, 29.5)], [3.6, 3.0, 2.0], 0.38, (False, True)), 0.06, 170, 0.6, LIME, ["runoff_share: 0.5", "rough: [0.9, 2.0]", "start_rough_m: 30"], "E6: three unequal limestone fingers, fanned out, on the dry south-east corner. Halkidiki, the Mani"),
+    ("east_finger_2", "east", eel("ef2", [(55.4, 21), (56.2, 26), (57.6, 31), (58.2, 34.5)], [3.8, 3.2, 2.8, 2.0], 0.38, (False, True)), 0.06, 190, 0.6, LIME, ["runoff_share: 0.5", "rough: [0.9, 2.0]", "start_rough_m: 30"], None),
+    ("east_finger_3", "east", eel("ef3", [(60.0, 19.5), (63.0, 22.5), (66.5, 24.5)], [3.6, 3.0, 2.2], 0.38, (False, True)), 0.06, 170, 0.6, LIME, ["runoff_share: 0.5", "rough: [0.9, 2.0]", "start_rough_m: 30"], None),
     # ------------------------------------------------------------------ NORTH
-    ("north_wall_1", "north", ridge((-88.2, -65.6), (-88.9, -61.6), 1.5), 0.03, 430, 0.4, "*north_basement", [], "N1: a wall of jagged islands off the west coast. Lofoten"),
-    ("north_wall_2", "north", oval(-90.4, -73.0, 0.9, 0.6, 80), 0.03, 300, 0.3, "*north_basement", [], None),
-    ("north_wall_3", "north", ridge((-88.9, -79.0), (-87.8, -75.0), 1.6), 0.03, 460, 0.4, "*north_basement", [], None),
-    ("north_wall_4", "north", ridge((-86.9, -83.4), (-85.2, -80.8), 1.3), 0.03, 380, 0.4, "*north_basement", [], None),
-    ("north_tail_sound", "north", channel([(-45.4, -48.8), (-41.2, -47.3), (-36.8, -45.8)], 1.6), SINK, -50, 0.4, "{units: [sandstone, shale], thick: [80, 170], dip: [110, 30]}", [],
-     "N2: a sound cut through the low tail. Denmark's Limfjord"),
+    ("north_wall_1", "north", eel("nw1", [(-88.2, -66.0), (-88.8, -63.6), (-88.6, -61.4)], [1.2, 2.0, 1.3], 0.4), 0.03, 430, 0.4, "*north_basement", ROCKY, "N1: a wall of jagged islands off the west coast, big and small. Lofoten"),
+    ("north_wall_2", "north", blob("nw2", -90.4, -73.0, 1.0, 0.7, 80, 0.4), 0.03, 300, 0.3, "*north_basement", ROCKY, None),
+    ("north_wall_3", "north", eel("nw3", [(-89.0, -79.2), (-88.6, -77.0), (-87.6, -74.8)], [1.3, 2.1, 1.4], 0.4), 0.03, 460, 0.4, "*north_basement", ROCKY, None),
+    ("north_wall_4", "north", eel("nw4", [(-87.0, -83.6), (-86.0, -82.0), (-85.0, -80.6)], [1.0, 1.6, 1.1], 0.4), 0.03, 380, 0.4, "*north_basement", ROCKY, None),
+    ("north_wall_5", "north", blob("nw5", -89.7, -69.4, 0.6, 0.45, 20, 0.4), 0.03, 240, 0.25, "*north_basement", [], None),
+    ("north_wall_6", "north", blob("nw6", -87.6, -71.6, 0.5, 0.4, 100, 0.4), 0.03, 200, 0.25, "*north_basement", [], None),
+    ("north_tail_sound", "north", eel("tail", [(-45.6, -48.9), (-41.2, -47.3), (-36.4, -45.6)], [1.5, 1.8, 2.2], 0.3, (True, False)), -0.035, -35, 1.0, "{units: [sandstone, shale], thick: [80, 170], dip: [110, 30]}", SOFT,
+     "N2: a sound cut into the low tail. Denmark's Limfjord"),
 ]
 # South-west is built of volcano piles, which a sunk block cannot cut, so its shapes are flank collapses and new small vents
 VENTS = [
-    ("southwest_lava_isle_1", P(-44, 31.5), 230, 2.4, -150, 0.05, ["shape: strato"], "S3: young lava islets off the south-east. La Graciosa and its neighbours off Lanzarote"),
-    ("southwest_lava_isle_2", P(-41.5, 34.5), 170, 1.9, -150, 0.03, ["shape: strato"], None),
-    ("southwest_lava_isle_3", P(-46.5, 36.5), 140, 1.6, -150, 0.04, ["shape: strato"], None),
+    # S3's lava islets came out as sand bars or pale shoals in three tries, so none is built at this level
 ]
 
 prov = f"\n  {A}\n"

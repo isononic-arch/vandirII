@@ -237,20 +237,20 @@ Built on 17 December as a PROPOSAL and proved on region runs (pictures and numbe
 
 - [x] **E1** long rift gulf making East's east range a peninsula (Gulf of California, Gulf of Corinth). *The old delta plain on the south coast is gone: the river now ends at the gulf's head.*
 - [ ] **E2** lagoon coast with sand-bar islands and a delta (Venice's Lido, Po delta, Curonian Spit). *Not built: coast step.*
-- [x] **E3** long thin islands off East's south-west (Dalmatia). *Four islands.*
+- [x] **E3** long thin islands off East's south-west (Dalmatia). *Four islands, small to large.*
 - [ ] **E4** funnel estuary, chalk island, shingle spit on East's north (Thames, Isle of Wight, Spurn Head). *Chalk island yes; estuary only a notch; spit is for the coast step.*
-- [ ] **E5** round bay behind a narrow mouth, granite dome islets (Guanabara Bay). *Bay and islets yes; the mouth is wide open.*
+- [ ] **E5** round bay behind a narrow mouth, granite dome islets (Guanabara Bay). *An open bight and two islets; not a bottle.*
 - [x] **E6** three limestone fingers on East's south-east (Halkidiki, the Mani). *Two fingers and an island.*
 - [ ] **E7** hooked sand cape on East's north-east (Farewell Spit, Hel). *Not built: coast step.*
 - [ ] **S1** a waist between South-west's two volcanoes (Maui). *Weak: a small bay only.*
 - [x] **S2** one giant collapse bay (El Golfo on El Hierro, Orotava on Tenerife)
-- [ ] **S3** lava islets and a crescent crater (La Graciosa, Molokini). *Two islets yes; the crescent is too small for this level.*
-- [ ] **W1** New Vanton's low basin, strait to the inner sea, offshore islands (Boston Basin, East River, Halifax). *Harbour narrowed to 2 to 2.6 km with flat land beside it; the strait silted shut; the islands merged into the shore.*
-- [ ] **W2** finger peninsulas and drowned valleys on West's south-west (Kerry, Galicia). *Fingers yes; one clear ria, the other filled to lagoons.*
-- [x] **W3** maze of islands on West's sheltered east (San Juan Islands, Chiloe). *Five islands, two bays.*
+- [ ] **S3** lava islets and a crescent crater (La Graciosa, Molokini). *Not built: the islets came out as sand bars or shoals, and the crescent is too small for this level.*
+- [ ] **W1** New Vanton's low basin, strait to the inner sea, offshore islands (Boston Basin, East River, Halifax). *Harbour narrowed to 1.2 to 2.6 km (it varies between runs) with flat land beside it; the strait silted shut; the islands merged into the shore.*
+- [x] **W2** finger peninsulas and drowned valleys on West's south-west (Kerry, Galicia). *Three fingers, two rias.*
+- [ ] **W3** maze of islands on West's sheltered east (San Juan Islands, Chiloe). *Four or five islands and a bay: fewer and bigger than a maze.*
 - [ ] **W4** hooked sand spit in West's north bay (Dungeness Spit). *Not built: coast step.*
 - [x] **N1** wall of jagged islands off North's west (Lofoten). *Four islands.*
-- [ ] **N2** sound through North's low tail, sand hook at its tip (Limfjord, Skagen). *A long bay that nearly cuts the tail off; unsteady between runs. Hook: coast step.*
+- [ ] **N2** sound through North's low tail, sand hook at its tip (Limfjord, Skagen). *A bay about 9 km long into the tail, not a through-sound. Hook: coast step.*
 
 ---
 

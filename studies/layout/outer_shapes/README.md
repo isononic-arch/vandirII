@@ -59,51 +59,61 @@ against a source.
 
 ## Built in the model (17 December). PROPOSAL
 
-Nick: "Build all of them." `build.py` writes the pieces into `config/planet.yaml` between the lines
+Nick: "Build all of them." `build.py` writes 41 pieces into `config/planet.yaml` between the lines
 `# >>> outer shapes` and `# <<< outer shapes`, plus three single values (marked "outer shapes" beside them).
-Proved on three region runs at 128 m cells (`python3 -m sim.planet medium northwest`, `east`, `southwest`, about 85 s
-each), four passes. The whole map has not been run with these pieces yet. `before_after.py` drew the pictures;
-"before" is the same region run with the design unchanged.
+Proved on region runs at 128 m cells (`python3 -m sim.planet medium northwest`, `east`, `southwest`, about 85 s each).
+The whole map has not been run with these pieces yet. `before_after.py` drew the pictures; "before" is the same
+region run with the design unchanged.
+
+**Second build, same day.** Nick on the first build: "Your shapes are fucky, you're not using good shapes here for the
+little islands ... I see a lot of artifacts, in the water too." He was right. The first build drew islands as ovals and
+capsules of one size, cut water as straight-sided blocks that showed as dark rectangles on the sea floor, and cancelled
+the builder's own small-scale wobble. Now: every island and bay has an irregular outline with coves and points
+(`blob`, `eel`, `wobble` in `build.py`), islands come in a size ladder, water has soft wandering edges and starts no
+deeper than the sea round it, only the widest warp is undone, and pieces that failed are taken out, not left as shoals.
 
 | | Main land before | after | Coast length / circle of equal area | Islands over 0.5 km2 |
 |---|---|---|---|---|
-| West | 891 km2 | 958 km2 | 2.09 to 2.42 | 3 to 7 |
-| East | 4,147 km2 | 3,942 km2 | 2.29 to 2.57 | 11 to 10 (90 to 115 km2) |
-| South-west | 1,305 km2 | 1,244 km2 | 1.68 to 1.73 | 2 to 4 |
-| North | 1,096 km2 | 1,078 km2 | 2.63 to 2.78 | 5 to 11 |
+| West | 891 km2 | 1,016 km2 | 2.09 to 2.49 | 3 to 4 |
+| East | 4,147 km2 | 3,979 km2 | 2.29 to 2.32 | 11 to 11 (90 to 135 km2) |
+| South-west | 1,305 km2 | 1,240 km2 | 1.68 to 1.67 | 2 to 2 |
+| North | 1,096 km2 | 1,141 km2 | 2.63 to 2.91 | 5 to 5 |
 
-(These ratios are measured on the 128 m region runs and are not comparable with the table at the top, which used another method.)
+(Measured on the 128 m region runs; not comparable with the table at the top, which used another method.)
 
-What held, what held in part, what did not:
+**The model is touchy.** Two runs that differed only in North's tail sound gave West's harbour 1.5 to 2 km of water in
+one and 1.2 to 1.4 km with a silted head in the other, and joined West's biggest new island to the shore by mud flats
+in one and not the other. Treat widths and small islands here as "about", until the whole map is run.
 
 | Option | Result |
 |---|---|
-| E1 rift gulf | **Held.** A gulf 4 to 5 km wide and about 20 km long; the east range is a peninsula. Side effect: the trunk river now ends at the gulf's head, so the old delta plain on the south coast (about 200 km2) is gone. The Colorado does the same at the head of the Gulf of California. |
+| E1 rift gulf | **Held.** A gulf 4 to 5 km wide and about 20 km long; the east range is a peninsula. Side effect: the trunk river now ends at the gulf's head, so the old delta plain on the south coast (about 170 km2) is gone. The Colorado does the same at the head of the Gulf of California. |
 | E2 lagoon coast and delta | **Not built.** Sand bars and a delta need the coast step and a river mouth there. |
-| E3 Dalmatian islands | **Held.** Four limestone islands of about 4 to 15 km2. |
-| E4 estuary, chalk island, spit | **In part.** Chalk island held (about 16 km2). The estuary is a small notch with mud flats. Spit: coast step. |
-| E5 round bay, dome islets | **In part.** Bay about 5 km across and two granite islets. Its mouth is wide open, not a bottle. |
-| E6 three fingers | **Held.** Two fingers 10 to 13 km long from one root; the third came out as an island. |
+| E3 Dalmatian islands | **Held.** Four limestone islands, about 1 to 19 km2. |
+| E4 estuary, chalk island, spit | **In part.** Chalk island held (about 20 km2). The estuary is a notch with mud flats. Spit: coast step. |
+| E5 round bay, dome islets | **In part.** An open bight about 5 km across with two granite islets; not a bottle. |
+| E6 three fingers | **Held.** Two uneven fingers and a third that is an island. |
 | E7 hooked sand cape | **Not built.** Coast step. |
 | S1 waist | **Weak.** A small bay on the west coast. A sunk block cannot cut a volcano pile, so there is no waist. |
-| S2 collapse bay | **Held.** A bay about 5 km wide under a curved scarp on the north-east coast (South-west loses about 60 km2). Half-width 34 degrees ate the whole cape; 18 degrees is what is in. |
-| S3 lava islets, crescent | **In part.** Two islets of about 3 km2 and a shoal. The crescent is too small for this level (Molokini is 0.5 km across). |
+| S2 collapse bay | **Held.** A bay about 5 km wide under a curved scarp on the north-east coast (South-west loses about 65 km2). |
+| S3 lava islets, crescent | **Not built.** In three tries the islets came out as sand bars or pale shoals; the crescent is too small for this level. |
 | W1 New Vanton basin | **In part.** See below. |
-| W2 fingers and rias | **In part.** Three hard-rock fingers pushed out to sea; the northern two share a root with lagoons between, and one clear ria about 7 km long lies south of them. Sunk wedges alone silted up (300 to 400 m of sediment). |
-| W3 island maze | **Held.** Five rock islands of about 1 to 5 km2 and two bays 4 to 6 km across on the east coast. Islands of weak beds did not last; these are gneiss. |
+| W2 fingers and rias | **Held.** Three hard-rock fingers with two rias 6 to 8 km long between them. |
+| W3 island maze | **In part.** Four rock islands, 3 to 20 km2, and one small one, and a bay; fewer and bigger than a maze. |
 | W4 sand spit | **Not built.** Coast step. |
-| N1 island wall | **Held.** Four islands 3 to 7 km long, 3 to 5 km off the west coast. |
-| N2 tail sound | **In part, and unsteady.** In the last run a bay 9 km long cuts into the tail from the east and leaves a neck 2 to 3 km wide. In an earlier run with the same North pieces the tail was cut off as an island. Hook: coast step. |
+| N1 island wall | **Held.** Four jagged islands of 1 to 3 km2 and two rocks, 3 to 5 km off the west coast. |
+| N2 tail sound | **In part.** A bay about 9 km long into the tail, not a through-sound. Hook: coast step. |
 
 ### New Vanton's harbour at this level
 
 - Before: one trough 14 km long, 3 to 4.4 km wide, 110 m deep, mountains to the water. Land within 1 km of the water: 9.1 km2 under 5 degrees of slope.
-- After: a harbour about 11 km long and 2 to 2.6 km wide between two hilly arms, about 100 m deep at the mouth and 6 to 14 m at its head, where the rivers have built about 9 km2 of flats. Land within 1 km of the water: 31 km2, of which 21.8 km2 under 5 degrees; median height 11 m. Halifax Harbour and Burrard Inlet at Vancouver are this shape; the flats at the head are Vancouver's Fraser lowland in small.
-- Not there: the strait through to the inner sea, which the brief asks for. It was open (shallow) while the basin was low, and silted shut once the basin was raised enough to stay land. The offshore islands merged into the northern arm.
-- Widths for the brief's 20 m harbour rebuild (Nick, 17 December: "consider our documentation on how size gets represented in MC. Whatever you think fits this vibe"). The brief keeps widths life-size and squeezes lengths, and the view distance is about 16 km, so both shores are always in sight. PROPOSAL: two waters, as at Manhattan. The main water beside the city 1.5 to 2 km wide (the Hudson; the brief's own figure). The harbour side 0.7 to 1 km across to the foreland (the East River, Boston's Inner Harbor; the figure Nick pasted). A narrows of about 1 km. The whole harbour about 8 to 10 km long. This level cannot hold water thinner than about 1.5 km, so those widths are the 20 m rebuild's to make.
+- After: a harbour about 10 km long between a long hooked northern arm and the foreland, 1.2 to 2.6 km wide depending on the run, about 100 m deep at the mouth and shoaling to river flats at its head. Land within 1 km of the water under 5 degrees: 16 to 22 km2. Halifax Harbour and Burrard Inlet at Vancouver are this shape; the flats at the head are Vancouver's Fraser lowland in small.
+- Not there: the strait through to the inner sea, which the brief asks for (it silted shut once the basin was raised enough to stay land), and the offshore islands (they merged into the shore). Both are left to the brief's 20 m harbour rebuild.
+- Widths for that rebuild (Nick, 17 December: "consider our documentation on how size gets represented in MC. Whatever you think fits this vibe"). The brief keeps widths life-size and squeezes lengths, and the view distance is about 16 km, so both shores are always in sight. PROPOSAL: two waters, as at Manhattan. The main water beside the city 1.5 to 2 km wide (the Hudson; the brief's own figure). The harbour side 0.7 to 1 km across to the foreland (the East River, Boston's Inner Harbor; the figure Nick pasted). A narrows of about 1 km. The whole harbour about 8 to 10 km long.
 
 ### What the runs taught (also at the top of `build.py`)
 
 - Water stays open only if it is at least about 1.5 km wide and sinks fast. Below mountains it fills with sediment all the same.
 - Waves cut every exposed shore back by about half a km, more in weak rock. Small islands must be drawn wider and in hard rock.
 - The long run has the sea 30 m lower than today. Ground that ends with under about 30 m of relief drowns and is planed off.
+- Straight-sided pieces show. Outlines must wander, edges must be soft, and the builder's own fine wobble must be left in.
