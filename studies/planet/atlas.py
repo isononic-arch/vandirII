@@ -49,7 +49,8 @@ def main(dx: int = 64):
         h = g("h")
         oc = h < 0
         if kind == "natural":
-            return maps.natural(h, oc, g("rain"), g("temp"), g("q"), g("surf"), dx)
+            return maps.natural(h, oc, g("rain"), g("temp"), g("q"), g("surf"), dx, sed=g("sed"), units=g("units"),
+                                unit_names=list(cfg["rock"]["units"]), lat=g("lat"))
         if kind == "relief":
             return maps.relief(h, oc, dx, top=2000.0, q=g("q"), surf=g("surf"))
         if kind == "geology":

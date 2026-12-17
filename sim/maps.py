@@ -25,7 +25,7 @@ _COVER = [
     ["#a89f72", "#8f9a62", "#5d7f4c", "#3f6a45", "#356244"],     # boreal forest
     ["#c2b17c", "#a3a763", "#5f8f4a", "#3d7541", "#2e6a40"],     # temperate forest
     ["#d6c391", "#b9ae6c", "#7f9a4f", "#4a8440", "#2f743c"],     # warm-temperate, dry-summer scrub to laurel forest
-    ["#e2cf9f", "#cbb873", "#8fa850", "#4f9440", "#2c7f3a"],     # tropical
+    ["#c9b98c", "#a89c66", "#879050", "#4c7d3b", "#235a30"],     # tropical: thorn scrub and dry forest in the lee, rain forest to windward
 ]
 _COVER = np.array([[to_rgb(c) for c in row] for row in _COVER])
 
@@ -69,8 +69,17 @@ def _water_overlay(img, q, surf, h, ocean, dx, river_from=None):
     return img
 
 
-def natural(h, ocean, rain, temp, q, surf, dx, river_from=None):
-    """What the land would look like from above: cover from climate, lit relief, water."""
+def _near(mask, cells):
+    return ndi.binary_dilation(mask, iterations=max(1, int(round(cells)))) if mask.any() else mask
+
+
+def natural(h, ocean, rain, temp, q, surf, dx, river_from=None, sed=None, units=None, unit_names=None, lat=None):
+    """What the land would look like from above: cover from climate, lit relief, water.
+
+    With sed, units (and their names) and lat it also shows what the coast is made of: sand beaches, coral reef
+    crests with clear lagoons behind them, mangrove on sheltered mud, young ash round active vents, and the
+    colour of shallow water over sand in warm seas.
+    """
     pet = np.maximum(0.25, 0.058 * temp + 0.20)
     wet = np.log(np.clip(rain / pet, _W[0], _W[-1]))
     ti = np.interp(temp, _T, np.arange(len(_T)))
@@ -82,9 +91,46 @@ def natural(h, ocean, rain, temp, q, surf, dx, river_from=None):
     rgb = rgb * (1 - bare) + np.array(to_rgb("#8c857c")) * bare
     snow = np.clip((-2.0 - temp) / 2.5, 0, 1)[..., None] * np.clip(1.3 - slope, 0.25, 1)[..., None]
     rgb = rgb * (1 - snow) + np.array([0.97, 0.98, 1.0]) * snow
+    uid = {n: i for i, n in enumerate(unit_names or [])}
+    warm = np.zeros(h.shape, np.float32) if lat is None else np.clip((29.5 - lat) / 3.0, 0, 1).astype(np.float32)
+    px = 1000.0 / dx                                                                    # cells per km
+    if units is not None and "ash" in uid:                                              # young ash and lava: bare grey, greening at its edges
+        ash = ndi.gaussian_filter((units == uid["ash"]).astype(np.float32), 0.6)[..., None]
+        rgb = rgb * (1 - 0.85 * ash) + np.array(to_rgb("#6e655c")) * 0.85 * ash
+    if sed is not None:
+        coastal = _near(ocean, 1.5) & ~ocean
+        low = np.clip((4.0 - h) / 3.0, 0, 1) * np.clip((sed - 0.2) / 0.6, 0, 1)
+        flat = np.clip((0.05 - slope) / 0.04, 0, 1)
+        # mangrove: warm, wet, flat mud close to sheltered water (little open sea within 1.5 km)
+        open_sea = ndi.uniform_filter(ocean.astype(np.float32), max(3, int(1.5 * px) | 1))
+        mud = low * flat * warm * np.clip((0.55 - open_sea) / 0.25, 0, 1) * np.clip((rain - 0.8) / 0.5, 0, 1)
+        mud *= (_near(ocean, 0.4 * px) & ~ocean)
+        rgb = rgb * (1 - 0.8 * mud[..., None]) + np.array(to_rgb("#2f4f2c")) * 0.8 * mud[..., None]
+        # beaches: loose sand at the water's edge; white coral sand in warm seas, grey-brown in cold ones
+        beach = (coastal * low * (1 - mud))[..., None]
+        sand = np.array(to_rgb("#efe6cf")) * warm[..., None] + np.array(to_rgb("#bdb29a")) * (1 - warm[..., None])
+        rgb = rgb * (1 - 0.85 * beach) + sand * 0.85 * beach
+    if units is not None and "reef" in uid:                                             # coral cays: sand islands
+        cay = ((units == uid["reef"]) & ~ocean)[..., None]
+        rgb = np.where(cay, np.array(to_rgb("#efe6cf")), rgb)
     s = shade(np.where(ocean, 0, h), dx, _exag(dx))[..., None]
     rgb = np.clip(rgb * (0.48 + 0.80 * s), 0, 1)
-    img = np.where(ocean[..., None], _sea_rgb(h, dx), rgb)
+    sea = _sea_rgb(h, dx)
+    if lat is not None and warm.any():                                                  # warm clear water over white sand
+        depth = np.clip(-h, 0, None)
+        clear = (np.clip(1 - depth / 45.0, 0, 1) ** 1.2 * warm)[..., None]
+        tq = np.array(to_rgb("#2fb7c4")) * (1 - np.clip(depth / 45.0, 0, 1))[..., None] + np.array(to_rgb("#1b6f9a")) * np.clip(depth / 45.0, 0, 1)[..., None]
+        tq = tq + (np.array(to_rgb("#a6eee2")) - tq) * np.clip(1 - depth / 4.0, 0, 1)[..., None] * 0.7
+        sea = sea * (1 - clear) + tq * clear
+        if units is not None and "reef" in uid:                                         # the reef crest: a dark broken line with surf on it
+            coral = (units == uid["reef"]) & ocean
+            crest = coral & _near(ocean & (h < -8), 0.25 * px)
+            crest_f = ndi.gaussian_filter(crest.astype(np.float32), 0.5)[..., None] * warm[..., None]
+            sea = sea * (1 - 0.75 * crest_f) + np.array(to_rgb("#5d6b55")) * 0.75 * crest_f
+            surf_l = (crest & ~_near(coral & ~crest, 1)).astype(np.float32)
+            surf_l = ndi.gaussian_filter(surf_l, 0.5)[..., None] * warm[..., None] * 0.5
+            sea = sea * (1 - surf_l) + surf_l
+    img = np.where(ocean[..., None], sea, rgb)
     return _coast(_water_overlay(img, q, surf, h, ocean, dx, river_from), ocean)
 
 

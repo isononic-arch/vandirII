@@ -46,11 +46,17 @@ def sea_level_temperature(lat: np.ndarray) -> np.ndarray:
 
 def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_share: float = 0.3,
             shadow_km: float = 50.0, shadow_m: float = 0.45, floor_share: float = 0.38, regions: np.ndarray | None = None,
-            pad_km: float = 0.0):
+            pad_km: float = 0.0, trade_tau_tropics_s: float | None = None, open_sea_rain_22n_m: float | None = None):
     """Rainfall (m/yr), temperature (deg C) and runoff (m/yr) over a height raster.
 
     North of about 37 N the wind is from the north-west; south of about 29 N it is the trade wind from the
     east-north-east; between them it is a blend, and the background rain is lowest.
+
+    `trade_tau_tropics_s` shortens the time rain takes to form in the trade-wind belt south of 29 N: shallow
+    trade cumulus rains out within minutes, so a small high island gets its rain on its own windward slopes and
+    summit, not in the sea behind it (Smith et al. 2009, the Dominica experiment).
+
+    `open_sea_rain_22n_m` is the rain over open sea at 22 N and south (only latitudes south of 27 N feel it).
 
     The rain model treats the raster as repeating in every direction. `pad_km` surrounds it with that much
     open sea first, which a small region needs so that its own lee does not wrap round on to its windward side.
@@ -59,7 +65,8 @@ def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_
         n = int(round(pad_km * 1000.0 / dx))
         hp = np.pad(np.maximum(h, 0.0), n, mode="constant")
         rp = None if regions is None else np.pad(regions, n, mode="constant", constant_values=255)
-        out = climate(hp, dx, np.pad(lat, n, mode="edge"), coarse, storm_share, shadow_km, shadow_m, floor_share, rp)
+        out = climate(hp, dx, np.pad(lat, n, mode="edge"), coarse, storm_share, shadow_km, shadow_m, floor_share, rp,
+                      trade_tau_tropics_s=trade_tau_tropics_s, open_sea_rain_22n_m=open_sea_rain_22n_m)
         p, _, _ = (a[n:-n, n:-n] for a in out)
         t = sea_level_temperature(lat) - 6.0 * np.maximum(h, 0.0) / 1000.0
         pet = np.maximum(0.25, 0.058 * t + 0.20)
@@ -70,8 +77,11 @@ def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_
     hc = ndi.gaussian_filter(hc, 1.0)
     west = orographic(hc, dx * f, 315.0) * SECONDS_PER_YEAR / 1000.0 * storm_share
     trade = orographic(hc, dx * f, 65.0, speed=9.0) * SECONDS_PER_YEAR / 1000.0 * storm_share
+    if trade_tau_tropics_s and latc.min() < 29.0:
+        tw = np.clip((29.0 - latc) / 4.0, 0, 1)
+        trade = trade * (1 - tw) + orographic(hc, dx * f, 65.0, speed=9.0, tau=trade_tau_tropics_s) * SECONDS_PER_YEAR / 1000.0 * storm_share * tw
     w = np.clip((latc - 29.0) / 8.0, 0, 1)
-    bg = np.interp(latc, [22, 27, 32, 38, 46, 61], [1.7, 1.25, 0.55, 0.75, 1.25, 1.5])
+    bg = np.interp(latc, [22, 27, 32, 38, 46, 61], [open_sea_rain_22n_m or 1.7, 1.25, 0.55, 0.75, 1.25, 1.5])
     # air that has rained on a range arrives drier: the shadow lasts tens of km downwind
     # (filtered twice, so the drying builds up behind the crest and not on the windward slope itself)
     lag = lambda r, az: downwind(downwind(np.maximum(r, 0), dx * f, az, shadow_km * 500), dx * f, az, shadow_km * 500)

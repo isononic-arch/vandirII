@@ -14,7 +14,7 @@ else: sl=(slice(None),slice(None))
 g=lambda k:d[k][sl]
 h=g("h"); oc=h<0
 # ocean = below sea and connected... lakes below sea level inland are rare; fine
-if kind=="natural": img=maps.natural(h,oc,g("rain"),g("temp"),g("q"),g("surf"),dx)
+if kind=="natural": img=maps.natural(h,oc,g("rain"),g("temp"),g("q"),g("surf"),dx,sed=g("sed"),units=g("units"),unit_names=list(load_config()["rock"]["units"]),lat=g("lat"))
 elif kind=="relief": img=maps.relief(h,oc,dx,q=g("q"),surf=g("surf"))
 elif kind=="geology":
     cfg=load_config(); img=maps.geology(g("units"),g("sed"),h,oc,dx,[u["colour"] for u in cfg["rock"]["units"].values()])
