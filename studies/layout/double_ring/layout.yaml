@@ -1,19 +1,20 @@
 # PROPOSAL, hand-placed. The double-ring layout sketched with Nick on 17 Dec 2026. Nothing here is in the model yet.
 # All positions are world km in the planet pass's frame: x runs east, y runs south.
-# The four main lands are NOT described here. The sketches drew them from rough outlines, not from the model's coast.
+# The four main lands are NOT described here. These positions fit real_coast_sketch.png, which is drawn on the model's own coast
+# (medium run of the code at a3b6825). The older sketches used rough outlines and sit a few km differently.
 
-frame_needed_km: {x: [-126, 112], y: [-97, 142]}      # today's frame is x -121 to 109, y -96 to 133; the extra is open ocean
+frame_needed_km: {x: [-121, 109], y: [-96, 136]}      # today's frame is x -121 to 109, y -96 to 133; only the youngest atoll volcano needs more
 
 south:                                 # a big island, the largest piece of the outer ring (Timor or Seram in the Banda arc; Crete)
   area_km2: 730                        # Nick: a big island, not a rival to the main lands. West is about 810 km2 in the 17 Dec run
-  outline: [[-89, 90], [-81, 90], [-71, 94], [-61, 96], [-51, 98], [-45, 103], [-47, 111], [-57, 116], [-69, 116], [-79, 111], [-86, 102]]
-  spine: [[-85, 96], [-77, 103], [-67, 109], [-55, 110.5], [-48, 108]]         # mountains on the ocean side, steep to the trench
-  swamp_and_mangrove: [[-73, 94.6], [-61, 96.8], [-51, 98.8], [-46, 103], [-50, 105], [-61, 102], [-73, 99.5]]   # the calm inner shore
-  river: [[-66, 108], [-63, 102], [-60, 97.5]]
+  outline: [[-89, 82], [-81, 82], [-71, 86], [-61, 88], [-51, 90], [-45, 95], [-47, 103], [-57, 108], [-69, 108], [-79, 103], [-86, 94]]
+  spine: [[-85, 90], [-77, 97], [-67, 103], [-55, 104.5], [-48, 102]]         # mountains on the ocean side, steep to the trench
+  swamp_and_mangrove: [[-73, 86.6], [-61, 88.8], [-51, 90.8], [-46, 95], [-50, 97], [-61, 94], [-73, 91.5]]   # the calm inner shore
+  river: [[-66, 100], [-63, 94], [-60, 89.5]]
   character: swamp and mangrove on the inner shore, jungle behind, cloud forest on the spine, a dry west end
 
-kostati_chain:                         # the inner ring: a hooked row of volcanoes off East's southern peninsula. Nick's name
-  path: [[5, 59], [7, 66], [4, 74], [-4, 80], [-15, 82], [-26, 79], [-35, 73], [-42, 65], [-46, 56], [-51, 49], [-58, 46]]
+kostati_chain:                         # the inner ring: a hooked row of volcanoes from East's real south tip (6, 25) to near South-west's (-65, 44). Nick's name
+  path: [[6, 31], [9, 40], [8, 50], [3, 60], [-6, 68], [-17, 72], [-28, 71], [-38, 66], [-46, 59], [-52, 52], [-58, 49]]
   islands:                             # [kind, share of the way along the path, km to the ocean side (minus = inner side)]
     - [K, 0.055, 0]
     - [F, 0.11, 6]
@@ -32,8 +33,8 @@ kostati_chain:                         # the inner ring: a hooked row of volcano
     - [S, 0.98, 4]
 
 outer_ring:                            # no volcanoes: long islands of raised reef and limestone, tied together by barrier reef, with a few deep passes
-  path: [[24, 60], [27, 70], [24, 82], [15, 93], [2, 101], [-13, 107], [-28, 107], [-44, 106], [-64, 106], [-80, 96], [-88, 83], [-91, 70]]
-  islands:                             # South fills the path from about 0.60 to 0.90
+  path: [[31, 36], [33, 48], [30, 61], [23, 73], [13, 84], [1, 93], [-13, 99], [-28, 99], [-44, 98], [-64, 98], [-80, 88], [-88, 75], [-91, 62]]
+  islands:                             # South fills the path from about 0.63 to 0.93
     - [G, 0.03, 0]
     - [W, 0.10, 0]
     - [U, 0.18, 0]
@@ -47,8 +48,8 @@ outer_ring:                            # no volcanoes: long islands of raised re
     - [G, 0.995, 0]
 
 trench:                                # one line: down the west coast, then round the south outside the outer ring (Sumatra's trench into the Banda arc)
-  - [[-106, -97], [-108, -70], [-110, -45], [-111, -20], [-112, 5], [-114, 30], [-112, 50], [-107, 62]]
-  - [[-103, 68], [-101, 85], [-96, 101], [-84, 117], [-66, 125], [-48, 121], [-30, 118.5], [-12, 117], [6, 110], [23, 99], [34, 85], [37, 70], [33, 55]]
+  - [[-106, -97], [-108, -70], [-110, -45], [-111, -20], [-112, 5], [-114, 30], [-112, 46], [-107, 56]]
+  - [[-103, 62], [-101, 77], [-96, 93], [-84, 109], [-66, 117], [-48, 113], [-28, 110.5], [-8, 108.5], [8, 102], [22, 91], [33, 78], [41, 64], [45, 50], [45, 36]]
 
 atoll_trail:                           # a hotspot trail on the open ocean plate (Society Islands, Hawaii to Midway)
   old_end: [89, 58]                    # the trail runs from here toward the south-south-west

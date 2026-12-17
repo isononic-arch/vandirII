@@ -4,14 +4,15 @@ Rough, hand-placed sketches from the review session of 17 December 2026. Everyth
 
 | File | What it shows |
 | --- | --- |
-| `full_world_sketch.png` | The whole world with the new south |
+| `real_coast_sketch.png` | The new south drawn on the model's own coast. This is the current version, and `layout.yaml` matches it |
+| `full_world_sketch.png` | An earlier whole-world sketch on rough outlines |
 | `double_ring_and_banda.png` | The two rings beside the real Banda arc in eastern Indonesia |
 | `island_kinds_key.png` | The numbered key of island kinds. South is drawn at an older, larger size there |
 | `layout.yaml` | Every position from the sketches in world km, for whoever builds it |
 
 ## The idea
 
-- **Kostati chain, the inner ring.** A hooked row of small volcanoes that leaves East's southern peninsula and curls toward South-west. Kostati is Nick's name for the tropical island chain.
+- **Kostati chain, the inner ring.** A hooked row of small volcanoes that leaves East's south tip and curls toward South-west's south tip. Kostati is Nick's name for the tropical island chain.
 - **Outer ring.** A wider horseshoe of long islands with no volcanoes, tied together by barrier reef. It takes the ocean swell, so the water between the rings is calm.
 - **South.** A big island of about 730 km2, the largest piece of the outer ring. Swamp and mangrove sit on its calm inner shore.
 - **One trench.** It runs down the west coast and round the south, outside the outer ring.
@@ -31,6 +32,7 @@ These rulings are not yet in `DECISIONS.md`.
 
 ## What is not real yet
 
-- The four main lands in the sketches come from rough outlines, not from the model's coast. Their shapes, East's southern peninsula included, have not been checked against the model.
-- Land in the sketch totals about 9,300 km2. The working figure is 6,800 km2.
+- Only `real_coast_sketch.png` uses the model's coast. The other sketches use rough outlines, and they give East a long southern peninsula that the model does not have.
+- On the real coast the model has 7,470 km2 of land once today's island arc (360 km2) is taken out. The sketched additions come to about 1,720 km2, for about 9,200 km2 in all. The working figure is 6,800 km2.
+- The model's own climate puts no jungle, savanna or hot desert on the four main lands. South and the rings would carry the hot biomes.
 - Island sizes and spacing are approximate.
