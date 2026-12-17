@@ -21,7 +21,8 @@ grid:
     L2: 1    # tile
 
 vertical:
-  floor_y: -64      # matches the old-town peninsula
   sea_level: 63     # vanilla
+  floor_y_max: -64  # the old-town peninsula needs y -64 to exist
+  floor_y: null     # set by the M1 height test, at -64 or lower
   top_y_min: 703    # the live server's top; the peninsula must copy in uncut
   top_y: null       # set by the M1 height test
