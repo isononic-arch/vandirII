@@ -260,6 +260,26 @@
    "height_km": 80,
    "cell_m": 64,
    "note": "volcanic Basse-Terre joined to limestone Grande-Terre"
+  },
+  {
+   "name": "fiordland",
+   "set": "A",
+   "lat": -45.25,
+   "lon": 167.25,
+   "width_km": 112,
+   "height_km": 96,
+   "cell_m": 64,
+   "note": "New Zealand fjord coast: Doubtful, Thompson and Dusky Sounds cut into a high gneiss and granite upland"
+  },
+  {
+   "name": "lyngen",
+   "set": "A",
+   "lat": 69.75,
+   "lon": 20.1,
+   "width_km": 112,
+   "height_km": 96,
+   "cell_m": 64,
+   "note": "northern Norway: Lyngen Alps and Ullsfjord, alpine peaks to 1,833 m between long fjords"
   }
  ]
 }

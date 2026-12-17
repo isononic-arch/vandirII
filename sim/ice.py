@@ -119,7 +119,7 @@ class Params:
     joint_km: float = 0.9               # the size of strong and weak patches of rock, km
     cfl: float = 2.0                    # most erosion in one substep, m
     trunk_power: float = 0.0       # erosive power (Q/w over q_ref, to the m) below which erosion fades: slow sheet ice is frozen to its bed
-    shelf_gate: float = 1.0        # on ground below today's sea (the shelf, dry or not in the ice age) the trunk power is this many times higher: the shelf stays smooth
+    shelf_gate: float = 1.0        # on ground below today's sea (the shelf, dry or not in the ice age) erosion starts only above this many times the trunk power: the shelf stays smooth
     lake_keep_m: float = 0.0       # a lake stays only if this deep and dug this deep by the ice; shallower hollows fill with peat
     lake_cells: int = 3            # and covers at least this many cells
     # debris and after the ice
@@ -331,8 +331,9 @@ def carve(h, rain, temp, dx, par: Params = Params(), erod=None, sed=None, origin
             Sext = np.ascontiguousarray(np.where(src >= 0, np.maximum(np.minimum(S, np.hypot(gx, gy)), par.slope_min), 0.0))
             Qext[rim] = 0.0                                                 # the crop edge is a fixed base level
             if par.trunk_power > 0:                                         # only fast trunk ice is warm at the bed and slides:
-                tp = par.trunk_power * np.where(h0 < 0, par.shelf_gate, 1.0)      # on today's shelf only ice streams cut troughs;
-                Qext *= np.clip(Qext / tp, 0.0, 1.0)                        # selective linear erosion (Sugden 1978)
+                shelf = h0 < 0                                              # on today's shelf only ice streams cut troughs,
+                tp = par.trunk_power * np.where(shelf, par.shelf_gate, 1.0)      # and slower ice there does not erode at all
+                Qext *= np.clip(np.where(shelf, Qext / tp - 1.0, Qext / tp), 0.0, 1.0)   # selective linear erosion (Sugden 1978)
             if par.geothermal > 0:                                          # frozen beds do not slide (selective linear erosion)
                 hb = np.maximum(sext - z, 0.0)
                 t_surf = temp - cool - par.lapse * (np.maximum(sext, z) - h0)
@@ -449,6 +450,8 @@ def carve_planet(d: dict, cfg: dict, log=None) -> dict:
     sl = np.s_[r0:r1, :]
     units = cfg["rock"]["units"]
     k = np.array([units[n]["k"] for n in units]) / units["gneiss"]["k"]
+    for n, v in ci.get("unit_erod", {}).items():         # ice quarries along joints, so hard but jointed rock can erode
+        k[list(units).index(n)] = v                       # faster under ice than its river erodibility suggests
     erod = k[np.asarray(d["units"])[sl]]
     origin = (float(d["x0"]), float(d["z0"]) + r0 * dx)
     g = carve(h[sl], np.asarray(d["rain"])[sl], np.asarray(d["temp"])[sl], dx, par, erod=erod, sed=np.asarray(d["sed"])[sl],

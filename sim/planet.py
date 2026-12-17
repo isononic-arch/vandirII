@@ -44,17 +44,19 @@ def exposure(ocean: np.ndarray, dx: float, lat: np.ndarray | None = None, lee_sh
     return np.clip(4.0 * near * wide, 0, 1).astype(np.float32)
 
 
-def shore_sort(h: np.ndarray, sed: np.ndarray, dx: float, sea: float = 0.0) -> None:
+def shore_sort(h: np.ndarray, sed: np.ndarray, dx: float, sea: float = 0.0, keep: np.ndarray | None = None) -> None:
     """Waves and tides spread loose sand at the shoreline into smooth bars and flats. Changes h and sed in place.
 
     The delta walker in the erosion kernel drops river sand cell by cell, which leaves a stipple of
     one-cell islets and pools at river mouths. Real shores of loose sand are smooth: within a few metres
     of sea level the sand surface is averaged over about 250 m, never cutting into rock, and sand islets
     too small to survive a storm are left as shoals just under the water.
+    `keep` marks ground to leave alone (rock and till the ice carved or dumped: skerries are not sand).
     """
     rock = h - sed
+    loose = np.ones(h.shape, bool) if keep is None else ~keep
     for _ in range(3):
-        band = (sed > 0.3) & (np.abs(h - sea) < 5.0)
+        band = (sed > 0.3) & (np.abs(h - sea) < 5.0) & loose
         smooth = ndi.gaussian_filter(h, 250.0 / dx)
         h[band] = np.maximum(rock[band], smooth[band])
     for land_side in (True, False):                                 # sand islets, then pools cut off behind sand
@@ -66,7 +68,7 @@ def shore_sort(h: np.ndarray, sed: np.ndarray, dx: float, sea: float = 0.0) -> N
         top = ndi.maximum(sed, lab, np.arange(n + 1))
         small = (size < 60000.0) & (top > 0.3)
         small[0] = False
-        cells = small[lab] & (sed > 0.3)
+        cells = small[lab] & (sed > 0.3) & loose
         if land_side:
             h[cells] = np.maximum(rock[cells], sea - 0.6)
         else:
@@ -159,19 +161,19 @@ def run(levels=None, log=print, box=None, tag=None):
                 expo *= np.where(w.lat < cb["warm_south_of_deg"], cb.get("reef_shelter", 1.0), 1.0).astype(np.float32)   # reefs break the swell
             q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par, kept)
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
-    lake_level = None
+    lake_level = carved = None
     if cfg.get("ice") and cfg["ice"].get("enabled", True):       # the ice ages carve the far north (sim/ice.py)
         t0 = time.time()
         p, t, _ = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
         g = ice.carve_planet(dict(h=h, sed=sed, rain=p, temp=t, lat=w.lat, units=w.rock(h - sed), dx=dx, x0=w.x0, z0=w.z0), cfg)
-        changed = g["h"] != h.astype(np.float32)
+        changed = carved = g["h"] != h.astype(np.float32)
         h, sed = g["h"].astype(np.float64), g["sed"]
         ocean = np.where(changed, g["ocean"], ocean)
         surf = np.where(changed, np.where(g["ocean"], 0.0, -1e9), surf)   # the river step's water surface no longer fits carved ground
         lake_level = np.where(g["lakes"], g["lake_level"], np.nan)
         log(f"ice ages: {time.time() - t0:.0f} s; ice reached {(g['ice_max'] > 1).sum() * dx * dx / 1e6:.0f} km2, "
             f"{g['lakes'].sum() * dx * dx / 1e6:.1f} km2 of new lakes")
-    shore_sort(h, sed, dx)                                    # waves smooth the loose sand at the shoreline
+    shore_sort(h, sed, dx, keep=carved)                         # waves smooth the loose sand at the shoreline
     h, coral = reef.grow(h, q, w)                               # coral builds on what erosion left
     surf = np.maximum(surf, h)
     if lake_level is not None:                                  # lakes the ice dug (the river step's lakes are refilled by it)

@@ -77,7 +77,7 @@ def test_planet_wrapper_and_config():
     cfg = load_config()
     par = ice.params_from(cfg["ice"])
     assert par.compression == cfg["ice"]["compression"] and par.trunk_power == cfg["ice"]["trunk_power"]
-    assert set(cfg["ice"]) - set(Params.__dataclass_fields__) <= {"north_of_deg", "margin_km", "enabled"}
+    assert set(cfg["ice"]) - set(Params.__dataclass_fields__) <= {"north_of_deg", "margin_km", "enabled", "unit_erod"}
     h = valley()
     n = h.shape[0]
     lat = np.repeat(np.linspace(46.0, 40.0, n)[:, None], n, 1)          # top half north of 43 N
@@ -101,3 +101,16 @@ def test_shallow_hollows_fill_instead_of_holding_lakes():
     assert not out["lakes"].any()
     kept = carve(h, rain, temp, DX, tuned(lake_keep_m=0.0))
     assert np.isnan(kept["lake_level"][~kept["lakes"]]).all()
+
+
+def test_shore_sort_leaves_ice_carved_ground():
+    # a one-cell skerry of till: sorted away as a sand islet unless the ice made it
+    from sim.planet import shore_sort
+    h = np.full((40, 40), -5.0)
+    h[20, 20] = 2.0
+    sed = np.where(h > 0, 3.0, 0.0).astype(np.float32)
+    a, sa = h.copy(), sed.copy()
+    shore_sort(a, sa, 64.0)
+    b, sb = h.copy(), sed.copy()
+    shore_sort(b, sb, 64.0, keep=np.ones(h.shape, bool))
+    assert a[20, 20] < 0 and b[20, 20] == 2.0
