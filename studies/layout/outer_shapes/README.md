@@ -120,7 +120,7 @@ in one and not the other. Treat widths and small islands here as "about", until 
 
 ### North's wall above the tail plain (not one of these pieces)
 
-Nick asked whether the sharp step from the uplands down to the plain is natural. (My reading: he meant North's tail; he did not name the land.)
+Nick asked whether the sharp step from the uplands down to the plain is natural. He confirmed he meant this one: "Wall above eastern north land plain."
 Measured on the 128 m run: the plateau stands at about 1,000 m and the plain at 20 to 40 m, and the drop takes 2 to 3 km
 (26 degrees on average, 38 at most), in a nearly straight line about 18 km long, with no foothills.
 - That steep is real, but only at fault fronts and hard-rock scarps: the Tetons rise 2,000 m in 5 km, the Wasatch Front 1,500 m in 5 to 6 km, the Drakensberg 1,000 m in 3 to 5 km. All of them have a sloping apron of fans or foothills at the foot; ours has none.
