@@ -67,14 +67,14 @@ provinces:
   - name: north
     land: north
     outline: [[-67, -86], [-57, -87], [-50, -81], [-47, -70], [-44, -60], [-40, -52], [-36, -45], [-32, -40.5], [-38, -37.5],
-              [-48, -40], [-56, -42.2], [-66, -44.8], [-74, -47.2], [-77.5, -53], [-75, -62], [-73, -72], [-71, -80]]
-    uplift: 0.10
+              [-48, -40], [-56, -42.2], [-66, -44.8], [-75, -47.4], [-80, -53], [-81.5, -60], [-80, -70], [-77.5, -77.5], [-73.5, -82.5]]
+    uplift: 0.16                  # (proposal; the river step wears a higher rate down to much the same low interior)
     rock: *basement
-  - name: north_fjell             # a high rolling plateau left over from an older, flatter land: the Norwegian fjell
+  - name: north_fjell             # a high rolling plateau left over from an older, flatter land, behind the coastal peaks: Hardangervidda
     land: north
-    outline: [[-60, -79], [-54, -77], [-52, -67], [-50, -58], [-53, -50], [-59, -49], [-62, -57], [-62, -68]]
-    uplift: 0.20
-    start_m: 720
+    outline: [[-58, -79], [-52, -77], [-50, -67], [-48, -58], [-51, -50], [-57, -49], [-60, -57], [-60, -68]]
+    uplift: 0.15
+    start_m: 450                  # lower than the coastal peaks: the high ground stands on the windward side (proposal)
     edge_km: 2.5
     rock: *basement
   - name: north_lee               # low moor and forest in the lee, on tilted sandstone and shale
@@ -84,13 +84,15 @@ provinces:
     uplift: 0.03
     edge_km: 2.0
     rock: {units: [sandstone, shale], thick: [80, 170], dip: [110, 30]}
-  - name: north_strandflat        # a wave-cut rock shelf at sea level with hundreds of skerries, as off Norway
-    land: north
-    outline: [[-76, -82], [-72, -83], [-74.5, -72], [-77, -62], [-79, -53], [-76, -47.5], [-81, -48], [-83.5, -58], [-81.5, -70], [-79, -79]]
+  - name: north_strandflat        # a wave-cut rock shelf at sea level with hundreds of skerries, as off Norway; a narrow fringe
+    land: north                   # in front of the coastal peaks, painted over the spine so the peaks rise straight behind it
+    outline: [[-73, -84.5], [-79, -79.5], [-82.5, -70], [-84, -59], [-82.5, -49.5], [-79, -47.5], [-80, -53], [-81.5, -60],
+              [-80, -70], [-77.5, -77.5], [-73.5, -82.5]]
     uplift: 0.012
     start_m: 30
     start_rough_m: 26
     edge_km: 1.0
+    after_belts: true
     rock: *basement
   - name: north_isle
     land: north
@@ -262,10 +264,10 @@ provinces:
 # Mountain belts: uplift is highest along the line and falls away over the half-widths (left side, right side,
 # looking along the line). Strands are parallel sub-ranges with long valleys between them.
 belts:
-  north_spine:                    # close to the west coast, so the west side is short and steep: fjord country
-    line: [[-63, -85], [-65.5, -74], [-67.5, -64], [-67, -54], [-62.5, -47]]
-    uplift: 0.52
-    half_width_km: [7.0, 4.2]
+  north_spine:                    # right behind the west coast, so the west side is short and steep: fjord country (Sunnmore)
+    line: [[-69, -85], [-74, -78.5], [-77, -70], [-78, -61], [-76.5, -53], [-71, -47.5]]
+    uplift: 0.85
+    half_width_km: [6.0, 3.0]     # [east, west]: a broad back slope, a short steep front to the sea (proposal)
     strands_km: 5.5
     taper_km: 5
   west_coast_range:
@@ -294,6 +296,9 @@ faults:
   strait_fault:   {line: [[-108, -51], [-92, -48.5], [-78, -45.6], [-64, -43], [-50, -38.6], [-38, -35], [-28, -34]], strength: 1.0, segment_km: [5, 11], step_km: 0.25, wander: 0.85}
   north_cross_1:  {line: [[-80, -63], [-70, -66], [-60, -66.5], [-49, -72]], strength: 0.7}
   north_cross_2:  {line: [[-76, -54], [-66, -57.5], [-55, -56], [-43, -59]], strength: 0.7}
+  north_cross_3:  {line: [[-79, -78.5], [-71, -77], [-63, -74.5], [-55, -75]], strength: 0.8}    # fracture zones the fjords follow, as in western Norway (proposal)
+  north_cross_4:  {line: [[-81, -70.5], [-73, -71.5], [-66, -70], [-58, -71.5]], strength: 0.8}
+  north_cross_5:  {line: [[-80, -48.5], [-72, -50.5], [-64, -50], [-56, -52]], strength: 0.8}
   west_inlet:     {line: [[-84, -30.6], [-76, -31.4], [-71, -28], [-64, -25], [-56, -25.5]], strength: 0.8}
   east_long:      {line: [[13, -32], [11.5, -22], [13, -12], [16, -2], [19.5, 8]], strength: 0.8}
   east_graben_w:  {line: [[43.3, -30], [44.3, -20], [43.8, -9], [42.5, -2]], strength: 0.7}
@@ -502,6 +507,37 @@ carbonate:
   # banks are declared with the island chains, as stations of kind "bank"
 
 # Time. The long run is done coarse, then the grid is refined and run on.
+# The ice age. Read by sim/ice.py through sim/planet.py, after the sea-level cycle. A PROPOSAL.
+# Method and sources in the sim/ice.py docstring (Hergarten 2021 glacial stream power with a valley-wide swath).
+ice:
+  enabled: true                   # false skips the ice ages
+  north_of_deg: 43.0              # carve only rows north of this latitude (no ice further south)
+  compression: 4.2                # the world is about 1/4.2 of real length: ice flows as over the real-size land, heights stay real
+  margin_km: 6.0                  # extra rows on each side of the ice band, feathered back into the untouched ground
+  cool_c: 8.0                     # how much colder the ice-age air is than today, deg C
+  precip_share: 0.85              # ice-age snowfall as a share of today's rain
+  summer_warmer_c: 6.0            # summer mean minus annual mean, deg C (maritime)
+  mb_gradient: 0.008              # mass balance gained per m of ice surface above the equilibrium line, m/yr per m
+  melt_max: 12.0                  # most ice a year can melt, m/yr
+  years: 120000                   # time spent at or near glacial maximum, summed over the ice ages
+  stages: [[1.0, 0.2, -120], [0.7, 0.45, -70], [0.55, 0.35, -40]]   # (share of cool_c, share of years, sea level m): most time is spent at intermediate size (Porter 1989)
+  update_yr: 4000                 # the ice is re-solved this often
+  yield_kpa: 100                  # yield stress of the plastic ice-sheet dome, kPa
+  steer: 2.0                      # how strongly ice crowds into thicker ice
+  width_ref_m: 900                # glacier width at a flux of 1e8 m3/yr, real m
+  k: 0.3                          # glacial erosion rate at the reference flux per unit width on a slope of 1, m/yr
+  wall: 2.0                       # walls erode faster than the floor by 1 + wall x their slope
+  supercool: 1.5                  # steepest climb out of an overdeepened basin, as a multiple of the ice-surface slope
+  trunk_power: 2.0                # slow sheet ice below this erosive power is frozen to its bed and barely erodes (Sugden 1978)
+  shelf_gate: 20.0                # on the ice-age shelf only ice streams this many times stronger cut troughs; the rest stays smooth bank
+  joint_amp: 0.3                  # how much fractured rock varies in strength (log scale); higher makes ragged, knobbly ground
+  lake_keep_m: 6                  # a lake stays only if this deep and dug this deep by the ice; shallower hollows fill with peat
+  lake_cells: 4                   # and at least this many cells
+  till_share: 0.25                # share of eroded rock left on land as till and moraine
+  moraine_max_m: 60               # thickest till or moraine in one place, m
+  fail_deg: 52                    # rock walls freed of ice fail back to this angle at 64 m cells
+  drumlin_m: 10                   # height of streamlined till ridges on ice-covered soft lowland, m
+
 run:
   boxes:                          # regions that can be run alone for a quick look: x0, x1, y0, y1 in world km
     northwest: [-112, -22, -96, -2]    # North and West overlap in latitude, so they run together

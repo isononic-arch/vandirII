@@ -58,15 +58,16 @@ def _lib():
         f64, f32, i32, u8 = (p(t, flags="C") for t in (np.float64, np.float32, np.int32, np.uint8))
         I, D = ctypes.c_int, ctypes.c_double
         lib.ice_route.argtypes = [f64, f64, i32, i32, f32, I, I, D, D]
-        lib.ice_mfd.argtypes = [i32, i32, f64, f64, f64, f64, f64, f64, u8, I, I, D] + [D] * 6
+        lib.ice_mfd.argtypes = [i32, i32, f64, f64, f64, f64, f64, f64, f64, u8, I, I, D] + [D] * 7
+        lib.ice_plastic.argtypes = [f64, u8, f64, I, I, D, D, D]
         lib.ice_balance.argtypes = [i32, i32, f64, u8, f64, f64, I, D, D, D, D]
         lib.ice_spread.argtypes = [f64, f64, f64, f64, f64, f64, u8, f64, f64, f64, i32, I, I, D, D, D]
-        lib.ice_erode.argtypes = [f64, f64, f64, f64, f64, f64, f64, f64, f64, u8, I, I, D, D] + [D] * 8 + [ctypes.POINTER(I)]
+        lib.ice_erode.argtypes = [f64, f64, f64, f64, f64, f64, f64, f64, f64, u8, I, I, D, D] + [D] * 9 + [ctypes.POINTER(I)]
         lib.ice_lip.argtypes = [i32, i32, f32, f64, f64, f64, I]
         lib.ice_pathslope.argtypes = [i32, f32, f64, f64, f64, I, D, D, D]
         lib.ice_debris.argtypes = [i32, i32, f64, f64, u8, f64, f64, I, D]
         lib.ice_relax.argtypes = [f64, f64, i32, u8, I, I, D]
-        for f in (lib.ice_route, lib.ice_pathslope, lib.ice_lip, lib.ice_mfd, lib.ice_balance, lib.ice_spread, lib.ice_erode, lib.ice_debris, lib.ice_relax):
+        for f in (lib.ice_route, lib.ice_plastic, lib.ice_pathslope, lib.ice_lip, lib.ice_mfd, lib.ice_balance, lib.ice_spread, lib.ice_erode, lib.ice_debris, lib.ice_relax):
             f.restype = None
         _LIB = lib
     return _LIB
@@ -92,6 +93,8 @@ class Params:
     width_ref_m: float = 1500.0         # glacier width at the reference flux (Hergarten 2021: width ~ flux^0.3)
     flux_ref: float = 1e8               # the reference ice flux, m3/yr (a large valley glacier)
     width_exp: float = 0.3              # how glacier width grows with flux
+    steer: float = 1.0                  # how strongly ice crowds into thicker ice (flux grows with thickness)
+    yield_kpa: float = 100.0            # basal yield stress of the plastic ice-sheet surface, kPa (50-150 in reconstructions)
     mfd_p: float = 1.1                  # how strongly ice follows the steepest way when it spreads (Quinn et al. 1991)
     glen_a: float = 2.4e-24             # ice softness, Pa^-3 s^-1 (temperate ice, Cuffey and Paterson 2010)
     slide_100kpa: float = 100.0         # sliding speed under 100 kPa of basal drag, m/yr (temperate, wet-based ice)
@@ -105,11 +108,20 @@ class Params:
     q_ref: float = 1e5                  # the reference ice flux per unit width, m2/yr (300 m of ice moving 330 m/yr)
     m: float = 0.667                    # exponent of flux per unit width in the erosion law (Hergarten 2021, psi = 3)
     wall: float = 4.0                   # valley walls erode faster than the floor by 1 + wall x their slope (Harbor 1992)
+    geothermal: float = 0.06            # heat flow from below, W/m2: thick ice is thawed at its bed, thin ice frozen to it
+    k_ice: float = 2.1                  # thermal conductivity of ice, W/m/K
+    thaw_band_c: float = 2.0            # erosion ramps from none to full as the bed warms through this band around 0 C
+    max_rate: float = 0.01              # the fastest long-term glacial erosion, m/yr (Hallet et al. 1996: 1-100 mm/yr at the extreme)
+    basin_slope_max: float = 0.03       # the steepest ice surface over a basin used in the supercooling limit
     supercool: float = 1.5              # a bed may climb out of a basin at most this times the ice-surface slope (Alley et al. 1998)
     till_erod: float = 4.0              # till and loose sediment erode this many times faster than reference rock
     joint_amp: float = 0.6              # spread of rock strength from fracture density, as a log factor (0 = uniform)
     joint_km: float = 0.9               # the size of strong and weak patches of rock, km
-    cfl: float = 0.5                    # erosion substep safety factor
+    cfl: float = 2.0                    # most erosion in one substep, m
+    trunk_power: float = 0.0       # erosive power (Q/w over q_ref, to the m) below which erosion fades: slow sheet ice is frozen to its bed
+    shelf_gate: float = 1.0        # on ground below today's sea (the shelf, dry or not in the ice age) the trunk power is this many times higher: the shelf stays smooth
+    lake_keep_m: float = 0.0       # a lake stays only if this deep and dug this deep by the ice; shallower hollows fill with peat
+    lake_cells: int = 3            # and covers at least this many cells
     # debris and after the ice
     till_share: float = 0.25            # share of eroded rock left on land as till and moraine; meltwater takes the rest
     marine_till_share: float = 0.25     # share left at a calving front as a moraine bank; the rest goes out to sea
@@ -124,6 +136,7 @@ class Params:
     lowland_slope: float = 0.12         # drumlins only on ground gentler than this (rise over run)
     lake_min_m: float = 2.0             # hollows deeper than this after the ice hold lakes
     fjord_cut_m: float = 30.0           # sea that ice deepened by more than this is fjord or sound
+    compression: float = 1.0            # real length / world length: the ice step works at real length (heights stay real)
     seed: int = 20261215                # key for the random fields (with world position)
 
 
@@ -266,7 +279,8 @@ def carve(h, rain, temp, dx, par: Params = Params(), erod=None, sed=None, origin
     Ad = 2.0 * par.glen_a * SEC_YR / 5.0
     As = par.slide_100kpa / 1e15
     fratio = RHO_W / RHO_I
-    cell = dx * dx
+    dxi = dx * par.compression                 # the ice flows over the real-size land this map stands for
+    cell = dxi * dxi
 
     rim = np.zeros(h0.shape, bool)
     rim[:3], rim[-3:], rim[:, :3], rim[:, -3:] = True, True, True, True
@@ -291,16 +305,23 @@ def carve(h, rain, temp, dx, par: Params = Params(), erod=None, sed=None, origin
         for k in range(-(par.spinup if si == 0 else 2), n_up):
             z = b + T
             s = z + H_s
-            sf, recv, order, dist = route(s, dx)
-            S, gx, gy = surface_slope(sf, H_s, recv, dist, dx, par)
+            sf, recv, order, dist = route(s, dxi)
+            S, gx, gy = surface_slope(sf, H_s, recv, dist, dxi, par)
             M = mass_balance(sf, ela, rain, par)
             marine = marine_mask(z, sea)
             depth = np.where(marine > 0, sea - z, 0.0)
-            lib.ice_mfd(order, recv, sf, M, S, depth, Qm, Hc, calve, nx, ny, float(dx), par.mfd_p, rg, Ad, As, fratio, par.calve_extra_m)
-            lib.ice_balance(order, recv, M, calve, Q, W, N, float(dx), par.width_ref_m, par.flux_ref, par.width_exp)
-            H_new = smooth_surface(z, Hc, dx, par)
-            qe = np.ascontiguousarray(ndi.gaussian_filter(np.maximum(Qm, 0) / dx, par.flux_smooth_m / dx))
-            lib.ice_spread(Q, qe, W, z + H_new, S, z, calve, Qext, sext, Sext, src, nx, ny, float(dx), par.q_ref, par.m)
+            Hs_c = np.ascontiguousarray(H_s)
+            lib.ice_mfd(order, recv, sf, M, S, depth, Hs_c, Qm, Hc, calve, nx, ny, float(dxi), par.mfd_p, rg, Ad, As, fratio,
+                        par.calve_extra_m, par.steer)
+            lib.ice_balance(order, recv, M, calve, Q, W, N, float(dxi), par.width_ref_m, par.flux_ref, par.width_exp)
+            H_new = smooth_surface(z, Hc, dxi, par)
+            if par.yield_kpa > 0:                                       # the ice sheet's own dome
+                inside = ((Qm > 0) & (calve == 0)).astype(np.uint8)
+                sp = np.empty_like(z)
+                lib.ice_plastic(np.ascontiguousarray(z), inside, sp, nx, ny, float(dxi), par.yield_kpa * 1e3 / rg, 10.0)
+                H_new = np.maximum(H_new, (sp - z) * inside)
+            qe = np.ascontiguousarray(np.where(W > 0, Q / np.maximum(W, 1.0), 0.0))   # Hergarten's flux per width, Q / w
+            lib.ice_spread(Q, qe, W, z + H_new, S, z, calve, Qext, sext, Sext, src, nx, ny, float(dxi), par.q_ref, par.m)
             covered = src >= 0
             H_s = H_new if k < 0 else 0.5 * (H_s + H_new)          # relax towards the new ice, for stability
             if k < 0:
@@ -309,12 +330,20 @@ def carve(h, rain, temp, dx, par: Params = Params(), erod=None, sed=None, origin
             # gradient over 1 km, so a hole cannot steepen the ice above it and dig itself deeper
             Sext = np.ascontiguousarray(np.where(src >= 0, np.maximum(np.minimum(S, np.hypot(gx, gy)), par.slope_min), 0.0))
             Qext[rim] = 0.0                                                 # the crop edge is a fixed base level
+            if par.trunk_power > 0:                                         # only fast trunk ice is warm at the bed and slides:
+                tp = par.trunk_power * np.where(h0 < 0, par.shelf_gate, 1.0)      # on today's shelf only ice streams cut troughs;
+                Qext *= np.clip(Qext / tp, 0.0, 1.0)                        # selective linear erosion (Sugden 1978)
+            if par.geothermal > 0:                                          # frozen beds do not slide (selective linear erosion)
+                hb = np.maximum(sext - z, 0.0)
+                t_surf = temp - cool - par.lapse * (np.maximum(sext, z) - h0)
+                t_bed = t_surf + par.geothermal / par.k_ice * hb
+                Qext *= np.clip(0.5 + t_bed / par.thaw_band_c, 0.0, 1.0)
             V = np.zeros_like(h0)
-            zf, brecv, border, bdist = route(z, dx, eps=0.0)
+            zf, brecv, border, bdist = route(z, dxi, eps=0.0)
             Ld = np.zeros_like(h0)
             lib.ice_lip(border, brecv, bdist, np.ascontiguousarray(z), zf, Ld, N)
-            lib.ice_erode(b, T, V, Qext, sext, Sext, zf, Ld, erod_f, marine, nx, ny, float(dx), float(dt),
-                          par.k, par.wall, float(sea), fratio, par.supercool, par.till_erod, par.cfl, 0.0, ctypes.byref(nsub))
+            lib.ice_erode(b, T, V, Qext, sext, Sext, zf, Ld, erod_f, marine, nx, ny, float(dxi), float(dt),
+                          par.k, par.wall, float(sea), fratio, par.supercool, par.till_erod, par.cfl, par.max_rate, par.basin_slope_max, ctypes.byref(nsub))
             stats["updates"] += 1
             if probe:
                 probe(locals())
@@ -325,13 +354,13 @@ def carve(h, rain, temp, dx, par: Params = Params(), erod=None, sed=None, origin
                 np.add.at(V.ravel(), src[wall], V[wall])
                 V[wall] = 0
             dep = np.zeros_like(h0)
-            lib.ice_debris(order, recv, Q, M, calve, V, dep, N, float(dx))
+            lib.ice_debris(order, recv, Q, M, calve, V, dep, N, float(dxi))
             wet = (calve > 0) | (marine > 0)                         # at a calving front debris spreads out as a fan
             add = ndi.gaussian_filter(par.till_share * np.where(wet, 0, dep) / cell, 1.0)
-            add += ndi.gaussian_filter(par.marine_till_share * np.where(wet, dep, 0) / cell, par.fan_m / dx)
+            add += ndi.gaussian_filter(par.marine_till_share * np.where(wet, dep, 0) / cell, par.fan_m / dxi)
             T += np.clip(add, 0, np.maximum(par.moraine_max_m - T, 0))     # meltwater takes what a moraine cannot hold
             ice_max = np.maximum(ice_max, np.where(covered, np.maximum(sext - z, H_new), H_new))
-            flux_max = np.maximum(flux_max, Qm / dx)
+            flux_max = np.maximum(flux_max, Qm / dxi)
             cover_years += covered * dt
             if si == 0:
                 gx_lgm, gy_lgm = gx, gy
@@ -369,6 +398,18 @@ def carve(h, rain, temp, dx, par: Params = Params(), erod=None, sed=None, origin
     ocean = marine_mask(z, 0.0) > 0
     sf, _, _, _ = route(np.where(ocean, 0.0, z), dx, eps=0.0)
     lakes = ~ocean & (sf - z > par.lake_min_m)
+    if par.lake_keep_m > 0:                     # shallow hollows the ice did not dig fill with peat and silt
+        lab, n = ndi.label(lakes)
+        if n:
+            idx = np.arange(1, n + 1)
+            deep = ndi.maximum(sf - z, lab, idx) >= par.lake_keep_m
+            dug = ndi.maximum(h0 - b, lab, idx) >= par.lake_keep_m
+            big = ndi.sum(np.ones_like(z), lab, idx) >= par.lake_cells
+            keep = np.r_[False, deep & dug & big]
+            fill = lakes & ~keep[lab]
+            T = T + np.where(fill, sf - z, 0.0)
+            z = b + T
+            lakes = lakes & keep[lab]
     cut = h0 - b
     fjords = ocean & (cut > par.fjord_cut_m) & glaciated
     stats.update(seconds=time.time() - t0, cells=N)
@@ -376,3 +417,55 @@ def carve(h, rain, temp, dx, par: Params = Params(), erod=None, sed=None, origin
                 flux_max=flux_max.astype(np.float32), ice_years=cover_years.astype(np.float32), lakes=lakes, fjords=fjords,
                 lake_level=np.where(lakes, sf, np.nan).astype(np.float32), drumlins=drum.astype(np.float32),
                 ela=ela_stage[0].astype(np.float32), ocean=ocean, stats=stats)
+
+
+# ---------------------------------------------------------------- the planet run
+
+def params_from(cfg_ice: dict) -> Params:
+    """Params from the `ice:` section of config/planet.yaml; keys that are not Params fields are ignored."""
+    names = set(Params.__dataclass_fields__)
+    kw = {k: (tuple(tuple(x) for x in v) if k == "stages" else v) for k, v in cfg_ice.items() if k in names}
+    return Params(**kw)
+
+
+def carve_planet(d: dict, cfg: dict, log=None) -> dict:
+    """Run the ice age on a planet-pass result (whole world or a region), on the rows north of `north_of_deg`.
+
+    d holds h, sed, rain, temp, lat, units, dx, x0, z0 (as written by sim/planet.py). Returns full-size rasters:
+    h, sed (loose cover including till), ice_max, lakes, lake_level, fjords, ocean, plus the run stats.
+    """
+    ci = cfg["ice"]
+    par = params_from(ci)
+    h, dx = np.asarray(d["h"], np.float64), float(d["dx"])
+    lat = np.asarray(d["lat"])
+    rows = np.nonzero((lat >= ci.get("north_of_deg", 43.0)).any(1))[0]
+    full = dict(h=h.astype(np.float32), sed=np.asarray(d["sed"], np.float32), ice_max=np.zeros(h.shape, np.float32),
+                lakes=np.zeros(h.shape, bool), lake_level=np.full(h.shape, np.nan, np.float32), fjords=np.zeros(h.shape, bool),
+                ocean=h < 0, till=np.zeros(h.shape, np.float32), stats={})
+    if len(rows) == 0:
+        return full
+    pad = int(ci.get("margin_km", 6.0) * 1000 / dx)
+    r0, r1 = max(rows.min() - pad, 0), min(rows.max() + 1 + pad, h.shape[0])
+    sl = np.s_[r0:r1, :]
+    units = cfg["rock"]["units"]
+    k = np.array([units[n]["k"] for n in units]) / units["gneiss"]["k"]
+    erod = k[np.asarray(d["units"])[sl]]
+    origin = (float(d["x0"]), float(d["z0"]) + r0 * dx)
+    g = carve(h[sl], np.asarray(d["rain"])[sl], np.asarray(d["temp"])[sl], dx, par, erod=erod, sed=np.asarray(d["sed"])[sl],
+              origin=origin, log=log)
+    # feather the southern edge of the crop back into the untouched ground over the margin
+    w = np.ones(r1 - r0)
+    if r1 < h.shape[0]:
+        w[-pad:] = np.linspace(1, 0, pad)
+    if r0 > 0:
+        w[:pad] = np.minimum(w[:pad], np.linspace(0, 1, pad))
+    w = w[:, None]
+    full["h"][sl] = (w * g["h"] + (1 - w) * h[sl]).astype(np.float32)
+    full["sed"][sl] = (w * np.maximum(g["h"] - g["bed"], 0) + (1 - w) * full["sed"][sl]).astype(np.float32)
+    full["till"][sl] = g["till"] * w
+    for kname in ("ice_max", "lake_level"):
+        full[kname][sl] = g[kname]
+    for kname in ("lakes", "fjords", "ocean"):
+        full[kname][sl] = g[kname]
+    full["stats"] = g["stats"]
+    return full

@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage as ndi
 
-from sim import reef
+from sim import ice, reef
 from sim.climate import climate
 from sim.grid import Grid
 from sim.lem import Params, step
@@ -129,9 +129,23 @@ def run(levels=None, log=print, box=None, tag=None):
                 expo *= np.where(w.lat < cb["warm_south_of_deg"], cb.get("reef_shelter", 1.0), 1.0).astype(np.float32)   # reefs break the swell
             q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par)
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
-    shore_sort(h, sed, dx)                                      # waves smooth the loose sand at the shoreline
+    lake_level = None
+    if cfg.get("ice") and cfg["ice"].get("enabled", True):       # the ice ages carve the far north (sim/ice.py)
+        t0 = time.time()
+        p, t, _ = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
+        g = ice.carve_planet(dict(h=h, sed=sed, rain=p, temp=t, lat=w.lat, units=w.rock(h - sed), dx=dx, x0=w.x0, z0=w.z0), cfg)
+        changed = g["h"] != h.astype(np.float32)
+        h, sed = g["h"].astype(np.float64), g["sed"]
+        ocean = np.where(changed, g["ocean"], ocean)
+        surf = np.where(changed, np.where(g["ocean"], 0.0, -1e9), surf)   # the river step's water surface no longer fits carved ground
+        lake_level = np.where(g["lakes"], g["lake_level"], np.nan)
+        log(f"ice ages: {time.time() - t0:.0f} s; ice reached {(g['ice_max'] > 1).sum() * dx * dx / 1e6:.0f} km2, "
+            f"{g['lakes'].sum() * dx * dx / 1e6:.1f} km2 of new lakes")
+    shore_sort(h, sed, dx)                                    # waves smooth the loose sand at the shoreline
     h, coral = reef.grow(h, q, w)                               # coral builds on what erosion left
     surf = np.maximum(surf, h)
+    if lake_level is not None:                                  # lakes the ice dug (the river step's lakes are refilled by it)
+        surf = np.where(np.isfinite(lake_level), np.maximum(lake_level, h), surf)
     p, t, runoff = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
     units = w.rock(h - sed)
     units[coral] = w.unit_id["reef"]

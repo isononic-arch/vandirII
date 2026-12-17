@@ -65,19 +65,21 @@ static double thickness(double q, double S, double rg, double Ad, double As){
 // ice surface to all lower neighbours in proportion to slope^p times contour length (Quinn et al. 1991). Flux per
 // unit width is then the cell's flux over its width, which is right both for sheets and for valley tongues.
 // Where the ice reaches water too deep to stay grounded (flotation plus H0, Van der Veen 1996) it calves.
-void ice_mfd(const int *order, const int *recv, const double *sf, const double *M, const double *S, const double *depth,
+// Hs is the current ice thickness: it sets a floor under the flux-derived thickness (the plastic dome) and steers
+// flow towards thicker ice, which moves faster (flux ~ H^5; the steering that cuts fjords, Kessler et al. 2008).
+void ice_mfd(const int *order, const int *recv, const double *sf, const double *M, const double *S, const double *depth, const double *Hs,
              double *Q, double *H, unsigned char *calve, int nx, int ny, double dx,
-             double p, double rg, double Ad, double As, double fratio, double H0){
+             double p, double rg, double Ad, double As, double fratio, double H0, double steer){
     int N=nx*ny; double cell=dx*dx; double *qin=calloc(N,sizeof(double));
     for(int k=N-1;k>=0;k--){ int i=order[k]; double qi=qin[i]+M[i]*cell; calve[i]=0;
         if(qi<=0){ Q[i]=0; H[i]=0; continue; }
         double h=thickness(qi/dx, S[i], rg, Ad, As);
-        Q[i]=qi; H[i]=h;
-        if(depth[i]>0 && h<fratio*depth[i]+H0){ calve[i]=1; H[i]=0; continue; }
+        Q[i]=qi; H[i]=h; double hf=h>Hs[i]?h:Hs[i];
+        if(depth[i]>0 && hf<fratio*depth[i]+H0){ calve[i]=1; H[i]=0; continue; }
         int cx=i%nx, cy=i/nx; double w[8], ws=0;
         for(int q=0;q<8;q++){ w[q]=0; int x=cx+OX[q], y=cy+OY[q]; if(x<0||y<0||x>=nx||y>=ny)continue; int j=y*nx+x;
             double d=(q&1)?1.41421356*dx:dx; double sl=(sf[i]-sf[j])/d; if(sl<=0)continue;
-            w[q]=pow(sl,p)*((q&1)?0.354:0.5); ws+=w[q]; }
+            w[q]=pow(sl,p)*((q&1)?0.354:0.5)*pow(1.0+Hs[j],steer); ws+=w[q]; }
         if(ws<=0){ if(recv[i]>=0) qin[recv[i]]+=qi; continue; }
         for(int q=0;q<8;q++){ if(w[q]<=0)continue; int j=(cy+OY[q])*nx+cx+OX[q]; qin[j]+=qi*w[q]/ws; } }
     free(qin);
@@ -119,13 +121,15 @@ void ice_spread(const double *Q, const double *qe, const double *W, const double
 // extra K erod N P S a S_bed toward the lowest neighbour, never below it, so walls retreat behind a widening floor.
 void ice_erode(double *b, double *T, double *V, const double *P, const double *sext, const double *Sext, const double *zf, const double *Ld,
                const double *erod, const unsigned char *marine, int nx, int ny, double dx, double dt,
-               double K, double wall, double sea, double fratio, double csc, double till_erod, double cfl, double unused, int *nsub_out){
+               double K, double wall, double sea, double fratio, double csc, double till_erod, double cfl, double rmax, double sbasin, int *nsub_out){
     int N=nx*ny; double cell=dx*dx;
     int *act=malloc(N*sizeof(int)); int na=0; double *dz=malloc(N*sizeof(double));
     double kmax=0;
     for(int i=0;i<N;i++){ if(P[i]<=0) continue; act[na++]=i;
         double e=erod[i]>till_erod?erod[i]:till_erod; double c=K*P[i]*Sext[i]*e*(wall>1?wall:1); if(c>kmax)kmax=c; }
-    int ns=1; if(kmax>0){ double dts=cfl*dx/kmax; ns=(int)ceil(dt/dts); if(ns<1)ns=1; if(ns>20000)ns=20000; }
+    // every substep is capped at rmax h, and walls never pass their lowest neighbour, so steps of at most `cfl`
+    // metres of change are stable without the advective CFL limit (cfl is read here in metres)
+    int ns=1; if(kmax>0){ ns=(int)ceil(dt*rmax/cfl); if(ns<1)ns=1; }
     double h=dt/ns;
     for(int st=0; st<ns; st++){
         for(int a=0;a<na;a++){ int j=act[a]; dz[j]=0; double z=b[j]+T[j]; double Hj=sext[j]-z; if(Hj<=0) continue;
@@ -135,14 +139,32 @@ void ice_erode(double *b, double *T, double *V, const double *P, const double *s
                 double zn=b[n]+T[n]; double sl=(z-zn)/d; if(sl>sb){sb=sl; zl=zn;} }
             double e=T[j]>0?till_erod:erod[j];
             double c=K*P[j]*Sext[j]*e*Nf*h;
-            double df=(zf[j]-z>csc*Sext[j]*Ld[j])?0:c;                    // supercooling: no deeper
+            double sbs=Sext[j]<sbasin?Sext[j]:sbasin;
+            double df=(zf[j]-z>csc*sbs*Ld[j])?0:c;                       // supercooling: no deeper
             double dw=c*wall*sb; if(dw>z-zl) dw=z-zl;            // walls stop at the floor
-            dz[j]=df+dw; }
+            dz[j]=df+dw; if(dz[j]>rmax*h) dz[j]=rmax*h; }                // no faster than the fastest glaciers
         for(int a=0;a<na;a++){ int j=act[a]; double d=dz[j]; if(d<=0) continue;
             if(T[j]>0){ double t=d<T[j]?d:T[j]; T[j]-=t; } else b[j]-=d;          // till goes first, then rock
             V[j]+=d*cell; } }
     *nsub_out=ns;
     free(act); free(dz);
+}
+
+// A perfectly plastic ice surface (Nye 1952), built inward from the ice margin as palaeo ice-sheet reconstructions
+// do (Gowan et al. 2016): the surface climbs at tau / (rho g H) per metre, so it is steep at the margin and nearly
+// flat over thick ice. Dijkstra order on surface height; bed that pokes through stays bare (a nunatak).
+void ice_plastic(const double *b, const unsigned char *in, double *s, int nx, int ny, double dx, double k, double hmin){
+    int N=nx*ny; char *done=calloc(N,1); Node *hp=malloc((8*N+8)*sizeof(Node)); int hn=0;
+    for(int i=0;i<N;i++){ s[i]=b[i]; if(!in[i]) { done[i]=1; continue; }
+        int cx=i%nx, cy=i/nx, edge=(cx==0||cy==0||cx==nx-1||cy==ny-1);
+        for(int q=0;q<8 && !edge;q++){ int x=cx+OX[q], y=cy+OY[q]; if(!in[y*nx+x]) edge=1; }
+        if(edge) push(hp,&hn,(Node){b[i],i}); else s[i]=1e30; }
+    while(hn>0){ Node c=pop(hp,&hn); int i=c.i; if(done[i]) continue; done[i]=1; s[i]=c.s;
+        double H=s[i]-b[i]; if(H<hmin)H=hmin; int cx=i%nx, cy=i/nx;
+        for(int q=0;q<8;q++){ int x=cx+OX[q], y=cy+OY[q]; if(x<0||y<0||x>=nx||y>=ny)continue; int j=y*nx+x; if(done[j])continue;
+            double d=(q&1)?1.41421356*dx:dx; double v=s[i]+d*k/H; if(v<b[j])v=b[j];
+            if(v<s[j]){ s[j]=v; push(hp,&hn,(Node){v,j}); } } }
+    free(done); free(hp);
 }
 
 // Ice-surface slope along the flow path, averaged over at least `L` metres downstream (longitudinal stresses

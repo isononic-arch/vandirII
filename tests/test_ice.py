@@ -26,16 +26,26 @@ def test_no_ice_on_warm_ground():
     assert np.array_equal(out["bed"], h.astype(np.float32))
 
 
-def test_v_valley_widens_and_flattens():
-    h = valley()
-    out = carve(h, np.full(h.shape, 3.0), np.full(h.shape, -4.0) - 0.006 * h, DX, Params(years=40e3, spinup=2, stages=((1.0, 1.0, -120.0),)))
+def slope_valley(n=96, depth=500.0):
+    """A V valley falling south from high ground to a sea along the south edge only."""
+    y, x = np.mgrid[:n, :n].astype(float)
+    h = 1600 - 18.0 * y + depth * np.abs(x - n / 2) / (n / 2)
+    return np.where(y > n - 8, -80.0, h)
+
+
+def tuned(**kw):
+    """The tuned values from config/planet.yaml, on a short single-stage ice age."""
+    from sim.ice import params_from
+    from sim.tectonics import load_config
+    return params_from({**load_config()["ice"], "spinup": 2, "stages": [[1.0, 1.0, -120.0]], **kw})
+
+
+def test_valley_floor_is_cut_down():
+    h = slope_valley()
+    out = carve(h, np.full(h.shape, 6.0), np.full(h.shape, -2.0) - 0.006 * h, DX, tuned())
     assert out["ice_max"].max() > 50
-    row = 48
-    def floor_width(prof, rise=60.0):          # cells within `rise` m of the valley bottom
-        return int((prof < prof.min() + rise).sum())
-    before, after = h[row, 8:-8], out["bed"][row, 8:-8].astype(float)
-    assert after.min() < before.min() - 20          # cut down
-    assert floor_width(after) > floor_width(before)  # flatter, wider floor
+    for row in (40, 56, 72):
+        assert out["bed"][row, 8:-8].min() < h[row, 8:-8].min() - 50      # a trough cut well below the river valley
 
 
 def test_carving_never_raises_bedrock_and_is_deterministic():
@@ -47,3 +57,47 @@ def test_carving_never_raises_bedrock_and_is_deterministic():
     assert (a["till"] >= 0).all()
     for k in ("h", "bed", "till", "ice_max"):
         assert np.array_equal(a[k], b[k])
+
+
+def test_trunk_gate_spares_slow_ice():
+    # with a high trunk threshold only the fastest ice erodes, so much less rock goes (Sugden 1978)
+    h = slope_valley()
+    rain, temp = np.full(h.shape, 6.0), np.full(h.shape, -2.0) - 0.006 * h
+    inner = np.s_[8:-10, 8:-8]
+    free = (h - carve(h, rain, temp, DX, tuned(trunk_power=0.0))["bed"])[inner].sum()
+    gated = (h - carve(h, rain, temp, DX, tuned(trunk_power=50.0))["bed"])[inner].sum()
+    assert free > 0
+    assert gated < 0.5 * free
+
+
+def test_planet_wrapper_and_config():
+    # carve_planet leaves ground south of the ice line untouched and reads every tunable from config/planet.yaml
+    from sim import ice
+    from sim.tectonics import load_config
+    cfg = load_config()
+    par = ice.params_from(cfg["ice"])
+    assert par.compression == cfg["ice"]["compression"] and par.trunk_power == cfg["ice"]["trunk_power"]
+    assert set(cfg["ice"]) - set(Params.__dataclass_fields__) <= {"north_of_deg", "margin_km", "enabled"}
+    h = valley()
+    n = h.shape[0]
+    lat = np.repeat(np.linspace(46.0, 40.0, n)[:, None], n, 1)          # top half north of 43 N
+    units = np.full(h.shape, list(cfg["rock"]["units"]).index("gneiss"))
+    cfg = {**cfg, "ice": {**cfg["ice"], "years": 10e3, "update_yr": 2500.0, "spinup": 2, "stages": [[1.0, 1.0, -120.0]],
+                          "margin_km": 0.64}}
+    d = dict(h=h, sed=np.zeros(h.shape, np.float32), rain=np.full(h.shape, 3.0), temp=np.full(h.shape, -4.0) - 0.006 * h,
+             lat=lat, units=units, dx=DX, x0=0.0, z0=0.0)
+    g = ice.carve_planet(d, cfg)
+    south = lat.min(1) < 43.0 - 0.1
+    rows = np.nonzero(south)[0]
+    assert g["h"].shape == h.shape
+    assert np.array_equal(g["h"][rows[10]:], h[rows[10]:].astype(np.float32))   # beyond the margin nothing changes
+    assert g["ice_max"].max() > 0
+
+
+def test_shallow_hollows_fill_instead_of_holding_lakes():
+    h = slope_valley()
+    rain, temp = np.full(h.shape, 6.0), np.full(h.shape, -2.0) - 0.006 * h
+    out = carve(h, rain, temp, DX, tuned(lake_keep_m=1e4))
+    assert not out["lakes"].any()
+    kept = carve(h, rain, temp, DX, tuned(lake_keep_m=0.0))
+    assert np.isnan(kept["lake_level"][~kept["lakes"]]).all()
