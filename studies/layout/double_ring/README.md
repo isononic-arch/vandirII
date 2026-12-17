@@ -37,3 +37,24 @@ These rulings are not yet in `DECISIONS.md`.
 - On the real coast the model has 7,470 km2 of land once today's island arc (360 km2) is taken out. The sketched additions come to about 1,720 km2, for about 9,200 km2 in all. The working figure is 6,800 km2.
 - The model's own climate puts no jungle, savanna or hot desert on the four main lands. South and the rings would carry the hot biomes.
 - Island sizes and spacing are approximate.
+
+## First proof in the model: the big Kostati island (17 December). PROPOSAL
+
+![the big Kostati island](kostati_big_island_proof.png)
+
+"Our Hispaniola" is now in `config/planet.yaml` as land `kostati` (everything named `kostati_*`), built from a
+recipe and not from a drawn coast: one block of old volcanic-arc rock under limestone, three ranges set at a slant,
+three sunk blocks (a gulf, a fault valley, a bay), two faults and one small limestone block. Run it alone with
+`python3 -m sim.planet full kostati` (58 s; `medium` takes 34 s).
+
+Measured on the 64 m run: 119 km2 of land (110.7 km2 at 128 m cells; the target was about 110), 26 km long, peak
+1,136 m, rain from 0.4 m a year on the dry west end to 4.0 m on the wet east end, which faces the trade wind.
+
+Weak points, not yet fixed: the south peninsula is a smooth sausage, the bay is an open bight and not a narrow
+drowned valley, and the gulf island came out at 0.9 km2.
+
+A flaw of the model found on the way (it is on the main lands too, so it is not this island's): the store of loose
+sediment holds tens to hundreds of metres on high, steep ground. On the whole-continent 128 m run of commit a3b6825,
+59% of West's highest ground carries more than 1.5 m of it (median 108 m thick, on 47 degree slopes) and 48% of
+East's (median 133 m, on 37 degree slopes). Real slopes that steep carry about 0.5 to 3 m of soil and scree. The
+cause is not found; it was reported to the build session.
