@@ -188,9 +188,8 @@ def run(levels=None, log=print, box=None, tag=None):
     riv = {}
     if (cfg.get("rivers") or {}).get("enabled", False):         # meanders, oxbows, floodplains, braids and deltas (sim/rivers.py)
         from sim import rivers
-        rv = rivers.apply(dict(h=h, sed=sed, q=q, surf=np.maximum(surf, h), ocean=ocean, dx=dx, x0=w.x0, z0=w.z0), cfg, kept, log=log)
-        rv.pop("_prod", None)
-        h, sed, surf = rv["h"].astype(np.float64), rv["sed"], rv["surf"]
+        rv = rivers.apply(dict(h=h, sed=sed, q=q, surf=np.maximum(surf, h), ocean=ocean, recv=recv, dx=dx, x0=w.x0, z0=w.z0), cfg, kept, log=log)
+        h, sed, surf, ocean = rv["h"].astype(np.float64), rv["sed"], rv["surf"], rv["ocean"]
         riv = {k: v for k, v in rv.items() if k.startswith("riv_")}
     h, coral = reef.grow(h, q, w)                               # coral builds on what erosion left
     surf = np.maximum(surf, h)

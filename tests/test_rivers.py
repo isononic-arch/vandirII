@@ -72,3 +72,24 @@ def test_narrow_rivers_untouched():
     out = R.apply(dict(d), {"rivers": {"years": 500}}, log=lambda *a: None)
     assert np.array_equal(out["h"], d["h"]) or np.abs(out["h"] - d["h"]).max() < 1e-6
     assert not out["riv_water"].any()
+
+
+def test_lines_do_not_cross_themselves_and_trunks_reach_water():
+    d = valley(0.0002, 60.0)
+    prod = run(d)
+    for s in prod["streams"]:
+        assert R.self_intersections(s["x"], s["y"]) == 0
+    t = trunk(prod)
+    r = int(t["y"][-1] // DX)
+    c = int(t["x"][-1] // DX)
+    assert d["ocean"][min(r, d["ocean"].shape[0] - 1), min(c, d["ocean"].shape[1] - 1)] or (d["surf"] - d["h"])[r, c] > 1
+
+
+def test_vectors_round_trip_and_paint():
+    d = valley(0.0002, 60.0)
+    out = R.apply(dict(d), {"rivers": {"years": 800}}, log=lambda *a: None)
+    lines = R.lines_of(out)
+    assert lines and any(int(L["kind"][0]) in (0, 1, 2) for L in lines)
+    geo = R.geometry(out)
+    o = R.paint(geo, out["h"] - out["riv_dh"], DX, 0.0, 0.0, None, 16.0, out["ocean"])
+    assert np.isfinite(o["water"]).any()
