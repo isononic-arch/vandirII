@@ -370,78 +370,99 @@ volcanoes:
     age_myr: 0.04
     shape: strato
 
-# Island chains. "stations" are islands set at named places along a curve (at_km along it, off_km to its
-# right-hand side); the others are swarms drawn by rule. The southern arc copies the order, spacing and
-# relative sizes of the real Lesser Antilles (studies/reference: lesser_antilles), at about 1/4 of their length.
+# Island chains. ALL A PROPOSAL until Nick confirms it. "stations" are islands set at named places along a curve
+# (at_km along it, off_km to its right-hand side); "swarm" scatters islets over a drowned platform by rule.
+# Every island is given area_km2 = its land area once the sea has cut its shelf, and elong = length over width.
+# sim/tectonics.py draws it so that it comes out at that size and place whatever the warp does there.
+# The southern arc copies the order, spacing and relative sizes of the real Lesser Antilles
+# (studies/reference: lesser_antilles) at about 1/4.2 of their length, so areas are the real ones / 17.6.
+# Heights are NOT the real ones: a volcano a few km across cannot carry 1,400 m without flanks steeper than rock holds.
+# Flank features of a volcano (all in its own frame; azimuths are compass bearings in the world):
+#   ribs: depth of the radial ravines (ghauts) cut before erosion starts, as a share of the volcano's height
+#   crater: [radius km, depth m] at the highest vent;  domes: how many lava domes and plugs stand on the flanks
+#   collapse: [azimuth, half-width deg, depth share], a horseshoe scar where a flank slid into the sea
+#   fresh: [radius share, depth m] of young ash and lava round the active vent, optionally [.., azimuth, half-width deg]
+#          for a tongue of it running down one side to the sea
+# The real arc runs south to north with the ocean trench on the east. Here it runs west to east with the trench on
+# the south, so a real compass bearing turns by +90 degrees (real north = along the curve, real east = right side).
 chains:
-  - name: vincentia               # New Vincentia: a small old volcanic island in two pieces. St Kitts and Nevis
+  - name: vincentia               # New Vincentia: a small old volcanic island in two pieces. St Kitts and Nevis (PROPOSAL)
     land: vincentia
     line: [[-103.5, -33], [-101.5, -27], [-100, -21.5], [-99.3, -18]]
     floor_m: -500
     lobes: 0.10
     runoff_share: 0.6
-    shelf_km: 1.5                 # a cold open ocean with no coral: the swell cuts a wide rock shelf and tall cliffs
-    stations:
-      - {name: main, kind: volcano, at_km: 4.6, width_km: 2.5, length_km: 5.6, summit_m: 640, peak: 0.3, age_myr: 0.16}
-      - {name: tail, kind: volcano, at_km: 7.7, width_km: 0.9, length_km: 2.6, summit_m: 240, shelf_km: 1.2, age_myr: 0.16}   # the low hilly peninsula that points at the cone
-      - {name: cone, kind: volcano, at_km: 11.5, width_km: 2.4, summit_m: 560, age_myr: 0.07}
-  - name: arc                     # west to east = Grenada to Saba; the outer limestone line is on the right (trench) side
+    shelf_km: 0.75                # a cold open ocean with no coral: the swell cuts a rock shelf and tall cliffs on the west
+    ribs: 0.06
+    stations:                     # real St Kitts 31 x 10 km (180 km2, a fat body and a thin peninsula), Nevis 13 x 10 km (99 km2)
+      - {name: main, kind: volcano, at_km: 4.5, area_km2: 8.0, elong: 1.5, summit_m: 640, peak: 0.2, concave: 1.0, age_myr: 0.16, crater: [0.25, 60],
+         apron: [125, 60, 16, 1.4]}  # the lee (south-east, away from the westerlies) keeps a low apron of lava deltas and fan gravel
+      - {name: tail, kind: volcano, at_km: 6.9, off_km: -0.3, turn_deg: -15, area_km2: 1.2, elong: 4.0, summit_m: 150, concave: 0.6, shelf_km: 0.5, ribs: 0.03, age_myr: 0.2}   # the low hilly peninsula that points at the cone
+      - {name: cone, kind: volcano, at_km: 10.2, area_km2: 4.6, elong: 1.0, shelf_km: 0.55, summit_m: 560, concave: 1.0, age_myr: 0.07, crater: [0.2, 40],
+         apron: [115, 50, 12, 1.0]}
+  - name: arc                     # west to east = Grenada to Saba; the outer limestone line is on the right (trench) side (PROPOSAL)
     land: arc
     line: *arc_line
     floor_m: -520
     lobes: 0.12
     runoff_share: 0.6
+    shelf_km: 0.35                # waves behind coral cut only a narrow shelf
+    ribs: 0.05
     rock: {units: [limestone, clay], thick: [190, 25]}
     stations:
-      # the volcanic line. Ages are how long each has stood without fresh lava: older means more cut up
-      - {name: grenada,    kind: volcano, at_km: 10,  width_km: 4.6, length_km: 7.6,  summit_m: 560,  age_myr: 0.2}
-      - {name: st_vincent, kind: volcano, at_km: 41,  width_km: 4.6, length_km: 7.0,  summit_m: 760,  age_myr: 0.06, peak: 0.2}
-      - {name: st_lucia,   kind: volcano, at_km: 59,  width_km: 5.6, length_km: 10.0, summit_m: 700,  age_myr: 0.25}
-      - {name: martinique, kind: volcano, at_km: 79,  width_km: 7.2, length_km: 14.0, summit_m: 960,  age_myr: 0.12, peak: 0.9}
-      - {name: dominica,   kind: volcano, at_km: 101, width_km: 6.4, length_km: 11.0, summit_m: 1000, age_myr: 0.1}
-      - {name: basse_terre, kind: volcano, at_km: 121, off_km: -1.8, width_km: 7.4, length_km: 12.0, summit_m: 1060, age_myr: 0.08, peak: 0.25}
-      - {name: saintes,    kind: volcano, at_km: 113, off_km: 3.8, width_km: 1.0, summit_m: 170, floor_m: -80, age_myr: 0.1}
-      - {name: montserrat, kind: volcano, at_km: 139, width_km: 2.5, length_km: 3.6, summit_m: 520, age_myr: 0.04}
-      - {name: nevis,      kind: volcano, at_km: 148.4, width_km: 2.4, summit_m: 500, age_myr: 0.08}
-      - {name: st_kitts,   kind: volcano, at_km: 154.5, width_km: 2.8, length_km: 6.2, summit_m: 600, age_myr: 0.1, peak: 0.7}
-      - {name: statia,     kind: volcano, at_km: 166, width_km: 1.3, length_km: 1.6, summit_m: 260, age_myr: 0.05}
-      - {name: saba,       kind: volcano, at_km: 176, width_km: 1.1, summit_m: 380, concave: 1.6, age_myr: 0.04}
+      # the volcanic line: real area / 17.6. Ages are how long each has stood without fresh lava: older means more cut up
+      - {name: grenada,    kind: volcano, at_km: 10,  area_km2: 19.5, elong: 1.8, summit_m: 560,  age_myr: 0.2, domes: 1, crater: [0.3, 50]}
+      - {name: st_vincent, kind: volcano, at_km: 41,  area_km2: 19.6, elong: 1.6, summit_m: 760,  age_myr: 0.06, peak: 0.85, crater: [0.35, 90], fresh: [0.4, 30]}
+      - {name: st_lucia,   kind: volcano, at_km: 59,  area_km2: 35,   elong: 1.9, summit_m: 700,  age_myr: 0.25, domes: 3, collapse: [315, 26, 0.35]}
+      - {name: martinique, kind: volcano, at_km: 79,  area_km2: 64,   elong: 2.3, summit_m: 960,  age_myr: 0.12, peak: 0.9, fresh: [0.3, 25], collapse: [10, 24, 0.25], domes: 2}
+      - {name: dominica,   kind: volcano, at_km: 101, area_km2: 42.6, elong: 1.8, summit_m: 1000, age_myr: 0.1, domes: 4}
+      - {name: basse_terre, kind: volcano, at_km: 121, off_km: -1.8, area_km2: 48, elong: 2.1, summit_m: 1060, age_myr: 0.08, peak: 0.25, crater: [0.3, 60], fresh: [0.3, 25], collapse: [315, 22, 0.25]}
+      - {name: saintes,    kind: volcano, at_km: 113, off_km: 3.8, area_km2: 0.75, elong: 1.6, summit_m: 170, floor_m: -80, age_myr: 0.1, ribs: 0.0, shelf_km: 0.2}
+      - {name: montserrat, kind: volcano, at_km: 139, area_km2: 5.8, elong: 1.6, summit_m: 520, age_myr: 0.04, peak: 0.3, fresh: [0.35, 40, 270, 50], collapse: [180, 28, 0.35]}
+      - {name: nevis,      kind: volcano, at_km: 148.4, area_km2: 5.3, elong: 1.15, summit_m: 500, age_myr: 0.08, crater: [0.22, 40]}
+      - {name: st_kitts,   kind: volcano, at_km: 154.8, area_km2: 8.3, elong: 2.1, summit_m: 600, age_myr: 0.1, peak: 0.8, crater: [0.3, 110]}
+      - {name: st_kitts_tail, kind: volcano, at_km: 150.9, off_km: 0.3, area_km2: 1.2, elong: 3.5, summit_m: 150, concave: 0.6, age_myr: 0.3, shelf_km: 0.4, ribs: 0.02}
+      - {name: statia,     kind: volcano, at_km: 166, area_km2: 1.2, elong: 1.5, summit_m: 300, age_myr: 0.05, peak: 0.7, crater: [0.18, 80], shelf_km: 0.2}
+      - {name: saba,       kind: volcano, at_km: 176, area_km2: 0.75, elong: 1.1, summit_m: 380, concave: 1.6, age_myr: 0.04, domes: 2, shelf_km: 0.15}
       # the limestone half of the two-part island, joined to Basse-Terre across a narrow channel: Grande-Terre
       - {name: guadeloupe_shelf, kind: bank, at_km: 119, off_km: 7.5, area_km2: 150, elong: 1.4, turn_deg: 80, depth_m: -45}
-      - {name: grande_terre, kind: limestone, at_km: 124, off_km: 5.6, area_km2: 46, elong: 1.3, top_m: 95, floor_m: -45, age_myr: 0.5, terraces_m: 30}
-      - {name: marie_galante, kind: limestone, at_km: 113.5, off_km: 10.5, area_km2: 9, elong: 1.1, top_m: 150, floor_m: -45, age_myr: 0.5, ragged: 0.08, terraces_m: 45}
+      - {name: grande_terre, kind: limestone, at_km: 124.5, off_km: 5.9, area_km2: 33, elong: 1.6, turn_deg: 80, taper: 0.45, top_m: 95, floor_m: -45, age_myr: 0.5, terraces_m: 30, shelf_km: 0.85}
+      - {name: marie_galante, kind: limestone, at_km: 114.8, off_km: 10.2, area_km2: 9, elong: 1.1, top_m: 150, floor_m: -45, age_myr: 0.5, ragged: 0.08, terraces_m: 45, shelf_km: 0.6}
+      - {name: desirade,   kind: limestone, at_km: 125, off_km: 14.5, area_km2: 1.2, elong: 4.0, turn_deg: 15, top_m: 160, rim: 0.2, floor_m: -200, age_myr: 0.6, ragged: 0.05, shelf_km: 0.35}   # a long limestone mesa: La Desirade
       # the older outer line, on wide shallow banks: Antigua and Barbuda, then St Martin, St Barts and Anguilla
       - {name: antigua_bank, kind: bank, at_km: 143, off_km: 15.5, area_km2: 150, elong: 1.8, turn_deg: 70, depth_m: -27, top_m: -21, reef: false}
-      - {name: antigua_hills, kind: volcano, at_km: 138.5, off_km: 11.8, width_km: 3.0, length_km: 3.8, summit_m: 360, concave: 0.6, floor_m: -27, age_myr: 0.3}
-      - {name: antigua_lime, kind: limestone, at_km: 141, off_km: 13.8, area_km2: 10, elong: 1.4, top_m: 80, floor_m: -27, age_myr: 0.6}
-      - {name: barbuda,    kind: limestone, at_km: 147, off_km: 19.5, area_km2: 9, elong: 1.3, top_m: 28, rim: 0.5, floor_m: -27, age_myr: 0.25}
-      - {name: anguilla_bank, kind: bank, at_km: 171, off_km: 12, area_km2: 110, elong: 2.0, depth_m: -30, top_m: -24, reef: false}
-      - {name: st_barts,   kind: volcano, at_km: 165, off_km: 9.5, width_km: 1.3, length_km: 1.9, summit_m: 240, concave: 0.6, floor_m: -30, age_myr: 0.25}
-      - {name: st_martin,  kind: volcano, at_km: 170, off_km: 10.5, width_km: 2.6, length_km: 3.0, summit_m: 340, concave: 0.6, floor_m: -30, age_myr: 0.3}
-      - {name: anguilla,   kind: limestone, at_km: 176, off_km: 14, area_km2: 5.5, elong: 3.2, top_m: 50, rim: 0.5, floor_m: -30, age_myr: 0.3}
-      # a drowned atoll beside the last volcano: Saba Bank
-      - {name: saba_bank,  kind: bank, at_km: 171, off_km: -9, area_km2: 60, elong: 1.3, depth_m: -24, top_m: -19, reef: false}
-      # the platform that carries the islet swarm: the Grenadines
-      - {name: grenadine_bank, kind: bank, at_km: 25.5, area_km2: 170, elong: 2.8, depth_m: -40}
-      # one island alone on the outer side, coral limestone raised in steps on scraped-up sea-floor mud: Barbados
-      - {name: barbados_rise, kind: bank, at_km: 86, off_km: 21, area_km2: 200, elong: 2.0, depth_m: -300, edge_km: 3}
-      - {name: barbados,   kind: limestone, at_km: 86, off_km: 21, area_km2: 16, elong: 1.25, turn_deg: -25, top_m: 240, rim: 0.4, ragged: 0.1, floor_m: -300, age_myr: 0.35, terraces_m: 50, uplift: 0.04,
-         rock: {units: [limestone, clay], thick: [70, 400]}}
-  - name: grenadines              # 20 islets on the drowned platform between two high islands
-    kind: volcano
+      - {name: antigua_hills, kind: volcano, at_km: 138.5, off_km: 11.8, area_km2: 7, elong: 1.3, summit_m: 360, concave: 0.6, floor_m: -27, age_myr: 0.3, ribs: 0.03}
+      - {name: antigua_lime, kind: limestone, at_km: 141, off_km: 13.8, area_km2: 9, elong: 1.4, top_m: 80, floor_m: -27, age_myr: 0.6}
+      - {name: barbuda,    kind: limestone, at_km: 147, off_km: 19.5, area_km2: 9.1, elong: 1.8, top_m: 28, rim: 0.5, floor_m: -27, age_myr: 0.25, shelf_km: 0.8}
+      - {name: anguilla_bank, kind: bank, at_km: 171, off_km: 12, area_km2: 150, elong: 2.0, depth_m: -30, top_m: -24, reef: false}
+      - {name: st_barts,   kind: volcano, at_km: 165, off_km: 9.5, area_km2: 1.4, elong: 1.5, summit_m: 220, concave: 0.6, floor_m: -30, age_myr: 0.25, ribs: 0.03}
+      - {name: st_martin,  kind: volcano, at_km: 170, off_km: 10.5, area_km2: 4.9, elong: 1.3, summit_m: 320, concave: 0.6, floor_m: -30, age_myr: 0.3, ribs: 0.03}
+      - {name: anguilla,   kind: limestone, at_km: 176, off_km: 14, area_km2: 5.2, elong: 5.0, top_m: 50, rim: 0.5, floor_m: -30, age_myr: 0.3, shelf_km: 1.1}
+      # a drowned atoll beside the last volcano: Saba Bank (real 2,200 km2 to the 200 m line)
+      - {name: saba_bank,  kind: bank, at_km: 171, off_km: -9, area_km2: 90, elong: 1.3, depth_m: -24, top_m: -19, reef: false}
+      # the platform that carries the Grenadines, about 40 m deep, and its larger hilly islands (real / 17.6, a little enlarged
+      # so that they keep their hills at 64 m a cell): Carriacou, Petite Martinique, Union, Mayreau, Canouan, Mustique, Bequia
+      - {name: grenadine_bank, kind: bank, at_km: 28.5, off_km: 0.8, area_km2: 110, elong: 3.2, depth_m: -40, lobes_km: 0.6}
+      - {name: carriacou,  kind: volcano, at_km: 21.5, off_km: 0.3, area_km2: 2.4, elong: 2.0, turn_deg: 15, summit_m: 210, concave: 0.7, floor_m: -40, age_myr: 0.2, lobes: 0.25, shelf_km: 0.25, ribs: 0.04, rock: {units: [basalt], thick: [100]}}
+      - {name: petite_martinique, kind: volcano, at_km: 22.6, off_km: 1.9, area_km2: 0.22, elong: 1.2, summit_m: 120, concave: 0.8, floor_m: -40, age_myr: 0.2, shelf_km: 0.35, ribs: 0.0, rock: {units: [basalt], thick: [100]}}
+      - {name: union,      kind: volcano, at_km: 26.0, off_km: -0.2, area_km2: 0.65, elong: 1.8, turn_deg: -20, summit_m: 180, concave: 0.7, floor_m: -40, age_myr: 0.2, lobes: 0.25, shelf_km: 0.35, ribs: 0.03, rock: {units: [basalt], thick: [100]}}
+      - {name: mayreau,    kind: volcano, at_km: 27.3, off_km: 0.4, area_km2: 0.13, elong: 2.2, summit_m: 70, concave: 0.7, floor_m: -40, age_myr: 0.2, shelf_km: 0.45, ribs: 0.0, rock: {units: [basalt], thick: [100]}}
+      - {name: canouan,    kind: volcano, at_km: 29.4, off_km: 0.9, area_km2: 0.55, elong: 2.6, turn_deg: 25, summit_m: 160, concave: 0.7, floor_m: -40, age_myr: 0.2, lobes: 0.25, shelf_km: 0.2, ribs: 0.03, rock: {units: [basalt], thick: [100]}}
+      - {name: mustique,   kind: volcano, at_km: 32.6, off_km: 2.3, area_km2: 0.4, elong: 2.0, turn_deg: -15, summit_m: 100, concave: 0.7, floor_m: -40, age_myr: 0.2, shelf_km: 0.25, ribs: 0.0, rock: {units: [basalt], thick: [100]}}
+      - {name: bequia,     kind: volcano, at_km: 36.9, off_km: 0.2, area_km2: 1.3, elong: 2.6, turn_deg: 20, summit_m: 180, concave: 0.7, floor_m: -40, age_myr: 0.2, lobes: 0.25, shelf_km: 0.3, ribs: 0.03, rock: {units: [basalt], thick: [100]}}
+      # one island alone on the outer side, coral limestone raised in steps on scraped-up sea-floor mud: Barbados.
+      # Real: 431 km2, a compact pear 34 x 23 km, broad in the south, terraces stepping up to a rounded top at 340 m
+      - {name: barbados_rise, kind: bank, at_km: 86, off_km: 23, area_km2: 200, elong: 2.0, depth_m: -300, edge_km: 3}
+      - {name: barbados,   kind: limestone, at_km: 86, off_km: 23, area_km2: 24.5, elong: 1.45, turn_deg: -15, taper: 0.45, top_m: 250, rim: 0.35, ragged: 0.03, floor_m: -300, age_myr: 0.2, terraces_m: 40, terrace_sharp: 0.95, uplift: 0.04, shelf_km: -0.15,
+         rock: {units: [limestone, clay], thick: [120, 400]}}   # the coral cap is up to about 130 m thick; the shelf is negative because the raised terraces widen the low ground
+  - name: grenadines              # dozens of islets and rocks scattered over the Grenadine platform among the islands above (PROPOSAL)
     land: arc
     line: *arc_line
-    span_km: [16, 36]
-    count: 20
-    jitter: 0.45
-    scatter_km: 2.0
-    size: [50, 230]
-    taper: 0.0
-    radius_km: [0.5, 3.6]
-    age_myr: [0.08, 0.3]
-    shape: strato
     floor_m: -40
     runoff_share: 0.7
+    swarm: {span_km: [19.5, 38], count: 42, area_km2: [0.02, 0.3], power: 0.6, scatter_km: 1.5, off_km: 0.8, gap_km: 0.25,
+            elong: [1.3, 4.0], turn_sd_deg: 30, summit_m: [20, 170], concave: [0.5, 1.1], age_myr: [0.06, 0.2], lobes: 0.3, shelf_km: 0.22,
+            rock: {units: [basalt], thick: [100]}}   # what is left standing as islets is the hardest rock: lava plugs and dykes
 
 # Rock. k is erodibility relative to the reference; slope is the steepest face the rock holds (rise over run).
 rock:
@@ -462,6 +483,7 @@ rock:
     young_beds:  {k: 3.0,  slope: 0.40, colour: "#f1e3a0"}
     fault_rock:  {k: 4.0,  slope: 0.40, colour: "#444444"}
     reef:        {k: 0.7,  slope: 1.0,  colour: "#3fd0c0"}
+    ash:         {k: 1.8,  slope: 0.55, colour: "#5a5550"}      # young ash and lava round an active vent (island arc; PROPOSAL)
   alluvium_colour: "#fbf3c4"
   volcanic_pile: {units: [basalt, tuff], thick: [112, 58]}
   joints:                         # long weak seams in hard old rock, in two families that bend and break off
@@ -481,6 +503,8 @@ climate:
   shadow_km: 40                   # how far downwind a range's rain shadow lasts
   shadow_m: 0.4                   # upwind rain [m/yr] that cuts the rain behind it to about a third
   floor_share: 0.38               # no place gets less than this share of the open-sea rain at its latitude
+  trade_tau_tropics_s: 450        # south of 29 N trade cumulus rains out fast, on the island's own windward slope (PROPOSAL, island arc)
+  open_sea_rain_22n_m: 1.0        # open-sea rain at 22 N and south: 1.0 to 1.4 m on the low Lesser Antilles (PROPOSAL, island arc)
 
 # Coral and carbonate banks, grown after the erosion run where the sea is warm. Read by sim/reef.py.
 carbonate:

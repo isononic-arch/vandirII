@@ -88,9 +88,50 @@ class Design:
         self.volcanoes = [dict(v) for v in cfg["volcanoes"]]
         self.areas = [dict(a) for a in cfg["seafloor"]["areas"]]
         self.banks = []                                                  # carbonate banks: (area name, top level, has a reef rim)
+        self.islands = []                                                # every island drawn by rule: where it should come out, and how big
+        self.warp_min_wl = 2.5 * cfg["run"]["levels"][-1][0] / 1000.0   # the finest warp the run reads, at its finest cell size
         for ch in cfg.get("chains", []):
-            (self._stations if "stations" in ch else self._chain)(ch)
+            if "stations" in ch:
+                self._stations(ch)
+            if "swarm" in ch:
+                self._swarm(ch)
+            if "count" in ch:
+                self._chain(ch)
         self._paint()
+
+    # ------------------------------------------------------------------ the warp
+    def warp(self, X, Y, min_wl=0.0):
+        """How far the design is read away from each world place, km: the world at (X, Y) shows the design at (X + wx, Y + wy)."""
+        wx, wy = np.zeros_like(X), np.zeros_like(X)
+        for amp, wl in self.cfg["warp_km"]:
+            wx += amp * self.noise(f"warp_x_{wl}", X, Y, wl, 2, min_wl)
+            wy += amp * self.noise(f"warp_y_{wl}", X, Y, wl, 2, min_wl)
+        return wx, wy
+
+    def place(self, c, r_km):
+        """Where to draw a shape so that, read through the warp, it comes out centred on c at its own size.
+
+        The warp is not area-preserving: over a few km it stretches or squeezes the design by up to about half,
+        turns a round shape oval, and in places nearly folds. Over a disk of the given size it is close to an
+        affine map p = c_d + J (x - c), fitted here by least squares. Drawing a shape through that map (centre c_d,
+        offsets times J) undoes the stretch, so it comes out where and as big as it was written. Used for banks,
+        which are wide enough for the fit to be smooth; islands are drawn straight in world km (see `_island`).
+        Returns (c_d, J).
+        """
+        r = max(float(r_km), 1.0)
+        g = np.linspace(-r, r, 17, dtype=np.float32)
+        gx, gy = np.meshgrid(g, g)
+        k = (gx * gx + gy * gy) <= r * r
+        X, Y = (c[0] + gx[k]).astype(np.float32), (c[1] + gy[k]).astype(np.float32)
+        wx, wy = self.warp(X, Y, self.warp_min_wl)
+        A = np.stack([np.ones_like(gx[k]), gx[k], gy[k]], 1).astype(float)
+        sx = np.linalg.lstsq(A, X + wx, rcond=None)[0]
+        sy = np.linalg.lstsq(A, Y + wy, rcond=None)[0]
+        J = np.array([[sx[1], sx[2]], [sy[1], sy[2]]])
+        sv = np.linalg.svd(J, compute_uv=False)
+        if sv.min() < 0.5 or sv.max() > 2.0:                             # where the warp nearly folds, only undo its mean stretch
+            J = np.eye(2) * np.sqrt(max(abs(np.linalg.det(J)), 0.25))
+        return np.array([sx[0], sy[0]]), J
 
     # ------------------------------------------------------------------ geometry on the design raster
     def rc(self, pts):
@@ -190,8 +231,9 @@ class Design:
         """Islands set at named places along a curve, as on a real arc: each one drawn to a given size and shape.
 
         at_km is the distance along the curve; off_km moves the island sideways (positive = right-hand side
-        looking along the curve). A volcano is given its width, length and summit, and its cone is sized so
-        the shoreline comes out there; a limestone table is given its area and how long it is for its width.
+        looking along the curve). Every island is given its area (km2 of land once the sea has cut its shelf) and
+        how long it is for its width (elong); the island comes out at that size and place whatever the warp does
+        there (see `place`).
         """
         rng = np.random.default_rng(self.grid.seed_for(f"chain:{ch['name']}"))
         p = curve(ch["line"], step_km=0.25)
@@ -202,55 +244,118 @@ class Design:
             tang = tang / max(np.hypot(*tang), 1e-9)
             c = p[j] + st.get("off_km", 0.0) * np.array([-tang[1], tang[0]])
             ang = np.arctan2(tang[1], tang[0]) + np.deg2rad(st.get("turn_deg", 0.0))
-            axis = np.array([np.cos(ang), np.sin(ang)])
-            name = f"{ch['name']}_{st['name']}"
-            if st["kind"] == "bank":                                      # a shallow platform of the sea floor
-                r, el = np.sqrt(st["area_km2"] / np.pi), st.get("elong", 1.5)
-                th = np.linspace(0, 2 * np.pi, 25)[:-1]
-                wob = rng.standard_normal(24)
-                for _ in range(3):                                        # a rounded, wandering edge, not a polygon
-                    wob = 0.25 * np.roll(wob, 1) + 0.5 * wob + 0.25 * np.roll(wob, -1)
-                rad = r * (1 + 0.5 * wob)
-                ex, ey = rad * np.cos(th) * np.sqrt(el), rad * np.sin(th) / np.sqrt(el)
-                out = np.stack([c[0] + ex * axis[0] - ey * axis[1], c[1] + ex * axis[1] + ey * axis[0]], 1)
-                self.areas.append(dict(name=name, outline=out.tolist(), depth_m=st["depth_m"], edge_km=st.get("edge_km", 1.2), rough_m=st.get("rough_m", 5)))
-                if "top_m" in st:
-                    self.banks.append(dict(area=name, top_m=st["top_m"], reef=st.get("reef", True)))
-            elif st["kind"] == "volcano":
-                S, D = st["summit_m"], -st.get("floor_m", ch.get("floor_m", -400))
-                w, L = st["width_km"], st.get("length_km", st["width_km"])
-                w = w + st.get("shelf_km", ch.get("shelf_km", 0.4))          # the sea will cut a shelf this wide all round
-                cc = st.get("concave", ch.get("concave", 1.0))              # how hollow the flanks are: 2.2 is a steep-topped cone
-                e = np.exp(-cc)
-                ts = -np.log(D / (S + D) * (1 - e) + e) / cc                # where the cone's profile crosses sea level
-                n = max(1, int(round((L - w) / (0.5 * w))) + 1)
-                peak = int(np.clip(round(st.get("peak", rng.uniform(0.2, 0.8)) * (n - 1)), 0, n - 1))
-                vents = []
-                for i in range(n):
-                    a = ((i / (n - 1)) - 0.5) * (L - w) if n > 1 else 0.0
-                    q = c + a * axis + rng.normal(0, 0.06 * w) * np.array([-axis[1], axis[0]])
-                    vents.append([float(q[0]), float(q[1]), 1.0 if i == peak else float(rng.uniform(0.6, 0.88))])
-                self.volcanoes.append(dict(name=name, land=ch["land"], vents=vents, summit_m=float(S), radius_km=float(w / 2 / ts),
-                                           age_myr=st["age_myr"], shape="strato", concave=cc, floor_m=-D, lobes=st.get("lobes", ch.get("lobes", 0.12)),
-                                           runoff_share=st.get("runoff_share", ch.get("runoff_share", 0.6)), uplift=st.get("uplift", 0.0)))
-            else:                                                         # a table of raised reef limestone: it came out of the sea late
-                S, D = st["top_m"], -st.get("floor_m", ch.get("floor_m", -400))
-                el = st.get("elong", 1.5)
-                w = np.sqrt(4 * st["area_km2"] / (np.pi * el))
-                L = w * el
-                w, L = w + ch.get("shelf_km", 0.4), L + ch.get("shelf_km", 0.4)
-                rim = st.get("rim", 0.3)
-                R = w / 2 / (1 - rim * D / (S + D))                       # so the shoreline comes out at the given size
-                n = max(1, int(round((L - w) / (0.45 * w))) + 1)
-                vents = []
-                for i in range(n):
-                    along = ((i / (n - 1)) - 0.5) * (L - w) if n > 1 else 0.0
-                    q = c + along * axis + rng.normal(0, 0.08 * w) * np.array([-axis[1], axis[0]])
-                    vents.append([float(q[0]), float(q[1]), float(rng.uniform(0.8, 1.0))])
-                self.volcanoes.append(dict(name=name, land=ch["land"], vents=vents, summit_m=float(S), radius_km=float(R), rim=rim,
-                                           age_myr=st["age_myr"], shape="table", floor_m=-D, lobes=st.get("ragged", 0.2),
-                                           terraces_m=st.get("terraces_m"), pile=st.get("rock", ch.get("rock")),
-                                           runoff_share=st.get("runoff_share", 0.15), uplift=st.get("uplift", 0.0)))
+            self._island(ch, st, c, ang, rng)
+
+    def _swarm(self, ch):
+        """Dozens of small islets and rocks scattered over a drowned platform: the Grenadines, the Virgin Islands.
+
+        Sizes follow the island power law N(>A) ~ A^-b (studies/research/geography.md, B2); shapes are long for
+        their width and turned roughly along the trend of the arc; none comes nearer to another than its own size.
+        """
+        sw = ch["swarm"]
+        rng = np.random.default_rng(self.grid.seed_for(f"swarm:{ch['name']}"))
+        p = curve(ch["line"], step_km=0.25)
+        s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        sel = (s >= sw["span_km"][0]) & (s <= sw["span_km"][1])
+        p, s = p[sel], s[sel]
+        taken = [(i["x"], i["y"], np.sqrt(i["area_km2"] / np.pi) + sw.get("gap_km", 0.3)) for i in self.islands if i["kind"] != "bank"]
+        lo, hi = sw["area_km2"]
+        b = sw.get("power", 0.6)
+        n, tries = 0, 0
+        while n < sw["count"] and tries < 40 * sw["count"]:
+            tries += 1
+            j = rng.integers(0, len(p))
+            tang = p[min(j + 2, len(p) - 1)] - p[max(j - 2, 0)]
+            tang = tang / max(np.hypot(*tang), 1e-9)
+            u = rng.uniform()
+            area = lo * (1 - u * (1 - (hi / lo) ** -b)) ** (-1 / b)
+            off = rng.normal(sw.get("off_km", 0.0), sw["scatter_km"])
+            c = p[j] + off * np.array([-tang[1], tang[0]])
+            r = np.sqrt(area / np.pi)
+            if any(np.hypot(c[0] - x, c[1] - y) < r + rr for x, y, rr in taken):
+                continue
+            taken.append((c[0], c[1], r + sw.get("gap_km", 0.3)))
+            el = float(np.exp(rng.uniform(*np.log(sw["elong"]))))
+            st = dict(name=f"islet_{n + 1}", kind="volcano", area_km2=float(area), elong=el,
+                      summit_m=float(sw["summit_m"][0] + sw["summit_m"][1] * np.sqrt(area)) * float(rng.uniform(0.7, 1.3)),
+                      concave=float(rng.uniform(*sw["concave"])), age_myr=float(np.exp(rng.uniform(*np.log(sw["age_myr"])))),
+                      floor_m=sw.get("floor_m"), lobes=sw.get("lobes", 0.25), shelf_km=sw.get("shelf_km", 0.15),
+                      ribs=sw.get("ribs", 0.0), runoff_share=sw.get("runoff_share", 0.6), rock=sw.get("rock"))
+            ang = np.arctan2(tang[1], tang[0]) + np.deg2rad(rng.normal(0, sw.get("turn_sd_deg", 30)))
+            self._island(ch, st, c, ang, rng)
+            n += 1
+
+    def _island(self, ch, st, c, ang, rng):
+        """One island, bank or table drawn at its intended place c (world km), long axis at angle ang."""
+        name = f"{ch['name']}_{st['name']}"
+        el = st.get("elong", 1.5)
+        if "area_km2" in st:
+            w = np.sqrt(4 * st["area_km2"] / (np.pi * el))
+            L = w * el
+        else:                                                             # older form: width and length given
+            w, L = st["width_km"], st.get("length_km", st["width_km"])
+        iwarp = ch.get("warp_km", self.cfg["warp_km"][-1:])               # islands keep only the warp's shortest wobble
+        axis = np.array([np.cos(ang), np.sin(ang)])
+        side = np.array([-axis[1], axis[0]])
+        area = float(np.pi / 4 * w * L)
+        if st["kind"] == "bank":                                          # a shallow platform of the sea floor, flat on top, steep at its edge
+            th = np.linspace(0, 2 * np.pi, 49)[:-1]
+            wob = rng.standard_normal(48)
+            for _ in range(4):                                            # a rounded, wandering edge, not a polygon
+                wob = 0.25 * np.roll(wob, 1) + 0.5 * wob + 0.25 * np.roll(wob, -1)
+            rad = 1 + st.get("wobble", 0.3) * wob
+            ex, ey = 0.5 * L * rad * np.cos(th), 0.5 * w * rad * np.sin(th)
+            out = c + ex[:, None] * axis + ey[:, None] * side
+            self.volcanoes.append(dict(name=name, land=ch["land"], vents=[[float(c[0]), float(c[1]), 1.0]], shape="bank", outline=out.tolist(),
+                                       summit_m=float(st["depth_m"]), floor_m=-3000.0, radius_km=float(0.5 * max(w, L) * 1.4),
+                                       edge_km=st.get("edge_km", 0.6), drop_m_km=st.get("drop_m_km", 450.0), lobes_km=st.get("lobes_km", 0.5),
+                                       rough_m=st.get("rough_m", 4.0), age_myr=1e3, world=iwarp, runoff_share=1.0,
+                                       pile=st.get("rock", {"units": ["limestone", "clay"], "thick": [120, 20]}),
+                                       bank=dict(top_m=st.get("top_m"), reef=st.get("reef", True), depth_m=st["depth_m"])))
+            self.islands.append(dict(name=name, kind="bank", x=float(c[0]), y=float(c[1]), area_km2=area, chain=ch["name"]))
+            return
+        shelf = st.get("shelf_km", ch.get("shelf_km", 0.4))               # the sea will cut a shelf about this wide all round
+        if st["kind"] == "volcano":
+            S, D = st["summit_m"], -(st.get("floor_m") or ch.get("floor_m", -400))
+            cc = st.get("concave", ch.get("concave", 1.0))                # how hollow the flanks are: 2.2 is a steep-topped cone
+            e = np.exp(-cc)
+            ts = -np.log(D / (S + D) * (1 - e) + e) / cc                  # where the cone's profile crosses sea level
+            wv = w + shelf
+            n = max(1, int(round((L - w) / (0.5 * w))) + 1)
+            peak = int(np.clip(round(st.get("peak", rng.uniform(0.2, 0.8)) * (n - 1)), 0, n - 1))
+            vents = []
+            for i in range(n):
+                a = ((i / (n - 1)) - 0.5) * (L - w) if n > 1 else 0.0
+                q = c + a * axis + rng.normal(0, 0.06 * w) * side
+                wt = 1.0 if i == peak else float(rng.uniform(0.6, 0.88))
+                vents.append([float(q[0]), float(q[1]), wt])
+            self.volcanoes.append(dict(name=name, land=ch["land"], vents=vents, summit_m=float(S), radius_km=float(wv / 2 / ts),
+                                       age_myr=st["age_myr"], shape="strato", concave=cc, floor_m=-D, lobes=st.get("lobes", ch.get("lobes", 0.12)),
+                                       runoff_share=st.get("runoff_share", ch.get("runoff_share", 0.6)), uplift=st.get("uplift", 0.0),
+                                       world=iwarp, area_km2=float(np.pi / 4 * (w + shelf) * (L + shelf)),
+                                       ribs=st.get("ribs", ch.get("ribs", 0.0)), collapse=st.get("collapse"), crater=st.get("crater"),
+                                       domes=st.get("domes", 0), fresh=st.get("fresh"), apron=st.get("apron"), pile=st.get("rock", ch.get("pile"))))
+        else:                                                             # a table of raised reef limestone: it came out of the sea late
+            S, D = st["top_m"], -(st.get("floor_m") or ch.get("floor_m", -400))
+            w2, L2 = w + shelf, L + shelf
+            rim = st.get("rim", 0.3)
+            R = w2 / 2 / (1 - rim * D / (S + D))                          # so the shoreline comes out at the given size
+            n = max(1, int(round((L2 - w2) / (0.45 * w2))) + 1)
+            taper = st.get("taper", 0.0)                                  # one end narrower than the other: a pear, as Barbados
+            vents = []
+            for i in range(n):
+                f = (i / (n - 1)) if n > 1 else 0.5
+                along = (f - 0.5) * (L2 - w2)
+                q = c + along * axis + rng.normal(0, 0.08 * w) * side
+                wt = (1 - taper * f) if taper else float(rng.uniform(0.8, 1.0))
+                vents.append([float(q[0]), float(q[1]), wt])
+            self.volcanoes.append(dict(name=name, land=ch["land"], vents=vents, summit_m=float(S), radius_km=float(R), rim=rim,
+                                       age_myr=st["age_myr"], shape="table", floor_m=-D, lobes=st.get("ragged", 0.2),
+                                       terraces_m=st.get("terraces_m"), terrace_sharp=st.get("terrace_sharp", 0.75), pile=st.get("rock", ch.get("rock")),
+                                       runoff_share=st.get("runoff_share", 0.15), uplift=st.get("uplift", 0.0),
+                                       world=iwarp, area_km2=float(np.pi / 4 * w2 * L2)))
+        self.islands.append(dict(name=name, kind=st["kind"], x=float(c[0]), y=float(c[1]), area_km2=area, chain=ch["name"],
+                                 summit_m=float(st.get("summit_m", st.get("top_m", 0)))))
 
     def strip(self, line, half_width_km):
         """The outline of a band of the given half-width along a curve."""
@@ -269,7 +374,9 @@ class Design:
         for s in self.areas:
             e = s.get("edge_km", 5.0)
             outline = s["outline"] if "outline" in s else self.strip(s["line"], s["half_width_km"])
-            sl, sd = self.signed(outline, 2 * e + 1, smooth="outline" in s)
+            sl, sd = self.signed(outline, 2 * e + 1 + s.get("lobes_km", 0), smooth="outline" in s)
+            if s.get("lobes_km"):                                         # a bank edge wanders in lobes and re-entrants, as real reef fronts do
+                sd = sd + s["lobes_km"] * self.noise("bank_" + s["name"], self.X[sl], self.Y[sl], 2.5, 3)
             w = smoothstep((sd + e) / (2 * e))
             h0[sl] = h0[sl] * (1 - w) + (s["depth_m"] + s.get("rough_m", 8) * self.noise("shelf", self.X[sl], self.Y[sl], 5, 3)) * w
         U = np.zeros(shape, np.float32)
@@ -357,8 +464,15 @@ class Design:
         for v in self.volcanoes:
             vents = np.asarray(v["vents"], float)
             R = v["radius_km"]
-            sl = self.window(vents[:, :2], R * 2.3 + 1)
+            sl = self.window(np.asarray(v["outline"]) if "outline" in v else vents[:, :2],
+                             (v["edge_km"] * 3 + 4) if "outline" in v else (R * 2.3 + 1) * (1.3 if "area_km2" in v else 1.0))
             X, Y = self.X[sl], self.Y[sl]
+            if v.get("world"):                                            # drawn in world km, bent only by the shortest wobble of the warp
+                wx, wy = np.zeros_like(X), np.zeros_like(X)
+                for amp, wl in v["world"]:
+                    wx += amp * self.noise(f"warp_x_{wl}", X, Y, wl, 2, self.warp_min_wl)
+                    wy += amp * self.noise(f"warp_y_{wl}", X, Y, wl, 2, self.warp_min_wl)
+                X, Y = X + wx, Y + wy
             lobes = np.clip(np.exp(v.get("lobes", 0.22) * self.noise("lobes_" + v["name"], X, Y, max(R / 1.6, 1.0), 3)), 0.7, 1.5)
             r0, c0 = self.rc(vents[:1, :2])
             floor = v.get("floor_m")
@@ -366,39 +480,121 @@ class Design:
                 floor = float(np.clip(h0[int(np.clip(r0[0], 0, self.ny - 1)), int(np.clip(c0[0], 0, self.nx - 1))], -1200, -60))
             additive = bool(v.get("on_land"))
             height = v["summit_m"] - (0.0 if additive else floor)
-            skirt = max(1.2, 900.0 / max(height, 1.0))                    # how fast the flank drops once past its foot
-            f = np.full(X.shape, -10.0, np.float32)
-            for vx, vy, wt in vents:                                      # past its foot the flank carries on down to the sea floor
-                t = np.hypot(X - vx, Y - vy) * lobes / R
-                if v.get("shape") == "table":                           # flat-topped, gently domed, with a steep rim
-                    g = np.where(t < 1, np.minimum(1 - 0.25 * t * t, (1 - t) / v["rim"]), -skirt * (t - 1))
-                elif v.get("shape", "shield") == "strato":
-                    a = v.get("concave", 2.2)
-                    g = np.where(t < 1, (np.exp(-a * t) - np.exp(-a)) / (1 - np.exp(-a)), -skirt * (t - 1))
-                else:
-                    g = np.where(t < 1, 1 - t ** 0.9, -skirt * (t - 1))
-                f = np.maximum(f, wt * g)
-            for rift in v.get("rifts", []):
-                d = self.dist_window(curve(rift), sl)
-                f += 0.10 * np.exp(-(d / 2.0) ** 2) * np.clip(f * 3, 0, 1)
-            f *= 1.0 / max(float(f.max()), 1e-6)
+            for _ in range(4 if "area_km2" in v else 1):                  # resize until the shore encloses the area asked for
+                f = self._pile(v, X, Y, R, lobes, sl, height)
+                if "area_km2" not in v:
+                    break
+                got = ((floor + height * f) > 0).sum() * (self.dx / 1000.0) ** 2
+                if got <= 0 or abs(got / v["area_km2"] - 1) < 0.01:
+                    break
+                R *= float(np.clip(np.sqrt(v["area_km2"] / got), 0.6, 1.6))
             rise = height * f
             if "caldera" in v:
                 cx, cy, cr, cd = v["caldera"]
                 rise -= cd * smoothstep(1.6 - np.hypot(X - cx, Y - cy) * lobes / cr)
             if v.get("terraces_m"):                                       # old shorelines raised in steps, as on Barbados
                 T, z = v["terraces_m"], floor + rise
-                rise = np.where(z > 0, z + 0.75 * (T * np.round(z / T) - z), z) - floor
+                rise = np.where(z > 0, z + v.get("terrace_sharp", 0.75) * (T * np.round(z / T) - z), z) - floor
             rise = (np.clip(rise, 0, None) if additive else rise).astype(np.float32)
             wv = np.clip(rise / 60.0, 0, 1)
-            U[sl] = U[sl] * (1 - wv) + v.get("uplift", 0.0) * wv
+            if not v.get("world"):                                        # a pile drawn in world km sets these itself (World)
+                U[sl] = U[sl] * (1 - wv) + v.get("uplift", 0.0) * wv
             if not additive:
                 on = (floor + rise) > -60
                 land[sl][on] = self.lands.index(v["land"])
                 prov[sl][on & (rise > 1)] = NONE
+            fresh = None
+            if v.get("fresh"):                                            # a sheet of young ash and lava near the active vent
+                fr = v["fresh"]
+                t = self._polar(v, X, Y, R)[1]
+                fresh = (fr[1] * smoothstep((fr[0] - t) / (0.25 * fr[0]))).astype(np.float32)
+                if len(fr) > 2:                                           # with a tongue running down one side, as Montserrat's
+                    az = np.deg2rad(fr[2])
+                    th = self._polar(v, X, Y, R)[0]
+                    dth = np.angle(np.exp(1j * (th - np.arctan2(-np.cos(az), np.sin(az)))))
+                    fresh = np.maximum(fresh, fr[1] * smoothstep((np.deg2rad(fr[3]) - np.abs(dth)) / 0.3) * smoothstep((1.3 - t) / 0.2))
             self.vol.append(dict(name=v["name"], sl=sl, rise=rise, floor=floor, additive=additive, age=v["age_myr"] * 1e6,
-                                 runoff=v.get("runoff_share", 1.0), land=v["land"], pile=v.get("pile")))
+                                 runoff=v.get("runoff_share", 1.0), land=v["land"], pile=v.get("pile"), fresh=fresh,
+                                 world=bool(v.get("world")), uplift=v.get("uplift", 0.0), bank=v.get("bank")))
         self.U, self.h0, self.prov, self.land, self.landw, self.faultz, self.runoff = U, h0, prov, land, landw, faultz, runoff
+
+    def _polar(self, v, X, Y, R):
+        """Angle (radians, east = 0, south = +pi/2) and distance in radii from the highest vent."""
+        vents = np.asarray(v["vents"], float)
+        vx, vy = vents[int(np.argmax(vents[:, 2])), :2]
+        dX, dY = X - vx, Y - vy
+        return np.arctan2(dY, dX), np.hypot(dX, dY) / R
+
+    def _pile(self, v, X, Y, R, lobes, sl, height):
+        """The shape of a volcanic or limestone pile: 1 at the summit, 0 at the foot, negative past it."""
+        vents = np.asarray(v["vents"], float)
+        skirt = max(1.2, 900.0 / max(height, 1.0))                        # how fast the flank drops once past its foot
+        f = np.full(X.shape, -1e3, np.float32)                            # past its foot the flank carries on down to the sea floor
+        if v.get("shape") == "bank":                                      # flat top, then a steep fore-slope down to whatever floor is there
+            sl2, sd = self.signed(v["outline"], 3 * v["edge_km"] + 2)
+            co = [(Y - self.yk[sl2[0].start]) * 1000 / self.dx, (X - self.xk[sl2[1].start]) * 1000 / self.dx]
+            sd = ndi.map_coordinates(sd, co, order=1, mode="nearest") + v["lobes_km"] * self.noise("bank_" + v["name"], X, Y, 2.5, 3)
+            e = v["edge_km"]
+            soft = -np.logaddexp(0, -sd / e * 3) * e / 3                  # 0 well inside, sd well outside, rounded at the brink
+            z = v["summit_m"] + v["drop_m_km"] * soft + v["rough_m"] * self.noise("shelf", X, Y, 5, 3) * smoothstep(sd / e)
+            return ((z - v["floor_m"]) / (v["summit_m"] - v["floor_m"])).astype(np.float32)
+        for vx, vy, wt in vents:
+            t = np.hypot(X - vx, Y - vy) * lobes / R
+            if v.get("shape") == "table":                                 # flat-topped, gently domed, with a steep rim
+                g = np.where(t < 1, np.minimum(1 - 0.25 * t * t, (1 - t) / v["rim"]), -skirt * (t - 1))
+            elif v.get("shape", "shield") == "strato":
+                a = v.get("concave", 2.2)
+                g = np.where(t < 1, (np.exp(-a * t) - np.exp(-a)) / (1 - np.exp(-a)), -skirt * (t - 1))
+            else:
+                g = np.where(t < 1, 1 - t ** 0.9, -skirt * (t - 1))
+            f = np.maximum(f, wt * g)
+        for rift in v.get("rifts", []):
+            d = self.dist_window(curve(rift), sl)
+            f += 0.10 * np.exp(-(d / 2.0) ** 2) * np.clip(f * 3, 0, 1)
+        f *= 1.0 / max(float(f.max()), 1e-6)
+        if v.get("shape") == "table" or not (v.get("ribs") or v.get("collapse") or v.get("crater") or v.get("domes") or v.get("apron")):
+            return f
+        th, t = self._polar(v, X, Y, R)
+        up = np.clip(f, 0, 1)
+        if v.get("apron"):                                                # a low platform of lava deltas and fan gravel on one side
+            az, half, h_ap, reach = v["apron"]
+            floor = v["summit_m"] - height
+            lvl = -floor / height                                         # f at sea level
+            a = v.get("concave", 2.2)
+            e_ = np.exp(-a)
+            ts = -np.log(lvl * (1 - e_) + e_) / a                         # where the cone meets the sea
+            t_end = ts + reach / R
+            ap = np.where(t < t_end, lvl + h_ap / height * (1 - t / t_end), lvl - 250.0 * R / height * (t - t_end))   # then a steep front
+            b = np.deg2rad(az)
+            dth = np.angle(np.exp(1j * (th - np.arctan2(-np.cos(b), np.sin(b)))))
+            sw = smoothstep((np.deg2rad(half) - np.abs(dth)) / np.deg2rad(25))
+            f = np.maximum(f, lvl - 1 + sw * (ap - lvl + 1))
+        if v.get("ribs"):                                                 # radial ravines (ghauts) between smooth lava fans
+            # noise read round circles that widen down the flank: ravines split and join on the way down, as real ones do
+            rho = 1.2 + 4.5 * np.clip(t, 0, 1.4)
+            nx_, ny_ = rho * np.cos(th), rho * np.sin(th)
+            n = self.noise("ribs_" + v["name"], nx_, ny_, 1.0, 2)
+            depth = 0.6 + 0.4 * self.noise("ribdepth_" + v["name"], nx_ * 0.5, ny_ * 0.5, 1.0, 1)
+            trough = np.clip(1 - np.abs(n) / 0.45, 0, 1) ** 2 * np.clip(depth, 0.2, 1.4)
+            env = smoothstep(t / 0.18) * np.clip(1.25 - t, 0, 1)
+            f = f + v["ribs"] * env * (0.35 * n - trough)
+        if v.get("collapse"):                                             # a horseshoe scar where a flank slid into the sea
+            az, half, depth = v["collapse"]
+            a = np.deg2rad(az)
+            dth = np.angle(np.exp(1j * (th - np.arctan2(-np.cos(a), np.sin(a)))))
+            s = smoothstep((np.deg2rad(half) - np.abs(dth)) / np.deg2rad(7)) * smoothstep((t - 0.12) / 0.12)
+            f = f - depth * s * up
+        if v.get("crater"):                                               # a summit crater, its rim slightly raised
+            cr = v["crater"][0] / R
+            f = f - v["crater"][1] / max(height, 1) * smoothstep(1.4 - t / cr) + 0.02 * np.exp(-((t - cr) / (0.5 * cr)) ** 2)
+        if v.get("domes"):                                                # lava domes and plugs pushed up on the flanks: the Pitons
+            rng = np.random.default_rng(self.grid.seed_for("domes:" + v["name"]))
+            for _ in range(int(v["domes"])):
+                at, ar = rng.uniform(-np.pi, np.pi), rng.uniform(0.25, 0.75)
+                rd, hd = rng.uniform(0.06, 0.13), rng.uniform(0.08, 0.22)
+                d = np.hypot(t * np.cos(th) - ar * np.cos(at), t * np.sin(th) - ar * np.sin(at)) / rd
+                f = f + hd * np.clip(1 - d, 0, 1) ** 1.3
+        return f
 
     def dist_window(self, p, sl):
         m = self.line_mask(p, sl)
@@ -442,10 +638,7 @@ class World:
         self.lat = (lat["north_deg"] + (self.Y - lat["north_km"]) * (lat["south_deg"] - lat["north_deg"]) / (lat["south_km"] - lat["north_km"])).astype(np.float32)
 
         # the warp: every drawn shape wanders by a few km over tens of km, and by less over shorter distances
-        wx, wy = np.zeros_like(self.X), np.zeros_like(self.X)
-        for amp, wl in c["warp_km"]:
-            wx += amp * self.noise(f"warp_x_{wl}", wl, 2)
-            wy += amp * self.noise(f"warp_y_{wl}", wl, 2)
+        wx, wy = D.warp(self.X, self.Y, min_wl=2.5 * dx / 1000.0)
         self.Xw, self.Yw = self.X + wx, self.Y + wy
         self._dc = [((self.Yw - D.yk[0]) * 1000 / D.dx).astype(np.float32), ((self.Xw - D.xk[0]) * 1000 / D.dx).astype(np.float32)]
         rd = lambda a, order=1: ndi.map_coordinates(a, self._dc, order=order, mode="nearest")
@@ -465,6 +658,7 @@ class World:
         self._across = {}
         self.runoff_share = rd(D.runoff)
         self.vol = []
+        self.banks = []                                                  # the flat tops of shallow banks, on this raster
         k = D.dx / dx
         pad = int(8000 / dx)
         for v in D.vol:                                                   # each volcano on its own window of this raster
@@ -474,12 +668,27 @@ class World:
             if r1 <= r0 or c1 <= c0:                                      # outside the box being read
                 continue
             sl = (slice(r0, r1), slice(c0, c1))
-            co = [self._dc[0][sl] - v["sl"][0].start, self._dc[1][sl] - v["sl"][1].start]
+            if v.get("world"):                                            # an island drawn in world km: read in place, not through the warp
+                co = [(self.Y[sl] - D.yk[0]) * 1000 / D.dx - v["sl"][0].start, (self.X[sl] - D.xk[0]) * 1000 / D.dx - v["sl"][1].start]
+            else:
+                co = [self._dc[0][sl] - v["sl"][0].start, self._dc[1][sl] - v["sl"][1].start]
             rise = ndi.map_coordinates(v["rise"], co, order=1, mode="constant", cval=0.0 if v["additive"] else -1e4)
             if rise.max() < 1:
                 continue
+            if v.get("bank"):                                             # where the bank's flat top is: coral may build it up
+                b = v["bank"]
+                self.banks.append(dict(sl=sl, inside=(v["floor"] + rise) > b["depth_m"] - 30, top_m=b["top_m"], reef=b["reef"]))
+                rise = np.where((v["floor"] + rise) < -1500, -1e4, rise).astype(np.float32)
+                self.vol.append(dict(v, sl=sl, rise=rise, fresh=None))
+                continue
+            if v.get("world"):
+                wv = np.clip(rise / 60.0, 0, 1)
+                self.U[sl] = self.U[sl] * (1 - wv) + v["uplift"] * 1e-3 * wv
+                self.land_id[sl][(v["floor"] + rise) > -60] = self.lands.index(v["land"])
+                self.prov[sl][rise > 1] = NONE
             self.runoff_share[sl][rise > 1] = v["runoff"]
-            self.vol.append(dict(v, sl=sl, rise=rise))
+            fresh = None if v.get("fresh") is None else ndi.map_coordinates(v["fresh"], co, order=1, mode="constant", cval=0.0)
+            self.vol.append(dict(v, sl=sl, rise=rise, fresh=fresh))
         self.vol.sort(key=lambda v: -v["age"])
         self._rock_fields()
 
@@ -596,6 +805,8 @@ class World:
                 out[v["sl"]][m] = vi[np.minimum(np.searchsorted(vt, np.mod(s, vt[-1]), side="right"), len(vt) - 1)][m]
                 continue
             out[v["sl"]][m] = ids[np.minimum(np.searchsorted(thick, np.mod(s, thick[-1]), side="right"), len(thick) - 1)][m]
+            if v.get("fresh") is not None and "ash" in self.unit_id:      # young ash and lava still lying on top, not yet cut through
+                out[v["sl"]][m & (depth < v["fresh"]) & (depth > -0.5)] = self.unit_id["ash"]
         return out
 
     def erodibility(self, units: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
