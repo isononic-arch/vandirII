@@ -168,6 +168,7 @@ def run(levels=None, log=print, box=None, tag=None):
             q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par, kept)
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
     lake_level = carved = None
+    sea_was = ocean.copy()                                      # the sea as the river step last saw it
     if cfg.get("ice") and cfg["ice"].get("enabled", True):       # the ice ages carve the far north (sim/ice.py)
         t0 = time.time()
         p, t, _ = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
@@ -182,7 +183,7 @@ def run(levels=None, log=print, box=None, tag=None):
     h_was = h.copy()
     shore_sort(h, sed, dx, keep=carved)                         # waves smooth the loose sand at the shoreline
     surf = np.where(h != h_was, h, surf)                        # the old water surface no longer fits ground the waves moved
-    sea_was, ocean = ocean, ocean & (h < 0.0)                   # ground the sea cycle, ice or sand has since raised is land,
+    ocean = ocean & (h < 0.0)                                   # ground the sea cycle, ice or sand has since raised is land,
     q = carry_flow(q, recv, sea_was & ~ocean, ~ocean)           # and the river crosses it at its full flow
     riv = {}
     if (cfg.get("rivers") or {}).get("enabled", False):         # meanders, oxbows, floodplains, braids and deltas (sim/rivers.py)
