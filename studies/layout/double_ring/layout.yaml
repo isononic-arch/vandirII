@@ -1,0 +1,91 @@
+# PROPOSAL, hand-placed. The double-ring layout sketched with Nick on 17 Dec 2026. Nothing here is in the model yet.
+# All positions are world km in the planet pass's frame: x runs east, y runs south.
+# The four main lands are NOT described here. The sketches drew them from rough outlines, not from the model's coast.
+
+frame_needed_km: {x: [-126, 112], y: [-97, 142]}      # today's frame is x -121 to 109, y -96 to 133; the extra is open ocean
+
+south:                                 # a big island, the largest piece of the outer ring (Timor or Seram in the Banda arc; Crete)
+  area_km2: 730                        # Nick: a big island, not a rival to the main lands. West is about 810 km2 in the 17 Dec run
+  outline: [[-89, 90], [-81, 90], [-71, 94], [-61, 96], [-51, 98], [-45, 103], [-47, 111], [-57, 116], [-69, 116], [-79, 111], [-86, 102]]
+  spine: [[-85, 96], [-77, 103], [-67, 109], [-55, 110.5], [-48, 108]]         # mountains on the ocean side, steep to the trench
+  swamp_and_mangrove: [[-73, 94.6], [-61, 96.8], [-51, 98.8], [-46, 103], [-50, 105], [-61, 102], [-73, 99.5]]   # the calm inner shore
+  river: [[-66, 108], [-63, 102], [-60, 97.5]]
+  character: swamp and mangrove on the inner shore, jungle behind, cloud forest on the spine, a dry west end
+
+kostati_chain:                         # the inner ring: a hooked row of volcanoes off East's southern peninsula. Nick's name
+  path: [[5, 59], [7, 66], [4, 74], [-4, 80], [-15, 82], [-26, 79], [-35, 73], [-42, 65], [-46, 56], [-51, 49], [-58, 46]]
+  islands:                             # [kind, share of the way along the path, km to the ocean side (minus = inner side)]
+    - [K, 0.055, 0]
+    - [F, 0.11, 6]
+    - [L, 0.185, 0]
+    - [M, 0.375, 0]
+    - [H, 0.36, -7]
+    - [D, 0.565, 0]
+    - [E, 0.60, -15]
+    - [B, 0.685, 0]
+    - [R, 0.775, 0]
+    - [O, 0.79, -7.5]
+    - [C, 0.845, 0]
+    - [Q, 0.905, 0]
+    - [V, 0.95, 0]
+    - [G, 1.0, 0]
+    - [S, 0.98, 4]
+
+outer_ring:                            # no volcanoes: long islands of raised reef and limestone, tied together by barrier reef, with a few deep passes
+  path: [[24, 60], [27, 70], [24, 82], [15, 93], [2, 101], [-13, 107], [-28, 107], [-44, 106], [-64, 106], [-80, 96], [-88, 83], [-91, 70]]
+  islands:                             # South fills the path from about 0.60 to 0.90
+    - [G, 0.03, 0]
+    - [W, 0.10, 0]
+    - [U, 0.18, 0]
+    - [L, 0.26, 0]
+    - [A, 0.31, -6.5]
+    - [W, 0.35, 0]
+    - [D, 0.43, 0]
+    - [U, 0.50, 0]
+    - [F, 0.555, 1]
+    - [W, 0.945, 0]
+    - [G, 0.995, 0]
+
+trench:                                # one line: down the west coast, then round the south outside the outer ring (Sumatra's trench into the Banda arc)
+  - [[-106, -97], [-108, -70], [-110, -45], [-111, -20], [-112, 5], [-114, 30], [-112, 50], [-107, 62]]
+  - [[-103, 68], [-101, 85], [-96, 101], [-84, 117], [-66, 125], [-48, 121], [-30, 118.5], [-12, 117], [6, 110], [23, 99], [34, 85], [37, 70], [33, 55]]
+
+atoll_trail:                           # a hotspot trail on the open ocean plate (Society Islands, Hawaii to Midway)
+  old_end: [89, 58]                    # the trail runs from here toward the south-south-west
+  direction: [-0.348, 0.937]
+  stations_km_from_old_end:            # old islands sink, and the water cools northward until coral cannot keep up
+    - [0, drowned bank]
+    - [6, drowned bank]
+    - [13, tiny atoll]
+    - [21, small atoll]
+    - [30, large atoll]
+    - [39, atoll with sand islets]
+    - [47.5, lagoon ring with one small rock left]
+    - [56, island inside a barrier reef (Bora Bora)]
+    - [65, high island with a fringing reef (Tahiti)]
+    - [72.5, small live cone]
+    - [78, undersea volcano]
+
+mid_size_islands:                      # two islands of about 180 and 200 km2 in the inner warm sea; the 17 Dec run had none between 100 and 800 km2
+  - [[-28, 2], [-23, 0], [-20, 6], [-21, 14], [-24, 22], [-28, 24], [-31, 18], [-30, 9]]
+  - [[-27, 31], [-20, 29], [-14, 33], [-13, 41], [-18, 47], [-25, 46], [-29, 40]]
+
+island_kinds:                          # code: what it is (a real example)
+  K: sand keys on a wide turquoise bank (Florida Keys, Bahama Bank)
+  F: flat coral island with salt pans and pink lagoons (Anegada, Turks and Caicos)
+  L: low limestone island with mangrove creeks and blue holes (Andros)
+  A: atoll ring with a blue hole (Lighthouse Reef, Belize)
+  M: big mountain-and-limestone island with egg-box karst (Jamaica, Puerto Rico)
+  D: drowned mountain range of steep islets and sheltered channels (Virgin Islands)
+  O: old worn volcano with a coral rim, dry, a cove every few hundred metres (Antigua)
+  U: lone raised-reef island with stair-step terraces (Barbados)
+  B: butterfly island, a volcano half and a limestone half joined by a mangrove neck (Guadeloupe)
+  R: rainforest island with several volcanoes (Dominica, St Lucia)
+  V: single young cone straight out of the sea (Saba, Nevis)
+  C: volcano with a drowned crater for a harbour (St George's, Grenada)
+  G: string of tiny islets in reef lagoons (Grenadines, Tobago Cays)
+  S: bare rock pinnacle or undersea volcano (Redonda, Kick-'em-Jenny)
+  Q: broken ring of islands round a flooded caldera (Santorini, Krakatoa)
+  E: lonely sand islet on a drowned ridge, a seabird colony (Isla Aves)
+  H: drowned tower karst, sheer green pillars in a jade bay (Ha Long Bay, Palau)
+  W: long outer-wall island, surf and cliffs outside, lagoon and swamp forest inside (Siberut, Nias)
