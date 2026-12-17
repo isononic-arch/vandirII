@@ -24,11 +24,22 @@ from sim.tectonics import ROOT, World, load_config
 OUT = ROOT / "out" / "planet"
 
 
-def exposure(ocean: np.ndarray, dx: float) -> np.ndarray:
-    """How open each place is to waves, 0 to 1: the share of sea nearby and in the wider neighbourhood."""
+def exposure(ocean: np.ndarray, dx: float, lat: np.ndarray | None = None, lee_share: float = 1.0, fetch_km: float = 5.0) -> np.ndarray:
+    """How open each place is to waves, 0 to 1: the share of sea nearby and in the wider neighbourhood.
+
+    With `lat` given, swell comes from where the wind does (north-west in the westerlies, east-north-east in the
+    trades, as in sim/climate.py): a shore with land a few km upwind of it gets only `lee_share` of the attack.
+    """
     o = ocean.astype(np.float32)
     near = ndi.uniform_filter(o, max(3, int(round(1500 / dx)) | 1))
     wide = ndi.uniform_filter(ndi.zoom(o, 0.25, order=1), max(3, int(round(9000 / dx / 4)) | 1))
+    if lat is not None and lee_share < 1.0:
+        n = fetch_km * 1000.0 / dx / 4
+        up = lambda az: ndi.shift(wide, (n * np.cos(np.deg2rad(az)), -n * np.sin(np.deg2rad(az))), order=1, mode="nearest")   # the sea share upwind
+        wl = np.clip((ndi.zoom(lat, 0.25, order=1)[: wide.shape[0], : wide.shape[1]] - 29.0) / 8.0, 0, 1)
+        wl = np.pad(wl, ((0, wide.shape[0] - wl.shape[0]), (0, wide.shape[1] - wl.shape[1])), mode="edge")
+        open_up = np.clip((wl * up(315.0) + (1 - wl) * up(65.0) - 0.45) / 0.4, 0, 1)
+        wide = wide * (lee_share + (1 - lee_share) * open_up)
     wide = ndi.zoom(wide, (o.shape[0] / wide.shape[0], o.shape[1] / wide.shape[1]), order=1)
     return np.clip(4.0 * near * wide, 0, 1).astype(np.float32)
 
@@ -144,7 +155,7 @@ def run(levels=None, log=print, box=None, tag=None):
             runoff = runoff * w.runoff_share
             K, Sc = w.erodibility(w.rock(h - sed))
             if waves:
-                expo = exposure(h < sea, dx)
+                expo = exposure(h < sea, dx, w.lat, float(rc.get("lee_wave_share", 1.0)), float(rc.get("wave_fetch_km", 5.0)))
                 expo *= np.where(w.lat < cb["warm_south_of_deg"], cb.get("reef_shelter", 1.0), 1.0).astype(np.float32)   # reefs break the swell
             q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par, kept)
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
