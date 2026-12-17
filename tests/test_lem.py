@@ -133,3 +133,21 @@ def test_kept_share_never_keeps_more_than_all():
     moved = np.abs(h - start).sum() / 2
     assert moved > 0.002 * np.abs(start).sum()
     assert abs(h.sum() - start.sum()) < 1e-3 * moved
+
+
+def test_river_boost_grows_downstream_and_leaves_creeks_alone():
+    """Life-size rivers: a trunk river's flow is boosted, a headwater creek's is not."""
+    n, dx = 96, 256.0
+    y, x = np.mgrid[0:n, 0:n]
+    make = lambda: ((n - 1 - y) * 2.0 + 0.02 * (x - n / 2) ** 2 + 60.0).astype(np.float64)   # one valley draining to the bottom edge
+    flat = lambda v: np.full((n, n), v, np.float32)
+    out = {}
+    for power in (0.0, 1.0):
+        h, sed, wave = make(), flat(0.0), flat(0.0)
+        q, _, ocean, _ = step(h, sed, wave, flat(0.0), flat(1e-6), flat(1.0), flat(1.0), flat(0.0), dx, 1, 100.0, 0.0,
+                              Params(boost_power=power, boost_from=0.12))
+        out[power] = np.where(ocean, 0.0, q)
+    creek = out[0.0] < 0.12 * 3.156e7
+    assert np.allclose(out[1.0][creek], out[0.0][creek])                 # below the threshold nothing changes
+    big = out[0.0] > 1.0 * 3.156e7
+    assert big.any() and (out[1.0][big] > 5.0 * out[0.0][big]).all()     # at 1 m3/s the boost is already (1 / 0.12) = 8 times

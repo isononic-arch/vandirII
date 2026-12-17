@@ -24,7 +24,7 @@ def _lib():
         p = np.ctypeslib.ndpointer
         f32, f64 = p(np.float32, flags="C"), p(np.float64, flags="C")
         lib.lem.argtypes = [f64, f32, f32, f32, f32, f32, f32, f32, f32, f64, f64, p(np.uint8, flags="C"), p(np.int32, flags="C"),
-                            ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int] + [ctypes.c_double] * 22
+                            ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int] + [ctypes.c_double] * 27
         lib.lem.restype = None
         _LIB = lib
     return _LIB
@@ -52,13 +52,18 @@ class Params:
     c_sand: float = 0.3      # share of a fallen cliff that stays as sand at its foot
     b0: float = 2.0          # beach thickness (m) at which a beach starts to shield the cliff behind it
     seed: int = 0            # changes every random draw
+    boost_from: float = 0.12 # life-size rivers: flow (m3/s) above which a river's flow is boosted; a creek 2 to 3 m wide
+    boost_power: float = 0.0 # boost = (flow / boost_from) ^ boost_power; 0 = off
+    boost_max: float = 400.0 # the boost never exceeds this
+    boost_load: float = 0.0  # sand handed to the sea at a river mouth is multiplied by boost ^ boost_load
+    boost_cut: float = 1.0   # down-cutting sees boost ^ boost_cut; width, bank erosion and floodplain see all of it
 
 def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Params(), kept=None):
     """Advance the land surface. h (float64), sed and wave (float32) are changed in place.
 
     `kept` (optional raster) multiplies par.keep at each river mouth, capped at 1: higher on quiet, near-tideless
     coasts that keep their river's sand, lower where tides flush it out to sea.
-    Returns discharge (m3/yr), the water surface, the sea mask and each cell's downstream neighbour.
+    Returns discharge (m3/yr, with the life-size boost if par.boost_power > 0), the water surface, the sea mask and each cell's downstream neighbour.
     """
     ny, nx = h.shape
     c = lambda a: np.ascontiguousarray(a, np.float32)
@@ -67,5 +72,6 @@ def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Para
     kept = np.ones(h.shape, np.float32) if kept is None else c(np.broadcast_to(kept, h.shape))
     _lib().lem(h, sed, wave, c(U), c(K), c(P), c(Sc), c(expo), kept, q, surf, ocean, recv, nx, ny, float(dx), int(iters), float(dt), float(sea),
                par.m, par.p0, par.k_sed, par.g, par.s_dep, par.kd, par.kw, par.k_ref, par.eps, par.keep,
-               par.sed_ratio, par.k_lat, par.a_lat, par.k_coast, par.berm, par.dean, par.closure, par.c_sand, par.b0, float(par.seed))
+               par.sed_ratio, par.k_lat, par.a_lat, par.k_coast, par.berm, par.dean, par.closure, par.c_sand, par.b0, float(par.seed),
+               par.boost_from * 3.156e7, par.boost_power, par.boost_max, par.boost_load, par.boost_cut)
     return q, surf, ocean.astype(bool), recv

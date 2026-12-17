@@ -78,7 +78,8 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
          double *q_out, double *surf_out, unsigned char *ocean_out, int *recv_out,
          int nx, int ny, double dx, int iters, double dt, double sea,
          double m, double P0, double Ksed, double G, double Sdep, double kd, double kw, double Kref, double eps, double keep,
-         double sratio, double klat, double alat, double kcoast, double berm, double dean, double closure, double csand, double b0, double seed){
+         double sratio, double klat, double alat, double kcoast, double berm, double dean, double closure, double csand, double b0, double seed,
+         double bq0, double bpow, double bmax, double bload, double bcut){
     // Loose sediment erodes sratio times faster than the rock beneath it, but never faster than Ksed. Tying it to the
     // rock keeps alluvial reaches from flattening far below their bedrock neighbours (which made rivers too concave).
     #define KS(k) ((k)*sratio<Ksed?((k)*sratio>(k)?(k)*sratio:(k)):((Ksed>(k))?Ksed:(k)))
@@ -86,7 +87,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
     int *recv=malloc(N*sizeof(int)), *order=malloc(N*sizeof(int)), *parent=malloc(N*sizeof(int)), *don=malloc(N*sizeof(int)), *act=malloc(N*sizeof(int));
     char *state=malloc(N); unsigned char *ocean=malloc(N), *wet=malloc(N);
     float *dist=malloc(N*sizeof(float)), *ero=malloc(N*sizeof(float)), *D=malloc(N*sizeof(float)), *zeq=malloc(N*sizeof(float));
-    double *surf=malloc(N*sizeof(double)), *snew=malloc(N*sizeof(double)), *q=malloc(N*sizeof(double)), *qs=malloc(N*sizeof(double)), *msrc=malloc(N*sizeof(double)), *tmp=malloc(N*sizeof(double));
+    double *surf=malloc(N*sizeof(double)), *snew=malloc(N*sizeof(double)), *q=malloc(N*sizeof(double)), *qs=malloc(N*sizeof(double)), *msrc=malloc(N*sizeof(double)), *tmp=malloc(N*sizeof(double)), *qn=malloc(N*sizeof(double));
     Node *hp=malloc((N+8)*sizeof(Node));
     double cell=dx*dx;
     // The random draws change with the seed, the step and the state of the land, so repeated calls never repeat them.
@@ -123,10 +124,20 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
         // ---- discharge, and each cell's main tributary
         for(int i=0;i<N;i++){ q[i]=P[i]*cell; don[i]=-1; tmp[i]=0; }
         for(int k=N-1;k>=0;k--){ int i=order[k], r=recv[i]; if(r<0)continue; q[r]+=q[i]; if(q[i]>tmp[r]){ tmp[r]=q[i]; don[r]=i; } }
+        // ---- life-size rivers. The lands are squeezed, so their catchments are far smaller than those of the real rivers
+        // they stand for. Above a flow of bq0 (a creek) the flow is multiplied by (flow/bq0)^bpow, at most bmax, so a
+        // trunk river carries, cuts and deposits like one of real width while a headwater creek stays a creek.
+        // The sand it carries still comes from its true, small catchment, so what it drops is worked out from the true flow
+        // (qn): otherwise every trunk river would be starved of sand, cut its lowland below the sea and build no delta.
+        // What it hands to the sea at its mouth, though, is the load of the big river it stands for (boost^bload): that
+        // sand fills the valley the river cut when the sea stood low, as the Rhone, the Po and the Rhine have filled theirs.
+        for(int i=0;i<N;i++) qn[i]=q[i];
+        if(bpow>0) for(int i=0;i<N;i++){ if(ocean[i])continue; double r=q[i]/bq0; if(r>1){ double b=pow(r,bpow); q[i]*=(b<bmax?b:bmax); } }
         // ---- river incision. Loose sediment goes at KS(K); once it is gone the rock beneath goes at K.
         for(int k=0;k<N;k++){ int i=order[k]; ero[i]=0;
             if(recv[i]<0 || ocean[i]){ snew[i]=surf[i]; continue; }
-            double a=dt*pow(q[i]/P0,m)/dist[i], fr=K[i]*a, fs=KS(K[i])*a, sr=snew[recv[i]];
+            double qc=(bcut<1.0&&q[i]>qn[i])?qn[i]*pow(q[i]/qn[i],bcut):q[i];      // a big river runs on its own sand: only part of the boost cuts
+            double a=dt*pow(qc/P0,m)/dist[i], fr=K[i]*a, fs=KS(K[i])*a, sr=snew[recv[i]];
             double s=(surf[i]+fs*sr)/(1.0+fs), rock=h[i]-sed[i];
             if(s<rock){ s=(rock+fr*sr)/(1.0+fr); if(s>rock)s=rock; }
             snew[i]=s;
@@ -159,7 +170,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
             double load=qs[i]+ero[i]*cell/dt, d=0, mx=load*dt/cell;
             if(surf[i]>h[i]+1e-3){ d=surf[i]-h[i]; if(d>mx)d=mx; h[i]+=d; sed[i]+=(float)d; }          // a lake fills
             else if(G>0){ double hr=ocean[r]?sea:h[r]; double sl=(h[i]-hr)/dist[i];
-                if(sl<Sdep){ d=G*load/(q[i]/P0)*dt; if(d>mx)d=mx; double room=(Sdep-sl)*dist[i]; if(d>room)d=room; }
+                if(sl<Sdep){ d=G*load/(qn[i]/P0)*dt; if(d>mx)d=mx; double room=(Sdep-sl)*dist[i]; if(d>room)d=room; }
                 if(d>0){ double A=q[i]/P0;
                     if(klat>0 && A>=alat*1e6){                             // spread over the valley floor beside the river
                         int bx=r%nx-i%nx, by=r/nx-i/nx, ix=i%nx, iy=i/nx, nl=1, list[24]; list[0]=i;
@@ -169,7 +180,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
                         for(int s=0;s<nl;s++){ h[list[s]]+=d/nl; sed[list[s]]+=(float)(d/nl); } }
                     else { h[i]+=d; sed[i]+=(float)d; } } }
             load-=d*cell/dt; if(load<0)load=0;
-            if(ocean[r]) msrc[r]+=load; else qs[r]+=load; }
+            if(ocean[r]) msrc[r]+=load*(bload>0?pow(q[i]/qn[i],bload):1.0); else qs[r]+=load; }
         // ---- the sea: river sediment builds out from each mouth, filling low water first and wandering as it goes
         // kept[c] scales the share by the coast the river meets: near-tideless sheltered seas keep their river's sand at the
         // mouth and build deltas (Ebro, Rhone, Po); strong tides flush it out to sea and leave an estuary (Gironde, Severn).
@@ -221,5 +232,5 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
     }
     memcpy(q_out,q,N*sizeof(double)); memcpy(surf_out,surf,N*sizeof(double)); memcpy(ocean_out,ocean,N); memcpy(recv_out,recv,N*sizeof(int));
     free(recv);free(order);free(parent);free(don);free(act);free(state);free(ocean);free(wet);free(dist);free(ero);free(D);free(zeq);
-    free(surf);free(snew);free(q);free(qs);free(msrc);free(tmp);free(hp);
+    free(surf);free(snew);free(q);free(qs);free(msrc);free(tmp);free(qn);free(hp);
 }

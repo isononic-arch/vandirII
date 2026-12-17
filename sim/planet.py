@@ -8,6 +8,7 @@ down while the rivers cut across the shelf, and back up to drown their lower val
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -112,7 +113,10 @@ def run(levels=None, log=print, box=None, tag=None):
     base = float(rc["base_level_m"])
     total = sum(dt * n for _, dt, n in levels)
     built = set()
-    par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)))
+    rb = rc.get("river_boost", {})                              # life-size rivers (DECISIONS.md, 17 December)
+    boost = dict(boost_from=float(rb.get("from_m3s", 0.12)), boost_power=float(rb.get("power", 0.0)), boost_max=float(rb.get("max", 400.0)),
+                 boost_load=float(rb.get("mouth_load", 0.0)), boost_cut=float(rb.get("cut_share", 1.0)))
+    par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), **boost)
     t_now, h, sed, w = 0.0, None, None, None
     for dx, dt, nsteps in levels:
         t0 = time.time()
@@ -151,7 +155,7 @@ def run(levels=None, log=print, box=None, tag=None):
     dx = levels[-1][0]
     cb = cfg["carbonate"]
     for sea, dt, nsteps, waves, keep in rc["sea_cycle"]:
-        par = Params(kw=Params().kw if waves else 0.0, keep=keep)
+        par = Params(kw=Params().kw if waves else 0.0, keep=keep, **boost)
         for s in range(0, nsteps, 2):
             _, _, runoff = climate(h - sea, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
             runoff = runoff * w.runoff_share
@@ -182,7 +186,7 @@ def run(levels=None, log=print, box=None, tag=None):
     units = w.rock(h - sed)
     units[coral] = w.unit_id["reef"]
     OUT.mkdir(parents=True, exist_ok=True)
-    name = f"L0_{dx}.npz" if tag is None else f"L0_{dx}_{tag}.npz"
+    name = (f"L0_{dx}" if tag is None else f"L0_{dx}_{tag}") + os.environ.get("VANDIR_TAG", "") + ".npz"   # VANDIR_TAG names a trial
     np.savez_compressed(OUT / name, h=h.astype(np.float32), sed=sed, q=q.astype(np.float32), surf=surf.astype(np.float32), ocean=ocean,
                         units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32), dx=dx, x0=w.x0, z0=w.z0,
                         land_id=w.land_id, lands=np.array(w.lands))

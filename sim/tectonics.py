@@ -11,6 +11,7 @@ down meets the layers in order and both sides of a valley show the same beds.
 
 from __future__ import annotations
 
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -29,7 +30,16 @@ NONE = 255
 
 
 def load_config(path: Path = ROOT / "config" / "planet.yaml") -> dict:
-    return yaml.safe_load(Path(path).read_text())
+    """The planet config. For side-by-side trials, the environment variable VANDIR_SET overrides values without
+    editing the file: VANDIR_SET="run.river_boost.power=0.6,ice.enabled=false"."""
+    cfg = yaml.safe_load(Path(path).read_text())
+    for item in filter(None, os.environ.get("VANDIR_SET", "").split(",")):
+        key, value = item.split("=", 1)
+        node, *rest = cfg, *key.strip().split(".")
+        for k in rest[:-1]:
+            node = node.setdefault(k, {})
+        node[rest[-1]] = yaml.safe_load(value)
+    return cfg
 
 
 def smoothstep(t):
