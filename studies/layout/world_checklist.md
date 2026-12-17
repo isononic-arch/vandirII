@@ -233,7 +233,7 @@ More kinds raised earlier, not yet placed:
 
 Options from `studies/layout/outer_shapes/`. Nick, 17 December: build all of them.
 
-Built on 17 December as a PROPOSAL and proved on region runs (pictures and numbers in `studies/layout/outer_shapes/README.md`). `[x]` = it shows on the map. The whole map has not been run with them yet.
+Built on 17 December as a PROPOSAL and proved on region runs (pictures and numbers in `studies/layout/outer_shapes/README.md`). `[x]` = it shows on the map. They also sit together on a whole-map run.
 
 - [x] **E1** long rift gulf making East's east range a peninsula (Gulf of California, Gulf of Corinth). *The old delta plain on the south coast is gone: the river now ends at the gulf's head. Nick, 17 December: keep it.*
 - [ ] **E2** lagoon coast with sand-bar islands and a delta (Venice's Lido, Po delta, Curonian Spit). *Not built: coast step.*

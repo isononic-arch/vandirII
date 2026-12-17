@@ -62,7 +62,7 @@ against a source.
 Nick: "Build all of them." `build.py` writes 41 pieces into `config/planet.yaml` between the lines
 `# >>> outer shapes` and `# <<< outer shapes`, plus three single values (marked "outer shapes" beside them).
 Proved on region runs at 128 m cells (`python3 -m sim.planet medium northwest`, `east`, `southwest`, about 85 s each).
-The whole map has not been run with these pieces yet. `before_after.py` drew the pictures; "before" is the same
+`before_after.py` drew the pictures; "before" is the same
 region run with the design unchanged.
 
 **Second build, same day.** Nick on the first build: "Your shapes are fucky, you're not using good shapes here for the
@@ -80,6 +80,11 @@ deeper than the sea round it, only the widest warp is undone, and pieces that fa
 | North | 1,096 km2 | 1,097 km2 | 2.63 to 2.88 | 5 to 9 |
 
 (Measured on the 128 m region runs; not comparable with the table at the top, which used another method.)
+
+**Whole map, all pieces together** (`python3 -m sim.planet medium`, 128 m cells): `before_after_whole_map.png`. Every piece
+sits where the region runs put it. Land by the model's own land labels, before to after: North 1,099 to 1,115 km2,
+West 812 to 942, East 3,670 to 3,763, South-west 1,332 to 1,269; the four together 6,913 to 7,089 km2 (Nick's working
+figure is 6,800). The big Kostati island adds 112 km2. ("Before" is commit a3b6825, which had no Kostati island.)
 
 **The model is touchy.** Two runs that differed only in North's tail sound gave West's harbour 1.5 to 2 km of water in
 one and 1.2 to 1.4 km with a silted head in the other, and joined West's biggest new island to the shore by mud flats
