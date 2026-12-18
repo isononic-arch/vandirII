@@ -178,13 +178,16 @@ def run(levels=None, log=print, box=None, tag=None):
                 expo *= np.where(w.lat < cb["warm_south_of_deg"], cb.get("reef_shelter", 1.0), 1.0).astype(np.float32)   # reefs break the swell
             q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par, kept_s)
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
-    lake_level = carved = None
+    lake_level = carved = iced = None
     sea_was = ocean.copy()                                      # the sea as the river step last saw it
     if cfg.get("ice") and cfg["ice"].get("enabled", True):       # the ice ages carve the far north (sim/ice.py)
         t0 = time.time()
         p, t, _ = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
         g = ice.carve_planet(dict(h=h, sed=sed, rain=p, temp=t, lat=w.lat, units=w.rock(h - sed), dx=dx, x0=w.x0, z0=w.z0), cfg)
         changed = carved = g["h"] != h.astype(np.float32)
+        # Skerries and moraine are not beach sand, so the shoreline step leaves alone what the ice covered. (The ice step
+        # also shifts low sandy ground far from any ice, by up to a few metres: that is still sand for the waves to sort.)
+        iced = ndi.binary_dilation(g["ice_max"] > 1, iterations=2)
         h, sed = g["h"].astype(np.float64), g["sed"]
         ocean = np.where(changed, g["ocean"], ocean)
         surf = np.where(changed, np.where(g["ocean"], 0.0, -1e9), surf)   # the river step's water surface no longer fits carved ground
@@ -192,7 +195,8 @@ def run(levels=None, log=print, box=None, tag=None):
         log(f"ice ages: {time.time() - t0:.0f} s; ice reached {(g['ice_max'] > 1).sum() * dx * dx / 1e6:.0f} km2, "
             f"{g['lakes'].sum() * dx * dx / 1e6:.1f} km2 of new lakes")
     h_was = h.copy()
-    shore_sort(h, sed, dx, keep=carved)                         # waves smooth the loose sand at the shoreline
+    for _ in range(2):                                          # waves smooth the loose sand at the shoreline. The second round
+        shore_sort(h, sed, dx, keep=iced)                       # clears the one-cell bars and pools the first leaves at its own edges
     surf = np.where(h != h_was, h, surf)                        # the old water surface no longer fits ground the waves moved
     ocean = sea_mask(h, ocean)                                  # ground the sea cycle, ice or sand has since raised is land,
     q = carry_flow(q, recv, sea_was & ~ocean, ~ocean)           # and the river crosses it at its full flow
