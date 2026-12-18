@@ -140,10 +140,12 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
 - Nothing on the New Vanton strait: Nick ruled "No strait" after seeing it on a region run. The study is merged, switched off, in
   `studies/layout/new_vanton_strait/` as the record.
 - Farmland near New Vanton: the trunk river trial is done and did not work (`studies/layout/west_trunk_river/README.md`,
-  switch off, nothing on the map). West's lee basins give 1.71 m3/s in all; the best trial river came out 15.5 m wide
-  on the whole map against 17 m today, took water from the basin-head river and dropped the lee's best harbour site
-  from 3rd to 32nd. Recommendation put to Nick: leave the river as it is, give it a proper estuary at 8 m. He has not
-  answered yet. The till plain with drumlins on the wet side is planned for the 8 m pass under his standing go-ahead.
+  switch off, nothing on the map). The side session ran it on the strait variant against instructions and Nick
+  caught it ("That still has the strait"); the lead re-ran it strait-free: the biggest dry-side river goes from 13 to
+  14 m on a region run (11 m on the whole map), and the basin-head river drops from 20.8 to 18.9 m. Recommendation
+  put to Nick: leave the river as it is, give it a proper estuary at 8 m. He has not answered yet. The till plain
+  with drumlins on the wet side is planned for the 8 m pass under his standing go-ahead.
+- Check every side session's base before showing its pictures: the map must be the strait-free one.
 
 ## Owed work
 

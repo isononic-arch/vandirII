@@ -6,6 +6,22 @@ the grain land (about x -65 to -50, y -36 to -20) to the sea. Nothing here is me
 **Verdict in one line: the land cannot honestly feed a much bigger river, and the best design came out no bigger on the
 whole map. Recommendation: do not adopt. Keep today's river.**
 
+**Correction by the lead session, 18 December.** The trial runs and both pictures in this folder were made on the
+strait-only variant of New Vanton, which Nick had already turned down, so their harbour and basin-head figures do not
+describe the map. Re-run on the strait-free map (northwest region run, seed 0, new climate; trial t4n):
+
+| | Today, no strait | Trial t4n, no strait |
+|---|---|---|
+| Biggest dry-side river at its mouth | 13.0 m, 0.60 m3/s natural | 14.0 m, 0.66 m3/s |
+| All dry-side basins together | 414 km2, 1.92 m3/s (41 m if one river took all) | 418 km2, 1.58 m3/s (36 m) |
+| River at the harbour's basin head | 20.8 m | 18.9 m |
+| Narrows, basin | 0.77 km, 16.8 km2 | 0.77 km, 16.8 km2 |
+| Flat grain ground | 87 km2 | 95 km2 |
+
+On the whole strait-free map (64 m, new climate) the biggest dry-side river is 11 m wide from a 130 km2 basin, and
+all the dry-side basins together give 1.8 m3/s. The verdict stands: one metre of width gained, at a cost to the
+basin-head river. Picture: `out/review/wt_nostrait_before_after.jpg` (not in git).
+
 - Builder: `studies/layout/outer_shapes/west_lee.py`, called by `studies/layout/outer_shapes/build.py`. No builder
   owned West's lee side before (its provinces `west`, `west_core`, `west_lowland` are hand-written in
   `config/planet.yaml`; the lee sounds and islets come from `build.py`), so `build.py` was the cleanest home.
