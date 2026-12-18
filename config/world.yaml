@@ -23,7 +23,7 @@ grid:
     L2: 1    # tile
 
 vertical:
-  sea_level: 63     # vanilla
+  sea_level: 63     # vanilla: the top water block is y 62 and a player's feet stand at y 63 on the shore (Nick, 18 December 2026)
   floor_y_max: -64  # the old-town peninsula needs y -64 to exist
   floor_y: -64      # settled by Nick, 18 December 2026 ("We don't need anything more than that"), to keep the world file small.
                     # The sea is at most 127 blocks deep; anything deeper lives in lore. The deep sea floor must keep some
@@ -48,3 +48,15 @@ vertical:
     relief_knots: [[60, 1.0000], [65, 0.8261], [70, 0.6837], [75, 0.5671], [80, 0.4717], [90, 0.3294], [100, 0.2338],
                    [115, 0.1459], [130, 0.0971], [150, 0.0638], [175, 0.0455], [200, 0.0378], [250, 0.0321], [300, 0.0301],
                    [400, 0.0291], [500, 0.0295], [600, 0.0296], [700, 0.0287], [800, 0.0286], [900, 0.0307], [1000, 0.0400]]
+
+# PROPOSAL (M1 test kit, 18 December 2026; not settled, for the lead to enter in DECISIONS.md with Nick).
+# Block writing and the water generator. Measurements: studies/m1/README.md; comparison: render/README.md.
+render:
+  minecraft_version: "26.3"     # Paper 26.3 build 277 tested
+  data_version: 5023            # from the 26.3 server jar's version.json
+  pack_format: 121              # data pack format for 26.3
+  writer: purpose_written       # render/chunks.py; amulet-core 1.9.54 is the independent reader and fallback
+  region_compression: deflate   # level 6. LZ4 doubles the file of high ground (chunks spill past one 4 KiB sector)
+  water_generator: datapack_dimension   # render/datapack/vandir_sea_dimension, with vandir_height
+  generator_floor_y: -52        # sand at y -53 and y -52, gravel y -54, stone to y -63, bedrock y -64; as the squeeze study proposed
+  water_top_y: 63               # writer and generator fill water up to y 63 (vanilla's own oceans stop at y 62: to check)

@@ -5,9 +5,9 @@ Delete or rewrite this file when it goes stale; rulings belong in `DECISIONS.md`
 
 ## Where things stand
 
-- Branch `claude/serene-faraday-prwcpv`, draft pull request 1 on `isononic-arch/vandirII`. Everything is pushed.
+- Branch `claude/beautiful-tesla-ktmjbc`, draft pull request 3 on `isononic-arch/vandirII`.
 - The whole map exists as a simulated draft at 64 m per pixel: tectonic design, erosion, a sea-level cycle, ice ages
-  north of 43 N, rivers, coral, climate. Nothing is built at 8 m or 1 m yet, and no blocks exist.
+  north of 43 N, rivers, coral, climate. The 8 m regional pass (M3) has started; no blocks exist.
 - Last whole-map run (64 m): 7,984 km2 of land, highest point 1,859 m.
 
 | Land | km2 | Highest m |
@@ -40,7 +40,7 @@ python3 -m studies.planet.atlas       # maps and out/planet/maps/numbers.csv, ab
 - Quick looks: `python3 -m sim.planet medium` (128 m, about 4 minutes) or one region, `python3 -m sim.planet full northwest`
   (names under `run.boxes` in `config/planet.yaml`).
 - Try a setting without editing the config: `VANDIR_SET="run.seed=1" VANDIR_TAG=_trial python3 -m sim.planet full east`.
-- Check: `pytest` (about 90 seconds; 72 pass, 1 skipped, 1 expected failure that now passes).
+- Check: `pytest` (about 80 seconds; 123 pass, 2 skipped, 1 expected failure that now passes).
 
 ## Tools worth knowing
 
@@ -62,17 +62,57 @@ it is, and settled the floor at y -64 (rows at the end of the 18 December table 
 ## Priority (Nick, 18 December)
 
 The 8 m regional pass (M3) comes first: vegetation and ecology, and the fine geology that adds interest. It works through
-`studies/layout/world_checklist.md`. New Vanton keeps its harbour with no strait to the inner sea. The PC test is not pressing.
+`studies/layout/world_checklist.md` by the plan in `studies/layout/interest_plan.md` (12 modules, A to L). The PC test
+is not pressing. The regional pass uses the project's own erosion kernel (Nick: "Our engine.").
+
+## State of the regional pass (evening of 18 December)
+
+Merged and tested:
+
+- `studies/seafloor/` and `render/seafloor.py`: the deep-sea squeeze (proposal; to be re-fitted to a noisy generated
+  floor near y -50, which Nick ruled).
+- `studies/layout/interest_plan.md`: where every checklist item gets built.
+- `studies/tools/`: the engine comparison. Finding: at 8 m every engine gives ground that is too smooth (median slope
+  12 degrees against 21 to 27 in real ranges), so fine relief needs its own source.
+- `studies/planet/harbours.py`: harbour site scores for the whole map. New Vanton ranks third.
+- `sim/soil.py`, `config/soil.yaml`, `studies/soil/`: surface materials, soil depth and land capability at 64 m
+  (proposals). `python3 -m sim.soil`.
+- `render/` and `studies/m1/`: the block writer, the height and sea datapacks, the test strip and the storage
+  figures; `studies/m1/PC_CHECKLIST.md` is the PC half.
+- `sim/veg.py`, `sim/climate_fine.py`, `config/veg.yaml`, `studies/veg/`: vegetation zones at 64 m, 59 communities,
+  all proposals. `python3 -m sim.veg`, then `python3 -m studies.veg.maps`.
+
+Still running when this was written (check before starting any of them again):
+
+| Work | Where | Branch |
+|---|---|---|
+| 8 m regional driver, two test tiles on West | worker clone `/tmp/work_region` | local `m3/region` |
+| Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
+| Climate fixes at 64 m (proposal, behind switches) | cloud session | `claude/climate-fixes-proposal` |
+| Tides, waves and coast types | worker clone `/tmp/work_coast` | local `m3/coast` |
+| M1 follow-up: noisy generated sea floor, sparse region files, storage counts | cloud session | `claude/m1-test-kit` |
+
+The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
+
+## Waiting on Nick
+
+- Storage: about 420 GiB of region files for the whole map (`studies/m1/README.md`); which lever to pull.
+- Storage: the server plan holds 250 GB in total; the whole map as measured (about 420 GiB) does not fit. Options
+  are being counted by the M1 follow-up.
+- The climate fixes, once the proposal shows before and after.
+- The New Vanton strait: Nick said yes, region first, then the whole map. The cloud session on
+  `claude/nv-strait-proposal` is making close-ups of two variants (strait only; strait with the south-west mouth) and
+  whole-map runs of each. That branch is NOT merged: its `config/planet.yaml` has the strait switched on. Merge only
+  the variant Nick picks, after he has seen the pictures.
+- Farmland near New Vanton: a till plain at 8 m, a trunk river on the dry side, both or neither.
 
 ## Owed work
 
-1. The height test on Nick's PC (M1): does a world from y -64 to y 2031 run smoothly, and what does it cost in storage?
-2. The squeeze of the deep sea floor into 127 blocks so it keeps relief (proposal in `DECISIONS.md`, not built).
-3. New Vanton at 20 m and finer: the harbour rebuild and the strait.
-4. Rivers under 10 m wide still follow the erosion model's cell path; braids, deltas and tidal mouths are switched off.
-5. The tool comparison against Landlab and fastscapelib that the brief asks for.
-6. Brief sections that are out of date (listed in `DECISIONS.md` under the 17 December table).
-7. Soil on bare high ground.
+1. The rest of the regional pass: ice forms, rivers (braids, deltas, tidal mouths), coasts, rock detail, snow today;
+   then vegetation and soil on 8 m tiles; then New Vanton's harbour at 20 m.
+2. Grow the map frame north: North's shelf runs off the top edge.
+3. South-west's young lava is stored as the `sea_floor` rock unit; East's puy cones are missing; `ice_max` is not saved.
+4. Brief sections that are out of date (listed in `DECISIONS.md` under the 17 December table).
 
 ## Known flaws
 
@@ -94,7 +134,8 @@ The 8 m regional pass (M3) comes first: vegetation and ecology, and the fine geo
   builder. `studies/layout/outer_shapes/build.py` re-runs cleanly. `studies/layout/double_ring/build_south.py` and
   `build_outer_ring.py` do not (their point correction now misses the run's warp by up to 2.5 km), so for those the
   builder source and the config were edited by hand to match.
-- `land_id` in a run file is offset by one against `lands`; trust `numbers.csv` for per-land figures.
+- `land_id`: two workers found that value v names `lands[v]` directly (255 is no land), not offset by one as an
+  earlier note said. Check against `numbers.csv` before relying on either.
 - Agents cannot use git worktrees here. Give each worker a scratch clone in `/tmp`, have it commit on a local branch,
   then fetch and merge that branch.
 - Nick asked not to be reminded about making the repository private.
