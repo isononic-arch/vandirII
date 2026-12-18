@@ -1,4 +1,4 @@
-"""The map set of the planet pass: the whole world and a close-up of each landmass.
+"""The map set of the whole-map pass: the whole world and a close-up of each landmass.
 
     python3 -m studies.planet.atlas            ->  out/planet/maps/*.jpg
     python3 -m studies.planet.atlas 128        (use the 128 m run)
@@ -25,9 +25,13 @@ VIEWS = {
     "vincentia": ((-110, -92, -36, -14), "New Vincentia: a small old volcanic island in two pieces. Compare St Kitts and Nevis"),
     "east": ((-16, 66, -54, 34), "East: Western Europe in small. Alpine chain, dry basin, old massif, scarplands, limestone south"),
     "southwest": ((-104, -42, -10, 46), "South-west: a hotspot volcano. Compare Madeira, Tenerife, Gran Canaria"),
-    "arc": ((-106, 98, 44, 130), "The island arc, laid out on the pattern of the Lesser Antilles at about a quarter of their length"),
-    "arc_west": ((-102, -8, 62, 124), "The arc, west: high volcanic islands, the islet swarm, the lone coral island. Compare Grenada to Martinique, Barbados"),
-    "arc_east": ((-6, 92, 46, 110), "The arc, east: the two-part island, then volcanoes inside and limestone islands on banks outside. Compare Guadeloupe to Anguilla"),
+    # The southern double ring (PROPOSAL). Frames follow run.boxes in config/planet.yaml, trimmed to the land and a margin of sea.
+    # The real places are inspiration to mix, not copies: no island here is a copy of one real place.
+    "kostati_chain": ((-64, 22, 26, 82), "The Kostati chain and the big Kostati island. A hooked inner ring, one island of each kind: a mix of Mallorca, the Virgin Islands, Santorini, Banda, Los Roques"),
+    "south": ((-98, -32, 70, 112), "South, the big island of the outer ring. A straight fault coast, a swampy bay, a dry west end: a mix of Timor, Seram, Crete, Cyprus, Nicoya"),
+    "outer_ring": ((-98, 44, 26, 108), "The outer ring. Long low reef islands, an atoll, a drowned range: a mix of the Mentawai islands, Barbados, Niue, Anegada, Belize"),
+    "trail": ((56, 94, 62, 132), "The atoll trail. Drowned banks, atolls, then high islands: a mix of the Emperor seamounts, the Tuamotus, the Society Islands"),
+    "middle_isles": ((-35, -7, 2, 40), "The middle islands. A high lava island and a low limestone one: a mix of Skye, the Faroes, Menorca, Malta"),
 }
 
 
@@ -58,14 +62,15 @@ def main(dx: int = 64):
             return maps.geology(g("units"), g("sed"), h, oc, dx, colours, cfg["rock"]["alluvium_colour"])
         return maps.rainfall(g("rain"), h, oc, dx)
 
-    note = "PROPOSAL, planet pass at %d m per pixel. Coasts, rivers, relief and ice-age carving are simulated." % dx
+    note = "PROPOSAL, whole-map pass at %d m per pixel. Coasts, rivers, relief and ice-age carving are simulated." % dx
     for kind in ("natural", "relief", "geology", "rainfall"):
         img = draw(kind, crop(None))[::2, ::2] if dx <= 64 else draw(kind, crop(None))
         maps.save(img, OUT / f"world_{kind}.jpg", f"Vandir II: the world, {kind}", (2 if dx <= 64 else 1) * dx / 1000, d["lat"][::(2 if dx <= 64 else 1), 0], note)
-    for name, (box, title) in VIEWS.items():
+    for name, (box, text) in VIEWS.items():
         sl = crop(box)
+        title, _, caption = text.partition(". ")       # a short title on top, the one-line caption under it
         for kind in ("natural", "relief", "geology"):
-            maps.save(draw(kind, sl), OUT / f"{name}_{kind}.jpg", title + f" ({kind})", dx / 1000, d["lat"][sl][:, 0], note)
+            maps.save(draw(kind, sl), OUT / f"{name}_{kind}.jpg", title + f" ({kind})", dx / 1000, d["lat"][sl][:, 0], (caption + ". PROPOSAL." if caption else note))
     names = list(d["lands"])
     land = d["h"] > 0
     lines = ["land, km2, highest m, share under 200 m, 200-500, 500-1000, over 1000"]

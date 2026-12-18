@@ -23,6 +23,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
+from sim.tectonics import load_config
 from scipy import ndimage as ndi
 from skimage.draw import line as draw_line
 from skimage.graph import MCP_Geometric
@@ -40,9 +41,13 @@ LINE_KM = (3, 5, 10)                    # straight-segment length classes
 BANDS = (0, 50, 200, 500, 1000, 1500)   # hypsometry bands, m
 REAL = ["yakushima", "kauai", "madeira", "tenerife", "corsica_north", "skye", "lofoten", "sunnmore", "faroe",
         "olympic", "vancouver_island_south", "chiloe", "tahiti", "bora_bora", "mallorca"]
+# The sixth landmass was the old island arc, a box of 200 x 76 km that now holds South, the outer ring and the Kostati chain
+# together. It is South, the one big southern island, with its box read from run.boxes in the config; the small islands of the
+# chain, ring and trail go to whichever of the six boxes is nearest, as every other piece of land does.
+# (PROPOSAL, 18 December 2026: the old name "arc" is gone from this table.)
 LANDMASSES = {"north": (-90, -31, -90, -36), "west": (-84, -45, -45, -9), "vincentia": (-106, -96, -34, -18),
               "southwest": (-100, -46, -8, 42), "east": (-12, 62, -51, 31),
-              "arc": (-100, 100, 48, 124)}                              # x0, x1, y0, y1 in world km
+              "south": tuple(load_config()["run"]["boxes"]["south"])}   # x0, x1, y0, y1 in world km
 OFF = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 # Geomorphon forms (Jasiewicz and Stepinski 2013), rows = directions lower, columns = directions higher.
