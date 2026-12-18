@@ -173,7 +173,9 @@ def after_img(res, box, px):
     ys = box[2] + (np.arange(g.shape[0]) + 0.5) * px
     xs = box[0] + (np.arange(g.shape[1]) + 0.5) * px
     co = np.meshgrid((ys - res.z0) / res.dx - 0.5, (xs - res.x0) / res.dx - 0.5, indexing="ij")
-    sea = (ndi.map_coordinates(res.ocean.astype(np.float32), co, order=1) > 0.05) & (g < 0.0)
+    # the shoreline is the sea mask's own edge. (Testing the smoothed fine ground against zero drew a row of false
+    # one-pixel islets beside every shallow shore, where the smoothing overshoots.)
+    sea = ndi.map_coordinates(res.ocean.astype(np.float32), co, order=1) > 0.5
     img = maps.relief(g, sea, px, top=1900)
     cls = o["cls"]
     wet = np.isfinite(o["water"]) & ~sea
