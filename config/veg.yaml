@@ -1,0 +1,717 @@
+# Vegetation zones and the seasonal climate behind them. Read by sim/veg.py and sim/climate_fine.py.
+# Every community and every number here is a PROPOSAL until Nick confirms it.
+# Lengths are in metres or km, never in cells: the same settings run at 64 m and at 8 m.
+
+large:                    # the wide view, on a 512 m grid (sim/climate_fine.py large_scale)
+  upwind_km: 20           # sea share upwind fades over this much map (about 85 km of the lore-size land)
+  round_km: 8
+  barrier_km: 12          # ground upwind that blocks sea air (the lee of a range)
+  barrier_m: 500
+
+exposure:
+  reach_m: 2000           # how far upwind a ridge can shelter a place
+  windiness: [[14, 0.75], [25, 0.8], [29, 0.55], [33, 0.4], [37, 0.55], [45, 0.85], [62, 1.0]]
+
+coast:
+  salt_reach_m: [150, 900]   # salt spray reaches this far inland on a sheltered and on a fully exposed shore
+
+pool:
+  pool_radius_m: 2000
+  pool_depth_m: [15, 90]
+
+fog:                      # cloud belt: middle height, half-width and the trade-wind inversion cap, by latitude
+  mid_m: [[14, 750], [24, 800], [30, 950], [36, 900], [44, 750], [52, 550], [62, 450]]
+  half_m: [[14, 350], [36, 400], [52, 350], [62, 300]]
+  cap_m: [[14, 1700], [30, 1500], [36, 1700], [40, 9000]]
+
+water:
+  stream_km2: 0.3         # a stream starts at this catchment
+  corridor_hand_m: 8      # river corridor: up to this height above the stream (plus a few river depths)
+  corridor_q: [0.01, 0.4] # m3/s: brooks carry a thin ribbon, rivers a full one
+  gw_share: 0.85          # share of the dry season's shortfall that ground water makes good in the corridor
+
+seasons:
+  swing:
+    ocean: [0.8, 0.11]    # half-swing on the open-ocean side: 0.8 C at 14 N, +0.11 per degree north
+    inland: [1.5, 0.30]   # deep inland: 1.5 C at 14 N, +0.30 per degree
+  sun_dt: 2.0             # C warmer per unit of extra direct sun on a slope (25 deg at 45 N: sunny side about +0.6, shaded side -0.6)
+  sun_pet: 0.3
+  pool_dt: 2.5            # C colder in the coldest month in a full frost hollow
+  daily_sd: 3.0
+  fog_drip: 0.4           # extra water from cloud on the trees, as a share of rain, in the full belt
+  awc_mm_per_m: 150
+  melt_mm_per_cday: 4.5   # snow, maritime (Braithwaite and Zhang 2000: about 4.4)
+
+rock:
+  blur_m: 500             # rock boundaries blend over about 1 to 2 km
+  groups:
+    lime: [limestone, chalk, reef]
+    basalt: [basalt, tuff]
+    ash: [ash]
+    acid: [granite, gneiss, north_gneiss, greywacke, sandstone]
+    clay: [clay, shale, young_beds]
+    sand: [sandstone]
+
+young_lava:               # lava fields and cinder cones younger than this stay thin-soiled; in dry climates they stay barren
+  max_age_myr: 0.1
+  radius_share: 0.75
+  edge_noise: 0.35        # the field's edge wanders by this share of its radius, so it is lobed, not a circle
+  edge_scale_m: 1500
+
+wobble:                   # no belt edge may be a straight line (the 64 m rain has straight east-west edges in places)
+  warp_m: 2000            # input rain is read through a warp of up to this much
+  warp_scale_m: 9000
+  rain_noise: 0.08        # and varied by about this share, as small hills and local showers do
+  rain_scale_m: 6000
+  belt_deg: 0.35          # climate belts (seasons, wind) wobble by this many degrees of latitude (about 1.5 km)
+  belt_scale_m: 14000
+
+cold_current:             # Nick, 18 December: a cold current along South-west's south-west coast only (California and Canary
+                          # currents; the Namib and Baja as the look). PROPOSAL: path, widths and effects are first estimates
+  path_km: [[-97, 8], [-93, 19], [-85, 27], [-80, 36], [-75, 43], [-68, 48]]   # offshore, about 3 to 6 km from the coast
+  band_km: 9              # cold water this far either side of the path
+  taper_km: 8             # fading in and out at the path's ends
+  reach_km: 4             # its air reaches this far inland (fades e-fold)
+  blur_km: 1.5            # softens the seam where the nearest shore changes
+  summer_cool_c: 5.0      # San Francisco and Swakopmund: summers 5 C or more cooler than the open-ocean coast at that latitude
+  winter_cool_c: 1.0
+  rain_cut: 0.55          # stable cold air rains little
+  sea_cool_c: 4.0         # cooler sea: kelp grows further south (Baja's kelp forests)
+  fog_top_m: 600          # summer fog under the inversion, below about this height
+  fog_strength: 0.8
+
+sea:
+  max_depth_m: 30         # kelp and seagrass need light: the stage covers sea this shallow
+  max_km: 6               # and this close to land
+
+tiles:                    # the stage works through the grid in windows of this size, with this margin
+  size_m: 50000
+  margin_m: 3500
+
+derived:
+  wet_twi: [9.5, 12.5]
+
+noise:
+  scale_m: 2500           # patchiness: groves and openings at 0.5 to 2.5 km
+  strength: 0.35
+
+mix:
+  sharpen: 1.6            # >1 lets the best-fitting community lead; ranges still overlap over wide bands
+
+structure:
+  stunt_tw: [8.5, 13.0]   # trees shrink toward the treeline (warmest month, C)
+  wind_cut: 0.55
+  gap_m: 600
+  gap_strength: 0.25
+
+disturbance:
+  fire_deficit_m: [0.15, 0.45]
+  burn_patch_m: 3000
+  storm_patch_m: 1500
+  release_deg: [28, 35]
+  snow_days: [90, 150]
+  runout_m: 1500
+  stop_deg: 12
+  gully_m: 25             # release needs a hollow this deep below the 1 km mean
+  gully_patch_m: 800
+
+save_drivers: [h, lat, lat_belt, cold, slope, aspect, sun, cont, sea_up, windward, expo, sx, pool, fog, orog, twi, hand, qs, flood,
+               corridor, salt, dist_sea, soil, temp, rain, tw, tc, gdd5, frost, season, sshare, pet, pe, mi, alpha,
+               deficit, snowd, perm, avalanche]
+
+# ---------------------------------------------------------------------------------------------------------------
+# Plant communities. Every one is a PROPOSAL.
+#   when:    soft ranges [a, b, c, d] on drivers: 0 below a, 1 from b to c, 0 above d; null leaves a side open
+#   boost:   soft preferences, score x (1 + gain x driver)
+#   realm:   land (default), lake or sea
+#   canopy:  tree and tall-shrub cover of the mature community, 0 to 1;  height_m: its usual canopy height
+#   species: leading trees and plants from the real analogue regions (by climate band where one list will not do)
+# Drivers (see sim/climate_fine.py): tw, tc warmest and coldest month C; gdd5; frost days; alpha = share of water
+# demand met (0 desert to 1 wet); mi = rain over potential evaporation; pe = rain plus fog drip, m; sshare = share of
+# rain April-September; fog 0-1; expo wind exposure 0-1; snowd days under snow; perm lasting snow; slope deg; soil m;
+# corridor, wetland, flood, peat, tidal, coastsand, salt, hollow, fan 0-1; rock_* share of a rock group nearby.
+# ---------------------------------------------------------------------------------------------------------------
+communities:
+
+  # ---- ice, rock and the alpine and arctic zone
+  snow_ice:
+    label: Lasting snow and ice
+    when: {perm: [0.1, 0.4, null, null]}
+    weight: 6
+    patchy: false
+    canopy: 0
+    height_m: 0
+    colour: "#f4f6f8"
+    analogues: Jostedalsbreen's outlet snowfields, Folgefonna
+    species: []
+  cliffs_scree:
+    label: Cliffs, crags and scree
+    when: {slope: [33, 45, null, null]}
+    boost: {expo: 0.5}
+    weight: 1.2
+    canopy: 0.03
+    height_m: 2
+    colour: "#9a958c"
+    analogues: Romsdalen walls, the Dolomites' scree fans, Na Pali cliffs
+    species: {cold: [purple saxifrage, moss campion, map lichen], temperate: [rock whitebeam, yew in crevices, ivy], warm: [Phoenician juniper, caper, Canary houseleeks (Aeonium)], dry: [Phoenician juniper, ephedra, rock rose], tropical: [Clusia, bromeliads, agave]}
+  tundra_fjell:
+    label: Fjell tundra and dwarf-shrub heath
+    when: {tw: [null, null, 9.4, 10.8], alpha: [0.35, 0.5, null, null]}
+    weight: 1.0
+    canopy: 0.01
+    height_m: 0.3
+    colour: "#b3ab86"
+    analogues: Hardangervidda, Dovrefjell, Finnmarksvidda
+    species: [dwarf birch, crowberry, bilberry, bearberry, least willow, reindeer lichen]
+  alpine_meadow:
+    label: Alpine meadow and grassland
+    when: {tw: [null, null, 10.2, 11.6], cont: [0.25, 0.5, null, null], lat: [null, null, 49, 53]}
+    weight: 1.2
+    canopy: 0.0
+    height_m: 0.2
+    colour: "#c2c48a"
+    analogues: the Alps' Curvula grassland, the Pyrenees' high pastures, Olympic subalpine meadows
+    species: [curved sedge, mat-grass, alpine avens, spring gentian, alpine aster]
+  treeline_scrub:
+    label: Treeline scrub and krummholz
+    when: {tw: [8.8, 9.9, 10.9, 12.2], alpha: [0.4, 0.55, null, null]}
+    boost: {expo: 1.0}
+    weight: 1.0
+    canopy: 0.3
+    height_m: 1.5
+    colour: "#7d8a5e"
+    analogues: the Alps' dwarf mountain pine belt, Norway's willow scrub, Scotland's montane juniper
+    species: {cold: [dwarf birch, downy willow, common juniper, mountain birch (stunted)], temperate: [dwarf mountain pine, green alder, juniper, alpenrose], warm: [tree heath (stunted), Madeira bilberry, broom], dry: [dwarf juniper, hedgehog broom, savin]}
+  birch_forest_tundra:
+    label: Mountain birch woodland and forest-tundra
+    when: {tw: [9.6, 10.8, 12.6, 14.2], alpha: [0.5, 0.65, null, null], tc: [null, null, 3, 6]}
+    weight: 1.1
+    canopy: 0.5
+    height_m: 7
+    colour: "#8a9a5f"
+    analogues: western Norway's birch belt, Iceland's Thorsmork, Abisko
+    species: [mountain birch, rowan, aspen, grey willow, juniper]
+
+  # ---- boreal and montane conifer forest
+  boreal_conifer:
+    label: Boreal spruce and pine forest
+    when: {tw: [11.2, 12.8, 16.5, 18.5], tc: [null, null, -3.5, -1.0], alpha: [0.55, 0.75, null, null], gdd5: [400, 700, null, null]}
+    weight: 1.0
+    canopy: 0.75
+    height_m: 22
+    colour: "#3e5c40"
+    analogues: eastern Norway's Osterdalen, Sweden's Norrland, Finland's lake country
+    species: [Norway spruce, Scots pine, downy birch, aspen, rowan]
+  pine_heath:
+    label: Open Scots pine on poor rock and sand
+    when: {tw: [11.5, 13, 18, 20], tc: [null, null, 2, 5], alpha: [0.45, 0.6, null, null]}
+    boost: {rock_acid: 0.6, rock_sand: 1.2, steep: 0.6}
+    weight: 0.55
+    canopy: 0.45
+    height_m: 16
+    colour: "#5f6f47"
+    analogues: Abernethy and Rothiemurchus in the Cairngorms, Norway's lichen pine heaths, the Landes' pines on sand
+    species: [Scots pine, juniper, downy birch, heather understorey]
+  subalpine_conifer_oceanic:
+    label: Wet subalpine conifer forest (hemlock and silver fir)
+    when: {tw: [10.5, 11.8, 14.5, 16], mi: [1.6, 2.4, null, null], tc: [-6, -4, 3, 5], lat: [42, 45, null, null]}
+    weight: 1.0
+    canopy: 0.75
+    height_m: 28
+    colour: "#3a5a4a"
+    analogues: the Olympic Mountains' and Cascades' silver fir and mountain hemlock zone, Vancouver Island's high valleys
+    species: [mountain hemlock, Pacific silver fir, yellow cedar, subalpine fir]
+  subalpine_conifer_continental:
+    label: Subalpine spruce, larch and arolla pine
+    when: {tw: [10.5, 11.8, 14.5, 16], mi: [0.8, 1.0, 2.4, 3.2], cont: [0.3, 0.5, null, null], lat: [40, 43, null, null]}
+    weight: 1.0
+    canopy: 0.6
+    height_m: 25
+    colour: "#4b5d45"
+    analogues: the inner Alps (Engadine, Valais), the Tatras
+    species: [Norway spruce, European larch, arolla pine, mountain pine]
+
+  # ---- temperate forests
+  temperate_rainforest:
+    label: Temperate rainforest
+    when: {pe: [1.4, 2.0, null, null], tc: [-3.5, -1, 6, 8.5], tw: [10.8, 12.2, 17, 19.5], alpha: [0.85, 0.97, null, null]}   # Alaback 1991: over 1.4 m, cool summers
+    boost: {fog: 0.5}
+    weight: 1.2
+    canopy: 0.92
+    height_m: 50
+    colour: "#1f4a35"
+    analogues: the Hoh and Quinault valleys (Olympic Peninsula), Clayoquot Sound (Vancouver Island), Chile's Valdivian coast range
+    species: {cold: [Sitka spruce, western hemlock, yellow cedar, red alder], temperate: [Sitka spruce, western hemlock, western redcedar, Douglas fir, bigleaf maple, red alder], warm: [coigue (Nothofagus dombeyi), ulmo, olivillo, tepa, Chilean myrtle (arrayan)]}
+  atlantic_oakwood:
+    label: Atlantic oak, birch and hazel wood ("Celtic rainforest")
+    when: {mi: [1.3, 1.9, 3.8, 5.5], tc: [-0.5, 2, null, null], tw: [12, 13.8, 17.8, 19.8]}
+    boost: {rock_acid: 0.4, expo: 0.3}
+    weight: 0.9
+    canopy: 0.75
+    height_m: 18
+    colour: "#4f7343"
+    analogues: west Wales' oakwoods, Argyll's Atlantic hazel, Killarney, Brittany's Broceliande
+    species: [sessile oak, downy birch, hazel, holly, rowan, ash on richer ground]
+  atlantic_laurel_oak:
+    label: Warm Atlantic oak, chestnut and laurel forest
+    when: {tc: [4, 6, 11, 13], tw: [15, 17, 23, 25], alpha: [0.8, 0.92, null, null], sshare: [0.1, 0.16, 0.36, 0.42]}
+    weight: 1.0
+    canopy: 0.9
+    height_m: 25
+    colour: "#3b6b3e"
+    analogues: Galicia's fragas (Fragas do Eume), Portugal's Geres, Cantabria's coast valleys, the Azores' lowland relics
+    species: [pedunculate oak, Pyrenean oak, sweet chestnut, bay laurel, strawberry tree, holly]
+  beech_forest:
+    label: Beech forest
+    when: {tw: [14.5, 16, 20, 22.5], tc: [-5, -2, 5, 8], alpha: [0.72, 0.86, null, null], mi: [0.9, 1.1, 4.5, 6], gdd5: [1100, 1400, null, null]}
+    boost: {rock_lime: 0.4, rock_clay: 0.2}
+    weight: 1.1
+    canopy: 0.92
+    height_m: 32
+    colour: "#3f6d3a"
+    analogues: the Vosges' lower slopes, Normandy's Foret de Lyons, the Chiltern beechwoods, Zurich's Sihlwald
+    species: [European beech, sessile oak, sycamore, ash, wild cherry, yew]
+  beech_fir_montane:
+    label: Montane beech, fir and spruce
+    when: {tw: [12.5, 14, 16.5, 18.2], alpha: [0.8, 0.92, null, null], mi: [1.2, 1.6, null, null], tc: [-8, -6, 3, 6]}
+    weight: 1.0
+    canopy: 0.88
+    height_m: 35
+    colour: "#35603f"
+    analogues: the Jura, the Black Forest, Perucica in the Dinarides, the Pyrenees' Irati
+    species: [European beech, silver fir, Norway spruce, sycamore]
+  oak_hornbeam:
+    label: Mixed oak, hornbeam and lime forest
+    when: {tw: [18, 20, 24.5, 26.5], tc: [-7, -4, 4, 7], alpha: [0.58, 0.7, null, null], sshare: [0.25, 0.32, null, null]}
+    boost: {rock_clay: 0.3}
+    weight: 1.0
+    canopy: 0.85
+    height_m: 28
+    colour: "#5a7a3a"
+    analogues: Bialowieza, Burgundy's Bresse, Hungary's Bakony hills, the Loire's Foret de Troncais
+    species: [pedunculate oak, hornbeam, small-leaved lime, field maple, wild cherry, ash]
+  northern_hardwoods:
+    label: Maple, beech and birch hardwoods (shown in summer green)
+    when: {tc: [null, null, -3.5, -1], tw: [15.5, 17.5, 22, 24], alpha: [0.72, 0.88, null, null]}
+    weight: 0.9
+    canopy: 0.88
+    height_m: 26
+    colour: "#4c7a3c"
+    analogues: Vermont's Green Mountains, Quebec's Eastern Townships, the Adirondacks
+    species: [sugar maple, red maple, yellow birch, American beech, eastern hemlock, paper birch]
+  douglas_fir_oak:
+    label: Rain-shadow Douglas fir, pine and oak woodland
+    when: {tw: [15.5, 17.5, 22, 24], tc: [-1, 1.5, null, null], alpha: [0.42, 0.55, 0.78, 0.9], sshare: [0.3, 0.35, 0.44, 0.5], lat: [40, 43, null, null]}
+    weight: 1.0
+    canopy: 0.55
+    height_m: 30
+    colour: "#6d7f45"
+    analogues: Sequim's rain shadow, the San Juan and Gulf Islands, the Willamette Valley's oak savanna
+    species: [Douglas fir, Garry oak, Pacific madrone, ponderosa pine, grand fir, shore pine]
+
+  # ---- dry temperate: forest-steppe, prairie, steppe, desert
+  juniper_woodland:
+    label: Open juniper and holm oak woodland of dry uplands
+    when: {alpha: [0.3, 0.4, 0.55, 0.65], tc: [-3, -1, 5, 8], tw: [17, 19, null, null], sshare: [null, null, 0.42, 0.5]}
+    boost: {rock_lime: 0.6, sun: -0.3}
+    weight: 0.8
+    canopy: 0.2
+    height_m: 7
+    colour: "#8f9461"
+    analogues: the sabinares of Soria and Teruel, central Oregon's western juniper country, the Causses' juniper slopes
+    species: [Spanish juniper, holm oak, Phoenician juniper, western juniper]
+  forest_steppe:
+    label: Forest-steppe parkland
+    when: {alpha: [0.42, 0.52, 0.66, 0.74], tw: [15.5, 17.5, null, null], tc: [null, null, 3, 6]}
+    boost: {sun: -0.6}
+    weight: 1.0
+    canopy: 0.3
+    height_m: 18
+    colour: "#9aa25e"
+    analogues: the east Cascade foothills, Hungary's Kiskunsag, Ukraine's forest-steppe
+    species: [ponderosa pine, Douglas fir, Oregon white oak, downy oak, Scots pine, aspen]
+  meadow_prairie:
+    label: Meadow steppe and tall prairie
+    when: {alpha: [0.45, 0.55, 0.63, 0.71], tw: [16.5, 18.5, null, null], slope: [null, null, 6, 12], tc: [null, null, 4, 7]}
+    boost: {soil: 0.4}
+    weight: 0.9
+    canopy: 0.02
+    height_m: 1
+    colour: "#c3b86f"
+    analogues: the Palouse, Hungary's puszta, Iowa's tallgrass remnants
+    species: [big bluestem, Idaho fescue, feather grass, upright brome, prairie rose]
+  shrub_steppe:
+    label: Cold steppe and shrub-steppe
+    when: {alpha: [0.27, 0.34, 0.5, 0.58], tc: [null, null, 4, 7]}
+    weight: 1.0
+    canopy: 0.03
+    height_m: 1
+    colour: "#c9bb87"
+    analogues: the Columbia Basin, Castile's paramos, Monegros
+    species: {temperate: [big sagebrush, bluebunch wheatgrass, feather grass, needle-and-thread grass], dry: [big sagebrush, bluebunch wheatgrass, feather grass, white wormwood (Artemisia herba-alba)], warm: [Teide broom (Spartocytisus), codeso (Adenocarpus), white wormwood, esparto], cold: [big sagebrush, feather grass, sheep's fescue]}
+  semi_desert_scrub:
+    label: Semi-desert scrub
+    when: {alpha: [null, null, 0.28, 0.36], tc: [null, null, 14, 16.5]}
+    weight: 1.0
+    canopy: 0.02
+    height_m: 0.8
+    colour: "#d8c79a"
+    analogues: the Great Basin, Bardenas Reales, Tabernas
+    species: {temperate: [shadscale, winterfat, saltbush, Salsola vermiculata], dry: [shadscale, winterfat, saltbush, Salsola vermiculata], warm: [esparto, Launaea, jujube scrub, saltbush], tropical: [Opuntia, Lycium, saltbush]}
+  salt_flat:
+    label: Salt flats and salt scrub
+    when: {hollow: [0.3, 0.7, null, null], alpha: [null, null, 0.42, 0.55], closed: [0.3, 0.7, null, null]}
+    weight: 2.0
+    canopy: 0.0
+    height_m: 0.4
+    colour: "#e6e0cc"
+    analogues: the Monegros saladas, Bonneville's edge, Lake Enriquillo's shore
+    species: [glasswort, saltbush, sea lavender, saltgrass]
+  fan_scrub:
+    label: Alluvial-fan desert scrub
+    when: {fan: [0.15, 0.45, null, null], alpha: [null, null, 0.45, 0.58]}
+    weight: 1.8
+    canopy: 0.02
+    height_m: 1.2
+    colour: "#cdb58a"
+    analogues: Death Valley's fans, the Owens Valley, the ramblas of Tabernas
+    species: {temperate: [big sagebrush, rubber rabbitbrush, bitterbrush], dry: [big sagebrush, rubber rabbitbrush, bitterbrush], warm: [white broom (Retama), oleander in gullies, esparto], tropical: [creosote-like Larrea, Acacia, Opuntia]}
+
+  # ---- Mediterranean
+  med_woodland:
+    label: Holm oak, cork oak and pine woodland
+    when: {sshare: [null, null, 0.25, 0.33], tc: [1.5, 4, 14, 16], alpha: [0.48, 0.58, 0.88, 0.97], tw: [17, 19, null, null]}
+    weight: 1.0
+    canopy: 0.65
+    height_m: 14
+    colour: "#55703f"
+    analogues: Sardinia's Gallura, Portugal's Alentejo, Provence's Massif des Maures, Mallorca's Tramuntana
+    species: [holm oak, cork oak, stone pine, Aleppo pine, strawberry tree]
+  maquis_garrigue:
+    label: Maquis and garrigue scrub
+    when: {sshare: [null, null, 0.24, 0.32], tc: [2.5, 5, 15, 17], alpha: [0.28, 0.38, 0.6, 0.7]}
+    boost: {sun: 0.5}
+    weight: 1.0
+    canopy: 0.25
+    height_m: 3
+    colour: "#9a9a5a"
+    analogues: Provence's garrigue, Mallorca's coast, Cabo de Gata, Corsica's maquis
+    species: [kermes oak, mastic tree, wild olive, carob, rosemary, rock rose, dwarf fan palm]
+  dehesa:
+    label: Open oak parkland (dehesa)
+    when: {alpha: [0.4, 0.5, 0.66, 0.76], tc: [1, 3, 13, 15], sshare: [null, null, 0.3, 0.38], slope: [null, null, 8, 14]}
+    boost: {soil: 0.4}
+    weight: 0.9
+    canopy: 0.22
+    height_m: 10
+    colour: "#b0a865"
+    analogues: Extremadura's dehesa, the Alentejo's montado, California's blue oak savanna
+    species: [holm oak, cork oak, Pyrenean oak, Portuguese oak]
+  sub_med_oak:
+    label: Downy and Pyrenean oak woods
+    when: {sshare: [0.18, 0.25, 0.36, 0.42], tc: [-1, 1.5, null, null], alpha: [0.55, 0.66, 0.9, 0.97], tw: [17.5, 19.5, null, null]}
+    weight: 0.9
+    canopy: 0.7
+    height_m: 18
+    colour: "#6f8240"
+    analogues: the Cevennes, the Rioja sierras, Tuscany's hills
+    species: [downy oak, Pyrenean oak, Portuguese oak, Montpellier maple, sweet chestnut]
+  med_montane_conifer:
+    label: Mediterranean mountain pine, fir and cedar
+    when: {sshare: [null, null, 0.3, 0.4], tw: [13.5, 15.5, 19, 21], tc: [-5, -2, 4, 7], alpha: [0.45, 0.6, null, null]}
+    weight: 1.0
+    canopy: 0.6
+    height_m: 25
+    colour: "#465f3e"
+    analogues: Sierra de Cazorla, Sierra de las Nieves, the Middle Atlas
+    species: [black pine (Salzmann), Spanish fir, Atlas cedar, Scots pine near the top]
+
+  # ---- subtropical, laurel and cloud forest
+  laurel_cloud_forest:
+    label: Laurel cloud forest (laurisilva)
+    when: {fog: [0.08, 0.25, null, null], tc: [3.5, 5.5, 14.5, 16.5], tw: [null, null, 23, 25], mi: [1.2, 1.8, null, null]}
+    weight: 1.8
+    canopy: 0.95
+    height_m: 25
+    colour: "#1e5a3a"
+    analogues: Madeira's Fanal and Ribeiro Frio, Tenerife's Anaga, the Azores' Pico
+    species: [Madeira laurel, til (Ocotea foetens), Canary madrone, vinhatico (Persea indica), lily-of-the-valley tree (Clethra), tree heath]
+  tree_heath:
+    label: Tree heath and summit heath (fayal-brezal)
+    when: {tc: [2.5, 5, 15, 17], tw: [11, 13, 22, 24], fog: [0.05, 0.2, null, null], lat: [null, null, 38, 42]}
+    boost: {expo: 1.0}
+    weight: 0.8
+    canopy: 0.55
+    height_m: 5
+    colour: "#5d7a4c"
+    analogues: Madeira's Pico Ruivo heath, the Azores' upland Erica azorica, La Gomera's Garajonay crests
+    species: [tree heath, firetree (Morella faya), Madeira bilberry, Madeira broom]
+  canary_pine:
+    label: Subtropical pine forest above the cloud
+    when: {lat: [null, null, 36, 39], tc: [2, 5, 13, 15], alpha: [0.25, 0.35, 0.62, 0.78], tw: [13, 15, 23, 25], h: [300, 700, null, null]}
+    boost: {fog: -0.8}
+    weight: 0.8
+    canopy: 0.45
+    height_m: 25
+    colour: "#6b7a45"
+    analogues: Tenerife's Corona Forestal, La Palma's Caldera de Taburiente, Gran Canaria's Tamadaba
+    species: [Canary pine, Canary broom, rock rose (Cistus symphytifolius), Canary juniper]
+  colchic_forest:
+    label: Warm wet broadleaf forest (Colchic type)
+    when: {tc: [1, 3, 9, 11], tw: [18, 20, 26, 28], pe: [1.3, 1.8, null, null], alpha: [0.88, 0.97, null, null], sshare: [0.25, 0.32, null, null]}
+    weight: 1.1
+    canopy: 0.95
+    height_m: 35
+    colour: "#2c6a3c"
+    analogues: Georgia's Colchis (Mtirala), Turkey's Black Sea coast, Iran's Hyrcanian forest
+    species: [oriental beech, sweet chestnut, Caucasian wingnut, Colchis box, Pontic rhododendron, cherry laurel]
+  subtropical_evergreen:
+    label: Humid subtropical evergreen forest (live oak, magnolia, palmetto)
+    when: {tc: [8, 11, 16.5, 18.5], tw: [21, 23.5, null, null], alpha: [0.72, 0.88, null, null], sshare: [0.3, 0.4, null, null]}
+    weight: 1.0
+    canopy: 0.85
+    height_m: 22
+    colour: "#3d6e3c"
+    analogues: Florida's hardwood hammocks, Georgia's Sea Islands, Bermuda's Walsingham woods
+    species: [southern live oak, southern magnolia, cabbage palmetto, laurel oak, Bermuda cedar]
+
+  # ---- tropical
+  tropical_rainforest:
+    label: Tropical rainforest (jungle)
+    when: {tc: [16, 18, null, null], alpha: [0.86, 0.96, null, null], pe: [1.6, 2.2, null, null]}
+    weight: 1.1
+    canopy: 0.95
+    height_m: 35
+    colour: "#155232"
+    analogues: Dominica's Morne Trois Pitons, El Yunque's tabonuco belt, Guadeloupe's Basse-Terre
+    species: [tabonuco (Dacryodes), gommier, chataignier (Sloanea), kapok, West Indian mahogany, tree ferns in gaps]
+  tropical_cloud_forest:
+    label: Tropical montane cloud and elfin forest
+    when: {tc: [11, 13, null, null], fog: [0.2, 0.45, null, null], lat: [null, null, 27, 31]}
+    weight: 1.8
+    canopy: 0.85
+    height_m: 10
+    colour: "#2d6650"
+    analogues: El Yunque's dwarf forest, Dominica's Morne Diablotins, Jamaica's Blue Mountains
+    species: [sierra palm, tree ferns (Cyathea), Podocarpus, Clusia, Micropholis]
+  tropical_seasonal_forest:
+    label: Tropical moist seasonal forest
+    when: {tc: [16, 18, null, null], alpha: [0.64, 0.74, 0.9, 0.97]}
+    weight: 1.0
+    canopy: 0.85
+    height_m: 25
+    colour: "#3f7a3a"
+    analogues: leeward Guadeloupe and Martinique, Cuba's Sierra de los Organos foothills
+    species: [West Indian mahogany, white cedar (Tabebuia), Spanish cedar, West Indian locust, silk-cotton tree]
+  tropical_dry_forest:
+    label: Tropical dry forest
+    when: {tc: [15, 17, null, null], alpha: [0.4, 0.5, 0.68, 0.78]}
+    weight: 1.0
+    canopy: 0.6
+    height_m: 10
+    colour: "#8a9248"
+    analogues: Guanica (Puerto Rico), Cuba's south coast, the Yucatan's dry forest
+    species: [gumbo-limbo, lignum vitae, frangipani, Bursera, Lysiloma, sea grape near shore]
+  cactus_scrub:
+    label: Cactus and thorn scrub
+    when: {tc: [15, 17, null, null], alpha: [null, null, 0.42, 0.52]}
+    weight: 1.0
+    canopy: 0.15
+    height_m: 4
+    colour: "#b5a46a"
+    analogues: Aruba, Bonaire and Curacao, Guanica's coast, Isla Margarita
+    species: [organ-pipe cactus (Stenocereus), Turk's cap cactus, divi-divi, Acacia tortuosa, prickly pear]
+  tropical_savanna:
+    label: Tropical savanna
+    when: {tc: [16, 18, null, null], alpha: [0.45, 0.55, 0.7, 0.8], sshare: [0.6, 0.68, null, null], slope: [null, null, 5, 10]}
+    boost: {soil: 0.3}
+    weight: 0.7
+    canopy: 0.15
+    height_m: 8
+    colour: "#bdb066"
+    analogues: Cuba's Pinar del Rio savannas, Belize's pine savanna, the Llanos' edge
+    species: [Caribbean pine, sabal palm, Curatella americana, Byrsonima crassifolia, bluestem grasses]
+  pine_rockland:
+    label: Caribbean pine on limestone (pine barrens)
+    when: {tc: [14, 16, null, null], rock_lime: [0.3, 0.6, null, null], alpha: [0.5, 0.62, null, null], h: [null, null, 80, 160]}
+    weight: 1.3
+    canopy: 0.4
+    height_m: 18
+    colour: "#6f8a4a"
+    analogues: Andros and Abaco (Bahamas), Florida's pine rocklands
+    species: [Caribbean pine, thatch palm, poisonwood, saw palmetto, silver palm]
+
+  # ---- water, wet ground and the coast (azonal)
+  riparian_woodland:
+    label: River woodland (gallery forest)
+    when: {corridor: [0.25, 0.65, null, null], tw: [10.5, 12.5, null, null]}
+    weight: 1.6
+    patchy: false
+    canopy: 0.8
+    height_m: 22
+    colour: "#2f6e3a"
+    analogues: the Rhone's ripisylve, the Ebro's sotos, the Columbia's cottonwood bottoms, Caribbean gallery forest
+    species: {cold: [grey alder, bay willow, downy birch], temperate: [black alder, white willow, black poplar, ash], dry: [white poplar, black cottonwood, narrow-leaved ash, tamarisk], warm: [oriental plane, white poplar, oleander, Caucasian wingnut], tropical: [bloodwood (Pterocarpus), Inga, bamboo-like Gynerium cane, sandbox tree]}
+  swamp_forest:
+    label: Freshwater swamp forest
+    when: {wetland: [0.4, 0.75, null, null], tw: [13, 15, null, null], slope: [null, null, 2, 4]}
+    weight: 1.6
+    canopy: 0.85
+    height_m: 22
+    colour: "#2a5a44"
+    analogues: Georgia's Kolkheti alder swamps, the Okefenokee, the Spreewald, Guadeloupe's Pterocarpus swamps
+    species: {cold: [downy birch, grey willow, black alder], temperate: [black alder, ash, downy birch, grey willow], dry: [black alder, white willow, narrow-leaved ash], warm: [bald cypress, water tupelo, Caucasian alder (Alnus barbata), swamp red maple], tropical: [swamp bloodwood (Pterocarpus officinalis), pond apple, royal palm]}
+  reed_marsh:
+    label: Reed marsh
+    when: {wetland: [0.55, 0.9, null, null], slope: [null, null, 1.5, 3], tw: [11, 13, null, null]}
+    boost: {flood: 0.6, lake: 1.0}
+    weight: 1.0
+    canopy: 0.0
+    height_m: 2.5
+    colour: "#a3a85f"
+    analogues: the Danube delta, the Camargue, Poland's Biebrza
+    species: [common reed, bulrush, great fen-sedge, yellow iris, saw-grass in the south]
+  blanket_bog:
+    label: Blanket bog
+    when: {blanket: [0.3, 0.6, null, null]}
+    weight: 1.4
+    canopy: 0.01
+    height_m: 0.4
+    colour: "#8f8a6a"
+    analogues: Caithness's Flow Country, Connemara, Dartmoor's high tops, Norway's coastal mires
+    species: [Sphagnum mosses, hare's-tail cotton grass, deergrass, bog asphodel, heather]
+  raised_bog_fen:
+    label: Raised bog and fen
+    when: {peat: [0.25, 0.55, null, null], twi: [9.5, 12, null, null], tw: [null, null, 18, 20]}
+    boost: {hollow: 0.8}
+    weight: 1.4
+    canopy: 0.12
+    height_m: 4
+    colour: "#7c8063"
+    analogues: Estonia's Soomaa, Ireland's Clara Bog, Sweden's Store Mosse
+    species: [Sphagnum mosses, bog pine, downy birch, Labrador tea, cranberry]
+  heath_moor:
+    label: Heather moor and coastal heath
+    when: {tw: [10, 11.5, 16, 18], mi: [1.0, 1.4, null, null], tc: [-7, -4, null, null]}
+    boost: {expo: 1.2, rock_acid: 0.5}
+    weight: 0.45
+    canopy: 0.04
+    height_m: 0.6
+    colour: "#8c7a66"
+    analogues: Dartmoor, the North York Moors, Norway's coastal heath at Lygra, Brittany's landes
+    species: [heather, bell heather, gorse, bracken, crowberry, western gorse]
+  coastal_grassland:
+    label: Sea-cliff and salt-spray grassland
+    when: {salt: [0.3, 0.6, null, null], expo: [0.25, 0.55, null, null], tc: [null, null, 14, 17]}
+    weight: 1.2
+    canopy: 0.02
+    height_m: 0.3
+    colour: "#a9b27c"
+    analogues: Pembrokeshire's cliff tops, the Faroes' bird cliffs, Achill
+    species: [thrift, sea campion, red fescue, sea plantain, spring squill]
+  salt_marsh:
+    label: Salt marsh
+    when: {tidal: [0.4, 0.8, null, null], open_water: [null, null, 0.45, 0.75], sea_tc: [null, null, 17, 19.5]}
+    boost: {loose: 0.8}
+    weight: 2.2
+    canopy: 0.0
+    height_m: 0.5
+    colour: "#8fa07a"
+    analogues: the Wadden Sea, Morecambe Bay, the bay of Mont-Saint-Michel
+    species: [common cordgrass, glasswort, sea purslane, sea lavender, sea aster]
+  mangrove:
+    label: Mangrove
+    when: {tidal: [0.35, 0.75, null, null], open_water: [null, null, 0.5, 0.8], sea_tc: [18.5, 20, null, null]}
+    boost: {loose: 0.8}
+    weight: 2.6
+    canopy: 0.85
+    height_m: 9
+    colour: "#2f4f2c"
+    analogues: the Ten Thousand Islands, Belize's cayes, Guadeloupe's Grand Cul-de-Sac Marin
+    species: [red mangrove, black mangrove, white mangrove, buttonwood]
+  dune_beach:
+    label: Dunes and beach vegetation
+    when: {coastsand: [0.25, 0.55, null, null]}
+    weight: 1.6
+    canopy: 0.04
+    height_m: 0.8
+    colour: "#e2d6aa"
+    analogues: Dune du Pilat, Holkham, the Outer Banks, Anegada's north shore
+    species: {cold: [marram grass, lyme grass, sea sandwort], temperate: [marram grass, sea couch, sea holly, sea buckthorn], dry: [marram grass, sea daffodil, sea spurge], warm: [marram grass, sea daffodil, sea spurge, Phoenician juniper], tropical: [sea oats, sea grape, beach morning glory, seaside mahoe, coconut palm]}
+  fog_desert_coast:
+    label: Fog-desert coast (succulent and lichen scrub under coastal fog)
+    when: {cold: [0.25, 0.55, null, null], alpha: [null, null, 0.5, 0.7], tc: [4, 7, null, null]}
+    boost: {fog: 0.8}
+    weight: 1.8
+    canopy: 0.05
+    height_m: 2
+    colour: "#c4b08a"
+    analogues: Baja's Vizcaino coast, the Namib's lichen fields, Fuerteventura's Jandia, the Atacama's fog oases (lomas)
+    species: [cardon spurge (Euphorbia canariensis), cardon cactus (Pachycereus), agaves, ice plant, Tillandsia on fog dunes, orange lichen fields]
+  volcanic_barren:
+    label: Young lava and ash barrens
+    when: {young: [0.25, 0.6, null, null], alpha: [null, null, 0.55, 0.85]}
+    boost: {rock_ash: 3.0}
+    weight: 2.5
+    canopy: 0.02
+    height_m: 0.3
+    colour: "#6e655c"
+    analogues: Lanzarote's Timanfaya, Iceland's Eldhraun, Hawaii's Kau desert
+    species: {cold: [woolly fringe moss (Racomitrium), Stereocaulon lichen], temperate: [woolly fringe moss, Stereocaulon lichen, heather], warm: [Canary spurge, Aeonium, lichens], dry: [Canary spurge, Aeonium, lichens], tropical: [ohia-like pioneer myrtles, Pele's ferns, lichens]}
+
+  # ---- water and sea floor
+  open_water:
+    label: Lake and pond
+    realm: lake
+    when: {lake: [0.4, 0.6, null, null]}
+    weight: 5
+    patchy: false
+    canopy: 0
+    height_m: 0
+    colour: "#4d8fc4"
+    analogues: ""
+    species: {cold: [quillwort, water lobelia], temperate: [white water lily, pondweeds], warm: [white water lily, pondweeds], dry: [pondweeds, stoneworts], tropical: [water lettuce, water lilies]}
+  coral_reef:
+    label: Coral reef (from the reef step)
+    realm: sea
+    when: {reef: [0.4, 0.6, null, null]}
+    weight: 5
+    patchy: false
+    canopy: 0
+    height_m: 0
+    colour: "#4fc1b5"
+    analogues: Belize barrier reef, Los Roques
+    species: [elkhorn coral, brain coral, staghorn coral, sea fans]
+  kelp_forest:
+    label: Kelp forest
+    realm: sea
+    when: {h: [-30, -20, -4, -2], sea_tc: [null, null, 12, 15], shore_open: [0.25, 0.5, null, null]}
+    boost: {loose: -0.8}
+    weight: 1.5
+    canopy: 0
+    height_m: 0
+    colour: "#5a6a3a"
+    analogues: Norway's kelp coast, Brittany's Molene archipelago, Vancouver Island's west coast
+    species: [cuvie kelp (Laminaria hyperborea), sugar kelp, bull kelp, giant kelp]
+  seagrass:
+    label: Seagrass meadow
+    realm: sea
+    when: {h: [-18, -10, -1, -0.3], open_water: [null, null, 0.55, 0.85]}
+    boost: {loose: 0.8}
+    weight: 1.4
+    canopy: 0
+    height_m: 0
+    colour: "#6f9a7a"
+    analogues: Florida Bay, the Posidonia meadows off Mallorca, the Wadden Sea's eelgrass
+    species: {cold: [eelgrass], temperate: [eelgrass, dwarf eelgrass], warm: [Posidonia, Cymodocea], dry: [Posidonia, Cymodocea], tropical: [turtle grass (Thalassia), manatee grass]}
+  bare_sea_floor:
+    label: Bare sand, rock and mud below the tide
+    realm: sea
+    when: {}
+    weight: 0.25
+    patchy: false
+    canopy: 0
+    height_m: 0
+    colour: "#3c79ad"
+    analogues: ""
+    species: []
