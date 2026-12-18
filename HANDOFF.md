@@ -8,20 +8,23 @@ Delete or rewrite this file when it goes stale; rulings belong in `DECISIONS.md`
 - Branch `claude/beautiful-tesla-ktmjbc`, draft pull request 3 on `isononic-arch/vandirII`.
 - The whole map exists as a simulated draft at 64 m per pixel: tectonic design, erosion, a sea-level cycle, ice ages
   north of 43 N, rivers, coral, climate. The 8 m regional pass (M3) has started; no blocks exist.
-- Last whole-map run (64 m): 7,984 km2 of land, highest point 1,859 m.
+- Last whole-map run (64 m, late on 18 December, climate fixes on): 8,037 km2 of land, highest point 1,829 m.
 
 | Land | km2 | Highest m |
 |---|---|---|
-| North | 1,125 | 1,664 |
-| West | 1,057 | 1,611 |
-| New Vincentia | 13 | 405 |
-| East | 3,415 | 1,777 |
-| South-west | 1,231 | 1,859 |
-| Kostati chain | 116 | 605 |
-| Kostati (big island) | 99 | 725 |
-| South | 623 | 1,220 |
-| Outer ring | 142 | 278 |
+| North | 1,130 | 1,617 |
+| West | 1,066 | 1,600 |
+| New Vincentia | 12 | 406 |
+| East | 3,439 | 1,812 |
+| South-west | 1,239 | 1,829 |
+| Kostati chain | 119 | 624 |
+| Kostati (big island) | 101 | 711 |
+| South | 626 | 1,266 |
+| Outer ring | 143 | 278 |
 | Middle island | 19 | 109 |
+
+Against the run before it: sea-level air 1 to 2 C warmer north of 30 N, 3.3% of land cells changed between land and
+sea (about what a new seed does), New Vanton's harbour kept its shape. The file now carries the ice-age record.
 
 Done on 18 December, all recorded in `DECISIONS.md`: the northern middle island removed; West's windward coast and
 New Vanton's harbour redrawn (Nick: "I love the harbor"); New Vincentia moved north-west (confirmed); a ladder of
@@ -98,6 +101,13 @@ Merged and tested:
   floodplains 8 times too narrow, median slope 16 to 18 degrees against 21 to 27 real. All of West would be six
   tiles, about 4 hours, one at a time.
 
+- `sim/chain.py`, `studies/chain/`: one command, `python3 -m sim.chain`, runs the ice-age step, coast, soil,
+  vegetation and land capability in order, each reading the others (about 250 s, 3.9 GB; `--tides` to solve the
+  tides again; `python3 -m sim.chain point X Y` for a drop report). Flaw being fixed: wired, vegetation takes the
+  soil's bare rock as given and the soil makes far too much of it (crags and scree 71 to 1,255 km2 on the old map;
+  North 34% bare). Until that fix lands, the trustworthy vegetation picture of the new map is the unwired one kept in
+  `out/review/veg_world_new_climate_unwired.jpg`.
+
 Whole map, late on 18 December: rebuilt with the climate fixes on (Nick: "I say yes"), the inner-sea tide at 2 m and
 South-west's young lava labelled as lava. The map before that is kept in `out/planet/before_climate/` for
 comparison. Every stage after the whole map (vegetation, soil, tides and coast, 8 m tiles) is re-run on the new
@@ -109,7 +119,7 @@ Still running when this was written (check before starting any of them again):
 |---|---|---|
 | Fixing the 8 m flaws above | worker clone `/tmp/work_region2` | local `m3/region2` |
 | Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
-| Wiring soil, coast and vegetation into one chain | worker clone `/tmp/work_wire` | local `m3/wire` |
+| Bare rock in the wired chain, and the steppe gap on cool dry ground | worker clone `/tmp/work_soil2` | local `m3/soil2` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
@@ -122,10 +132,11 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
   Performance+ reaches 600 GB; bare metal is $99 a month for 2 x 500 GB and $149 for 2 x 1 TB.
 - Nothing on the climate: Nick switched the fixes on, kept East's south coast as dry as Murcia and accepted the 2 m
   inner-sea tide (DECISIONS.md, 18 December).
-- A gap found in the vegetation table: on cool, mild-winter, semi-arid island ground (0.3 m of rain, warmest month
-  17 C, coldest 7 C, moisture index 0.45) the island rule moves the climate out of the steppe's range and
-  `douglas_fir_oak` takes 85%. Real ground like that is scrub or tussock (Canary thermophile scrub, the Patagonian
-  coast, Central Otago). Check the dry sides of West and South-west on the new map; a cure is a proposal for Nick.
+- A gap in the vegetation table, being worked on in `m3/soil2` as a proposal: on cool, mild-winter, dry ground (0.3 m
+  of rain, coldest month 7 C) every steppe community is cut off by its winter limit and `douglas_fir_oak` takes 85%.
+  On the new map that community leads on 723 km2 (449 on West) with rain of 0.41 / 0.48 / 0.65 m at the 10th, 50th
+  and 90th percentile, which is real rain-shadow woodland (Sequim, Victoria, the San Juan Islands), so the map is
+  mostly sound; the dry tail under 0.4 m is what needs steppe.
 - Nothing on the New Vanton strait: Nick ruled "No strait" after seeing it on a region run. The study is merged, switched off, in
   `studies/layout/new_vanton_strait/` as the record.
 - Farmland near New Vanton: the trunk river trial is done and did not work (`studies/layout/west_trunk_river/README.md`,
