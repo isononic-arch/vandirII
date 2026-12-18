@@ -57,6 +57,8 @@ MIXED = "{units: [greywacke, shale], thick: [70, 40], folds: [4.0, 80, 60], bodi
 HARD = "{units: [granite], thick: [100], bodies: {unit: greywacke, size_km: 2.0, above: 0.5}}"
 from studies.layout.outer_shapes import west_coast      # noqa: E402
 WEST_COAST = west_coast.pieces(MIXED, HARD, SOFT)
+from studies.layout.outer_shapes import west_lee      # noqa: E402   PROPOSAL: the trunk river on West's dry side (WT_PROPOSAL=0 leaves it out)
+WEST_LEE = west_lee.pieces()
 
 
 PIECES = [
@@ -70,6 +72,7 @@ PIECES = [
     # rates, so its rivers cut valleys at the low sea and the last rise drowns them into coves and rias, and the hard
     # knobs stand as headlands and islands. Drawn sunk water only where the city needs it: the harbour's channel and basin.
     *WEST_COAST,
+    *WEST_LEE,
     ("west_sound_1", "west", eel("snd1", [(-47.2, -33.2), (-49.6, -31.6), (-52.2, -30.6)], [2.8, 2.1, 1.5], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, "W3: sounds biting into the sheltered east coast. Puget Sound, Hood Canal"),
     ("west_sound_2", "west", eel("snd2", [(-46.8, -22.8), (-50.0, -21.4), (-53.2, -21.8)], [3.0, 2.3, 1.5], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, None),
     ("west_sound_3", "west", eel("snd3", [(-47.4, -12.8), (-49.4, -13.4), (-51.6, -12.8)], [2.4, 1.9, 1.4], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, None),
@@ -121,7 +124,7 @@ VENTS = [
 prov = f"\n  {A}\n"
 for name, land, pts, up, start, edge, rock, extra, note in PIECES:
     prov += f"  - name: {name}" + (f"   # {note}" if note else "") + f"\n    land: {land}\n    outline: {pts if isinstance(pts, str) else W(pts)}\n    uplift: {up}\n"
-    prov += (f"    start_m: {start}\n" if start is not None else "") + f"    edge_km: {edge}\n    after_belts: true\n" + "".join(f"    {e}\n" for e in extra) + f"    rock: {rock}\n"
+    prov += (f"    start_m: {start}\n" if start is not None else "") + f"    edge_km: {edge}\n" + ("" if "after_belts: false" in extra else "    after_belts: true\n") + "".join(f"    {e}\n" for e in extra if e != "after_belts: false") + f"    rock: {rock}\n"
 prov += f"  {Z}\n"
 vol = f"  {A}\n"
 for name, c, summit, radius, floor, age, extra, note in VENTS:

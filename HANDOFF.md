@@ -89,13 +89,26 @@ Merged and tested:
 - `sim/veg.py`, `sim/climate_fine.py`, `config/veg.yaml`, `studies/veg/`: vegetation zones at 64 m, 59 communities,
   all proposals. `python3 -m sim.veg`, then `python3 -m studies.veg.maps`.
 
+- `sim/region.py`, `studies/region/`, the `region:` block in `config/planet.yaml`: the 8 m regional pass (L1), first
+  cut. `python3 -m sim.region west harbour` (22 km, about 34 min, 6 GB) or `range_coast` (16 km, 18 min, 4 GB). It
+  needs `out/planet/L0_64_presea.npz`, written when the whole map is run with `VANDIR_CHECKPOINT=1`. The harbour holds
+  its shape; summits and river flows agree with the 64 m map within a few percent; tiles agree at their seam (98.8%
+  of land within 1 m). Flaws at 8 m, in `studies/region/README.md`: fake shallow lakes on filled basins (0.5 to
+  7.4 km2 on the harbour tile), a wide wave-cut apron round sheltered headlands, straight furrows on drowned floors,
+  floodplains 8 times too narrow, median slope 16 to 18 degrees against 21 to 27 real. All of West would be six
+  tiles, about 4 hours, one at a time.
+
+Whole map, late on 18 December: rebuilt with the climate fixes on (Nick: "I say yes"), the inner-sea tide at 2 m and
+South-west's young lava labelled as lava. The map before that is kept in `out/planet/before_climate/` for
+comparison. Every stage after the whole map (vegetation, soil, tides and coast, 8 m tiles) is re-run on the new
+map; anything in `out/` dated before the rebuild is from the old one.
+
 Still running when this was written (check before starting any of them again):
 
 | Work | Where | Branch |
 |---|---|---|
-| 8 m regional driver, two test tiles on West | worker clone `/tmp/work_region` | local `m3/region` |
+| Fixing the 8 m flaws above | worker clone `/tmp/work_region2` | local `m3/region2` |
 | Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
-| A trunk river for West's dry grain side (trial, behind a switch) | cloud session | `claude/west-trunk-river` |
 | Wiring soil, coast and vegetation into one chain | worker clone `/tmp/work_wire` | local `m3/wire` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
@@ -107,21 +120,28 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
   world; the new world replaces it, nearly fresh apart from plugins. He put the hosting choice on the backlog; Bloom's Performance
   line is 15 GB of disk per GB of RAM at $2.75 per GB of RAM a month (8 GB $22 with 120 GB, up to 32 GB $88);
   Performance+ reaches 600 GB; bare metal is $99 a month for 2 x 500 GB and $149 for 2 x 1 TB.
-- The climate fixes: merged, switched off (`climate_proposal` in `config/planet.yaml`; `studies/climate/README.md`).
-  Shown to Nick; switching on means a whole-map rebuild and re-running every stage after it, 8 m tiles included.
-  His design call: East's south coast as dry as Murcia (as it comes out) or wetter, like Provence.
+- Nothing on the climate: Nick switched the fixes on, kept East's south coast as dry as Murcia and accepted the 2 m
+  inner-sea tide (DECISIONS.md, 18 December).
+- A gap found in the vegetation table: on cool, mild-winter, semi-arid island ground (0.3 m of rain, warmest month
+  17 C, coldest 7 C, moisture index 0.45) the island rule moves the climate out of the steppe's range and
+  `douglas_fir_oak` takes 85%. Real ground like that is scrub or tussock (Canary thermophile scrub, the Patagonian
+  coast, Central Otago). Check the dry sides of West and South-west on the new map; a cure is a proposal for Nick.
 - Nothing on the New Vanton strait: Nick ruled "No strait" after seeing it on a region run. The study is merged, switched off, in
   `studies/layout/new_vanton_strait/` as the record.
-- Farmland near New Vanton: the trunk river trial is running (Nick: "Try trunk river"). The till plain with drumlins on
-  the wet side is planned for the 8 m pass under his standing go-ahead for interest ideas; he has not ruled on it by name.
+- Farmland near New Vanton: the trunk river trial is done and did not work (`studies/layout/west_trunk_river/README.md`,
+  switch off, nothing on the map). West's lee basins give 1.71 m3/s in all; the best trial river came out 15.5 m wide
+  on the whole map against 17 m today, took water from the basin-head river and dropped the lee's best harbour site
+  from 3rd to 32nd. Recommendation put to Nick: leave the river as it is, give it a proper estuary at 8 m. He has not
+  answered yet. The till plain with drumlins on the wet side is planned for the 8 m pass under his standing go-ahead.
 
 ## Owed work
 
 1. The rest of the regional pass: ice forms, rivers (braids, deltas, tidal mouths), coasts, rock detail, snow today;
    then vegetation and soil on 8 m tiles; then New Vanton's harbour at 20 m.
-2. Grow the map frame north: North's shelf runs off the top edge.
-3. South-west's young lava is stored as the `sea_floor` rock unit; East's puy cones are missing; `ice_max` is not saved.
-4. Brief sections that are out of date (listed in `DECISIONS.md` under the 17 December table).
+2. East's puy cones are missing. (Done on 18 December: South-west's young lava is labelled as lava, 16 km2 of its
+   land is still `sea_floor`; the ice-age record `ice_max`, `ice_limit`, `ice_till`, `ice_fjord` is saved. Dropped:
+   growing the frame north, because the shelf meets the generated sea at the same depth; see `DECISIONS.md`.)
+3. Brief sections that are out of date (listed in `DECISIONS.md` under the 17 December table).
 
 ## Known flaws
 
