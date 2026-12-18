@@ -21,7 +21,7 @@ L0 = Path("/home/user/vandirII/out/planet/L0_64.npz")
 CAP_COLOURS = ["#6fa8dc", "#11702a", "#4caf50", "#b8d96b", "#efe08a", "#d9a066", "#2f5d3a", "#6f8fa8", "#a3a3a3"]
 SECTIONS = {   # ridge to valley to coast, world km (x east, y south). PROPOSAL lines.
     "north": ("North: from the fjell plateau west to the fjord coast", (-56.0, -60.0), (-84.0, -64.0)),
-    "west": ("West: from the range crest to New Vanton's coast", (-60.0, -22.0), (-80.5, -29.0)),
+    "west": ("West: from the inland hills over the range to New Vanton's harbour coast", (-60.0, -22.0), (-80.5, -29.0)),
     "southwest": ("South-west: from the summit to the dry south-east coast", (-69.5, 17.2), (-54.0, 36.0)),
 }
 LANDS = ["north", "west", "east", "southwest", "south"]
@@ -122,11 +122,11 @@ def section(s, d, cfg, key, path):
     pc = yaml.safe_load(PLANET.read_text())
     ucol = [to_rgb(v["colour"]) for v in pc["rock"]["units"].values()]
     uname = list(pc["rock"]["units"])
-    ex = 40.0                                                           # regolith drawn 40 times thicker so it shows
+    ex = 10.0                                                           # regolith drawn 10 times thicker so it shows (clipped at 40 m)
 
     fig, (a1, a2) = plt.subplots(2, 1, figsize=(15, 8.5), gridspec_kw=dict(height_ratios=[2.2, 1]), sharex=True, facecolor="#f6f2e8")
     top = np.where(sea, np.minimum(h, 0), h)
-    base = np.where(sea, top, top - rego * ex)
+    base = np.where(sea, top, top - np.minimum(rego, 40.0) * ex)
     floor = min(top.min(), base.min()) - 80
     for i in range(n - 1):
         a1.fill_between(dist[i:i + 2], floor, base[i:i + 2], color=ucol[units[i]], lw=0)
@@ -136,7 +136,7 @@ def section(s, d, cfg, key, path):
             a1.fill_between(dist[i:i + 2], base[i:i + 2], top[i:i + 2], color=cols[dom[i]], lw=0)
     a1.fill_between(dist, top, 0, where=sea, color="#7fa7c9", lw=0)
     a1.plot(dist, top, color="k", lw=0.8)
-    a1.set_ylabel("height m (regolith drawn x40)")
+    a1.set_ylabel("height m (regolith drawn x10)")
     a1.set_title(title + "  (PROPOSAL)", loc="left", fontsize=13, weight="bold")
     seen = [u for u in dict.fromkeys(units[~sea])]
     for j, u in enumerate(seen[:8]):

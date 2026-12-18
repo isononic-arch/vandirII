@@ -405,14 +405,16 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     icf = np.zeros(shape, np.float32)
     icf.ravel()[idx] = iv
     fi = _factor(dx, 1000.0)
-    core = np.clip(2 * refine(ndi.gaussian_filter(coarsen(icf, fi), 10000.0 / (dx * fi)), fi, shape) - 1, 0, 1)
+    lnd = coarsen((~ocean).astype(np.float32), fi)                       # mean ice over the land around: the sea does not thin the ice
+    sig = 10000.0 / (dx * fi)
+    core = np.clip(2 * refine(ndi.gaussian_filter(coarsen(icf, fi), sig) / np.maximum(ndi.gaussian_filter(lnd, sig), 1e-3), fi, shape) - 1, 0, 1)
     ml = cfg["ice"]["marine_limit_m"] * g(core)
     marine = 0.9 * (ml > 1) * down(hh, ml, 15.0) * gentle(0.05, 0.04) * down(dsea, 15000.0, 10000.0)
-    dice = g(ndi.distance_transform_edt(icf < 0.5) * dx)
+    dice = g(ndi.distance_transform_edt(icf < 0.5) * dx) if (icf >= 0.5).any() else np.full(n, 1e9, np.float32)
     # meltwater rivers: outwash lies along streams that carried the melt (a broad belt beside bigger streams), not on every flat
-    melt_belt = down(dist_ch, 150.0 + 60.0 * np.sqrt(np.maximum(Qch, 0)), 150.0) * up(Qch, 0.05, 0.3)
-    vf_broad = down(hand, 10.0, 8.0) * gentle(0.05, 0.04) * melt_belt
-    outwash = vf_broad * (0.4 * iv + 0.9 * (1 - iv) * np.exp(-dice / cfg["ice"]["outwash_reach_m"]) * (dice > 0))
+    melt_belt = down(dist_ch, 400.0 + 150.0 * np.sqrt(np.maximum(Qch, 0)), 300.0) * up(Qch, 0.05, 0.3)
+    vf_broad = down(hand, 25.0, 12.0) * gentle(0.06, 0.04) * melt_belt  # valley trains and terraces: gravel under today's thin flood silt
+    outwash = vf_broad * (0.6 * iv + 0.8 * (1 - iv) * np.exp(-dice / cfg["ice"]["outwash_reach_m"]) * (dice > 0))
     del icf
 
     lsrc = np.zeros(shape, np.float32)
@@ -450,7 +452,7 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     sh = np.zeros((len(names), n), np.float32)
     left = np.ones(n, np.float32)
     for k in ["young_lava", "volcanic_ash", "beach_sand", "mangrove_mud", "dune_sand", "salt_crust", "fen_peat", "blanket_peat",
-              "alluvium", "lake_clay", "marine_clay", "outwash", "loess", "glacial_till", "scree", "blockfield", "bare_rock", "thin_stony_soil"]:
+              "outwash", "alluvium", "lake_clay", "marine_clay", "loess", "glacial_till", "scree", "blockfield", "bare_rock", "thin_stony_soil"]:
         a = np.clip(strength[k], 0, 1) * left
         if k == "alluvium":
             for nm, p in (("alluvial_gravel", p_grav), ("alluvial_sand", p_sand), ("alluvial_silt", p_silt)):
