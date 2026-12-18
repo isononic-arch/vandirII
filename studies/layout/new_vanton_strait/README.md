@@ -1,5 +1,19 @@
 # New Vanton: strait, mouth and farmland (18 December). PROPOSAL
 
+## Not adopted. Nick, 18 December 2026: "Option 1 it is. No strait"
+
+New Vanton keeps its harbour as on the 18 December design. Neither variant (S or SM) goes on the map; this folder is
+the record of why. `NV_PROPOSAL = False` in `west_coast.py`, so `config/planet.yaml` is the 18 December design again.
+
+- The direct line from the basin to the bay east of the horn crosses the coast range: ground up to about 560 m on the
+  region run (the lead measured about 650 m on the whole map). A strait there needs a glacial breach through a high
+  crest, not a drowned low saddle.
+- It saved only about 12 km of sailing to the dry grain shore (58.8 to 47.1 km) and the same to the middle of the
+  inner sea; the way to the fault strait and the open ocean did not change.
+- It deepened the harbour (4 to 5 m in S, 10 to 20 m in SM) and took about half the flow of the river at the basin's
+  head (22 to 15 m wide).
+
+
 Nick, 18 December: "So maybe we DO find some way through to the inner sea?", "We want this to have lots of farmland
 then.", "Let's draw up the proposal ... Just a proposal as I do like the vibe now". `DECISIONS.md` ("New Vanton: no
 strait") stands until Nick rules on these pictures. Nothing here is merged into the whole map.
@@ -7,7 +21,7 @@ strait") stands until Nick rules on these pictures. Nothing here is merged into 
 - Built in the builder, not by hand: `studies/layout/outer_shapes/west_coast.py` (section marked PROPOSAL), written into
   `config/planet.yaml` by `python3 studies/layout/outer_shapes/build.py`. `NV_PROPOSAL = False` there gives back the
   18 December design exactly (checked: the config comes out identical).
-- Round 1 (below the round 2 section) delivered SM; the default is now S.
+- Round 1 (below the round 2 section) delivered SM; round 2 added S. Both are switched off now (not adopted).
 - New pieces: `west_nv_breach` (the saddle) and `west_nv_strait` (the water). The mouth is a cut in the design surface,
   so it shows only as changed outlines of `west_coast_land`, `west_coast_hills_*` and the bay islands. The harbour piece
   `west_nv_harbour` is unchanged.
@@ -24,9 +38,9 @@ worldmap." Farmland is not ruled, and the mouth is not clearly wanted, so two va
 
 | Variant | What | How to build |
 |---|---|---|
-| S | Strait only; the ocean side exactly as on the 18 December design | `python3 studies/layout/outer_shapes/build.py` (the default, `NV_PARTS` = `strait`; this is what `config/planet.yaml` holds) |
-| SM | Strait and the south-west mouth (round 1's delivery) | `NV_PARTS=strait,mouth python3 studies/layout/outer_shapes/build.py` |
-| Before | The 18 December design | set `NV_PROPOSAL = False` in `west_coast.py`, then `build.py` |
+| S | Strait only; the ocean side exactly as on the 18 December design | set `NV_PROPOSAL = True`, then `python3 studies/layout/outer_shapes/build.py` (`NV_PARTS` defaults to `strait`) |
+| SM | Strait and the south-west mouth (round 1's delivery) | set `NV_PROPOSAL = True`, then `NV_PARTS=strait,mouth python3 studies/layout/outer_shapes/build.py` |
+| Before | The 18 December design; what `config/planet.yaml` holds now | `NV_PROPOSAL = False` (as committed), then `build.py` |
 
 **Pictures** in `pics/` (64 m `northwest` region runs, seed 0, natural colour with drawn rivers; Before, S, SM side by side):
 

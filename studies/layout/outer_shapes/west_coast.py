@@ -62,7 +62,7 @@ RIDGE = [(-81.0, -32.6), (-81.6, -30.6), (-81.9, -28.4), (-81.5, -26.6)]   # the
 # NV_PROPOSAL = False builds the 18 December design exactly as before. The basin, the narrows, the city ridge and its
 # peninsula and the river beside the city are not touched: every change lies west of the narrows, east of the basin's
 # head, or south of the harbour's south shore.
-NV_PROPOSAL = True
+NV_PROPOSAL = False                              # Nick, 18 December 2026: "Option 1 it is. No strait". Not adopted; kept as the record
 # The farmland part ("farm") is off: three trials at 64 m (a province of its own at 0.1, 0.2 and 0.16 mm/yr, and the
 # hilly cores lowered here) all lost flat ground, and the last halved the river beside the city (see the README).
 NV_PARTS = set(__import__("os").environ.get("NV_PARTS", "strait").split(","))   # "strait" = variant S, "strait,mouth" = SM
