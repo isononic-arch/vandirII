@@ -12,7 +12,9 @@ performance test: the ground is a smooth enlargement of the 64 m map plus random
    the test).
 2. Get the files the cloud session made. Either pull the branch `claude/m1-test-kit` and run, in the repository:
    `python -m sim.planet full` (about 25 minutes), then `python -m render.testworld D:\vandir-m1\regions`
-   (about 5 minutes on 4 cores here), or copy the `regions` folder the lead session hands over.
+   (about 5 to 7 minutes on 4 cores here), or copy the `regions` folder the lead session hands over. Its sea edge
+   needs the generator's floor first: `python -m studies.m1.relief_floor <scratch server folder> floor.json` with the
+   ring regions, then `python -m render.testworld D:\vandir-m1\regions --handover <scratch world region folder>`.
 3. Install Java 25 (Adoptium Temurin 25) if the server does not start.
 4. Download Paper 26.3 from papermc.io (the cloud test used build 277) into `D:\vandir-m1\server\`.
 
@@ -20,10 +22,10 @@ performance test: the ground is a smooth enlargement of the 64 m map plus random
 
 5. Start the server once with `java -Xmx8G -jar paper-26.3-277.jar --nogui`, accept the EULA in `eula.txt`, then stop
    it. Delete the `world` folder it made.
-6. In `server.properties` set `generate-structures=false` and `view-distance=16`.
+6. In `server.properties` set `generate-structures=false`, `view-distance=16` and `level-seed=20261215`. The seed matters:
+   the generated sea floor depends on it, and the test world's sea edge was matched to it.
 7. Make `world\datapacks\` and copy in two folders from the repository's `render\datapack\`: `vandir_height` and
-   `vandir_sea_dimension` (the proposed sea generator). The alternative, `vandir_sea_preset`, also needs
-   `level-type=vandir\:open_sea` in `server.properties`.
+   `vandir_sea_relief` (the proposed sea generator, with a gently noisy floor near y -50).
 8. Start the server again, wait for "Done", then `stop`.
 9. Copy every `r.*.mca` file into `world\dimensions\minecraft\overworld\region\` (replace any that are there).
 10. Start the server. It should report no chunk errors. Join from the Fabric client with Distant Horizons and shaders.
@@ -35,7 +37,8 @@ performance test: the ground is a smooth enlargement of the 64 m map plus random
     512-block tile meets the next.
 13. Fly out over the sea to the ring and past it (the strip's sea end is near x -81700, z 29100; the ring of plain
     sea is one region, 512 blocks, wide, and generated sea begins beyond it). The written floor and the generated
-    floor should meet with no change of colour or height. Dive with night vision to see the floor at y -52.
+    floor should meet with no change of colour or height. Dive with night vision: the floor should wander gently between about y -53 and y -46, with
+    no line where the written tiles end.
 14. The cut sides of the strip are walls into the sea. That is expected in this test.
 15. Look up from the summit: the sky, clouds and fog at y 1900 and above.
 

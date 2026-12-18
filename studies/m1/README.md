@@ -10,10 +10,12 @@ measured numbers). Nothing was assumed.
 
 - A block writer of our own (`render/nbt.py`, `anvil.py`, `chunks.py`) for Minecraft 26.3, compared with the
   libraries that install (`render/README.md`).
-- Datapacks (`render/datapack/`): the world from y -64 to y 2031, and the water generator in three forms.
+- Datapacks (`render/datapack/`): the world from y -64 to y 2031; the water generator with a gently noisy floor near
+  y -50 (main design, after Nick's ruling); and three flat forms kept as fallbacks.
 - A test world (`render/testworld.py`): a strip of South-west at 1 block per metre, from just past its summit
   (1,859 m on the 64 m map, y 1930 with fine detail) down a south-west ridge, across the coast and out to sea
-  about 365 m deep (squeezed to y -30). 191 regions in the strip, and a ring of 116 regions of plain sea around it.
+  about 365 m deep (squeezed to y -30). 191 regions in the strip, and a ring of 116 regions around it. In the final version the ring is the hand-over
+  band: its floor converges on the generator's own floor (below). The first version's ring was flat sea at y -52.
 - A headless Paper 26.3 harness (`paper.py`), the checks (`verify.py`, `generators.py`) and the storage
   extrapolation (`storage.py`).
 
@@ -23,7 +25,8 @@ measured numbers). Nothing was assumed.
   An 8-region strip is 4.1 km long, so it cannot hold both the summit and the sea.
 - The strip follows the shortest line from the summit to deep water, about 17.5 km long and 2 km wide. In whole
   regions on a diagonal that is 191 regions.
-- The strip's cut sides are walls dropping into the ring of sea. That is a test artefact, not terrain.
+- The strip's cut sides drop steeply through the ring to the generated sea floor (from up to 1,900 m in 448 m).
+  That is a test artefact, not terrain.
 
 ### What the test terrain is (and is not)
 
@@ -90,6 +93,57 @@ the finish. The PC test should note how long Distant Horizons takes to draw the 
   written sea tile. The world fills in wherever players fly or anything generates chunks, Distant Horizons
   included. If the whole frame were ever generated, that is 201,600 regions, about 790 GiB (inferred). Generated
   regions can be deleted at any time and come back identical, so a clean-up step can keep the world sparse.
+
+## Nick's ruling: a noisy generated floor near y -50 (measured)
+
+Asked for by the lead after Nick said a flat generated sea had caused "huuuuge trouble" before. Pack:
+`render/datapack/vandir_sea_relief` (a dimension override with a noise generator).
+
+| Check | Result |
+| --- | --- |
+| Is the generated floor flat? | No. Over five regions far apart: y -53 to y -48, mean -50.8 (first setting); after centring, under the 116 ring regions: y -53 to y -46 (1st to 99th percentile), median -49, mean -49.4 |
+| Its slopes | One-block steps only: 0.7% of neighbouring columns differ by one block, none by more (5.2 million pairs) |
+| Its column | Read from a saved chunk: water, sand, sand, gravel, stone, bedrock. Featureless biome `vandir:open_sea`, no entities |
+| Speed | 1,024 chunks generated in about 6 s, the same as the flat generator |
+| Depends on the seed | Yes. The same region came out different in two fresh worlds. The server's `level-seed` must be fixed (20261215) |
+| Reproduced offline? | Not by reimplementing the noise: 26.3 has a new noise format I could not reproduce bit-exactly. By sampling instead: a scratch server with the same seed and packs generates the hand-over band, and the floor is read from its files. Measured: the generated regions of the final test world were 100% identical to that sample |
+| The join, from the files | Across all 61,440 columns where a written ring region meets a generated region: 61,016 no step, 230 one block up, 194 one block down. That is the generator's own spread between neighbours, so no seam |
+| The join, on the server | At two points on the join, `execute if block` on both sides gives identical columns (sand, sand, gravel, stone, water above), with the floor at y -51 at one and y -50 at the other |
+| Every outer-edge written column equals the generator's floor at the same spot | 61,440 of 61,440 (from the files) |
+
+How the join is made (`render/handover.py`):
+
+1. Written tiles stop where the squeezed floor reaches the generator's level: about 961 m true depth on the relief
+   curve (148 m on tanh, 435 m on softlog).
+2. Generate the hand-over band once on a scratch server with the fixed seed; read its floor from the files.
+3. Over the last 448 m of written tiles, blend the floor smoothly from the squeezed ground to that sampled floor.
+   The outermost columns copy the generator's column and biome exactly.
+4. A band where both are flat was not needed and was not used.
+
+Cost of the sampling step for the whole map: the band is about one region wide along every hand-over line; at about
+6 s a region on the server that is a few hours of server time, once (inferred).
+
+### Storage of written sea for each hand-over rule (inferred from measured sizes)
+
+Measured: a written sea region with the noisy floor holds 0.52 to 0.63 MiB of data (mean 0.55) in a 4.01 MiB file,
+the same file size as every other region. Region counts from the 64 m map: a sea region is written when any of its
+pixels is shallower than the hand-over depth. Land adds 33,957 regions, 133 GiB of files, on every rule.
+
+| Hand-over at true depth | Squeeze curve that reaches y -50 there | Sea regions written | Share of sea regions | Sea files | Sea data | All files with land |
+| --- | --- | --- | --- | --- | --- | --- |
+| 148 m | tanh | 32,994 | 20% | 129 GiB | 18 GiB | 262 GiB |
+| 200 m | | 36,188 | 22% | 142 GiB | 19 GiB | 275 GiB |
+| 435 m | softlog | 47,930 | 29% | 188 GiB | 26 GiB | 321 GiB |
+| 500 m | | 50,716 | 30% | 199 GiB | 27 GiB | 332 GiB |
+| 961 m | relief (proposed) | 69,386 | 41% | 272 GiB | 37 GiB | 405 GiB |
+| 1,000 m | | 73,523 | 44% | 288 GiB | 40 GiB | 421 GiB |
+
+- The shares match the squeeze study's own (22%, 30%, 44% at 200, 500 and 1,000 m).
+- With the generator at y -50 the relief curve's hand-over moves from about 1,030 m to 961 m: about 4,100 fewer sea
+  regions (16 GiB of files) than the y -52 rule.
+- Proposed squeeze values for a y -50 generator: keep the relief curve, knee 60 m and margin 9 blocks as they are;
+  set `generator_depth_blocks` to 113 (y -50). The noisy floor's lowest point (y -54) stays above the margin (y -55).
+  Not changed in `config/world.yaml`'s squeeze block, which belongs to the squeeze study; noted under `render`.
 
 ## Storage (measured on the test world)
 
@@ -186,7 +240,13 @@ above the generator floor). File size is the measured 4.01 MiB for every written
 ```bash
 pip install numpy pyyaml scipy matplotlib scikit-image pillow pytest lz4 xxhash
 python3 -m sim.planet full                                   # out/planet/L0_64.npz, about 25 minutes
-python3 -m render.testworld out/m1/region --workers 4        # the strip and ring, about 5 minutes
+python3 -m render.testworld out/m1/region --workers 4        # the strip and a flat ring, about 5 minutes
+# the hand-over ring onto the relief generator: sample its floor under the ring, then write with --handover
+RING=$(python3 -c "from render import testworld as tw; print(' '.join(f'{a},{b}' for a,b in tw.strip_regions()[1]))")
+python3 -m studies.m1.relief_floor out/m1/scratch out/m1/scratch.json $RING
+python3 -m render.testworld out/m1/region_ho --handover out/m1/scratch/world/dimensions/minecraft/overworld/region
+python3 -m studies.m1.handover_check out/m1/region_ho out/m1/scratch/world/dimensions/minecraft/overworld/region \
+  out/m1/server_ho out/m1/handover.json
 JAVA=/path/to/java25 PAPER_JAR=/path/to/paper-26.3-277.jar \
   python3 -m studies.m1.verify PAPER_WORLD out/m1/region out/m1/server out/m1/verify.json
 python3 -m studies.m1.generators out/m1/gens out/m1/generators.json
