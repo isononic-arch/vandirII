@@ -297,10 +297,12 @@ def glacial(f: dict, cfg: dict | None = None, T: dict | None = None) -> dict:
     dx = float(f["dx"])
     h = f["h"].astype(np.float32)
     ocean = f["ocean"].astype(bool)
-    if f.get("ice_max") is not None:
-        ice = np.clip(f["ice_max"].astype(np.float32), 0, 1)
+    if f.get("ice_max") is not None:                                     # the ice-age record: thickness in m (0 where it never reached)
+        ice_m = np.maximum(f["ice_max"].astype(np.float32), 0)
+        ice = np.clip(ice_m, 0, 1)
     else:
         ice = estimate_ice(f, cfg)
+        ice_m = ice * cfg["ice"]["scour_thick_m"][1]                     # no record: treat estimated ice as thick enough to scour
     if T is None:
         hl = np.where(ocean, np.maximum(h, -5.0), h).astype(np.float32)
         gy, gx = np.gradient(hl, dx)
@@ -316,7 +318,7 @@ def glacial(f: dict, cfg: dict | None = None, T: dict | None = None) -> dict:
     core = np.clip(2 * refine(ndi.gaussian_filter(coarsen(icf, fi), sig) / np.maximum(ndi.gaussian_filter(lnd, sig), 1e-3), fi, h.shape) - 1, 0, 1)
     ml = (cfg["ice"]["marine_limit_m"] * core).astype(np.float32)
     marine = 0.9 * (ml > 1) * down(h, ml, 15.0) * down(S, 0.05, 0.04) * down(dsea, 15000.0, 10000.0) * (~ocean)
-    return dict(ice=ice.astype(np.float32), marine=marine.astype(np.float32), marine_limit_m=ml)
+    return dict(ice=ice.astype(np.float32), marine=marine.astype(np.float32), marine_limit_m=ml, ice_m=ice_m.astype(np.float32))
 
 
 def foreshore(cs: dict, h, ocean, cfg) -> np.ndarray:
@@ -371,6 +373,36 @@ def coast_strengths(cs: dict, g, hh, onland, dsea, fore, dx, cfg) -> dict:
     return out
 
 
+def bare_share(S, H, hard, iv, ice_m, cfg, temp=None, rain=None):
+    """Share of a pixel where bedrock shows, from three causes; the largest wins. Returns (rock, steep, thin, scour).
+
+    steep: a pixel's mean slope hides steeper and gentler ground inside it. Slopes inside the pixel are taken as
+    normal around `gain` x the mean slope with a spread of `sd_frac` x mean + `sd_min_deg`; the share steeper than the
+    angle where soil cannot stay (`crit_deg`, lower on hard rock) is bare wall. This is what 64 m hides: a 30 degree
+    pixel is about a third wall, not all cliff. Set so that ground of 25 to 35 degrees is 15 to 45% rock,
+    as in western Norway's and the Highlands' valley sides (memory), and 15 degrees under 1%.
+    thin: soil the weathering model leaves thin (exp(-soil / bare_scale)). On gentle ground wash cannot strip it all
+    and soil holds in cracks and hollows (the grikes of the Burren, Murcia's garrigue), so there it shows at most
+    `gentle_cap` of the pixel; the cap rises to `steep_cap` by `cap_deg`[1] degrees. The rest is thin stony soil.
+    scour: ice-scoured hard rock, knobs and slabs between peaty hollows (knock and lochan); only under ice thick and
+    fast enough to scour (`ice.scour_thick_m`)."""
+    b = cfg["bare"]
+    deg = np.degrees(np.arctan(S))
+    mu = b["gain"] * deg
+    sd = b["sd_frac"] * deg + b["sd_min_deg"]
+    crit = b["crit_deg"][1] + (b["crit_deg"][0] - b["crit_deg"][1]) * hard     # hard rock: walls stand at a lower angle
+    if temp is not None and rain is not None:                                 # wet tropics: deep rotten rock and roots hold soil steeper
+        tr = cfg["tropics"]["red_clay"]
+        crit = crit + b["tropic_crit_deg"] * up(temp, tr["temp_c"][0], tr["temp_c"][1]) * up(rain, tr["rain_m"][0], tr["rain_m"][1])
+    from scipy.special import ndtr
+    p_steep = ndtr((mu - crit) / sd).astype(np.float32)
+    cap = b["gentle_cap"] + (b["steep_cap"] - b["gentle_cap"]) * up(deg, b["cap_deg"][0], b["cap_deg"][1] - b["cap_deg"][0])
+    p_thin = (np.exp(-H / cfg["weathering"]["bare_scale_m"]) * cap).astype(np.float32)
+    ts = cfg["ice"]["scour_thick_m"]
+    scour = (cfg["ice"]["scour_bare"] * iv * hard * up(ice_m, ts[0], ts[1] - ts[0])).astype(np.float32)
+    return np.maximum.reduce([p_steep, p_thin, scour]), p_steep, p_thin, scour
+
+
 def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag: bool = False, coast: dict | None = None,
           glac: dict | None = None) -> dict:
     """Run the soil stage on one set of rasters. Returns full-grid rasters (see OUTPUT_KEYS).
@@ -397,6 +429,7 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     T = terrain(f, cfg)
     G = glac if glac is not None else glacial(f, cfg, T)
     ice = G["ice"]
+    ice_m = G["ice_m"] if "ice_m" in G else ice * cfg["ice"]["scour_thick_m"][1]   # an older glacial file has no thickness
     expo = upwind_exposure(ocean, lat, dx, cfg)
     fore_full = foreshore(coast, h, ocean, cfg) if coast is not None else None
 
@@ -410,6 +443,8 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     hh, temp, rain, runoff = g(h), g(f["temp"]).astype(np.float32), g(f["rain"]).astype(np.float32), g(f["runoff"]).astype(np.float32)
     u = g(f["units"]).astype(np.intp)
     iv, ex = g(ice), g(expo)
+    ivm = g(ice_m)
+    itill = g(f["ice_till"]).astype(np.float32) if f.get("ice_till") is not None else np.zeros_like(iv)
     sed = g(f["sed"]).astype(np.float32) if f.get("sed") is not None else np.zeros_like(hh)
     weath, rsand, rsilt, rclay, rph, rbase, rcarb = (rocktab[u, i] for i in range(7))
     hard = np.clip((1.2 - kunit[u]) / 0.9, 0, 1).astype(np.float32)      # 1 on gneiss, granite, basalt; 0 on shale and clay
@@ -435,8 +470,9 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     Hpg = h0 * np.log1p(P0 * w["postglacial_myr"] / h0)
     H = (1 - iv) * Hss + iv * np.minimum(Hss, Hpg)
     H = H + 2.0 * np.clip(-conv / 0.3, 0, 1) * (1 - 0.5 * iv) + 1.5 * foot   # colluvium in hollows and at slope feet
-    rs = e["rock_slope"]
-    H = np.minimum(H, w["soil_max_m"]) * down(S, rs[1], rs[1] - rs[0])
+    # Soil where soil lies: no longer zeroed on 64 m slopes over 45 degrees. A steep 64 m pixel is part wall, part
+    # ledge and gully; the wall share is bare rock (below, `p_steep`), and the rest keeps the thin soil the model gives.
+    H = np.minimum(H, w["soil_max_m"])
     sap = w["saprolite_m"] * weath * fT * fP * np.exp(-E / 50.0) * (1 - iv)
 
     # ---- 2. causes of each deposit, as 0..1 strengths
@@ -511,6 +547,7 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     loess = up(loess_m, 0.3, 1.0) * gentle(0.15, 0.1) * (1 - valley) * (0.3 + 0.7 * down(rain, 1.5, 0.8))
 
     till = iv * gentle(0.4, 0.3) * (0.35 + 0.65 * (1 - hard)) * (0.4 + 0.6 * down(hand, 120.0, 100.0))
+    till = np.maximum(till, iv * up(itill, *cfg["ice"]["record_till_m"]) * gentle(0.4, 0.3))   # where the ice-age record left till
     till_m = cfg["ice"]["till_m"] * (0.3 + 0.7 * (1 - hard)) * gentle(0.3, 0.25) + 0.5
 
     wall = up(S, cd["wall_slope"][0], cd["wall_slope"][1]) * (0.4 + 0.6 * hard)
@@ -522,11 +559,11 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     frost = down(temp, cd["frost_temp_c"][0], cd["frost_temp_c"][1])
     sl = cd["scree_slope"]
     below = np.clip(wall_up - wall, 0, 1)                                # under a wall, not the wall itself
-    scree = np.clip(0.7 * below * (0.35 + 0.65 * frost) * up(S, sl[0] - 0.15, 0.15) * down(S, sl[1], 0.15) + 0.2 * wall, 0, 1)
+    ss = cd["scree_share"]                                               # talus below walls, and the fallen stone on the wall's own ledges
+    scree = np.clip(ss[0] * below * (0.35 + 0.65 * frost) * up(S, sl[0] - 0.15, 0.15) * down(S, sl[1], 0.15) + ss[1] * wall, 0, 1)
     bf = cd["blockfield"]
     blockf = 0.9 * down(temp, *bf["temp_c"]) * gentle(*bf["slope"]) * (0.3 + 0.7 * hard)
-    scour = cfg["ice"]["scour_bare"] * iv * hard                         # ice-scoured hard rock: knobs and slabs between the hollows (knock and lochan)
-    rock = np.maximum.reduce([np.exp(-H / w["bare_scale_m"]), up(S, 0.9, 0.3), scour])
+    rock, p_steep, p_thin, scour = bare_share(S, H, hard, iv, ivm, cfg, temp, rain)
     thin = down(H, 0.45, 0.3)
     redc = up(temp, *tr["red_clay"]["temp_c"]) * up(rain, *tr["red_clay"]["rain_m"]) * (1 - rcarb) * (1 - np.where(age_ok & (vol_age < 0.1), 1.0, 0.0))
     terra = rcarb * up(temp, *tr["terra_rossa_temp_c"])
@@ -699,7 +736,7 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     )
     out["insitu_m"] = full(H)                                            # the weathering model's own soil, before deposits (diagnostic)
     if diag:                                                             # internals, for checking the rules
-        out["diag"] = dict(P0=P0, E=E, conv=conv, relief=relief, S=S, Hss=Hss, fert=fert, drain=drain, idx=idx, **{"lim_" + k: v for k, v in lims.items()})
+        out["diag"] = dict(p_steep=p_steep, p_thin=p_thin, scour=scour, H=H, iv=iv, hard=hard, u=u, P0=P0, E=E, conv=conv, relief=relief, S=S, Hss=Hss, fert=fert, drain=drain, idx=idx, **{"lim_" + k: v for k, v in lims.items()})
     return out
 
 
@@ -812,7 +849,7 @@ def load_coast(path: Path, shape) -> dict | None:
 def load_inputs(path: Path, vol_age_path: Path | None = None) -> dict:
     d = np.load(path)
     keys = ["h", "ocean", "units", "rain", "temp", "runoff", "q", "sed", "surf", "riv_class", "riv_lake", "lat", "land_id", "lands",
-            "dx", "x0", "z0", "ice_max"]
+            "dx", "x0", "z0", "ice_max", "ice_till"]
     f = {k: d[k] for k in keys if k in d.files}
     f["dx"] = int(f["dx"])
     if "land_id" in f:

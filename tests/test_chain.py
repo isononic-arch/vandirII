@@ -237,3 +237,35 @@ def test_capability_reads_the_water_balance_when_given(scfg):
     nan = SO.apply_water_balance({k: v for k, v in out.items()}, f, dict(alpha0=np.full(f["h"].shape, np.nan, np.float32),
                                                                        surplus=np.full(f["h"].shape, np.nan, np.float32)))
     assert (nan["capability"] == rain_only).all()                        # no vegetation cell: the rain-only judgement stands
+
+
+# ---------------------------------------------------------------- bare rock in vegetation (PROPOSAL fixes, 18 December)
+def with_outcrop(s, bare):
+    names = [str(n) for n in s["class_names"]]
+    sh = s["shares"].astype(np.float32) / 250.0
+    land = sh.sum(0) > 0
+    sh[:] = 0
+    sh[names.index("bare_rock")] = bare * land
+    sh[names.index("residual_soil")] = (1 - bare) * land
+    return dict(s, shares=np.clip(np.rint(sh * 250), 0, 250).astype(np.uint8))
+
+
+def test_partial_outcrop_is_part_crag_part_plants(vcfg):
+    """A pixel 40% outcrop is 40% crag and 60% what grows on the thin soil between, never all crag; plants read the
+    soil depth of the ground that is not rock."""
+    f, dx = veg_world()
+    out = vrun(f, dx, vcfg, soil=with_outcrop(soil_like(f, soil_m=0.12), 0.4))
+    land = out["v"]["ocean"] < 0.5
+    crag = mixof(out, "cliffs_scree")[land]
+    assert abs(crag.mean() - 0.4) < 0.05
+    assert np.allclose(out["v"]["soil"][land], 0.12 / 0.6, atol=0.01)
+
+
+def test_thin_soil_favours_heath_and_pine(vcfg):
+    f, dx = veg_world()
+    deep = vrun(f, dx, vcfg, soil=soil_like(f, soil_m=1.2))
+    thin = vrun(f, dx, vcfg, soil=soil_like(f, soil_m=0.12))
+    land = deep["v"]["ocean"] < 0.5
+    hp = lambda o: (mixof(o, "pine_heath") + mixof(o, "heath_moor"))[land].mean()
+    assert hp(thin) > hp(deep)
+    assert (thin["canopy"][land] > 0).mean() > 0.9                     # thin soil does not remove the plants
