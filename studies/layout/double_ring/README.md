@@ -76,3 +76,31 @@ sediment holds tens to hundreds of metres on high, steep ground. On the whole-ma
 of West's highest ground carries more than 1.5 m of it (median 108 m thick, on 47 degree slopes) and 48% of East's
 (median 133 m, on 37 degree slopes). Real slopes that steep carry about 0.5 to 3 m of soil and scree. The cause is
 not found; it was reported to the build session.
+
+## The whole ring in the model (18 December). PROPOSAL
+
+Three builders, each re-runnable from the repository root and each writing only its own marked blocks in `config/planet.yaml`:
+
+| Builder | What it writes | Notes and proof |
+|---|---|---|
+| `build_kostati_chain.py` | the Kostati chain (13 islands or groups, every one a different kind) and the atoll trail (11 stops); replaces the old copy of the Lesser Antilles, kept in `old_arc_chain.yaml` | `kostati_chain_notes.md`, `kostati_chain_proof.png`, `atoll_trail_proof.png` |
+| `build_south.py` | South, the big island of the outer ring | `south_notes.md`, `south_proof.png` |
+| `build_outer_ring.py` | the outer ring (ten islands or groups) and the two middle islands | `outer_ring_notes.md`, `outer_ring_proof.png`, `middle_isles_proof.png` |
+
+Run order if starting from a config without them: chain, South, outer ring. Each was proved on its own region run, then all
+together on a whole-map run at 128 m (`ring_whole_map_run.png`, `whole_map_before_after.png`).
+
+Land on that whole-map run, by the model's land labels, in km2: North 1,078, West 965, East 3,747, South-west 1,277
+(the four together 7,067); South 746; the big Kostati island 118; the Kostati chain and atoll trail 119; the outer ring 155;
+the middle islands with their islets 48; land the model gives no label 530; all land 8,791 (8,057 before the ring).
+
+What the whole-map run shows:
+- the two rings read as rings, the chain inside and the long islands outside, with South closing the south-west and the atoll trail fading out to the south-east;
+- nothing overlaps: South's western islets, the ring's west wall and the chain's tail all stand clear of each other;
+- the chain and ring islands came out about a sixth smaller than on their own region runs (the model is touchy, see the outer-shapes README).
+
+Still open:
+- the sea-floor areas `arc_ridge` and `trench` in the config still follow the old arc's line, and the story at the top of the config still describes the Lesser Antilles copy;
+- `studies/planet/islands.py`, `atlas.py` and `metrics.py` still name the old arc's islands;
+- South's ria, the crater harbour, tower karst, keys as shapes, turquoise lagoons and scalloped lagoon shores all wait for a finer level;
+- the trench and faults of the sketch (no trench on the west coast; the ring closed by sideways faults) are not yet redrawn.

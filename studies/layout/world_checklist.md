@@ -179,50 +179,50 @@ Started 17 December 2026 from Nick's own lists and the ideas approved in the lay
 
 ## 3. Island kinds (the Kostati chain, the outer ring, the atoll trail)
 
-Each kind is one line in `studies/layout/double_ring/layout.yaml`. Only the big island is in the model.
+Each kind is one line in `studies/layout/double_ring/layout.yaml`. Built in the model on 18 December as PROPOSALS (whole-map run at 128 m; see the three `*_notes.md` files in `studies/layout/double_ring/`). A tick means the kind stands on the map; "in part" says what is still missing.
 
 | done | code | kind | what makes it its own | real reference |
 |---|---|---|---|---|
-| [ ] | K | sand keys on a shallow bank | bare sand, turtle grass, no hills | Florida Keys, Exuma cays |
-| [ ] | F | flat coral island with salt pans | salt ponds, flamingos, scrub | Bonaire, Anegada |
-| [ ] | L | low limestone island | blue holes, tidal creeks, pine barrens | Andros |
-| [ ] | A | atoll with a blue hole | ring reef, one deep round hole | Lighthouse Reef |
+| [x] | K | sand keys on a shallow bank (built: chain: a 45 km2 bank; keys only as strips of windward rim (in part)) | bare sand, turtle grass, no hills | Florida Keys, Exuma cays |
+| [x] | F | flat coral island with salt pans (built: chain and outer ring) | salt ponds, flamingos, scrub | Bonaire, Anegada |
+| [x] | L | low limestone island (built: chain and outer ring; creeks and blue holes wait for a finer level) | blue holes, tidal creeks, pine barrens | Andros |
+| [x] | A | atoll with a blue hole (built: outer ring and trail; no blue hole, shallow lagoon (in part)) | ring reef, one deep round hole | Lighthouse Reef |
 | [x] | M | the big island | wall range, hooked cape, harbour bay, sunk valley, tied volcano | a collage; see the double-ring README |
-| [ ] | D | drowned range | steep green islands, deep channels between | Virgin Islands |
-| [ ] | O | old worn volcano with a coral rim | low hills, scalloped bays, 365 beaches | Antigua |
-| [ ] | U | lone raised-reef island | coral terraces stepping up like stairs | Barbados |
-| [ ] | B | butterfly island | a volcano half and a limestone half joined by a channel | Guadeloupe |
-| [ ] | R | rainforest island of several volcanoes | boiling lake, sharp twin peaks | Dominica, St Lucia |
-| [ ] | V | single young cone | one steep cone, cloud cap, no harbour | Saba, Nevis |
-| [ ] | C | drowned-crater harbour | a town round a flooded crater | St George's, Grenada |
-| [ ] | G | string of islets | dozens of rocks and cays on one bank | Grenadines |
-| [ ] | S | rock pinnacle or undersea volcano | a lone spire, a shoal that steams | Kick-'em-Jenny, Redonda |
-| [ ] | Q | broken caldera ring | cliffs round a sea-filled crater | Santorini |
-| [ ] | E | lonely sand islet on a drowned ridge | one bar of sand, sea birds | Isla Aves |
-| [ ] | H | drowned tower karst | hundreds of jungle-capped rock towers | Ha Long Bay, Palau's Rock Islands |
-| [ ] | W | long outer-wall island | low, forested, surf on one side | Siberut, Nias |
+| [x] | D | drowned range (built: chain and outer ring) | steep green islands, deep channels between | Virgin Islands |
+| [x] | O | old worn volcano with a coral rim (built: chain) | low hills, scalloped bays, 365 beaches | Antigua |
+| [x] | U | lone raised-reef island (built: outer ring, two; terraces do not show at 128 m (in part)) | coral terraces stepping up like stairs | Barbados |
+| [x] | B | butterfly island (built: chain) | a volcano half and a limestone half joined by a channel | Guadeloupe |
+| [x] | R | rainforest island of several volcanoes (built: chain, 29 km2) | boiling lake, sharp twin peaks | Dominica, St Lucia |
+| [x] | V | single young cone (built: chain) | one steep cone, cloud cap, no harbour | Saba, Nevis |
+| [ ] | C | drowned-crater harbour (built as an open cove only; the enclosed harbour waits for a finer level) | a town round a flooded crater | St George's, Grenada |
+| [x] | G | string of islets (built: chain tail and outer ring) | dozens of rocks and cays on one bank | Grenadines |
+| [x] | S | rock pinnacle or undersea volcano (built: chain; undersea volcano on the trail) | a lone spire, a shoal that steams | Kick-'em-Jenny, Redonda |
+| [x] | Q | broken caldera ring (built: chain) | cliffs round a sea-filled crater | Santorini |
+| [x] | E | lonely sand islet on a drowned ridge (built: chain) | one bar of sand, sea birds | Isla Aves |
+| [ ] | H | drowned tower karst (not built: the towers are smaller than a 128 m cell) | hundreds of jungle-capped rock towers | Ha Long Bay, Palau's Rock Islands |
+| [x] | W | long outer-wall island (built: outer ring, three; lagoon shores came out smooth (in part)) | low, forested, surf on one side | Siberut, Nias |
 | [ ] | X | dry cactus islands | cactus, goats, divi-divi trees | Aruba, Bonaire, Curacao |
 | [ ] | T | shelf island cut off from the mainland | a piece of the mainland's range | Trinidad |
 
 More kinds raised earlier, not yet placed:
 
 - [ ] Granite boulder islets (Seychelles)
-- [ ] A peak inside a reef lagoon (Bora Bora). *Atoll trail, stage 4.*
+- [x] A peak inside a reef lagoon (Bora Bora). *Atoll trail, built 18 December.*
 
 ### The atoll trail (a hotspot track that fades out)
 
-- [ ] 1 undersea volcano (Loihi)
-- [ ] 2 live cone (Kilauea, Piton de la Fournaise)
-- [ ] 3 high island (Tahiti, Kauai)
-- [ ] 4 barrier-reef island (Bora Bora)
-- [ ] 5 atolls, shrinking northward (Tuamotus, Midway)
-- [ ] 6 drowned banks (the Emperor seamounts)
+- [x] 1 undersea volcano (Loihi)
+- [x] 2 live cone (Kilauea, Piton de la Fournaise)
+- [x] 3 high island (Tahiti, Kauai)
+- [x] 4 barrier-reef island (Bora Bora)
+- [x] 5 atolls, shrinking northward (Tuamotus, Midway)
+- [x] 6 drowned banks (the Emperor seamounts)
 
 ### The other southern pieces
 
-- [ ] **South**, the big outer-ring island of about 730 km2: swamp and mangrove on the calm side, cloud-forest spine, steep ocean side (Seram, Siberut). *Sketched.*
-- [ ] **Outer ring** of long non-volcanic islands tied by barrier reef (Sumatra's outer islands, Banda outer arc). *Sketched.*
-- [ ] **Two middle islands** of about 20 and 12 km2, old granite, big enough for a small culture each (Corsica and Sardinia in small; Menorca to Skye at lore scale). *Size set 17 December; to be redrawn.*
+- [x] **South**, the big outer-ring island of about 730 km2: swamp and mangrove on the calm side, cloud-forest spine, steep ocean side (Seram, Siberut). *Built 18 December: 746 km2, peak about 1,320 m. Its ria filled with mud and waits for a finer level; its lowland is seasonal forest, not jungle, in the model's rain.*
+- [x] **Outer ring** of long non-volcanic islands tied by barrier reef (Sumatra's outer islands, Banda outer arc). *Built 18 December: ten islands or groups, about 155 km2.*
+- [x] **Two middle islands** of about 20 and 12 km2, old granite, big enough for a small culture each (Corsica and Sardinia in small; Menorca to Skye at lore scale). *Built 18 December at about 25 and 12.5 km2: a winged lava island in the north (Skye, Faroes) and a low limestone island round a bay in the south (Menorca, Malta). Not granite as first written.*
 - [x] **New Vincentia**, a small old volcanic island in two pieces (St Kitts and Nevis). *Off West.*
 - [x] **A small old island beside the big shield** (Porto Santo beside Madeira). *Off South-west.*
 - [x] **A limestone island off the south coast** (Menorca). *Off East.*
