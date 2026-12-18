@@ -1174,7 +1174,7 @@ belts:
     taper_km: 5
   west_coast_range:
     line: [[-76.5, -41], [-74.5, -36], [-71.5, -29], [-68.5, -23], [-65.5, -18.5]]
-    uplift: 0.72   # outer shapes (PROPOSAL): 0.95 before West's coast was pushed out; the new coast hills take its rain
+    uplift: 0.66   # outer shapes (PROPOSAL): 0.95 before West's coast was pushed out; the new coast hills take its rain
     half_width_km: [5.0, 4.3]
     strands_km: 4.5
     taper_km: 5

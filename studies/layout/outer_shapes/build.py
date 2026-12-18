@@ -153,7 +153,7 @@ set_value("southwest_old", "collapse", "[200, 30, 0.6]", "S1, a collapse bay at 
 # the new coast hills take the west wind's rain before it reaches the range (2.1 m a year at the summit fell to 1.1 on the
 # 64 m region run), so the range wears down less and stood 270 to 390 m higher (0.78 still left it 170 to 270 m high); its uplift is lowered to keep it near 1,600 m
 m = re.search(r"(  west_coast_range:\n(?:    .*\n)*?    uplift: )([0-9.]+)(.*\n)", text); assert m
-text = text[:m.start(2)] + "0.72" + "   # outer shapes (PROPOSAL): 0.95 before West's coast was pushed out; the new coast hills take its rain" + "\n" + text[m.end(3):]
+text = text[:m.start(2)] + "0.66" + "   # outer shapes (PROPOSAL): 0.95 before West's coast was pushed out; the new coast hills take its rain" + "\n" + text[m.end(3):]
 text = re.sub(r"\n{3,}(  " + re.escape(A) + ")", r"\n\n\1", text)    # re-runs do not pile up blank lines
 CFG.write_text(text)
 print("wrote", len(PIECES), "provinces,", len(VENTS), "vents and 3 values")
