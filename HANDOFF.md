@@ -80,8 +80,12 @@ Merged and tested:
 - `sim/tides.py`, `sim/coast.py`, `config/coast.yaml`, `studies/coast/`: tide range and currents from a shallow-water
   solve, waves, drift, 13 coast types and river-mouth types at 64 m (proposals). The inner sea comes out at about
   2 m of tide, not the half metre Nick was first told: it is open at both ends.
-- `render/` and `studies/m1/`: the block writer, the height and sea datapacks, the test strip and the storage
-  figures; `studies/m1/PC_CHECKLIST.md` is the PC half.
+- `render/` and `studies/m1/`: the block writer, the height pack, the noisy-floor sea generator
+  (`render/datapack/vandir_sea_relief`, floor about y -50, needs the fixed world seed), the invisible join, sparse
+  region files, `render/cleanup.py` (prunes generated sea chunks with the server stopped), the test strip and the
+  storage figures. Top water block is y 62 (`vertical.water_top_y`). `studies/m1/PC_CHECKLIST.md` is the PC half.
+  Storage, measured and inferred: land alone is 142 GB; the full design about 430 GB; a compressing file system on
+  the host would bring it to about 140 to 150 GB.
 - `sim/veg.py`, `sim/climate_fine.py`, `config/veg.yaml`, `studies/veg/`: vegetation zones at 64 m, 59 communities,
   all proposals. `python3 -m sim.veg`, then `python3 -m studies.veg.maps`.
 
@@ -93,7 +97,6 @@ Still running when this was written (check before starting any of them again):
 | Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
 | A trunk river for West's dry grain side (trial, behind a switch) | cloud session | `claude/west-trunk-river` |
 | Wiring soil, coast and vegetation into one chain | worker clone `/tmp/work_wire` | local `m3/wire` |
-| M1 follow-up: noisy generated sea floor, sparse region files, storage counts | cloud session | `claude/m1-test-kit` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
