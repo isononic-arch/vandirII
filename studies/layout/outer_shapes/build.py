@@ -25,6 +25,11 @@ Lessons from the runs (17 December):
   (edge_km 0.7 to 2) and a start no deeper than the sea around it.
 - (18 December) pieces that all point the same way read as stamped on even when their sizes differ: mix directions,
   with at least one piece lying along the coast; and the harbour below a river needs 0.1 mm/yr of sinking, not 0.055.
+- (18 December, West's third design, west_coast.py) a mosaic of uneven uplift alone makes no coves: every hollow fills with
+  river sand and the shore comes out smooth. Water between hills stays only where the ground sinks (a sunk piece under
+  the land pieces). W() undoes only the widest warp and missed the run by up to 2.5 km on West's coast; west_coast.py
+  writes its points through the run's whole warp instead. Land edges must be sharp (edge_km 0.3 to 0.4) or a 1 to 2 km
+  inlet is blended away. Side valleys and rias narrower than about 2 km fill with river flats at 64 m.
 """
 import pathlib, re, sys
 import numpy as np
@@ -47,35 +52,24 @@ TILL = "*lowland_beds"
 ROCKY = ["start_rough_m: 30", "rough: [0.7, 1.5]"]          # lumpy ground, so each island's shore is its own
 SOFT = ["rough: [0.5, 4.0]"]                               # an uneven floor under sunk water
 # (name, land, outline, uplift, start_m or None, edge_km, rock, extra yaml lines, comment)
+# ------------------------------------------------------------------ WEST's windward coast (third design, 18 December)
+MIXED = "{units: [greywacke, shale], thick: [70, 40], folds: [4.0, 80, 60], bodies: {unit: granite, size_km: 2.6, above: 0.25}}"
+HARD = "{units: [granite], thick: [100], bodies: {unit: greywacke, size_km: 2.0, above: 0.5}}"
+from studies.layout.outer_shapes import west_coast      # noqa: E402
+WEST_COAST = west_coast.pieces(MIXED, HARD, SOFT)
+
+
 PIECES = [
     # ------------------------------------------------------------------ WEST
-    ("west_harbour_basin", "west", wobble("basin", [(-80.6, -32.6), (-76, -33.2), (-72.8, -31.2), (-71.2, -27.6), (-72, -24), (-75, -22.8), (-79, -23.4), (-81.2, -27)], 0.5, 4),
-     0.32, 110, 2.0, "*greywacke", [], "W1: a basin of low hills round New Vanton, so the mountains stand back from the harbour. The Boston Basin, Halifax"),
-    ("west_harbour_head_n", "west", blob("head_n", -80.2, -31.3, 1.7, 1.3, 20), 0.3, 170, 0.6, "*granite", ROCKY, "W1: hard-rock heads either side of the harbour mouth, which keep the swell out. Point Loma, the heads of Sydney and Halifax"),
-    ("west_harbour_head_s", "west", blob("head_s", -80.5, -26.4, 1.5, 2.0, 0), 0.3, 170, 0.6, "*granite", ROCKY, None),
-    ("west_harbour_bay", "west", blob("bay", -77.0, -28.9, 2.6, 1.5, -6, 0.22), -0.1, -45, 0.8, TILL, ["kept_share: 0.1"] + SOFT,
-     "W1: the harbour's main water. The narrows, the ridge, the islands and the strait to the inner sea are the 20 m harbour rebuild's work: at this level the strait silted shut"),
-    ("west_harbour_mouth", "west", eel("mouth", [(-82.2, -28.5), (-80.2, -28.8), (-78.6, -28.9)], [2.6, 1.6, 1.8], 0.2, (False, False)), -0.1, -45, 0.6, "*greywacke", ["kept_share: 0.1"],
-     "W1: the harbour mouth, about 1.6 km wide. New York's Narrows are 1.6 km"),
-    # West's windward coast is a collage: each piece a different kind, size and DIRECTION. Nick, 18 December, on three
-    # westward fingers: "too uniform. Reference Long Island and Massachusetts ... Scotland, the UK, Western European
-    # windward coasts ... collage. Realism. Unique to reality, different but true to life." A first collage (knob,
-    # fork, arm) was more varied but still four fingers pointing west. Real coasts of this kind mix directions:
-    # Long Island and Kintyre lie ALONG the coast with a sound behind them. So the middle piece now runs north to south.
-    ("west_knob", "west", blob("knob", -84.6, -25.2, 2.6, 2.0, 15, 0.42), 0.28, 210, 0.6, "*granite", ROCKY, "W2: a round granite knob on a low neck, a cove on every side. Cape Ann in Massachusetts"),
-    ("west_long_body", "west", eel("long", [(-86.3, -23.6), (-86.9, -21.5), (-87.3, -19.5), (-87.0, -17.6)], [2.0, 3.6, 4.3, 3.6], 0.38, (False, False)), 0.28, 230, 0.6, "*basement", ROCKY,
-     "W2: a long hilly peninsula lying along the coast, hung from the knob by a narrow neck. Kintyre and its neck at Tarbert in Scotland; Long Island lying along Connecticut"),
-    ("west_long_fork_w", "west", eel("longw", [(-87.9, -18.0), (-88.6, -16.4), (-88.3, -14.8)], [2.2, 1.9, 1.4], 0.35, (False, True)), 0.24, 170, 0.5, "*basement", ROCKY,
-     "W2: its far end splits into two unequal forks round a bay. Long Island's North and South Forks round Peconic Bay"),
-    ("west_long_fork_e", "west", eel("longe", [(-86.3, -18.0), (-85.8, -16.8), (-86.0, -15.6)], [2.0, 1.8, 1.3], 0.35, (False, True)), 0.24, 150, 0.5, "*basement", ROCKY, None),
-    ("west_firth", "west", eel("firth", [(-83.9, -22.9), (-84.1, -20.6), (-83.6, -18.2), (-83.9, -15.6), (-85.6, -13.6), (-88.2, -12.9)], [1.9, 3.0, 2.4, 3.6, 3.4, 3.0], 0.3, (True, False)), SINK, -30, 0.9, "*greywacke", ["kept_share: 0.2"],
-     "W2: the sheltered water behind the peninsula, narrow at its head, with a waist, opening to the south-west. Kilbrannan Sound and the Firth of Clyde; Long Island Sound; Buzzards Bay"),
-    ("west_firth_isle", "west", blob("firthisle", -83.9, -16.4, 1.5, 1.1, 25, 0.4), 0.2, 240, 0.4, "*granite", ROCKY, "W2: a high granite island standing in the firth. Arran, Ailsa Craig; the Cies islands in a Galician ria"),
-    ("west_arm", "west", eel("arm", [(-77.0, -12.6), (-81.0, -11.6), (-83.8, -10.6), (-84.8, -8.6), (-84.0, -6.6)], [3.2, 3.0, 3.0, 2.8, 2.2], 0.3, (False, True)), 0.25, 200, 0.6, "*basement", ROCKY,
-     "W2: a long thin arm that turns a corner and holds a sheltered bay in its crook. Cape Cod's flexed arm, in hard rock like the Crozon peninsula in Brittany"),
-    ("west_guard_isle", "west", eel("guard", [(-90.2, -13.2), (-89.9, -11.9), (-90.2, -10.6)], [1.3, 2.1, 1.4], 0.4), 0.2, 260, 0.5, "*granite", ROCKY,
-     "W2: a ridge island out in the approach. Block Island off Long Island; Ushant off Brittany"),
-    ("west_skellig_1", "west", blob("sk1", -91.3, -20.8, 0.8, 0.6, 20, 0.35), 0.08, 150, 0.3, "*granite", [], "W2: a rock islet off the outer shore. The Blaskets and Skelligs off Kerry"),
+    # West's windward coast, third design (18 December, PROPOSAL). Nick on the second: "the finger harbors feel less like
+    # fingers and more... idk natural to life? I don't love them rn"; asked which way, he chose a mix of all three: the
+    # coast pushed out with fat, uneven land; New Vanton's harbour a branching drowned valley with a narrows and a basin
+    # behind (Halifax, Sydney), opening into a wide island-dotted bay (Boston), sheltered by one big offshore island
+    # (Long Island, Vancouver Island). The pieces before were long even-width strips lying side by side.
+    # Texture comes from causes, not outlines: the new ground is hilly, of mixed hard and soft rock, rising at uneven
+    # rates, so its rivers cut valleys at the low sea and the last rise drowns them into coves and rias, and the hard
+    # knobs stand as headlands and islands. Drawn sunk water only where the city needs it: the harbour's channel and basin.
+    *WEST_COAST,
     ("west_sound_1", "west", eel("snd1", [(-47.2, -33.2), (-49.6, -31.6), (-52.2, -30.6)], [2.8, 2.1, 1.5], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, "W3: sounds biting into the sheltered east coast. Puget Sound, Hood Canal"),
     ("west_sound_2", "west", eel("snd2", [(-46.8, -22.8), (-50.0, -21.4), (-53.2, -21.8)], [3.0, 2.3, 1.5], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, None),
     ("west_sound_3", "west", eel("snd3", [(-47.4, -12.8), (-49.4, -13.4), (-51.6, -12.8)], [2.4, 1.9, 1.4], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, None),
@@ -126,7 +120,7 @@ VENTS = [
 
 prov = f"\n  {A}\n"
 for name, land, pts, up, start, edge, rock, extra, note in PIECES:
-    prov += f"  - name: {name}" + (f"   # {note}" if note else "") + f"\n    land: {land}\n    outline: {W(pts)}\n    uplift: {up}\n"
+    prov += f"  - name: {name}" + (f"   # {note}" if note else "") + f"\n    land: {land}\n    outline: {pts if isinstance(pts, str) else W(pts)}\n    uplift: {up}\n"
     prov += (f"    start_m: {start}\n" if start is not None else "") + f"    edge_km: {edge}\n    after_belts: true\n" + "".join(f"    {e}\n" for e in extra) + f"    rock: {rock}\n"
 prov += f"  {Z}\n"
 vol = f"  {A}\n"
@@ -156,5 +150,10 @@ before("\n# Island chains.", "\n" + vol.rstrip("\n"))
 set_value("east_estuary", "uplift", SINK, "E4, the funnel estuary silted up at -0.02; a faster-sinking block stays open. The Thames, the Gironde")
 set_value("southwest_main", "collapse", "[58, 18, 0.45]", "S2, one giant flank collapse facing north-east: a curved bay under high cliffs. El Golfo on El Hierro")
 set_value("southwest_old", "collapse", "[200, 30, 0.6]", "S1, a collapse bay at the old shield's south-west, pinching the waist between the two volcanoes. Maui (in part)")
+# the new coast hills take the west wind's rain before it reaches the range (2.1 m a year at the summit fell to 1.1 on the
+# 64 m region run), so the range wears down less and stood 270 to 390 m higher (0.78 still left it 170 to 270 m high); its uplift is lowered to keep it near 1,600 m
+m = re.search(r"(  west_coast_range:\n(?:    .*\n)*?    uplift: )([0-9.]+)(.*\n)", text); assert m
+text = text[:m.start(2)] + "0.72" + "   # outer shapes (PROPOSAL): 0.95 before West's coast was pushed out; the new coast hills take its rain" + "\n" + text[m.end(3):]
+text = re.sub(r"\n{3,}(  " + re.escape(A) + ")", r"\n\n\1", text)    # re-runs do not pile up blank lines
 CFG.write_text(text)
 print("wrote", len(PIECES), "provinces,", len(VENTS), "vents and 3 values")
