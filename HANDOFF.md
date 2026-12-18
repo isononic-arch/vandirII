@@ -25,7 +25,7 @@ Delete or rewrite this file when it goes stale; rulings belong in `DECISIONS.md`
 
 Done on 18 December, all recorded in `DECISIONS.md`: the northern middle island removed; West's windward coast and
 New Vanton's harbour redrawn (Nick: "I love the harbor"); New Vincentia moved north-west (confirmed); a ladder of
-river sizes worldwide with depth set by flow; world top y 2031 (settled) and floor y -64 (working choice).
+river sizes worldwide with depth set by flow; world top y 2031 and floor y -64 (both settled).
 
 ## Rebuild the map files
 
@@ -36,6 +36,7 @@ python3 -m sim.planet full            # the whole map at 64 m, about 25 minutes,
 python3 -m studies.planet.atlas       # maps and out/planet/maps/numbers.csv, about 4 minutes
 ```
 
+- A fresh container needs the libraries first: `pip install -e .` (scipy, matplotlib and scikit-image are not preinstalled).
 - Quick looks: `python3 -m sim.planet medium` (128 m, about 4 minutes) or one region, `python3 -m sim.planet full northwest`
   (names under `run.boxes` in `config/planet.yaml`).
 - Try a setting without editing the config: `VANDIR_SET="run.seed=1" VANDIR_TAG=_trial python3 -m sim.planet full east`.
@@ -55,10 +56,8 @@ Positions are world km, x east and y south. The map frame is x -121 to 109, y -9
 
 ## Open questions for Nick
 
-1. The river ladder is a proposal: is the spread right (East 98 m, North 90 and 69 m, West about 40 m, South about 45 m)?
-2. Should New Vanton's river be bigger? Its basin is 50 km2. A longer valley could be steered into the harbour, but
-   that changes ground near a harbour he likes.
-3. The floor at y -64 is a working choice made for file size, which has not been measured.
+None of the three from the morning of 18 December is open. Nick confirmed the river ladder, left New Vanton's river as
+it is, and settled the floor at y -64 (rows at the end of the 18 December table in `DECISIONS.md`).
 
 ## Owed work
 
