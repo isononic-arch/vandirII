@@ -985,69 +985,125 @@ chains:
       - {name: tail, kind: volcano, at_km: 6.9, off_km: -0.3, turn_deg: -15, area_km2: 1.2, elong: 4.0, summit_m: 150, concave: 0.6, shelf_km: 0.5, ribs: 0.03, age_myr: 0.2}   # the low hilly peninsula that points at the cone
       - {name: cone, kind: volcano, at_km: 10.2, area_km2: 4.6, elong: 1.0, shelf_km: 0.55, summit_m: 560, concave: 1.0, age_myr: 0.07, crater: [0.2, 40],
          apron: [115, 50, 12, 1.0]}
-  - name: arc                     # west to east = Grenada to Saba; the outer limestone line is on the right (trench) side (PROPOSAL)
+  # >>> kostati chain (PROPOSAL, written by studies/layout/double_ring/build_kostati_chain.py)
+  # Everything between these two marks is a PROPOSAL and is rewritten by the builder: change the builder, not these lines.
+  # It replaces the old chains `arc` and `grenadines` (the Lesser Antilles copy; kept in studies/layout/double_ring/old_arc_chain.yaml).
+  # The comment above `chains:` about the Lesser Antilles and the +90 degree turn describes that old arc, not this block.
+  # All islands keep `land: arc`. Bearings (collapse, apron, fresh) are plain compass bearings on the map.
+  - name: kostati_chain           # the inner ring: a hooked row from East's south tip to South-west's, every island a different kind
     land: arc
-    line: *arc_line
+    line: [[6, 31], [9, 40], [8, 50], [3, 60], [-6, 68], [-17, 72], [-28, 71], [-38, 66], [-46, 59], [-52, 52], [-58, 49]]
     floor_m: -520
-    lobes: 0.12
+    lobes: 0.22
     runoff_share: 0.6
-    shelf_km: 0.35                # waves behind coral cut only a narrow shelf
+    shelf_km: 0.35                # waves behind coral cut only a narrow shelf; the cool north-east limb sets more
     ribs: 0.05
     rock: {units: [limestone, clay], thick: [190, 25]}
     stations:
-      # the volcanic line: real area / 17.6. Ages are how long each has stood without fresh lava: older means more cut up
-      - {name: grenada,    kind: volcano, at_km: 10,  area_km2: 19.5, elong: 1.8, summit_m: 560,  age_myr: 0.2, domes: 1, crater: [0.3, 50]}
-      - {name: st_vincent, kind: volcano, at_km: 41,  area_km2: 19.6, elong: 1.6, summit_m: 760,  age_myr: 0.06, peak: 0.85, crater: [0.35, 90], fresh: [0.4, 30]}
-      - {name: st_lucia,   kind: volcano, at_km: 59,  area_km2: 35,   elong: 1.9, summit_m: 700,  age_myr: 0.25, domes: 3, collapse: [315, 26, 0.35]}
-      - {name: martinique, kind: volcano, at_km: 79,  area_km2: 64,   elong: 2.3, summit_m: 960,  age_myr: 0.12, peak: 0.9, fresh: [0.3, 25], collapse: [10, 24, 0.25], domes: 2}
-      - {name: dominica,   kind: volcano, at_km: 101, area_km2: 42.6, elong: 1.8, summit_m: 1000, age_myr: 0.1, domes: 4}
-      - {name: basse_terre, kind: volcano, at_km: 121, off_km: -1.8, area_km2: 48, elong: 2.1, summit_m: 1060, age_myr: 0.08, peak: 0.25, crater: [0.3, 60], fresh: [0.3, 25], collapse: [315, 22, 0.25]}
-      - {name: saintes,    kind: volcano, at_km: 113, off_km: 3.8, area_km2: 0.75, elong: 1.6, summit_m: 170, floor_m: -80, age_myr: 0.1, ribs: 0.0, shelf_km: 0.2}
-      - {name: montserrat, kind: volcano, at_km: 139, area_km2: 5.8, elong: 1.6, summit_m: 520, age_myr: 0.04, peak: 0.3, fresh: [0.35, 40, 270, 50], collapse: [180, 28, 0.35]}
-      - {name: nevis,      kind: volcano, at_km: 148.4, area_km2: 5.3, elong: 1.15, summit_m: 500, age_myr: 0.08, crater: [0.22, 40]}
-      - {name: st_kitts,   kind: volcano, at_km: 154.8, area_km2: 8.3, elong: 2.1, summit_m: 600, age_myr: 0.1, peak: 0.8, crater: [0.3, 110]}
-      - {name: st_kitts_tail, kind: volcano, at_km: 150.9, off_km: 0.3, area_km2: 1.2, elong: 3.5, summit_m: 150, concave: 0.6, age_myr: 0.3, shelf_km: 0.4, ribs: 0.02}
-      - {name: statia,     kind: volcano, at_km: 166, area_km2: 1.2, elong: 1.5, summit_m: 300, age_myr: 0.05, peak: 0.7, crater: [0.18, 80], shelf_km: 0.2}
-      - {name: saba,       kind: volcano, at_km: 176, area_km2: 0.75, elong: 1.1, summit_m: 380, concave: 1.6, age_myr: 0.04, domes: 2, shelf_km: 0.15}
-      # the limestone half of the two-part island, joined to Basse-Terre across a narrow channel: Grande-Terre
-      - {name: guadeloupe_shelf, kind: bank, at_km: 119, off_km: 7.5, area_km2: 150, elong: 1.4, turn_deg: 80, depth_m: -45}
-      - {name: grande_terre, kind: limestone, at_km: 124.5, off_km: 5.9, area_km2: 33, elong: 1.6, turn_deg: 80, taper: 0.45, top_m: 95, floor_m: -45, age_myr: 0.5, terraces_m: 30, shelf_km: 0.85}
-      - {name: marie_galante, kind: limestone, at_km: 114.8, off_km: 10.2, area_km2: 9, elong: 1.1, top_m: 150, floor_m: -45, age_myr: 0.5, ragged: 0.08, terraces_m: 45, shelf_km: 0.6}
-      - {name: desirade,   kind: limestone, at_km: 125, off_km: 14.5, area_km2: 1.2, elong: 4.0, turn_deg: 15, top_m: 160, rim: 0.2, floor_m: -200, age_myr: 0.6, ragged: 0.05, shelf_km: 0.35}   # a long limestone mesa: La Desirade
-      # the older outer line, on wide shallow banks: Antigua and Barbuda, then St Martin, St Barts and Anguilla
-      - {name: antigua_bank, kind: bank, at_km: 143, off_km: 15.5, area_km2: 150, elong: 1.8, turn_deg: 70, depth_m: -27, top_m: -21, reef: false}
-      - {name: antigua_hills, kind: volcano, at_km: 138.5, off_km: 11.8, area_km2: 7, elong: 1.3, summit_m: 360, concave: 0.6, floor_m: -27, age_myr: 0.3, ribs: 0.03}
-      - {name: antigua_lime, kind: limestone, at_km: 141, off_km: 13.8, area_km2: 9, elong: 1.4, top_m: 80, floor_m: -27, age_myr: 0.6}
-      - {name: barbuda,    kind: limestone, at_km: 147, off_km: 19.5, area_km2: 9.1, elong: 1.8, top_m: 28, rim: 0.5, floor_m: -27, age_myr: 0.25, shelf_km: 0.8}
-      - {name: anguilla_bank, kind: bank, at_km: 171, off_km: 12, area_km2: 150, elong: 2.0, depth_m: -30, top_m: -24, reef: false}
-      - {name: st_barts,   kind: volcano, at_km: 165, off_km: 9.5, area_km2: 1.4, elong: 1.5, summit_m: 220, concave: 0.6, floor_m: -30, age_myr: 0.25, ribs: 0.03}
-      - {name: st_martin,  kind: volcano, at_km: 170, off_km: 10.5, area_km2: 4.9, elong: 1.3, summit_m: 320, concave: 0.6, floor_m: -30, age_myr: 0.3, ribs: 0.03}
-      - {name: anguilla,   kind: limestone, at_km: 176, off_km: 14, area_km2: 5.2, elong: 5.0, top_m: 50, rim: 0.5, floor_m: -30, age_myr: 0.3, shelf_km: 1.1}
-      # a drowned atoll beside the last volcano: Saba Bank (real 2,200 km2 to the 200 m line)
-      - {name: saba_bank,  kind: bank, at_km: 171, off_km: -9, area_km2: 90, elong: 1.3, depth_m: -24, top_m: -19, reef: false}
-      # the platform that carries the Grenadines, about 40 m deep, and its larger hilly islands (real / 17.6, a little enlarged
-      # so that they keep their hills at 64 m a cell): Carriacou, Petite Martinique, Union, Mayreau, Canouan, Mustique, Bequia
-      - {name: grenadine_bank, kind: bank, at_km: 28.5, off_km: 0.8, area_km2: 110, elong: 3.2, depth_m: -40, lobes_km: 0.6}
-      - {name: carriacou,  kind: volcano, at_km: 21.5, off_km: 0.3, area_km2: 2.4, elong: 2.0, turn_deg: 15, summit_m: 210, concave: 0.7, floor_m: -40, age_myr: 0.2, lobes: 0.25, shelf_km: 0.25, ribs: 0.04, rock: {units: [basalt], thick: [100]}}
-      - {name: petite_martinique, kind: volcano, at_km: 22.6, off_km: 1.9, area_km2: 0.22, elong: 1.2, summit_m: 120, concave: 0.8, floor_m: -40, age_myr: 0.2, shelf_km: 0.35, ribs: 0.0, rock: {units: [basalt], thick: [100]}}
-      - {name: union,      kind: volcano, at_km: 26.0, off_km: -0.2, area_km2: 0.65, elong: 1.8, turn_deg: -20, summit_m: 180, concave: 0.7, floor_m: -40, age_myr: 0.2, lobes: 0.25, shelf_km: 0.35, ribs: 0.03, rock: {units: [basalt], thick: [100]}}
-      - {name: mayreau,    kind: volcano, at_km: 27.3, off_km: 0.4, area_km2: 0.13, elong: 2.2, summit_m: 70, concave: 0.7, floor_m: -40, age_myr: 0.2, shelf_km: 0.45, ribs: 0.0, rock: {units: [basalt], thick: [100]}}
-      - {name: canouan,    kind: volcano, at_km: 29.4, off_km: 0.9, area_km2: 0.55, elong: 2.6, turn_deg: 25, summit_m: 160, concave: 0.7, floor_m: -40, age_myr: 0.2, lobes: 0.25, shelf_km: 0.2, ribs: 0.03, rock: {units: [basalt], thick: [100]}}
-      - {name: mustique,   kind: volcano, at_km: 32.6, off_km: 2.3, area_km2: 0.4, elong: 2.0, turn_deg: -15, summit_m: 100, concave: 0.7, floor_m: -40, age_myr: 0.2, shelf_km: 0.25, ribs: 0.0, rock: {units: [basalt], thick: [100]}}
-      - {name: bequia,     kind: volcano, at_km: 36.9, off_km: 0.2, area_km2: 1.3, elong: 2.6, turn_deg: 20, summit_m: 180, concave: 0.7, floor_m: -40, age_myr: 0.2, lobes: 0.25, shelf_km: 0.3, ribs: 0.03, rock: {units: [basalt], thick: [100]}}
-      # one island alone on the outer side, coral limestone raised in steps on scraped-up sea-floor mud: Barbados.
-      # Real: 431 km2, a compact pear 34 x 23 km, broad in the south, terraces stepping up to a rounded top at 340 m
-      - {name: barbados_rise, kind: bank, at_km: 86, off_km: 23, area_km2: 200, elong: 2.0, depth_m: -300, edge_km: 3}
-      - {name: barbados,   kind: limestone, at_km: 86, off_km: 23, area_km2: 24.5, elong: 1.45, turn_deg: -15, taper: 0.45, top_m: 250, rim: 0.35, ragged: 0.03, floor_m: -300, age_myr: 0.2, terraces_m: 40, terrace_sharp: 0.95, uplift: 0.04, shelf_km: -0.15,
-         rock: {units: [limestone, clay], thick: [120, 400]}}   # the coral cap is up to about 130 m thick; the shelf is negative because the raised terraces widen the low ground
-  - name: grenadines              # dozens of islets and rocks scattered over the Grenadine platform among the islands above (PROPOSAL)
+      # PROPOSAL. L. A low limestone island with a hooked arm round a shallow bight (at 128 m the arm comes away as a separate islet).
+      # Lowness: Andros. The tilt (a cliffed ocean side, a low lee): Tongatapu. The hooked arm: Formentera. No rivers, as on Malta. Blue
+      # holes and mangrove creeks wait for a finer level
+      - {name: hook_body, kind: limestone, at_km: 5.2, area_km2: 9.0, elong: 2.0, turn_deg: -18, taper: 0.3, top_m: 95, rim: 0.4, ragged: 0.4, floor_m: -40, age_myr: 0.35, terraces_m: 24, terrace_sharp: 0.6, shelf_km: 1.45}
+      - {name: hook_arm, kind: limestone, at_km: 8.1, off_km: 2.0, area_km2: 2.8, elong: 2.2, turn_deg: -55, top_m: 62, rim: 0.45, ragged: 0.35, floor_m: -40, age_myr: 0.3, shelf_km: 1.4}
+      # PROPOSAL. F. A small flat limestone island alone on the ocean side, a table 30 m high. Flatness: Anegada. A bare table in a cool
+      # sea: Pianosa off Tuscany, Lampedusa. Salt pans and pink lagoons wait for a finer level
+      - {name: flat, kind: limestone, at_km: 11.6, off_km: -6.0, area_km2: 3.5, elong: 1.6, turn_deg: 35, top_m: 36, rim: 0.5, ragged: 0.4, floor_m: -35, age_myr: 0.15, shelf_km: 1.7}
+      # PROPOSAL. V. A young lone cone straight out of deep water, with a chute of fresh lava down its north-west flank. The cone and the
+      # chute (Sciara del Fuoco): Stromboli. A cone alone at the end of a row: Farallon de Pajaros in the Marianas
+      - {name: cone, kind: volcano, at_km: 19.4, area_km2: 2.6, elong: 1.05, summit_m: 580, concave: 1.9, floor_m: -700, age_myr: 0.01, lobes: 0.1, crater: [0.22, 70], fresh: [0.4, 30, 315, 30], collapse: [315, 16, 0.2], shelf_km: 0.65, ribs: 0.03}
+      # PROPOSAL. S. A bare rock islet beside the cone, the plug of an older vent: Strombolicchio beside Stromboli; Basiluzzo off Panarea
+      - {name: cone_rock, kind: volcano, at_km: 17.7, off_km: -2.3, area_km2: 0.5, elong: 1.3, summit_m: 130, concave: 1.6, floor_m: -90, age_myr: 0.2, lobes: 0.15, shelf_km: 0.9, ribs: 0.0, rock: {units: [basalt], thick: [100]}}
+      # PROPOSAL. D. A drowned mountain range: steep islets in two rows with a sheltered channel between, on a shallow platform. The two
+      # rows and the channel: the Virgin Islands (Sir Francis Drake Channel). One hard-rock island broken into many by the sea: the Isles
+      # of Scilly. Steep wooded islets with drowned-valley coves: Chichijima in the Ogasawara Islands. The islet swarm is the chain
+      # kostati_islets
+      - {name: range_bank, kind: bank, at_km: 63.9, area_km2: 42, elong: 3.0, depth_m: -38, lobes_km: 0.7, wobble: 0.4}
+      - {name: range_main, kind: volcano, at_km: 62.3, off_km: -1.0, area_km2: 3.4, elong: 2.8, turn_deg: 10, summit_m: 300, concave: 0.75, floor_m: -38, age_myr: 0.25, lobes: 0.3, shelf_km: 0.25, ribs: 0.05, rock: {units: [basalt], thick: [100]}}
+      - {name: range_second, kind: volcano, at_km: 66.2, off_km: 1.6, area_km2: 1.7, elong: 3.2, turn_deg: -15, summit_m: 220, concave: 0.75, floor_m: -38, age_myr: 0.25, lobes: 0.3, shelf_km: 0.25, ribs: 0.04, rock: {units: [basalt], thick: [100]}}
+      - {name: range_third, kind: volcano, at_km: 68.3, off_km: -1.3, area_km2: 0.9, elong: 2.0, turn_deg: 20, summit_m: 170, concave: 0.8, floor_m: -38, age_myr: 0.25, lobes: 0.3, shelf_km: 0.25, ribs: 0.03, rock: {units: [basalt], thick: [100]}}
+      - {name: range_tor, kind: volcano, at_km: 60.0, off_km: 1.4, area_km2: 0.6, elong: 2.4, turn_deg: 25, summit_m: 140, concave: 0.8, floor_m: -38, age_myr: 0.25, lobes: 0.3, shelf_km: 0.25, ribs: 0.0, rock: {units: [granite], thick: [100]}}
+      # PROPOSAL. K. A wide shallow bank on the calm inner side, ringed by reef, its sand keys thrown up along the windward rim (by the
+      # reef rule). A bank ringed by reef with keys on the windward side: Los Roques. The turquoise flat: the Great Bahama Bank. Keys
+      # strung along one edge: the Florida Keys
+      - {name: keys_bank, kind: bank, at_km: 68.0, off_km: 9.0, area_km2: 34, elong: 1.7, turn_deg: 55, depth_m: -33, top_m: -3.2, lobes_km: 0.6, wobble: 0.45, edge_km: 0.5}
+      # PROPOSAL. E. A lonely patch of reef on a drowned ridge out on the ocean side, with (where the reef rule allows) one sand islet
+      # for the seabirds: Isla Aves on the Aves Ridge; Tromelin
+      - {name: seabird_bank, kind: bank, at_km: 68.6, off_km: -6.0, area_km2: 4.5, elong: 2.2, turn_deg: 30, depth_m: -33, top_m: -3.2, lobes_km: 0.25, wobble: 0.35, edge_km: 0.4}
+      # PROPOSAL. B. A butterfly island: a volcano wing and a limestone wing joined by a low neck, reef lagoons in the two notches. Two
+      # halves of different rock in one island (a limestone plateau and volcanic hills): Guam. The wings and the mangrove neck:
+      # Guadeloupe. The narrow isthmus: Taravao on Tahiti
+      - {name: wing_lagoon, kind: bank, at_km: 73.7, area_km2: 27, elong: 1.3, turn_deg: 90, depth_m: -33, top_m: -3.2, lobes_km: 0.5, wobble: 0.35, edge_km: 0.5}
+      - {name: wing_fire, kind: volcano, at_km: 74.0, off_km: 1.6, area_km2: 9.5, elong: 1.4, turn_deg: 8, summit_m: 640, age_myr: 0.25, peak: 0.4, domes: 2, ribs: 0.07, lobes: 0.24}
+      - {name: wing_lime, kind: limestone, at_km: 73.5, off_km: -1.8, area_km2: 6.5, elong: 1.5, turn_deg: -10, top_m: 85, rim: 0.35, ragged: 0.4, floor_m: -33, age_myr: 0.3, terraces_m: 28, shelf_km: 0.5}
+      # PROPOSAL. O. An old worn volcano, low and dry, inside a wide ring of reef. A worn-down volcano with a scalloped shore: Antigua.
+      # An old island inside a broad barrier lagoon: Mayotte. A cove every few hundred metres waits for a finer level
+      - {name: old_reef, kind: bank, at_km: 79.2, off_km: -7.6, area_km2: 27, elong: 1.5, turn_deg: -30, depth_m: -36, top_m: -90, lobes_km: 0.5, wobble: 0.4, edge_km: 0.5}
+      - {name: old_hills, kind: volcano, at_km: 79.5, off_km: -7.2, area_km2: 6.5, elong: 1.3, turn_deg: -30, summit_m: 380, concave: 0.6, floor_m: -36, age_myr: 0.9, lobes: 0.32, shelf_km: 0.3, ribs: 0.1, runoff_share: 0.45, rock: {units: [basalt], thick: [100]}}
+      # PROPOSAL. R. The chain's own big island: a long rainforest ridge of several volcanoes with a collapse amphitheatre on its inner
+      # side. Several volcanoes and rain forest: Dominica. A long ridge of vents: Sao Jorge in the Azores (its lava-delta flats, the
+      # fajas, wait for a finer level). The amphitheatre: the Caldera de Taburiente on La Palma. A dome field: Tanna in Vanuatu
+      - {name: rain, kind: volcano, at_km: 83.1, area_km2: 30, elong: 2.5, turn_deg: -8, summit_m: 920, age_myr: 0.15, peak: 0.3, domes: 4, ribs: 0.07, lobes: 0.24, collapse: [55, 21, 0.3]}
+      # PROPOSAL. Q. A broken ring of islands round a flooded caldera, with a young cone growing in the middle. The cliff-walled ring in
+      # unequal pieces: Santorini. One long crescent facing a live cone: Lonthor and Gunung Api in the Banda Islands. The growing child:
+      # Anak Krakatau
+      - {name: ring, kind: volcano, at_km: 97.6, off_km: -2.2, area_km2: 7.0, elong: 1.0, summit_m: 420, concave: 0.8, floor_m: -420, age_myr: 0.06, crater: [1.5, 660], collapse: [250, 30, 0.5], lobes: 0.13, ribs: 0.03, shelf_km: 0.4}
+      - {name: ring_child, kind: volcano, at_km: 97.6, off_km: -2.2, area_km2: 0.5, elong: 1.1, summit_m: 140, concave: 1.6, floor_m: -230, age_myr: 0.0, fresh: [0.7, 20], lobes: 0.1, shelf_km: 0.1, ribs: 0.0}
+      # PROPOSAL. G. Two narrow rock islets trailing off toward South-west. A string of bare narrow islands off a big volcanic island:
+      # the Desertas off Madeira. Unequal sizes and gaps: the Farallon Islands
+      - {name: tail_long, kind: volcano, at_km: 103.4, off_km: -1.5, area_km2: 1.3, elong: 3.0, turn_deg: 80, summit_m: 210, concave: 0.8, floor_m: -150, age_myr: 0.3, lobes: 0.3, shelf_km: 0.8, ribs: 0.02, rock: {units: [basalt], thick: [100]}}
+      - {name: tail_mid, kind: volcano, at_km: 103.9, off_km: 1.3, area_km2: 0.8, elong: 2.0, turn_deg: 105, summit_m: 150, concave: 0.9, floor_m: -300, age_myr: 0.3, lobes: 0.3, shelf_km: 0.85, ribs: 0.0, rock: {units: [basalt], thick: [100]}}
+      # PROPOSAL. C. A stout island with a drowned crater for a harbour, open to the lee. At 128 m it is a deep cove, not a closed basin:
+      # the narrow entrance waits for a finer level. A drowned crater harbour: Pago Pago on Tutuila. The narrow entrance into a round
+      # crater bay: Neptune's Bellows at Deception Island. The anchorage under a volcano: Banda Neira
+      - {name: harbour, kind: volcano, at_km: 91.4, off_km: 2.4, area_km2: 9.5, elong: 1.0, summit_m: 520, floor_m: -260, age_myr: 0.2, crater: [0.6, 620], collapse: [250, 18, 0.65], ribs: 0.06, lobes: 0.26, shelf_km: 0.45}
+  - name: kostati_islets          # the islets and rocks of the drowned range D, scattered by rule over its platform (PROPOSAL)
     land: arc
-    line: *arc_line
-    floor_m: -40
+    line: [[6, 31], [9, 40], [8, 50], [3, 60], [-6, 68], [-17, 72], [-28, 71], [-38, 66], [-46, 59], [-52, 52], [-58, 49]]
+    floor_m: -38
     runoff_share: 0.7
-    swarm: {span_km: [19.5, 38], count: 42, area_km2: [0.02, 0.3], power: 0.6, scatter_km: 1.5, off_km: 0.8, gap_km: 0.25,
-            elong: [1.3, 4.0], turn_sd_deg: 30, summit_m: [20, 170], concave: [0.5, 1.1], age_myr: [0.06, 0.2], lobes: 0.3, shelf_km: 0.22,
-            rock: {units: [basalt], thick: [100]}}   # what is left standing as islets is the hardest rock: lava plugs and dykes
+    swarm: {span_km: [58.7, 70.1], count: 20, area_km2: [0.03, 0.35], power: 0.6, scatter_km: 1.5, off_km: 0.0, gap_km: 0.25, elong: [1.3, 3.5], turn_sd_deg: 28, summit_m: [25, 170], concave: [0.5, 1.1], age_myr: [0.1, 0.3], lobes: 0.3, shelf_km: 0.2, rock: {units: [basalt], thick: [100]}}
+  - name: atoll_trail             # a hotspot trail on the open ocean plate, old and drowned in the north, alive in the south (PROPOSAL)
+    land: arc
+    line: [[89.0, 58.0], [83.54, 77.3], [75.64, 95.69], [66.81, 113.73], [61.66, 130.48]]
+    floor_m: -900
+    lobes: 0.22
+    runoff_share: 0.6
+    shelf_km: 0.3
+    ribs: 0.05
+    stations:
+      # PROPOSAL. A drowned bank, too far north and too deep for coral: a guyot. The Emperor Seamounts north of Midway; Darwin Guyot
+      - {name: guyot_old, kind: bank, at_km: 0.0, area_km2: 15, elong: 1.6, turn_deg: 25, depth_m: -150, reef: false, lobes_km: 0.7, wobble: 0.4, edge_km: 1.0, drop_m_km: 300}
+      # PROPOSAL. A second drowned bank, shallower, where coral lost the race with the sinking floor: the drowned atolls of the Chagos
+      # Bank
+      - {name: guyot_young, kind: bank, at_km: 6.5, off_km: -1.6, area_km2: 8, elong: 1.3, turn_deg: -40, depth_m: -68, reef: false, lobes_km: 0.5, wobble: 0.4, edge_km: 0.8, drop_m_km: 350}
+      # PROPOSAL. A tiny table reef, its lagoon filled to a shallow sand flat: Rose Atoll in Samoa; Kure, the northernmost atoll on Earth
+      - {name: atoll_tiny, kind: bank, at_km: 13.0, off_km: 1.3, area_km2: 2.8, elong: 1.25, turn_deg: 20, depth_m: -33, top_m: -3.2, lobes_km: 0.2, wobble: 0.3, edge_km: 0.35}
+      # PROPOSAL. A small atoll, longer than wide: Midway; Palmerston in the Cook Islands
+      - {name: atoll_small, kind: bank, at_km: 21.0, off_km: -1.2, area_km2: 8.5, elong: 1.7, turn_deg: 45, depth_m: -34, top_m: -90, lobes_km: 0.3, wobble: 0.35, edge_km: 0.4}
+      # PROPOSAL. A large atoll with a deep lagoon and a bent outline: Rangiroa in the Tuamotus; the boomerang of Kwajalein
+      - {name: atoll_great, kind: bank, at_km: 30.5, off_km: 1.6, area_km2: 48, elong: 1.9, turn_deg: -25, depth_m: -42, top_m: -90, lobes_km: 0.8, wobble: 0.45, edge_km: 0.6}
+      # PROPOSAL. An atoll with sand islets on its windward rim (thrown up by the reef rule): the motu of Tikehau and Fakarava; Tarawa
+      - {name: atoll_motu, kind: bank, at_km: 39.5, off_km: -2.2, area_km2: 20, elong: 1.4, turn_deg: 60, depth_m: -36, top_m: -90, lobes_km: 0.5, wobble: 0.4, edge_km: 0.5}
+      # PROPOSAL. A lagoon ring with one small rock left of its volcano: Clipperton and its rock; the last basalt stack of Aitutaki
+      - {name: atoll_rock, kind: bank, at_km: 47.5, off_km: 1.0, area_km2: 15, elong: 1.3, turn_deg: -15, depth_m: -38, top_m: -90, lobes_km: 0.45, wobble: 0.4, edge_km: 0.5}
+      - {name: last_rock, kind: volcano, at_km: 47.9, off_km: 0.6, area_km2: 0.5, elong: 1.4, summit_m: 110, concave: 1.5, floor_m: -36, age_myr: 0.05, lobes: 0.2, shelf_km: 0.1, ribs: 0.0, rock: {units: [basalt], thick: [100]}}
+      # PROPOSAL. A high island inside a barrier reef, with a smaller second island in the same lagoon. The peak in its lagoon: Bora
+      # Bora. Two islands sharing one lagoon: Raiatea and Tahaa. A bay where the old crater was breached: Bora Bora's Faanui
+      - {name: barrier_reef, kind: bank, at_km: 56.0, area_km2: 36, elong: 1.4, turn_deg: 30, depth_m: -36, top_m: -90, lobes_km: 0.55, wobble: 0.4, edge_km: 0.5}
+      - {name: barrier_peak, kind: volcano, at_km: 56.6, off_km: 0.5, area_km2: 5.2, elong: 1.5, turn_deg: 40, summit_m: 520, concave: 1.3, floor_m: -36, age_myr: 0.5, lobes: 0.3, shelf_km: 0.25, ribs: 0.09, collapse: [250, 24, 0.3], rock: {units: [basalt], thick: [100]}}
+      - {name: barrier_twin, kind: volcano, at_km: 53.7, off_km: -1.5, area_km2: 1.3, elong: 1.3, summit_m: 230, concave: 1.0, floor_m: -36, age_myr: 0.5, lobes: 0.3, shelf_km: 0.2, ribs: 0.06, rock: {units: [basalt], thick: [100]}}
+      # PROPOSAL. A high island with a fringing reef close under its shore and two deep bays on one side. The round high island and its
+      # narrow reef flat: Rarotonga. The twin bays: Cook's Bay and Opunohu on Moorea. Radial ridges and valleys: Kosrae. (Tahiti's
+      # two-volcano figure is already used by the big Kostati island, so it is not repeated here)
+      - {name: high_fringe, kind: bank, at_km: 65.0, off_km: 0.5, area_km2: 35, elong: 1.25, turn_deg: 10, depth_m: -33, top_m: -3.2, lobes_km: 0.35, wobble: 0.3, edge_km: 0.4}
+      - {name: high, kind: volcano, at_km: 65.0, off_km: 0.5, area_km2: 24, elong: 1.25, turn_deg: 10, summit_m: 980, concave: 1.1, age_myr: 0.25, peak: 0.5, domes: 1, ribs: 0.09, lobes: 0.25, collapse: [15, 20, 0.3]}
+      # PROPOSAL. A small live cone, the hotspot's newest island: Mehetia, the young end of the Society Islands
+      - {name: live, kind: volcano, at_km: 72.5, off_km: -1.5, area_km2: 1.3, elong: 1.1, summit_m: 430, concave: 1.8, age_myr: 0.0, lobes: 0.1, crater: [0.18, 50], fresh: [0.6, 25], shelf_km: 0.15, ribs: 0.02}
+      # PROPOSAL. An undersea volcano that has not reached the surface: Macdonald Seamount; Kamaehuakanaloa off Hawaii. layout.yaml puts
+      # it at 78 km, which needs the frame to reach y = 136; it is pulled in to 76.5 km so that its whole foot is on the map (frame ends
+      # y = 133)
+      - {name: seamount, kind: bank, at_km: 76.5, off_km: 0.3, area_km2: 1.2, elong: 1.2, depth_m: -60, reef: false, lobes_km: 0.2, wobble: 0.3, edge_km: 0.3, drop_m_km: 500, rock: {units: [basalt], thick: [100]}}
+  # <<< kostati chain
 
 # Rock. k is erodibility relative to the reference; slope is the steepest face the rock holds (rise over run).
 rock:
@@ -1158,6 +1214,8 @@ run:
     arc: [-108, 100, 40, 133]
     vincentia: [-116, -88, -44, -8]
     kostati: [-38, 30, 42, 92]         # the big Kostati island alone (PROPOSAL)
+    kostati_chain: [-66, 20, 26, 80]   # the Kostati chain with the big island (PROPOSAL)
+    trail: [56, 100, 50, 133]          # the atoll trail (PROPOSAL)
   base_level_m: -30               # the long-term average sea level the rivers cut down to; today's sea drowns their lower valleys
   kept_long: 0.06                 # share of river sand kept at the mouth during the long run (provinces scale it by kept_share)
   levels:                         # cell size in m, years per step, steps
