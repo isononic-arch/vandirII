@@ -58,3 +58,20 @@ See the report of 18 December in the M3 hand-back; the list is kept here so it t
   tiles draw different river bends in their overlap.
 - Tile edges: the kernel's edge cells are fixed outlets. Inflow from outside is added from the 64 m rivers, but a
   divide that moves at 8 m can send part of a catchment out of the box.
+- Filled basins become shallow lakes: an intermontane flat that the 64 m map holds as a dry sediment floor with a small
+  lake (east of the harbour, near x -71.8, y -25.4 km) comes out at 8 m as a 5.4 km2 lake under 5 m deep, and the
+  river flats south of the harbour (near x -81.5, y -23.3) as strings of ponds (1.4 km2). The 8 m floor ends a metre or
+  two below its outlet after the long-wavelength pin and the river step fills the hollow. Lake area on tile A: 0.5 km2
+  at 64 m, 7.4 km2 at 8 m. Not fixed.
+- Low headlands at the narrows keep a flat wave-cut apron ending in a sharp scarp, where the 64 m map had a plain slope.
+- Rivers trial on tile B (`VANDIR_TAG=_rivtrial`, braids, deltas, tidal mouths and mud flats all on): 8 deltas,
+  0 braided reaches. The trunk river's delta is a straight-sided wedge of land filling 5 km2 of the bay with a square
+  step at its front, and chequered channels along the shore: the same failure the whole-map settings note at 64 m. Off
+  stays the right choice at 8 m. Picture: out/region/B_rivers_trial.jpg.
+
+## Seam test (tiles A and B, overlap x -82..-68, y -21..-17 km, 56 km2)
+
+`python3 -m studies.region.seam out/region/L1_harbour.npz out/region/L1_range_coast.npz out/region/seam_A_B.jpg`:
+sea agrees everywhere; ground differs by a median of 0.0 m, 90th percentile 0.08 m, 99th 1.2 m, most 13 m; 98.8% of
+land within 1 m. The differences sit on the trunk river's channel (the river step's bank noise and its own flow) and
+on a few cells near x -82; 70% of the largest-flow cells are the same cells in both tiles.
