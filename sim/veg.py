@@ -40,7 +40,20 @@ Z_TOP = -96256.0
 
 
 def load_cfg(path: Path = CONFIG) -> dict:
-    return yaml.safe_load(Path(path).read_text())
+    cfg = yaml.safe_load(Path(path).read_text())
+    from sim.tectonics import load_config                            # the climate proposal (studies/climate/README.md), one switch
+    prop = load_config().get("climate_proposal") or {}               # for the whole map and the seasons: off changes nothing here
+    if prop.get("enabled") and prop.get("veg"):
+        _merge(cfg, prop["veg"])
+    return cfg
+
+
+def _merge(base: dict, over: dict):
+    for k, val in over.items():
+        if isinstance(val, dict) and isinstance(base.get(k), dict):
+            _merge(base[k], val)
+        else:
+            base[k] = val
 
 
 def unit_names() -> list[str]:
