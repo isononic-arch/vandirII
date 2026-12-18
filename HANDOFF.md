@@ -91,7 +91,6 @@ Still running when this was written (check before starting any of them again):
 |---|---|---|
 | 8 m regional driver, two test tiles on West | worker clone `/tmp/work_region` | local `m3/region` |
 | Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
-| Climate fixes at 64 m (proposal, behind switches) | cloud session | `claude/climate-fixes-proposal` |
 | A trunk river for West's dry grain side (trial, behind a switch) | cloud session | `claude/west-trunk-river` |
 | Wiring soil, coast and vegetation into one chain | worker clone `/tmp/work_wire` | local `m3/wire` |
 | M1 follow-up: noisy generated sea floor, sparse region files, storage counts | cloud session | `claude/m1-test-kit` |
@@ -105,7 +104,9 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
   world; the new world replaces it, nearly fresh apart from plugins. He put the hosting choice on the backlog; Bloom's Performance
   line is 15 GB of disk per GB of RAM at $2.75 per GB of RAM a month (8 GB $22 with 120 GB, up to 32 GB $88);
   Performance+ reaches 600 GB; bare metal is $99 a month for 2 x 500 GB and $149 for 2 x 1 TB.
-- The climate fixes, once the proposal shows before and after.
+- The climate fixes: merged, switched off (`climate_proposal` in `config/planet.yaml`; `studies/climate/README.md`).
+  Shown to Nick; switching on means a whole-map rebuild and re-running every stage after it, 8 m tiles included.
+  His design call: East's south coast as dry as Murcia (as it comes out) or wetter, like Provence.
 - Nothing on the New Vanton strait: Nick ruled "No strait" after seeing it on a region run. The study is merged, switched off, in
   `studies/layout/new_vanton_strait/` as the record.
 - Farmland near New Vanton: the trunk river trial is running (Nick: "Try trunk river"). The till plain with drumlins on
