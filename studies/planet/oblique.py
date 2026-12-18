@@ -4,10 +4,10 @@ with y labels, and one eye-level view. Everything here is a picture of a finishe
     python3 -m studies.planet.oblique [out/planet/L0_64.npz] [--out out/swell/iso]
 
 One block is one metre, so height in metres above the sea is blocks above sea level. Sea level is y 63
-(config/world.yaml, vertical.sea_level; BRIEF.md "Sea level: vanilla"). The top of the world is NOT settled: the brief
-leaves it to the M1 height test, at y 703 or more (the live server's top). The pictures mark y 703 and y 2031, the
-highest top any Minecraft world can have (a dimension is at most 4,064 blocks tall, from y -2032 to y 2031), which is
-what the run's unwritten 1,960 m ceiling was aimed under.
+(config/world.yaml, vertical.sea_level; BRIEF.md "Sea level: vanilla"). The top of the world is y 2031
+(config/world.yaml, vertical.top_y; settled by Nick on 18 December 2026), the highest top any Minecraft world can have
+(a dimension is at most 4,064 blocks tall, from y -2032 to y 2031); the run's 1,960 m ceiling sits just under it. The
+M1 height test still has to prove the PC runs a world that tall. The pictures also mark y 703, the live server's top.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WORLD = yaml.safe_load(open(ROOT / "config" / "world.yaml"))["vertical"]
 SEA_Y = int(WORLD["sea_level"])            # 63
 OLD_TOP_Y = int(WORLD["top_y_min"])        # 703: the live server's top, the least the new world may have
-MC_TOP_Y, MC_FLOOR_Y = 2031, -2032         # the tallest dimension Minecraft allows (4,064 blocks)
+MC_TOP_Y, MC_FLOOR_Y = int(WORLD.get("top_y") or 2031), -2032   # the world's top (settled); the lowest floor Minecraft allows
 ROCK = np.array([0.36, 0.31, 0.27])
 WATER = np.array([0.13, 0.33, 0.55])
 SKY = np.array([0.96, 0.95, 0.92])
@@ -256,8 +256,8 @@ def section(run, a_km, b_km, out, title):
     ax2.set_title("12 km round the summit, TRUE SCALE: this is the real steepness you climb", fontsize=11, loc="left")
     ax2.set_xlabel("km along the cut")
     head = MC_TOP_Y - y_of(peak)
-    fig.text(0.02, 0.005, f"PROPOSAL. Sea level y {SEA_Y} is settled (vanilla). The top of the world is not settled yet (the brief leaves it to the M1 height test, y {OLD_TOP_Y} or more); "
-             f"under the highest possible top there are {head} blocks of air above this summit.", fontsize=10)
+    fig.text(0.02, 0.005, f"PROPOSAL. Sea level y {SEA_Y} is settled (vanilla). The top of the world is y {MC_TOP_Y} (settled 18 December; the M1 height test must still prove the PC runs it): "
+             f"{head} blocks of air above this summit.", fontsize=10)
     fig.savefig(out, pil_kwargs=dict(quality=90))
     plt.close(fig)
     return peak, deep
@@ -314,7 +314,7 @@ def main():
     head = MC_TOP_Y - y_of(sz)
     want = lambda k: not a.only or k in a.only.split(",")
     scale = f"Sea level y {SEA_Y} (settled). Highest point on the map {sz:,.0f} m = y {y_of(sz)}. Highest top Minecraft allows y {MC_TOP_Y}: {head} blocks of air above it."
-    undecided = f"The top of the world is not settled yet: the brief leaves it to the M1 height test (y {OLD_TOP_Y} or more)."
+    undecided = f"The top of the world is y {MC_TOP_Y} (settled 18 December); the M1 height test must still prove the PC runs it."
     print(f"sea y {SEA_Y}; summit {sz:.0f} m at ({sx / 1000:.1f}, {sy / 1000:.1f}) km = y {y_of(sz)}; headroom under y {MC_TOP_Y}: {head}; "
           f"deepest floor {run.floor:.0f} m = y {y_of(run.floor)} (floor limit y {MC_FLOOR_Y})")
 

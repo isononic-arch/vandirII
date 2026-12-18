@@ -27,4 +27,5 @@ vertical:
   floor_y_max: -64  # the old-town peninsula needs y -64 to exist
   floor_y: null     # set by the M1 height test, at -64 or lower
   top_y_min: 703    # the live server's top; the peninsula must copy in uncut
-  top_y: null       # set by the M1 height test
+  top_y: 2031       # settled by Nick, 18 December 2026: the tallest world Minecraft allows (a dimension is at most 4,064 blocks,
+                    # y -2032 to y 2031). The map's highest summit (1,859 m) is y 1922. The M1 height test must still prove the PC runs it
