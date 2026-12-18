@@ -9,8 +9,11 @@ squeezes everything deeper into the blocks left above the floor margin. Below th
 - rises strictly (no flat spot: two different depths never share a game depth before rounding),
 - approaches `limit_blocks` and never reaches it.
 
-Game depth D means the floor surface sits at y = sea_level - D, the same convention as `y = metres + sea_level` used
-for land in studies/planet/oblique.py. Depths at or above the knee, and land (negative depth), pass through unchanged.
+Game depth D is the number of water blocks over the floor: the floor's top block is y = water_top_y - D, where
+water_top_y = 62 is the top water block (vanilla, sea_level 63; Nick, 18 December 2026). Land h metres high has its
+top block at y 62 + round(h): `top_block_y` is the one place this convention lives. (Until 18 December the squeeze
+used y = 63 - D; every floor y in studies/seafloor/README.md is therefore one block higher than this code gives.)
+Depths at or above the knee, and land (negative depth), pass through unchanged.
 
 Three curves (study and numbers in studies/seafloor/README.md):
 
@@ -34,12 +37,13 @@ def load(path=ROOT / "config" / "world.yaml") -> dict:
     v = yaml.safe_load(open(path))["vertical"]
     cfg = dict(v["squeeze"])
     cfg["sea_level"], cfg["floor_y"] = int(v["sea_level"]), int(v["floor_y"])
+    cfg["water_top_y"] = int(v.get("water_top_y", cfg["sea_level"] - 1))
     return cfg
 
 
 def limit_blocks(cfg: dict) -> float:
-    """Deepest game depth the curves approach: sea level down to the floor plus the bedrock and rock margin."""
-    return float(cfg["sea_level"] - (cfg["floor_y"] + cfg["margin_blocks"]))
+    """Deepest game depth the curves approach: the top water block down to the floor plus the bedrock and rock margin."""
+    return float(cfg["water_top_y"] - (cfg["floor_y"] + cfg["margin_blocks"]))
 
 
 def _tanh(x, r):
@@ -102,5 +106,18 @@ def game_depth(depth_m, cfg: dict, curve: str | None = None):
 
 
 def floor_y(depth_m, cfg: dict, curve: str | None = None):
-    """Minecraft y of the sea-floor surface for a true depth in metres (rounded to whole blocks)."""
-    return np.rint(cfg["sea_level"] - game_depth(depth_m, cfg, curve)).astype(int)
+    """Minecraft y of the sea floor's top block for a true depth in metres (rounded to whole blocks)."""
+    return np.rint(cfg["water_top_y"] - game_depth(depth_m, cfg, curve)).astype(int)
+
+
+def game_elevation(elev_m, cfg: dict, curve: str | None = None):
+    """Height in blocks relative to the top water block: true above the knee depth, squeezed below it."""
+    e = np.asarray(elev_m, dtype=np.float64)
+    return np.where(e >= -cfg["knee_m"], e, -game_depth(np.maximum(-e, 0.0), cfg, curve))
+
+
+def top_block_y(elev_m, cfg: dict, curve: str | None = None, squeeze: bool = True):
+    """THE vertical convention: y of the top solid block for ground at elev_m metres (negative under the sea).
+    Land: 62 + round(h), so feet stand at 63 + h. Sea: 62 - round(game depth). squeeze=False keeps true depth."""
+    g = game_elevation(elev_m, cfg, curve) if squeeze else np.asarray(elev_m, dtype=np.float64)
+    return np.rint(cfg["water_top_y"] + g).astype(np.int64)

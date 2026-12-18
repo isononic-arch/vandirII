@@ -60,3 +60,26 @@ def load_floor(region_dir, rx, rz) -> np.ndarray:
     if not f.exists():
         raise FileNotFoundError(f"generator floor not sampled for region {rx},{rz}: {f}")
     return floor_of_region(f)
+
+
+def surface_of_region(path, need=None) -> tuple[np.ndarray, np.ndarray]:
+    """(floor y, top block name) per column [z, x] of a region. Top blocks only for chunks where need[lz, lx]."""
+    raw = anvil.read_region(path)
+    floor = floor_of_region(path)
+    top = np.full((512, 512), "", dtype=object)
+    for (lx, lz), b in raw.items():
+        if need is not None and not need[lz, lx]:
+            continue
+        c = chunks.decode_chunk(b)
+        f = floor[lz * 16:(lz + 1) * 16, lx * 16:(lx + 1) * 16]
+        for z in range(16):
+            for x in range(16):
+                top[lz * 16 + z, lx * 16 + x] = chunks.block_at(c, x, int(f[z, x]), z)
+    return floor, top
+
+
+def load_surface(region_dir, rx, rz, need=None):
+    f = Path(region_dir) / anvil.region_name(rx, rz)
+    if not f.exists():
+        raise FileNotFoundError(f"generator floor not sampled for region {rx},{rz}: {f}")
+    return surface_of_region(f, need)

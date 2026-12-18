@@ -15,8 +15,8 @@ def cfg():
 
 def test_limit_sits_above_the_world_floor(cfg):
     lim = seafloor.limit_blocks(cfg)
-    assert lim == cfg["sea_level"] - cfg["floor_y"] - cfg["margin_blocks"]
-    assert 0 < cfg["knee_m"] < lim < cfg["sea_level"] - cfg["floor_y"]
+    assert lim == cfg["water_top_y"] - cfg["floor_y"] - cfg["margin_blocks"]
+    assert 0 < cfg["knee_m"] < lim < cfg["water_top_y"] - cfg["floor_y"]
 
 
 @pytest.mark.parametrize("curve", CURVES)
@@ -54,7 +54,7 @@ def test_slope_has_no_jumps(cfg, curve):
 def test_the_deepest_floor_stays_inside_the_world(cfg):
     for curve in CURVES:
         y = seafloor.floor_y(np.array([0.0, 60.0, 1599.3, 1e5]), cfg, curve)
-        assert y[0] == cfg["sea_level"] and y[1] == cfg["sea_level"] - 60
+        assert y[0] == cfg["water_top_y"] and y[1] == cfg["water_top_y"] - 60
         assert y.min() >= cfg["floor_y"] + cfg["margin_blocks"]
 
 
@@ -72,3 +72,11 @@ def test_bad_relief_knots_are_refused(cfg):
     bad = dict(cfg, relief_knots=[[60, 1.0], [1600, 1.0]])   # far more blocks than there is room for
     with pytest.raises(ValueError):
         seafloor.game_depth(800.0, bad, "relief")
+
+
+def test_vertical_convention(cfg):
+    """Nick, 18 December 2026: top water block y 62; land h m high has its top block at 62 + h (feet at 63 + h)."""
+    assert cfg["water_top_y"] == 62 and cfg["sea_level"] == 63
+    y = seafloor.top_block_y(np.array([1859.0, 1.0, 0.2, -1.0, -60.0]), cfg)
+    assert list(y) == [1921, 63, 62, 61, 2]
+    assert seafloor.top_block_y(-112.0, cfg, squeeze=False) == -50          # no squeeze: y -50 under 112 m of water

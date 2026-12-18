@@ -15,7 +15,7 @@
             },
             {
               "block": "minecraft:stone",
-              "height": 9
+              "height": 11
             },
             {
               "block": "minecraft:gravel",
@@ -27,7 +27,7 @@
             },
             {
               "block": "minecraft:water",
-              "height": 115
+              "height": 112
             }
           ],
           "structure_overrides": []

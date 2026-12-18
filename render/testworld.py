@@ -29,10 +29,10 @@ import yaml
 from . import anvil, chunks, handover, seafloor
 
 ROOT = Path(__file__).resolve().parents[1]
-SEA = 63
+WATER_TOP = int(yaml.safe_load(open(ROOT / "config" / "world.yaml"))["vertical"]["water_top_y"])   # y 62
 MIN_Y = chunks.MIN_Y
 TOP_Y = MIN_Y + chunks.HEIGHT - 1
-GEN_FLOOR_Y = -52      # the water generator's floor surface (render/datapack, config/world.yaml squeeze)
+GEN_FLOOR_Y = -50      # the flat fallback generator's floor top block (render/datapack); the relief one wanders about it
 
 # The strip: from 0.5 km beyond the summit of South-west (1,859 m on the 64 m run of 18 December 2026) south-west
 # to 17 km out, where the floor is about 365 m deep. Half-width 1 km. Block coordinates (x east, z south).
@@ -188,14 +188,19 @@ def terrain(m: Map, rx: int, rz: int, ring: bool, detail=True) -> dict:
     """Elevation (m), top solid y and the column materials for region (rx, rz)."""
     bx, bz = rx * 512, rz * 512
     genlike = np.zeros((512, 512), bool)
+    present = np.ones((32, 32), bool)
+    gen_top = None
     if ring and HANDOVER.get("floor_dir"):
         # hand-over band: converge from the true (squeezed) ground at the strip on the generator's sampled floor
         t_true = terrain(m, rx, rz, False, detail)
-        gen = handover.load_floor(HANDOVER["floor_dir"], rx, rz)
         w = handover.weight(handover.distance_to_regions(rx, rz, HANDOVER["strip"]), HANDOVER["band"])
+        genlike = w >= 0.999
+        cg = genlike.reshape(32, 16, 32, 16).all(axis=(1, 3))          # chunks wholly beyond the band
+        present = ~cg                                                   # sparse: those are left to the generator
+        gen, gen_top = handover.load_surface(HANDOVER["floor_dir"], rx, rz, present & genlike.reshape(
+            32, 16, 32, 16).any(axis=(1, 3)))
         top = np.rint((1 - w) * t_true["top"] + w * gen).astype(np.int32)
         e = t_true["e"]
-        genlike = w >= 0.999
     elif ring:
         e = np.full((512, 512), np.nan)
         top = np.full((512, 512), GEN_FLOOR_Y)
@@ -209,14 +214,12 @@ def terrain(m: Map, rx: int, rz: int, ring: bool, detail=True) -> dict:
             amp = np.where(e > 0, 6.0 + np.clip(slope, 0, 40) * 0.35, 2.0)       # metres per unit of noise
             amp *= np.clip(np.abs(e) / 4.0, 0.0, 1.0) * 0.8 + 0.2                 # calm near the shoreline
             e = e + n * amp
-        sq = seafloor.load()
-        game = np.where(e >= -sq["knee_m"], e, -seafloor.game_depth(np.maximum(-e, 0), sq))
-        top = np.rint(SEA + game).astype(np.int32)
+        top = seafloor.top_block_y(e, seafloor.load()).astype(np.int32)      # the one vertical convention
         top = np.clip(top, MIN_Y + 1 + 8, TOP_Y - 1)
     gy, gx = np.gradient(top.astype(np.float64))
     slope = np.degrees(np.arctan(np.hypot(gx, gy)))
-    land = top > SEA
-    hm = top - SEA                                   # height above sea level in blocks
+    land = top > WATER_TOP
+    hm = top - WATER_TOP                                   # height above sea level in blocks
     tn = value_noise(bx, bz, 512, 24, _seed("m1_top")) * 0.5 + value_noise(bx, bz, 512, 6, _seed("m1_top2")) * 0.5
 
     surf = np.full(top.shape, GRASS, np.uint8)
@@ -239,11 +242,15 @@ def terrain(m: Map, rx: int, rz: int, ring: bool, detail=True) -> dict:
            + (bz - SUMMIT[1] + np.arange(512)[:, None]) * 0.002 + BAND_PAD).astype(np.int32)
     if off.min() < 0 or off.max() > 2 * BAND_PAD:
         raise ValueError("band offset out of range; raise BAND_PAD")
-    surf[genlike] = SAND          # the generator's own column: two sand, one gravel, then stone
+    # the generator's own column: two sand and one gravel, or three gravel in a patch; then stone
+    patch = genlike & (gen_top == "minecraft:gravel") if gen_top is not None else np.zeros_like(genlike)
+    surf[genlike] = SAND
     soil[genlike] = SAND
+    surf[patch] = GRAVEL
+    soil[patch] = GRAVEL
     soil_d[genlike] = 2
     return {"e": e, "top": top, "surf": surf, "soil_d": soil_d, "soil": soil, "off": off, "slope": slope,
-            "ring": ring and not HANDOVER.get("floor_dir"), "genlike": genlike}
+            "ring": ring and not HANDOVER.get("floor_dir"), "genlike": genlike, "present": present}
 
 
 def generator_column() -> np.ndarray:
@@ -252,10 +259,10 @@ def generator_column() -> np.ndarray:
     col = np.full(chunks.HEIGHT, AIR, np.uint8)
     y = lambda v: v - MIN_Y
     col[y(MIN_Y)] = BEDROCK
-    col[y(-63):y(-54)] = STONE
-    col[y(-54)] = GRAVEL
-    col[y(-53):y(-51)] = SAND
-    col[y(-51):y(SEA) + 1] = WATER
+    col[y(-63):y(-52)] = STONE
+    col[y(-52)] = GRAVEL
+    col[y(-51):y(-49)] = SAND
+    col[y(-49):y(WATER_TOP) + 1] = WATER
     return col
 
 
@@ -269,7 +276,7 @@ def columns(t: dict, bands=True, rock_depth=0) -> chunks.RegionColumns:
     surf_id = np.where(bare, 255, surf).astype(np.uint8)
 
     soil_top = top - soil_d                 # soil fills soil_top+1 .. top-1
-    wet_top = np.maximum(top, SEA)          # water fills top+1 .. SEA
+    wet_top = np.maximum(top, WATER_TOP)          # water fills top+1 .. WATER_TOP
 
     gen = generator_column()
     genlike = t.get("genlike", np.zeros(top.shape, bool))
@@ -288,7 +295,7 @@ def columns(t: dict, bands=True, rock_depth=0) -> chunks.RegionColumns:
             np.copyto(out, surf_id[None], where=(Y == top[None]) & (surf_id[None] != 255))
         if y0 + n - 1 > int(top.min()):
             above = Y > top[None]
-            np.copyto(out, np.uint8(WATER), where=above & (Y <= SEA))
+            np.copyto(out, np.uint8(WATER), where=above & (Y <= WATER_TOP))
             np.copyto(out, np.uint8(AIR), where=Y > wet_top[None])
         if genlike_any:
             gl = genlike[None]
@@ -300,22 +307,21 @@ def columns(t: dict, bands=True, rock_depth=0) -> chunks.RegionColumns:
             out[MIN_Y - y0] = BEDROCK
         return out
 
-    mean_h = t["top"].reshape(32, 16, 32, 16).mean(axis=(1, 3)) - SEA
+    mean_h = t["top"].reshape(32, 16, 32, 16).mean(axis=(1, 3)) - WATER_TOP
     biome = np.select([mean_h < -150, mean_h < 0, mean_h < 4, mean_h < 300, mean_h < 1100, mean_h < 1600],
                       ["minecraft:deep_ocean", "minecraft:ocean", "minecraft:beach", "minecraft:plains",
                        "minecraft:forest", "minecraft:windswept_hills"], "minecraft:snowy_slopes").astype(object)
     if t.get("ring"):
         biome[:] = "minecraft:deep_ocean"      # the flat generator's biome, so water colour matches at the join
-    if genlike_any:
-        cg = genlike.reshape(32, 16, 32, 16).all(axis=(1, 3))
-        biome[cg] = handover.GENERATOR_BIOME   # the relief generator's biome
-    return chunks.RegionColumns(layer, np.maximum(top, SEA), top, biome)
+    if t.get("genlike") is not None and t["genlike"].any():
+        biome[mean_h < -60] = handover.GENERATOR_BIOME   # the relief generator's biome, on the band's open sea
+    return chunks.RegionColumns(layer, np.maximum(top, WATER_TOP), top, biome, t.get("present"))
 
 
 def category(t: dict, ring: bool) -> str:
     if ring:
         return "deep sea (generator floor)"
-    hm = t["top"] - SEA
+    hm = t["top"] - WATER_TOP
     land = (hm > 0).mean()
     if land > 0.98 and np.median(hm) > 900:
         return "high mountain"
@@ -344,10 +350,12 @@ def _job(args):
     t2 = time.perf_counter()
     sizes = anvil.write_region(Path(out_dir) / anvil.region_name(rx, rz), payloads, kind)
     t3 = time.perf_counter()
-    hm = t["top"] - SEA
+    hm = t["top"] - WATER_TOP
+    from .cleanup import mask_to_hex
     return {"rx": rx, "rz": rz, "ring": ring, "category": category(t, ring),
+            "present": mask_to_hex(t["present"]), "chunks_written": int(t["present"].sum()),
             "terrain_s": t1 - t0, "encode_s": t2 - t1, "write_s": t3 - t2, **sizes, **st,
-            "mean_col": float((np.maximum(t["top"], SEA) - MIN_Y).mean()),
+            "mean_col": float((np.maximum(t["top"], WATER_TOP) - MIN_Y).mean()),
             "max_y": int(t["top"].max()), "min_y": int(t["top"].min()), "land_share": float((hm > 0).mean())}
 
 
@@ -393,6 +401,8 @@ def main():
     summary = {"regions": len(res), "wall_s": wall, "workers": a.workers, "compression": a.compression,
                "level": a.level, "bands": a.bands, "rock_depth": a.rock_depth, "per_region": res}
     Path(a.out_dir, "write_stats.json").write_text(json.dumps(summary, indent=1))
+    manifest = {anvil.region_name(r["rx"], r["rz"]): r["present"] for r in res}   # for render/cleanup.py
+    Path(a.out_dir, "manifest.json").write_text(json.dumps(manifest))
     print(f"{len(res)} regions in {wall:.1f} s with {a.workers} workers "
           f"({len(res) / wall * 60:.1f} regions per minute); {sum(r['file'] for r in res) / 2**20:.1f} MiB")
 
