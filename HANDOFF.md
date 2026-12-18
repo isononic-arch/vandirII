@@ -98,8 +98,10 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
 ## Waiting on Nick
 
 - Storage: about 420 GiB of region files for the whole map (`studies/m1/README.md`); which lever to pull.
-- Storage: the server plan holds 250 GB in total; the whole map as measured (about 420 GiB) does not fit. Options
-  are being counted by the M1 follow-up.
+- Storage: Nick ruled "proceed without space as a concern" for now. Facts for later: the whole map as measured is
+  about 420 GiB of region files; his server already uses about 187 GB (his panel, 18 December); Bloom's Performance
+  line is 15 GB of disk per GB of RAM at $2.75 per GB of RAM a month (8 GB $22 with 120 GB, up to 32 GB $88);
+  Performance+ reaches 600 GB; bare metal is $99 a month for 2 x 500 GB and $149 for 2 x 1 TB.
 - The climate fixes, once the proposal shows before and after.
 - The New Vanton strait: Nick said yes, region first, then the whole map. The cloud session on
   `claude/nv-strait-proposal` is making close-ups of two variants (strait only; strait with the south-west mouth) and
