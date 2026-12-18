@@ -174,7 +174,7 @@ The world is sparse: tiles that hold land or coastal shelf are written to disk, 
 
 ### World height
 
-- The world floor is set by the height test in the milestones, at y -64 or lower. The old-town peninsula needs y -64 to exist, and a lower floor gives fjords and seas more than 127 m of depth.
+- The world floor is y -64 (Nick's working choice of 18 December 2026, to keep the world file small; the size is still to be measured). The old-town peninsula needs y -64 to exist. Seas and fjords are at most 127 blocks deep; anything deeper lives in lore. The deep sea floor keeps some relief: depths are squeezed into that room, not cut off flat.
 - The top is y 2031, the tallest world Minecraft allows (settled by Nick on 18 December 2026; the map's highest summit is y 1922). The height test in the milestones must still prove the PC runs it smoothly. The live server world runs from y -64 to y 703, so the peninsula copies in uncut.
 
 ### Resolution levels
