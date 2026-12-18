@@ -1,4 +1,4 @@
-# The planet pass (L0): where the land rises, what it is made of, and how long rivers work on it.
+# The whole-map pass (L0): where the land rises, what it is made of, and how long rivers work on it.
 # A PROPOSAL until Nick confirms it. Positions are world km: x east, y south, 0,0 at the world's centre.
 # Uplift is mm per year. Read by sim/tectonics.py and sim/planet.py. Sources: studies/research/.
 #
@@ -9,9 +9,14 @@
 # alpine chain along its west, a dry high basin, an old worn massif, scarplands and a limestone south.
 # South-west is a hotspot volcano on the deep ocean floor. The plate carries each volcano away to the
 # north-west as it ages, so the hotspot's older work lies that way: South-west's worn north-western shield,
-# and beyond it New Vincentia, a small old volcanic island in two pieces off the west coast, like St Kitts
-# and Nevis. In the far south a second plate dives north under the ocean floor and feeds an island arc laid
-# out on the pattern of the real Lesser Antilles, at about a quarter of their length.
+# and beyond it New Vincentia, a small old volcanic island in two pieces off the west coast.
+# In the south a second plate dives under the continent's edge, and above it stand two rings of islands
+# (studies/layout/double_ring; the real pattern is the Banda arc). The inner ring is a hooked chain of
+# volcanoes off East's southern peninsula, the Kostati chain, with one big island of old arc crust. The
+# outer ring is long islands of scraped-up sea floor and raised limestone tied together by barrier reef;
+# South, a big island of about 750 km2 with a hot swamp shore, stands on it. Out on the open ocean plate
+# to the south-east a hotspot trail of atolls fades northward as the water cools. Two small islands stand
+# in the inner sea. No land or island is a copy of one real place: each is a mix of several (Nick's rule).
 
 lands: [north, west, vincentia, east, southwest, arc, kostati, south, outer_ring, middle_isles]
 
@@ -40,16 +45,11 @@ seafloor:
       outline: [[6, -66], [26, -64], [32, -55], [18, -51], [8, -55]]
       depth_m: -48
       edge_km: 3
-    - name: arc_ridge             # the swell the island arc stands on
-      line: &arc_line [[-98, 71], [-80, 81], [-58, 89], [-34, 94], [-10, 95], [12, 91], [32, 83], [48, 73], [60, 62], [70, 50]]
-      half_width_km: 9
-      depth_m: -560
-      edge_km: 6
-    - name: trench                # where the southern plate goes down, on the outside of the arc
-      line: [[-109, 100], [-84, 113], [-58, 123], [-34, 128], [-8, 129], [18, 124], [42, 114], [62, 101], [78, 86], [92, 68]]
-      half_width_km: 6
-      depth_m: -1560
-      edge_km: 7
+    - name: trench                # PROPOSAL. where the southern ocean plate goes down, outside the outer ring; it hooks north at its east end
+      line: [[-103, 62], [-101, 77], [-96, 93], [-84, 109], [-66, 117], [-48, 113], [-28, 110.5], [-8, 108.5], [8, 102], [22, 91], [33, 78], [41, 64], [45, 50], [45, 36]]
+      half_width_km: 4.5          # (the sketch in studies/layout/double_ring/layout.yaml; compare the Java trench bending into the Banda arc).
+      depth_m: -1560              # The swells of South and the outer ring are painted after it and stand on its inner wall.
+      edge_km: 5                  # The sketch's second trench line, down the west coast, is not drawn: it waits for Nick's ruling
     # PROPOSAL (double ring, studies/layout/double_ring): the block of old arc crust under the big Kostati island
     - name: kostati_swell
       outline: [[-22.01, 76.05], [-21.72, 73.48], [-21.54, 70.82], [-21.45, 68.10], [-21.39, 65.38], [-20.28, 63.47], [-19.08, 61.62], [-17.82, 59.87], [-16.51, 58.24], [-15.20, 56.78], [-13.91, 55.48], [-12.66, 54.36], [-11.46, 53.41], [-10.01, 52.98], [-8.62, 52.68], [-7.25, 52.50], [-5.87, 52.41], [-4.43, 52.39], [-2.93, 52.42], [-1.36, 52.46], [0.25, 52.48], [1.96, 52.72], [3.66, 52.86], [5.32, 52.85], [6.94, 52.69], [8.50, 52.40], [9.99, 52.00], [11.38, 52.33], [12.90, 52.68], [14.57, 53.09], [16.34, 53.58], [17.56, 54.96], [18.72, 56.46], [19.70, 58.07], [18.57, 59.66], [16.95, 61.24], [14.81, 62.85], [12.25, 63.66], [9.60, 64.50], [6.96, 65.38], [4.43, 66.30], [2.08, 67.27], [0.03, 68.13], [-1.80, 69.01], [-3.45, 69.90], [-4.96, 70.81], [-6.39, 71.72], [-7.77, 72.65], [-9.14, 73.58], [-10.62, 74.31], [-12.09, 75.07], [-13.54, 75.89], [-14.93, 76.79], [-16.26, 77.77], [-17.55, 78.80], [-18.61, 79.18], [-19.64, 79.58], [-20.67, 79.97], [-21.70, 80.33], [-21.74, 78.29]]
@@ -1342,8 +1342,8 @@ volcanoes:
 #   collapse: [azimuth, half-width deg, depth share], a horseshoe scar where a flank slid into the sea
 #   fresh: [radius share, depth m] of young ash and lava round the active vent, optionally [.., azimuth, half-width deg]
 #          for a tongue of it running down one side to the sea
-# The real arc runs south to north with the ocean trench on the east. Here it runs west to east with the trench on
-# the south, so a real compass bearing turns by +90 degrees (real north = along the curve, real east = right side).
+# Chain islands are written by the builders in studies/layout/double_ring (do not hand-edit inside their marks).
+# The ocean (trench) side of the southern rings is the south and south-east; the inner sea is to the north.
 chains:
   - name: vincentia               # New Vincentia: a small old volcanic island in two pieces. St Kitts and Nevis (PROPOSAL)
     land: vincentia

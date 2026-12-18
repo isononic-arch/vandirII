@@ -29,6 +29,23 @@ These overtake parts of `BRIEF.md`. The brief sections they touch are listed bel
 
 Brief sections now out of date: the decisions table rows for Shape and New Vanton; the landmass table (sizes, the island arc's character, and New Vincentia is missing); the seas table; the latitude range (the south edge is now near 14 N); pipeline step 1 (the coastline band); the New Vanton section's harbour recipe and fit checks; the world raster size; the rule that no river is wider than its catchment can feed and that the largest river is tens of metres wide; the land budget of 4,900 km2.
 
+## Settled by Nick, 18 December 2026
+
+Rulings from the layout review and this session. The pieces themselves stay proposals until each is proved at a finer level.
+
+| Topic | Nick's words | What it means |
+|---|---|---|
+| Rivers, again | "Rivers true to their basins except maybe a few exceptions?" | The downstream flow boost is off (`run.river_boost.power: 0`). A river is as wide as its own basin's flow makes it: the biggest are 20 to 35 m, like the Dart in Devon or the Aulne in Brittany. Large mouths are to come from drowned lower valleys (estuaries), not from wide rivers. This overtakes the 17 December row's 300 m top end and its boost. Which rivers, if any, are the exceptions is still open |
+| The south: a double ring | Approved the layout branch whole: "No changes" | The old island arc, a copy of the Lesser Antilles, is replaced. An inner hooked ring of volcanoes off East's southern peninsula (the Kostati chain, with one big island); an outer ring of long non-volcanic islands tied by barrier reef; an atoll trail in the open south-east ocean that fades northward. The real pattern is the Banda arc. Written by the builders in `studies/layout/double_ring/` |
+| South | Ruled out a South that rivals the main lands | South is one big island of about 750 km2 on the outer ring, with a hot swamp and mangrove shore |
+| East's gulf | Kept | East keeps the rift gulf drawn by `studies/layout/outer_shapes/build.py`; its trunk river ends at the gulf's head |
+| The collage rule | Real places are inspiration to mix and match; nothing should read as "walmart brand hispaniola" | No land or island copies one real place. Each is a mix of several, named in its notes |
+| Middle islands | "but still big enough to (at the scaled up real world level) hold small cultures" | Two small islands in the inner sea, much smaller than first drawn |
+| New Vanton harbour | "roughly that size i guess"; "boston/new york, halifax, vancouver vibe" | City peninsula about 4 km2, main water beside the city 1.5 to 2 km, narrows about 1 km, whole harbour 8 to 10 km long (proposal by the layout session at Nick's word). It gets its real shape in the 20 m harbour rebuild; the strait to the inner sea is not there yet |
+| Ocean frame | The frame can grow as far as needed | Open ocean is generated, not stored, so the map's edge may move outward for islands |
+| Wording | "we should not call this a planet - it is instead a whole continent, or major landmass, or another term" | New text says the whole map, or the continent. Existing file and module names (`sim/planet.py`, `out/planet`) are not renamed |
+| Land area, again | (follows from the approved layout) | The whole-map run at 128 m gives about 8,600 km2 of land. The 6,800 km2 working figure of 17 December is overtaken; the cap is still set by the storage and render-time test on Nick's PC |
+
 ## Proposals awaiting Nick
 
 All of `config/planet.yaml`: the tectonic story, every province and its rock, the belts, the faults, the volcanoes, the island chains and the coral rules. The one-paragraph story is at the top of that file.
