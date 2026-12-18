@@ -17,3 +17,4 @@ out/
 
 # Built from studies/harbour/erode.c
 *.so
+studies/relief/_pflood.so
