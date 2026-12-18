@@ -181,7 +181,15 @@ Rain and temperature feed erosion, rivers and ice, so the whole map moved a litt
 - 2 to 6% of each land's cells changed between land and sea along the coasts. Median height change on land: 5 to 15 m,
   25 m on North (the ice re-cut its valleys).
 - Summits move by tens of metres either way. An earlier draft of the proposal moved East's summit down 68 m; this
-  version moves it up 27 m. The model is sensitive to any small change (seed comparison below).
+  version moves it up 27 m. The model is sensitive to any small change (see the seed comparison).
+- **Seed comparison.** Today's settings with only the random seed changed (`run.seed=1`) move the map almost as much:
+  - Share of cells flipping between land and sea, seed against proposal: North 4.6% / 4.9%, West 1.5% / 2.0%,
+    East 2.3% / 2.6%, South-west 1.5% / 2.0%, South 5.3% / 5.7%.
+  - Median height change on land, seed against proposal: North 14 / 25 m, West 6 / 10 m, East 12 / 15 m,
+    South-west 1 / 5 m.
+  - Summits under the seed: North 1,664 to 1,656 m, West 1,611 to 1,649 m, East 1,777 to 1,761 m.
+  - So most coast and summit changes are the model's ordinary sensitivity. What the climate itself adds is on North,
+    where the ice re-cut more, and on South-west, where more rain falls on the high lee.
 - Ice reached 3,187 km2 (was 3,151); lakes the ice dug: 38.2 km2 (was 35.9). North's lake district regrouped: one lake
   of 14.7 km2 where there were several of 1 to 6.5 km2.
 - New Vanton's harbour stays open: 25.5 km2 of sea in its box (was 25.6), median depth 31 m (was 29).
