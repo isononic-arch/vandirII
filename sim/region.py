@@ -329,7 +329,9 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
         t2 = time.time()
         h0 = h.copy()
         dh = steer(h, sed, W.fine(W.l0["h"], box, dx).astype(np.float64), dx, float(rg["steer_km"]))
-        surf = np.where(surf > h0 + 1e-3, surf + dh, h)              # lakes and the river's water move with their ground
+        # lakes on land move with their ground; the sea's surface does not (a drowned cell the pin lifts out of the sea is
+        # land, not a lake standing at its old sea level plus the lift)
+        surf = np.where((surf > h0 + 1e-3) & ~ocean, surf + dh, h)
         if lake_level is not None:
             lake_level = lake_level + dh
         del h0
@@ -398,8 +400,11 @@ def ice_stage(W, h, sed, box, dx, cfg, rg):
     h = h + up(dH, f, 1) - fine * thick
     sed = np.clip(sed + up(dS, f, 1), 0, None).astype(np.float32)
     lake = up(np.where(np.isfinite(ll), ll, -1e4), f, 0)
-    lake_level = np.where(lake > h + 0.5, lake, np.nan)
     reach = ice_max > 1.0
+    # only hollows the ice dug hold its lakes: the ice step's own lake test also passes closed hollows on thick loose
+    # sediment, which on the mosaic of the 8 m box and its 64 m surroundings drowned river flats far from any ice
+    dug = ndi.binary_dilation(reach, iterations=max(1, int(500 / dx)))
+    lake_level = np.where((lake > h + 0.5) & dug, lake, np.nan)
     rec = dict(ice_max=ice_max.astype(np.float32), ice_limit=reach & ~ndi.binary_erosion(reach, border_value=1),
                ice_till=np.clip(till, 0, None).astype(np.float32), ice_fjord=fjord & (h < 0))   # as sim/planet.ice_record
     return h, sed, ice_max, lake_level, rec
