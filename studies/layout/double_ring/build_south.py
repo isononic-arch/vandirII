@@ -218,13 +218,14 @@ prov += f"  {Z}\n"
 belt = f"""  {A}
   south_spine:                    # the spine, close behind the ocean coast: short and steep to the ocean, long slopes to the inner shore
     line: {line(SPINE_W)}
-    uplift: 0.42                  # the builder's own variation along a belt (belt_saddles) is at its top here, 1.9 times
+    uplift: 0.67                  # the builder's own variation along a belt (belt_saddles) is at its top here, 1.9 times
+                                  # (0.42 until 18 Dec: raised by 1.6 when the trade-wind rain was corrected and wore the spine down to 890 m)
     half_width_km: [5.0, 1.8]     # [inner-sea side, ocean side]
     strands_km: 5.0               # a second, lower range on the inner side, with a long valley between
     taper_km: 5
   south_spine_east:               # the same spine east of the main river's pass
     line: {line(SPINE_E)}
-    uplift: 2.9                   # and at its floor here, 0.3 times, so the written figure is three times the real one
+    uplift: 4.64                  # and at its floor here, 0.3 times, so the written figure is three times the real one
     half_width_km: [5.0, 1.8]
     strands_km: 5.0
     taper_km: 5

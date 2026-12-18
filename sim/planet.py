@@ -160,6 +160,10 @@ def run(levels=None, log=print, box=None, tag=None):
     cb = cfg["carbonate"]
     for sea, dt, nsteps, waves, keep in rc["sea_cycle"]:
         par = Params(kw=Params().kw if waves else 0.0, keep=keep, seed=seed, **boost)
+        # A drowned valley is flushed at every fall of the sea, so the lumped high stand keeps one high stand's sand there.
+        # A quiet sinking shelf drawn to keep its river's mud (kept_share above 1) is never flushed: it keeps sink_keep.
+        sink = float(rc.get("sink_keep", 0.0))
+        kept_s = kept * (1 + (sink / keep - 1) * np.clip(kept - 1, 0, 1)) if waves and 0 < keep < sink else kept
         for s in range(0, nsteps, 2):
             _, _, runoff = climate(h - sea, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
             runoff = runoff * w.runoff_share
@@ -167,7 +171,7 @@ def run(levels=None, log=print, box=None, tag=None):
             if waves:
                 expo = exposure(h < sea, dx, w.lat, float(rc.get("lee_wave_share", 1.0)), float(rc.get("wave_fetch_km", 5.0)))
                 expo *= np.where(w.lat < cb["warm_south_of_deg"], cb.get("reef_shelter", 1.0), 1.0).astype(np.float32)   # reefs break the swell
-            q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par, kept)
+            q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par, kept_s)
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
     lake_level = carved = None
     sea_was = ocean.copy()                                      # the sea as the river step last saw it

@@ -1246,19 +1246,20 @@ provinces:
 belts:
   north_spine:                    # right behind the west coast, so the west side is short and steep: fjord country (Sunnmore)
     line: [[-69, -85], [-74, -78.5], [-77, -70], [-78, -61], [-76.5, -53], [-71, -47.5]]
-    uplift: 0.08                  # a gentle upwarp near the coast; the height is mostly the old surface (proposal)
+    uplift: 0.13                  # a gentle upwarp near the coast; the height is mostly the old surface (proposal). 0.08 until 18 Dec:
+                                  # raised to bring the summit back to about 1,690 m once slopes shed their debris
     half_width_km: [6.0, 3.0]     # [east, west]: a broad back slope, a short steep front to the sea (proposal)
     strands_km: 5.5
     taper_km: 5
   west_coast_range:
     line: [[-76.5, -41], [-74.5, -36], [-71.5, -29], [-68.5, -23], [-65.5, -18.5]]
-    uplift: 0.88
+    uplift: 0.95                  # 0.88 until 18 Dec; the peaks stand at the gneiss's failure slope, so uplift alone adds little
     half_width_km: [5.0, 4.3]
     strands_km: 4.5
     taper_km: 5
   east_alps:                      # the big range of the east, curved like the western Alps
     line: [[10, -35], [7.5, -26], [8.5, -15], [11.5, -4], [14.5, 3.5], [16, 7]]
-    uplift: 0.56                  # lowered from 0.66 when the foreland became firm molasse: its rivers no longer cut to the low sea, so the chain stands higher
+    uplift: 0.70                  # (0.56 until 18 Dec; raised once slopes shed their debris) lowered from 0.66 when the foreland became firm molasse: its rivers no longer cut to the low sea, so the chain stands higher
     half_width_km: [5.5, 4.8]
     strands_km: 4.2
     strand_depth: 0.4
@@ -1276,13 +1277,14 @@ belts:
   # >>> south (PROPOSAL, written by studies/layout/double_ring/build_south.py)
   south_spine:                    # the spine, close behind the ocean coast: short and steep to the ocean, long slopes to the inner shore
     line: [[-80.79, 75.85], [-81.24, 77.41], [-81.68, 78.99], [-82.09, 80.58], [-82.07, 81.83], [-82.04, 83.10], [-81.99, 84.40], [-81.91, 85.73], [-81.32, 87.16], [-80.72, 88.66], [-80.10, 90.22], [-79.47, 91.83], [-78.57, 93.18], [-77.64, 94.53], [-76.67, 95.84], [-75.68, 97.09], [-74.66, 98.27], [-73.47, 99.04], [-72.27, 99.71], [-71.07, 100.31], [-69.89, 100.82], [-68.73, 101.28], [-67.56, 101.46], [-66.43, 101.63], [-65.34, 101.82], [-64.31, 102.06], [-63.34, 102.37], [-62.29, 102.58], [-61.29, 102.91], [-60.34, 103.34]]
-    uplift: 0.42                  # the builder's own variation along a belt (belt_saddles) is at its top here, 1.9 times
+    uplift: 0.67                  # the builder's own variation along a belt (belt_saddles) is at its top here, 1.9 times
+                                  # (0.42 until 18 Dec: raised by 1.6 when the trade-wind rain was corrected and wore the spine down to 890 m)
     half_width_km: [5.0, 1.8]     # [inner-sea side, ocean side]
     strands_km: 5.0               # a second, lower range on the inner side, with a long valley between
     taper_km: 5
   south_spine_east:               # the same spine east of the main river's pass
     line: [[-58.09, 104.19], [-57.43, 104.16], [-56.80, 104.12], [-56.20, 104.06], [-55.62, 103.96], [-55.04, 103.82], [-54.58, 103.18], [-54.09, 102.50], [-53.57, 101.79], [-53.01, 101.07], [-52.39, 100.35], [-51.82, 99.36], [-51.19, 98.41], [-50.50, 97.50], [-49.74, 96.64]]
-    uplift: 2.9                   # and at its floor here, 0.3 times, so the written figure is three times the real one
+    uplift: 4.64                  # and at its floor here, 0.3 times, so the written figure is three times the real one
     half_width_km: [5.0, 1.8]
     strands_km: 5.0
     taper_km: 5
@@ -1723,7 +1725,7 @@ rock:
   slope_noise: 0.3                # the failure slope varies from place to place by about this share
   units:
     sea_floor:   {k: 1.0,  slope: 0.6,  colour: "#9aa3ad"}
-    gneiss:      {k: 0.45, slope: 0.80, colour: "#c98aa0", jointed: true}
+    gneiss:      {k: 0.45, slope: 0.88, colour: "#c98aa0", jointed: true}
     granite:     {k: 0.33, slope: 0.90, colour: "#e0667a", jointed: true}
     greywacke:   {k: 0.9,  slope: 0.62, colour: "#8a9a6b"}
     sandstone:   {k: 0.6,  slope: 0.70, colour: "#e6c36a"}
@@ -1851,6 +1853,8 @@ run:
                                       # which the last low stand could not dig out again (tests/test_lem.py, 18 December)
     - [-110, 5000, 6, false, 0.06]    # the last ice-age low: rivers flush their valley mouths again
     - [0, 2500, 3, true, 0.5]         # today: the sea drowns the valley mouths and rivers start to fill them
+  sink_keep: 0.15                 # in a high stand, the share kept on quiet sinking shelves drawn to hold their river's mud (kept_share above 1):
+                                  # deltas and swamp shores stack their mud through every high stand; only valley mouths are flushed (PROPOSAL)
   river_boost:                    # THE FEW GREAT RIVERS (PROPOSAL, 18 December). Nick: rivers true to their basins, with a few exceptions,
                                   # the ones most likely to be the biggest. Only basins whose natural flow at the mouth passes
     great_from_m3s: 3.5           # great_from get any boost, and those above great_full get all of it (smooth ramp between). On the
