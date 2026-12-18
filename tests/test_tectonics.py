@@ -81,14 +81,14 @@ def test_new_vincentia_is_a_small_pair_off_the_west_coast(world):
         assert v["radius_km"] < 6
 
 
-def test_arc_islands_follow_one_curve_in_order(world):
-    # the arc copies the real Lesser Antilles: its volcanoes sit along one line, not scattered over a ridge
+def test_chain_islands_follow_one_curve(world):
+    # the Kostati chain's volcanoes sit along one hooked line, as on a real arc, not scattered over a ridge
     from sim.tectonics import curve
-    ch = next(c for c in world.cfg["chains"] if c["name"] == "arc")
+    ch = next(c for c in world.cfg["chains"] if c["name"] == "kostati_chain")
     line = curve(ch["line"], step_km=0.25)
     for st in ch["stations"]:
         if st["kind"] != "volcano" or abs(st.get("off_km", 0)) > 2:
             continue
-        v = next(v for v in world.design.volcanoes if v["name"] == "arc_" + st["name"])
+        v = next(v for v in world.design.volcanoes if v["name"] == "kostati_chain_" + st["name"])
         d = min(np.hypot(line[:, 0] - x, line[:, 1] - y).min() for x, y, _ in v["vents"])
         assert d < 2.5, st["name"]

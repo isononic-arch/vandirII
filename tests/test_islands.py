@@ -35,7 +35,8 @@ def _land_near(w, h, i, r_km):
     return len(rr) * (w.dx / 1000.0) ** 2, (float(w.X[rr, cc].mean()), float(w.Y[rr, cc].mean()))
 
 
-@pytest.mark.parametrize("name", ["arc_martinique", "arc_dominica", "arc_st_vincent", "arc_statia", "arc_barbados", "arc_marie_galante"])
+# islands that stand alone, so a neighbour is not counted with them
+@pytest.mark.parametrize("name", ["kostati_chain_rain", "kostati_chain_harbour", "kostati_chain_old_hills", "atoll_trail_barrier_peak", "kostati_chain_flat", "atoll_trail_high"])
 def test_island_starts_at_its_written_size_and_place(arc, name):
     # the warp stretches the design by up to half and in places nearly folds it; islands are drawn so it does not matter
     w, h = arc
@@ -81,24 +82,27 @@ def test_banks_have_no_raised_halo(arc):
         assert (lift[sl][rim] < 5).all(), (v["name"], float(lift[sl][rim].max()))
 
 
-def test_the_islet_swarm_has_dozens_of_long_islets_on_its_bank(arc):
+def test_the_islet_swarm_has_many_islets_on_its_bank(arc):
+    # the Kostati chain's drowned range (Virgin Islands, Scilly): twenty islets scattered over one bank
     w, h = arc
-    isl = [i for i in w.design.islands if i["name"].startswith("grenadines_islet")]
-    assert len(isl) >= 30
-    els = [v for v in w.design.volcanoes if v["name"].startswith("grenadines_islet")]
+    isl = [i for i in w.design.islands if i["name"].startswith("kostati_islets_islet")]
+    assert len(isl) >= 20
+    els = [v for v in w.design.volcanoes if v["name"].startswith("kostati_islets_islet")]
     assert len(els) == len(isl)
-    bank = _station(w, "arc_grenadine_bank")
+    bank = _station(w, "kostati_chain_range_bank")
     d = [np.hypot(i["x"] - bank["x"], i["y"] - bank["y"]) for i in isl]
     assert max(d) < np.sqrt(bank["area_km2"] / np.pi) * 2.2
 
 
-def test_barbados_is_compact_and_alone_on_the_trench_side(arc):
-    w, h = arc
-    i = _station(w, "arc_barbados")
-    st = next(s for s in next(c for c in w.cfg["chains"] if c["name"] == "arc")["stations"] if s["name"] == "barbados")
-    assert st["elong"] < 1.6 and 18 < st["area_km2"] < 32
-    others = [j for j in w.design.islands if j["kind"] != "bank" and j["name"] != i["name"]]
-    assert min(np.hypot(j["x"] - i["x"], j["y"] - i["y"]) for j in others) > 15
+def test_the_chain_is_a_ladder_of_sizes_and_kinds_not_a_row_of_equals(arc):
+    # the chain was once a copy of the Lesser Antilles in their own order (Nick: "now they just ARE the archipelago
+    # but flipped"). Now every island is a different kind: sizes span a wide ladder and all three kinds are used
+    w, _ = arc
+    st = next(c for c in w.cfg["chains"] if c["name"] == "kostati_chain")["stations"]
+    assert {s["kind"] for s in st} >= {"volcano", "limestone", "bank"}
+    land = sorted(s["area_km2"] for s in st if s["kind"] != "bank")
+    assert land[-1] / land[0] > 20 and land[-1] / land[-2] > 2      # one clearly biggest, many small
+    assert len({round(a, 1) for a in land}) >= len(land) - 3        # hardly any two the same size
 
 
 def test_simulated_islands_come_out_within_a_fifth_of_their_written_size():
