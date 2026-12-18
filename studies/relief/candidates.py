@@ -46,7 +46,8 @@ def base_surface(t):
 # ---------------------------------------------------------------- the kernel as an 8 m refinement
 
 def run_process(t, h_start, years, log=print, cfg=None):
-    """Erode h_start with the kernel at 8 m, no uplift, holding wavelengths above CFG nudge_sigma_m to the 64 m surface.
+    """Erode h_start with the kernel at 8 m, with no tectonic uplift, holding wavelengths above CFG nudge_sigma_m to the 64 m
+    surface by a slow uplift or sinking field recomputed every nudge_every steps.
     The sea and a 2-cell rim at the tile edge stay fixed. Returns the new surface, the discharge and the sediment depth."""
     from sim.lem import Params, step
     from sim.tectonics import load_config
@@ -58,9 +59,14 @@ def run_process(t, h_start, years, log=print, cfg=None):
     ocean = t["ocean"]
     fixed = ocean.copy()
     fixed[:2], fixed[-2:], fixed[:, :2], fixed[:, -2:] = True, True, True, True
-    hfix = h[fixed].copy()
+    h_start0 = h.copy()
     land = ~ocean
-    K = (t["K"] * pc["k_factor"]).astype(np.float32)
+    # The speed-up stands for the time the fine valley network needs to form. Trunk rivers were graded by the 64 m run, so it
+    # fades out with the 64 m drainage area: full below k_fade_km2[0], none above k_fade_km2[1]
+    a64 = t["q64"] * 3.156e7 / np.maximum(t["P"], 0.05) / 1e6
+    lo, hi = pc.get("k_fade_km2", (0.3, 3.0))
+    fade = np.clip(np.log10(hi / np.maximum(a64, 1e-6)) / np.log10(hi / lo), 0, 1)
+    K = (t["K"] * (1 + (pc["k_factor"] - 1) * fade)).astype(np.float32)
     Sc = cm.slope_limit_8m(t)
     U = np.zeros(h.shape, np.float32)
     wave, expo = np.zeros(h.shape, np.float32), np.zeros(h.shape, np.float32)
@@ -68,6 +74,9 @@ def run_process(t, h_start, years, log=print, cfg=None):
     par = Params(m=0.45, p0=1.5, kd=pc["kd"], kw=0.0, keep=0.06, boost_from=rb["from_m3s"], boost_power=rb["power"],
                  boost_max=rb["max"], boost_cut=rb["cut_share"], boost_load=0.0, a_ch=pc["a_ch_m2"], nl_creep=pc["nl_creep"], a_lat=pc["a_lat_km2"],
                  seed=cm.seed_of("relief", "process") % 1000)
+    for k in ("g", "s_dep", "k_lat", "keep", "m"):                 # other kernel settings, for trials (--set g=0)
+        if k in pc:
+            setattr(par, k, float(pc[k]))
     ref = cm.lowpass_land(t["h0"], land, CFG["nudge_sigma_m"], dx)
     nsteps = max(1, int(round(years / pc["dt"])))
     every = int(pc["nudge_every"])
@@ -75,14 +84,26 @@ def run_process(t, h_start, years, log=print, cfg=None):
     t0 = time.time()
     for s in range(0, nsteps, every):
         n = min(every, nsteps - s)
+        # spectral nudge, as slow rock uplift (or sinking): the long-wavelength part the run has drifted from the 64 m surface
+        # is put back over the next n steps, so rivers keep cutting through it and stay graded (an instant correction lifted
+        # valley floors as smooth bumps and dammed the rivers)
+        U = np.where(land & ~fixed, (ref - cm.lowpass_land(h, land, CFG["nudge_sigma_m"], dx)) / (n * float(pc["dt"])), 0.0).astype(np.float32)
         q, surf, oc, recv = step(h, sed, wave, U, K, t["P"], Sc, expo, dx, n, float(pc["dt"]), 0.0, par)
-        h[fixed] = hfix
-        # spectral nudge: put back the long-wavelength part the run has drifted from
-        h += np.where(land, ref - cm.lowpass_land(h, land, CFG["nudge_sigma_m"], dx), 0.0)
-        h[fixed] = hfix
+        open_rim(h, h_start0, ocean)
         if log and (s // every) % 5 == 0:
             log(f"  step {s + n}/{nsteps} ({time.time() - t0:.0f} s)")
     return h, q, sed
+
+
+def open_rim(h, h_start, ocean, w=2):
+    """An open tile edge: the outer w cells take the change of the cell just inside them, so a river that cuts down inside
+    the tile is not dammed by an edge held at its old height. The sea stays as it is."""
+    for k in range(w - 1, -1, -1):
+        for a, b in (((k, slice(None)), (k + 1, slice(None))), ((-1 - k, slice(None)), (-2 - k, slice(None))),
+                     ((slice(None), k), (slice(None), k + 1)), ((slice(None), -1 - k), (slice(None), -2 - k))):
+            new = h_start[a] + (h[b] - h_start[b])
+            h[a] = np.where(ocean[a], h_start[a], new)
+    h[ocean] = h_start[ocean]
 
 
 # ---------------------------------------------------------------- A: process only
@@ -106,24 +127,59 @@ def finish(t, h, extra):
 # ---------------------------------------------------------------- B: real detail transfer
 
 class Source:
-    """One real place prepared for transfer: its fine band, its regional downslope and slope, and where a patch fits."""
+    """One real place prepared for transfer: its fine band, its regional downslope and slope, and its slots (windows on a
+    grid, far enough from the edge and the sea that a turned patch stays on land)."""
 
-    def __init__(self, name, h, sea, dx=8.0, patch_m=700.0):
+    def __init__(self, name, h, sea, dx=8.0, reach_m=None, slot_m=None):
+        tc = CFG["transfer"]
+        reach_m = reach_m or (tc["lattice_m"] + tc["ramp_m"]) / 2 * np.sqrt(2)   # a turned patch's corner
+        slot_m = slot_m or tc["slot_m"]
         land = ~sea & np.isfinite(h)
         h = np.where(np.isfinite(h), h, 0.0).astype(np.float64)
         self.name = name
         self.low = cm.lowpass_land(h, land, CFG["split_sigma_m"], dx)
         self.fine = np.where(land, h - self.low, 0.0)
         self.theta, self.slope = cm.downslope(h, land, CFG["aspect_sigma_m"], dx)
-        r = int(np.ceil(patch_m * 0.75 / dx))                     # a turned patch reaches this far from its centre
+        r = int(np.ceil(reach_m / dx)) + 2
         frac = ndi.uniform_filter(land.astype(np.float32), 2 * r + 1)
         ok = (frac > 0.985)
-        ok[:r + 2], ok[-r - 2:], ok[:, :r + 2], ok[:, -r - 2:] = False, False, False, False
+        ok[:r], ok[-r:], ok[:, :r], ok[:, -r:] = False, False, False, False
+        step = int(round(slot_m / dx))
         sub = np.zeros_like(ok)
-        sub[::4, ::4] = True
+        sub[r::step, r::step] = True
         self.centres = np.argwhere(ok & sub)
         self.rms = np.sqrt(ndi.gaussian_filter(self.fine ** 2, 100.0 / dx))
         self.land = land
+
+
+def spread_multiplier(M, need=16):
+    """b in 1..M-1 for which the lattice of nodes (i, j) sharing (i + b j) mod M has the longest shortest vector."""
+    best, bd = 1, 0.0
+    V = int(np.sqrt(M)) + 6
+    v = np.arange(-V, V + 1)
+    v = v[v != 0]
+    for b in range(1, M):
+        u = (-b * v) % M
+        u = np.where(u > M // 2, u - M, u)
+        d = min(float(np.min(np.hypot(u, v))), float(M))
+        if d > bd:
+            best, bd = b, d
+    return best, bd
+
+
+def slot_table(sources, n_class):
+    """All slots of all sources, split into n_class slope classes: [(edges), [(slots of class c), b_c, spacing_c]]."""
+    allslots = [(k, int(r), int(c), float(src.slope[r, c])) for k, src in enumerate(sources) for r, c in src.centres]
+    n_class = max(1, min(n_class, len(allslots)))
+    sl = np.array([a[3] for a in allslots])
+    order = np.argsort(sl, kind="stable")
+    edges = np.quantile(sl, np.linspace(0, 1, n_class + 1))[1:-1]
+    classes = []
+    for part in np.array_split(order, n_class):
+        lst = [allslots[i] for i in part]
+        b, d = spread_multiplier(len(lst))
+        classes.append((lst, b, d))
+    return edges, classes
 
 
 def amplitude_model(sources):
@@ -146,6 +202,7 @@ def cand_b_detail(t, sources, log=print, salt="b", cfg=None):
     g = lambda s: np.interp(s, gm, gv)
     S, T = float(tc["lattice_m"]), float(tc["ramp_m"])
     half = (S + T) / 2
+    edges, classes = slot_table(sources, int(tc["slope_classes"]))
     ny, nx = land.shape
     x0, z0 = float(t["x0"]), float(t["z0"])
     acc = np.zeros(land.shape)
@@ -163,17 +220,12 @@ def cand_b_detail(t, sources, log=print, salt="b", cfg=None):
                 continue
             rc, cc = int(np.clip((Y - z0) / dx, 0, ny - 1)), int(np.clip((X - x0) / dx, 0, nx - 1))
             th, st = theta_t[rc, cc], slope_t[rc, cc]
-            rng = np.random.default_rng(cm.seed_of("relief", salt, i, j))
-            best = None
-            for _ in range(int(tc["candidates"])):
-                k = int(rng.integers(len(sources)))
-                src = sources[k]
-                rs, cs = src.centres[int(rng.integers(len(src.centres)))]
-                mir = bool(rng.integers(2))
-                cost = abs(np.log((src.slope[rs, cs] + 0.03) / (st + 0.03)))
-                if best is None or cost < best[0]:
-                    best = (cost, k, rs, cs, mir)
-            _, k, rs, cs, mir = best
+            # the node's slope class, then its slot: (i + b j) mod M, so nodes that share a slot are about `spacing` lattice
+            # steps apart (over 16 km), whatever tile is being made. The mirror is a position-keyed coin.
+            cl = int(np.searchsorted(edges, st))
+            lst, b, _ = classes[cl]
+            k, rs, cs, _ = lst[(i + b * j) % len(lst)]
+            mir = bool(cm.seed_of("relief", salt, "mirror", i, j) & 1)
             src = sources[k]
             ths = src.theta[rs, cs]
             rr, ccg = np.mgrid[r0:r1, c0:c1]
@@ -195,11 +247,12 @@ def cand_b_detail(t, sources, log=print, salt="b", cfg=None):
             w = wx * wy
             acc[r0:r1, c0:c1] += w * f * amp
             acc2[r0:r1, c0:c1] += w * w
-            rec.append((i, j, k, int(rs), int(cs), int(mir), float(np.degrees(phi))))
+            rec.append((i, j, k, int(rs), int(cs), int(mir), float(np.degrees(phi)), cl))
     detail = acc / np.sqrt(np.maximum(acc2, 1e-9))
     detail *= coast_taper(t, tc["coast_taper_m"]) * land
     if log:
-        log(f"  {len(rec)} patches from {len(sources)} places")
+        log(f"  {len(rec)} patches from {len(sources)} places; slots per slope class " +
+            ", ".join(f"{len(c[0])} (same slot at least {c[2] * S / 1000:.0f} km apart)" for c in classes))
     return detail, np.array(rec)
 
 
@@ -239,8 +292,7 @@ def oriented_noise(X, Y, theta, nc, salt, n_dir=12):
         u = X * np.cos(a) + Y * np.sin(a)                       # along the direction
         v = -X * np.sin(a) + Y * np.cos(a)
         n = cm.fbm(u / nc["stretch"], v, nc["wl_max_m"], nc["wl_min_m"], nc["beta"], salt + 104729 * k)
-        ridged = 1 - np.abs(n)
-        ridged = (ridged - ridged.mean()) / max(ridged.std(), 1e-9)
+        ridged = (1 - np.abs(n) - 0.202) / 0.603                # expected mean and spread of 1 - |n| for unit normal n
         n = (1 - nc["ridged_share"]) * n + nc["ridged_share"] * ridged
         d = np.angle(np.exp(2j * (theta - a))) / 2              # angular distance on the axis, -90 to 90 degrees
         w = np.clip(1 - np.abs(d) / (np.pi / n_dir), 0, 1)

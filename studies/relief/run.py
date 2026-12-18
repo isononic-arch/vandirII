@@ -7,6 +7,7 @@
     python3 -m studies.relief.run measure west               # numbers for candidates and the tile's real places
     python3 -m studies.relief.run seams                      # A to D on the two overlapping seam tiles, and the mismatch
     python3 -m studies.relief.run pictures                   # sheets, close-ups, oblique views, the blind line-up
+    python3 -m studies.relief.run export                     # small copies into studies/relief/pictures/
 
 Candidates: start (the 64 m surface upsampled, for reference), A, B, C, D. Tiles: see studies/relief/tiles.py.
 """
@@ -88,5 +89,8 @@ if __name__ == "__main__":
     elif a.what == "pictures":
         from studies.relief import report
         report.pictures(a.args or ["west", "north", "east"])
+    elif a.what == "export":
+        from studies.relief import report
+        report.export(a.args or None)
     else:
         raise SystemExit(__doc__)

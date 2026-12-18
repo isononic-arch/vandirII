@@ -64,6 +64,9 @@ def gradient_noise(X, Y, wl, salt):
     return (n0 * (1 - v) + n1 * v) * 1.41
 
 
+NOISE_STD = 0.304                                   # standard deviation of gradient_noise, measured over 40 x 22 km
+
+
 def world_xy(t, shape=None):
     ny, nx = shape or t["h0"].shape
     dx = float(t["dx"])
@@ -76,13 +79,15 @@ def fbm(X, Y, wl_max, wl_min, beta, salt, octave=2.0):
     """Sum of noise octaves from wl_max down to wl_min whose power falls as wavelength^beta (spectral slope beta, as the
     metrics measure it). Unit standard deviation."""
     out = np.zeros(X.shape)
-    wl, k = wl_max, 0
+    wl, k, var = wl_max, 0, 0.0
     while wl >= wl_min * 0.999:
         amp = wl ** ((beta - 2) / 2)            # 2-D power ~ k^-beta: amplitude per octave ~ wl^((beta-2)/2)
         out += amp * gradient_noise(X, Y, wl, salt + 7919 * k)
+        var += amp * amp
         wl /= octave
         k += 1
-    return out / max(out.std(), 1e-9)
+    # scaled by the noise's own expected spread, never by the window's: the same place gives the same value in any tile
+    return out / (NOISE_STD * np.sqrt(var))
 
 
 # ---------------------------------------------------------------- 8 m slope limits

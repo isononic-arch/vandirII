@@ -62,7 +62,14 @@ def prepare(name: str) -> Path:
     pad = 6
     win = (slice(r0 - pad, r1 + pad), slice(c0 - pad, c1 + pad))
     f = D // DX
-    up = lambda a, o: ndi.zoom(np.asarray(a, np.float64), f, order=o, mode="nearest")[pad * f:-pad * f, pad * f:-pad * f]
+    # Exact world registration: the centre of 8 m cell j lies at 64 m index pad + (j + 0.5) / f - 0.5 of the window
+    # (DECISIONS.md, 16 December: a pixel at scale s covers blocks k*s to (k+1)*s). ndi.zoom, used before 18 December and
+    # by studies/tools, aligns the window's corners instead, which stretched each tile by about 0.3%.
+    ny8, nx8 = (r1 - r0) * f, (c1 - c0) * f
+    rr = pad + (np.arange(ny8) + 0.5) / f - 0.5
+    cc = pad + (np.arange(nx8) + 0.5) / f - 0.5
+    RR, CC = np.meshgrid(rr, cc, indexing="ij")
+    up = lambda a, o: ndi.map_coordinates(np.asarray(a, np.float64), [RR, CC], order=o, mode="nearest")
     t0 = time.time()
     # the design on a 64 m box for erodibility (it reads per-cell rock fields of its own raster), as studies/tools does
     wb = (x0 - 12, x1 + 12, y0 - 12, y1 + 12)

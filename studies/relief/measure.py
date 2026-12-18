@@ -131,9 +131,10 @@ def measure(h, sea, dx=8.0, lake=None):
     m["dd_fine"] = F["step"][ch].sum() / 1000 / m["land_km2"]
     m["hilltop_curv"] = hilltop_curvature(F["z"], land, F["area"], F["gm"], dx)
     m["valley_b"], m["valley_floor_m"] = valley_shape(F["z"], land, F["area"], F["rec"], dx)
-    pm = pits(F["z"], sea, lake)
+    zr = np.where(sea, np.minimum(h, -0.01), h)         # the sea at its own depth, so land just below 0 m drains into it
+    pm = pits(zr, sea, lake)
     m["pits_per_km2"] = float(pm.sum() / m["land_km2"])
-    m["downhill"] = downhill_share(F["z"], sea, lake)
+    m["downhill"] = downhill_share(zr, sea, lake)
     from studies.relief.common import fill
     out = sea.copy(); out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
     dep = fill(F["z"], out) - F["z"]

@@ -67,7 +67,7 @@ def test_noise_is_keyed_on_world_position():
     c = cm.gradient_noise(X, Y, 100.0, 7)
     d = cm.gradient_noise(X[:, 50:], Y[:, 50:], 100.0, 7)
     assert np.allclose(c[:, 50:], d)                 # the same place gives the same value, whatever the window
-    assert abs(np.corrcoef(a[:, 50:].ravel(), b[:, :50].ravel())[0, 1]) > 0.5   # (fbm is rescaled per window)
+    assert np.allclose(a[:, 50:], b[:, :50])          # fbm too: it is never rescaled by the window
 
 
 def test_transfer_turns_real_detail_down_the_target_slope():
@@ -75,7 +75,7 @@ def test_transfer_turns_real_detail_down_the_target_slope():
     yy, xx = np.mgrid[:n, :n]
     # a source sloping down to the east, with ridges and gullies running east-west (down its slope), 160 m apart
     src_h = 1000.0 - xx * 8 * 0.3 + 15 * np.sin(2 * np.pi * yy * 8 / 160.0)
-    src = cd.Source("test", src_h, np.zeros((n, n), bool), patch_m=700.0)
+    src = cd.Source("test", src_h, np.zeros((n, n), bool))
     # a target sloping down to the south
     m = 300
     ty, tx = np.mgrid[:m, :m]
@@ -84,3 +84,13 @@ def test_transfer_turns_real_detail_down_the_target_slope():
     gy, gx = np.gradient(det[50:-50, 50:-50])
     # gullies running north-south vary across x: the gradient of the detail points east-west
     assert (gx ** 2).mean() > 4 * (gy ** 2).mean()
+
+
+def test_slots_never_repeat_within_sight():
+    b, d = cd.spread_multiplier(300)
+    assert d >= 16                                    # 1 km lattice: equal slots at least 16 km apart
+    i, j = np.meshgrid(np.arange(-40, 40), np.arange(-40, 40))
+    k = (i + b * j) % 300
+    near = [(a, c) for a in range(-15, 16) for c in range(-15, 16) if (a or c) and np.hypot(a, c) < 16]
+    for a, c in near:
+        assert ((a + b * c) % 300) != 0
