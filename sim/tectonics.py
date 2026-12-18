@@ -47,6 +47,13 @@ def smoothstep(t):
     return t * t * (3 - 2 * t)
 
 
+def fold_det(wx, wy, k):
+    """Jacobian determinant of the map x -> x + (wx, wy) on a raster of k km cells: below 0 it folds."""
+    a, b = np.gradient(wx, k, axis=1), np.gradient(wx, k, axis=0)
+    c, e = np.gradient(wy, k, axis=1), np.gradient(wy, k, axis=0)
+    return (1 + a) * (1 + e) - b * c
+
+
 class Noise:
     """Smooth random fields from lattices fixed in world km, so any raster samples the same field."""
 
@@ -93,6 +100,7 @@ class Design:
         self.yk = ((grid.z0 + (np.arange(self.ny) + 0.5) * d) / 1000.0).astype(np.float32)
         self.X, self.Y = np.meshgrid(self.xk, self.yk)
         self.noise = Noise(grid)
+        self._unfold = {}
         self.lands = list(cfg["lands"])
         self.provinces = [dict(p) for p in cfg["provinces"]]
         self.volcanoes = [dict(v) for v in cfg["volcanoes"]]
@@ -110,13 +118,68 @@ class Design:
         self._paint()
 
     # ------------------------------------------------------------------ the warp
-    def warp(self, X, Y, min_wl=0.0):
-        """How far the design is read away from each world place, km: the world at (X, Y) shows the design at (X + wx, Y + wy)."""
+    def warp(self, X, Y, min_wl=0.0, parts=None):
+        """How far the design is read away from each world place, km: the world at (X, Y) shows the design at (X + wx, Y + wy).
+
+        `parts` is the list of [amplitude, wavelength] warps to add (default: the whole of warp_km). Where those
+        warps together would fold, a small correction (`unfold`) is added so the map never turns inside out."""
+        parts = [tuple(p) for p in (parts if parts is not None else self.cfg["warp_km"])]
         wx, wy = np.zeros_like(X), np.zeros_like(X)
-        for amp, wl in self.cfg["warp_km"]:
+        for amp, wl in parts:
             wx += amp * self.noise(f"warp_x_{wl}", X, Y, wl, 2, min_wl)
             wy += amp * self.noise(f"warp_y_{wl}", X, Y, wl, 2, min_wl)
+        cx, cy = self.unfold(tuple(parts))
+        if cx is not None:
+            co = [(np.asarray(Y) - self.yk[0]) * 1000 / self.dx, (np.asarray(X) - self.xk[0]) * 1000 / self.dx]
+            wx = wx + ndi.map_coordinates(cx, co, order=1, mode="nearest").astype(wx.dtype)
+            wy = wy + ndi.map_coordinates(cy, co, order=1, mode="nearest").astype(wy.dtype)
         return wx, wy
+
+    def unfold(self, parts):
+        """A correction to the warp, km, zero except where the warp folds or nearly does.
+
+        The sum of the warps is not one-to-one everywhere: where the displacement changes by more than the distance
+        moved (its Jacobian determinant falls to zero or below) the map folds, and the same drawn ground shows twice
+        a few km apart. With warp_km as set, about 7 % of the map folded. Here the displacement is smoothed only in
+        and around those places, a step at a time, until the determinant is above `fold_floor` everywhere; it is left
+        exactly as it was elsewhere. Worked out once on this raster at the finest warp the run reads, and kept on disk.
+        """
+        key = (parts, self.warp_min_wl)
+        if key in self._unfold:
+            return self._unfold[key]
+        floor = float(self.cfg.get("fold_floor", 0.2))
+        tag = hashlib.sha256(repr((parts, self.warp_min_wl, floor, self.dx, self.grid.seed_for("warp"), self.nx, self.ny)).encode()).hexdigest()[:16]
+        path = ROOT / "out" / "cache" / f"unfold_{tag}.npz"
+        if path.exists():
+            z = np.load(path)
+            out = (z["cx"], z["cy"]) if z["cx"].size > 1 else (None, None)
+        else:
+            out = self._untangle(parts, floor)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            np.savez_compressed(path, cx=out[0] if out[0] is not None else np.zeros(1), cy=out[1] if out[1] is not None else np.zeros(1))
+        self._unfold[key] = out
+        return out
+
+    def _untangle(self, parts, floor):
+        """Masked smoothing of the displacement (Laplacian untangling, as for tangled meshes) until no cell is below half the floor."""
+        k = self.dx / 1000.0
+        ux, uy = np.zeros(self.X.shape, np.float32), np.zeros(self.X.shape, np.float32)
+        for amp, wl in parts:
+            ux += amp * self.noise(f"warp_x_{wl}", self.X, self.Y, wl, 2, self.warp_min_wl)
+            uy += amp * self.noise(f"warp_y_{wl}", self.X, self.Y, wl, 2, self.warp_min_wl)
+        vx, vy = ux.copy(), uy.copy()
+        for _ in range(3000):
+            d = fold_det(vx, vy, k)
+            if d.min() >= 0.75 * floor:
+                break
+            # a soft mask, so the correction has no kink at its edge for a finer raster to find
+            m = np.clip(3.0 * ndi.gaussian_filter((d < floor).astype(np.float32), 2.0), 0, 1)
+            m[m < 0.02] = 0.0
+            vx += m * (ndi.gaussian_filter(vx, 2.0, truncate=3.0) - vx)
+            vy += m * (ndi.gaussian_filter(vy, 2.0, truncate=3.0) - vy)
+        if (vx == ux).all() and (vy == uy).all():
+            return None, None
+        return (vx - ux).astype(np.float32), (vy - uy).astype(np.float32)
 
     def place(self, c, r_km):
         """Where to draw a shape so that, read through the warp, it comes out centred on c at its own size.
@@ -198,7 +261,6 @@ class Design:
     # ------------------------------------------------------------------ island chains, drawn by rule
     def _chain(self, ch):
         """Islands strung along a curve: volcanoes or low limestone tables, with sizes drawn from the given ranges."""
-        rng = np.random.default_rng(self.grid.seed_for(f"chain:{ch['name']}"))
         p = curve(ch["line"], step_km=0.25)
         if "span_km" in ch:                                               # only part of the curve
             s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
@@ -206,6 +268,7 @@ class Design:
         n = ch["count"]
         big = ch.get("biggest_at", 0.5)
         for i in range(n):
+            rng = self._rng("chain", ch["name"], str(i + 1))                # each island its own stream: editing one re-rolls no other
             t = (i + 0.5 + rng.uniform(-1, 1) * ch.get("jitter", 0.3)) / n
             j = int(np.clip(t, 0, 1) * (len(p) - 1))
             tang = p[min(j + 1, len(p) - 1)] - p[max(j - 1, 0)]
@@ -237,6 +300,12 @@ class Design:
                                            uplift=float(rng.uniform(*ch["uplift"])), start_m=float(rng.uniform(*ch["start_m"])),
                                            rock=ch["rock"], runoff_share=ch.get("runoff_share", 1.0)))
 
+    def _rng(self, *key):
+        """A random stream of its own for one feature, from the world seed and the feature's names alone.
+
+        Never share a stream between features: with one stream per chain, editing one island re-rolled every later one."""
+        return np.random.default_rng(self.grid.seed_for(":".join(key)))
+
     def _stations(self, ch):
         """Islands set at named places along a curve, as on a real arc: each one drawn to a given size and shape.
 
@@ -245,10 +314,10 @@ class Design:
         how long it is for its width (elong); the island comes out at that size and place whatever the warp does
         there (see `place`).
         """
-        rng = np.random.default_rng(self.grid.seed_for(f"chain:{ch['name']}"))
         p = curve(ch["line"], step_km=0.25)
         s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
         for st in ch["stations"]:
+            rng = self._rng("station", ch["name"], st["name"])            # each station its own stream: editing one re-rolls no other
             j = int(np.argmin(np.abs(s - st["at_km"])))
             tang = p[min(j + 2, len(p) - 1)] - p[max(j - 2, 0)]
             tang = tang / max(np.hypot(*tang), 1e-9)
@@ -263,17 +332,22 @@ class Design:
         their width and turned roughly along the trend of the arc; none comes nearer to another than its own size.
         """
         sw = ch["swarm"]
-        rng = np.random.default_rng(self.grid.seed_for(f"swarm:{ch['name']}"))
         p = curve(ch["line"], step_km=0.25)
         s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
         sel = (s >= sw["span_km"][0]) & (s <= sw["span_km"][1])
         p, s = p[sel], s[sel]
         taken = [(i["x"], i["y"], np.sqrt(i["area_km2"] / np.pi) + sw.get("gap_km", 0.3)) for i in self.islands if i["kind"] != "bank"]
+        for pr in self.provinces:                                        # and keep off the small drawn islets of other lands
+            o = np.asarray(pr["outline"], float)
+            r = float(np.hypot(*(o - o.mean(0)).T).max())
+            if r < 2.0:
+                taken.append((float(o[:, 0].mean()), float(o[:, 1].mean()), r + sw.get("gap_km", 0.3)))
         lo, hi = sw["area_km2"]
         b = sw.get("power", 0.6)
         n, tries = 0, 0
         while n < sw["count"] and tries < 40 * sw["count"]:
             tries += 1
+            rng = self._rng("swarm", ch["name"], str(tries))              # each try its own stream: an islet moves only if a neighbour now blocks it
             j = rng.integers(0, len(p))
             tang = p[min(j + 2, len(p) - 1)] - p[max(j - 2, 0)]
             tang = tang / max(np.hypot(*tang), 1e-9)
@@ -478,10 +552,7 @@ class Design:
                              (v["edge_km"] * 3 + 4) if "outline" in v else (R * 2.3 + 1) * (1.3 if "area_km2" in v else 1.0))
             X, Y = self.X[sl], self.Y[sl]
             if v.get("world"):                                            # drawn in world km, bent only by the shortest wobble of the warp
-                wx, wy = np.zeros_like(X), np.zeros_like(X)
-                for amp, wl in v["world"]:
-                    wx += amp * self.noise(f"warp_x_{wl}", X, Y, wl, 2, self.warp_min_wl)
-                    wy += amp * self.noise(f"warp_y_{wl}", X, Y, wl, 2, self.warp_min_wl)
+                wx, wy = self.warp(X, Y, self.warp_min_wl, v["world"])
                 X, Y = X + wx, Y + wy
             lobes = np.clip(np.exp(v.get("lobes", 0.22) * self.noise("lobes_" + v["name"], X, Y, max(R / 1.6, 1.0), 3)), 0.7, 1.5)
             r0, c0 = self.rc(vents[:1, :2])
@@ -509,7 +580,10 @@ class Design:
             wv = np.clip(rise / 60.0, 0, 1)
             if not v.get("world"):                                        # a pile drawn in world km sets these itself (World)
                 U[sl] = U[sl] * (1 - wv) + v.get("uplift", 0.0) * wv
-            if not additive:
+            if not additive and v.get("bank") is not None:                # a bank is sea floor: islands drawn on it keep their own land and rock
+                on = ((floor + rise) > -60) & (prov[sl] == NONE)
+                land[sl][on] = self.lands.index(v["land"])
+            elif not additive:
                 on = (floor + rise) > -60
                 land[sl][on] = self.lands.index(v["land"])
                 prov[sl][on & (rise > 1)] = NONE

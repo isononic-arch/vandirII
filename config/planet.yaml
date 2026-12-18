@@ -27,6 +27,7 @@ latitude:                         # degrees north, a straight line through these
   south_km: 84.5
 
 warp_km: [[2.6, 26], [0.8, 7], [0.22, 1.8]]    # every drawn shape wanders this far [km], over this distance [km]
+fold_floor: 0.2                 # where the warp would stretch an area to less than this share (or fold it), it is smoothed (sim/tectonics.py, unfold)
 
 seafloor:
   abyss_m: -1150
@@ -1663,10 +1664,14 @@ climate:
   floor_share: 0.38               # no place gets less than this share of the open-sea rain at its latitude
   trade_tau_tropics_s: 450        # south of 29 N trade cumulus rains out fast, on the island's own windward slope (PROPOSAL, island arc)
   open_sea_rain_22n_m: 1.0        # open-sea rain at 22 N and south: 1.0 to 1.4 m on the low Lesser Antilles (PROPOSAL, island arc)
+  trade_moisture_from_sea: true   # the trade wind carries the water its own warm sea lets it hold (Clausius-Clapeyron), not a 6 C air mass's (PROPOSAL)
 
 # Coral and carbonate banks, grown after the erosion run where the sea is warm. Read by sim/reef.py.
 carbonate:
-  warm_south_of_deg: 29.5         # reefs grow south of this latitude (the real limit is about 30 N)
+  warm_south_of_deg: 29.5         # reefs break the swell south of this latitude (sim/planet.py); where coral grows is set below
+  coral_cold_month_c: [18.0, 20.0]  # coldest month's sea temperature: no reef coral below the first, full reef growth above the second (Kleypas 1999). PROPOSAL
+  sea_half_swing_c: [0.5, 0.1]    # half the seasonal swing of sea temperature at 10 N, and added per degree north. With the model's sea temperature the limit falls at 28.8 N, as Kure (28.4 N)
+  give_up_m: 5.0                  # how far below its warm-water level a reef top lies where coral barely grows: patchy reefs that cannot keep up
   wind_from_deg: 67               # the trade wind, from east-north-east
   reef_shelter: 0.3               # share of the open-sea wave attack that reaches a shore behind coral
   max_depth_m: 16                 # coral keeps up with the sea on floors shallower than this

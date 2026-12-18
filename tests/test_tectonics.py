@@ -92,3 +92,32 @@ def test_chain_islands_follow_one_curve(world):
         v = next(v for v in world.design.volcanoes if v["name"] == "kostati_chain_" + st["name"])
         d = min(np.hypot(line[:, 0] - x, line[:, 1] - y).min() for x, y, _ in v["vents"])
         assert d < 2.5, st["name"]
+
+
+def test_coral_follows_the_coldest_months_sea_not_the_bank_list():
+    # a reef bank declared over the whole map grows coral only where the coldest month's sea is above about 18 C
+    # (Kure, 28.4 N, is the real limit; in this model's sea the limit falls near 28.8 N), and thins out toward it
+    world = World(256)
+    h = np.full(world.X.shape, -8.0)
+    world.banks = [dict(sl=(slice(None), slice(None)), inside=np.ones(h.shape, bool), top_m=-1.0, reef=True)]
+    out, built = reef.grow(h, np.zeros_like(h), world)
+    assert built.any()
+    assert world.lat[built].max() < 29.0
+    share = lambda a, b: built[(world.lat > a) & (world.lat < b)].mean()
+    assert share(22, 24) > 0.8 and share(27.5, 28.8) < 0.5 * share(22, 24)
+    lag = (out - h)[built & (world.lat > 27.5)]                    # cool-water reefs lie further down
+    assert out[built & (world.lat > 27.5)].mean() < out[built & (world.lat < 24)].mean() - 1.0, lag.mean()
+
+
+def test_the_warp_never_folds():
+    # the three warps together once folded about 7 % of the map (a fifth of the box west of South), so drawn
+    # ground showed twice a few km apart. The Jacobian determinant of the warp read at 64 m must stay positive
+    from sim.tectonics import fold_det
+    d = World(1024).design
+    xs, ys = np.arange(-100, -80, 0.064), np.arange(70, 110, 0.064)
+    X, Y = [a.astype(np.float32) for a in np.meshgrid(xs, ys)]
+    wx, wy = d.warp(X, Y, 0.16)
+    assert fold_det(wx, wy, 0.064).min() > 0.02
+    # and where nothing folds, the warp is exactly the sum of its noises: shapes there do not move
+    cx, _ = d.unfold(tuple(tuple(p) for p in d.cfg["warp_km"]))
+    assert (cx == 0).mean() > 0.5
