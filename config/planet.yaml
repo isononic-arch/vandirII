@@ -1749,6 +1749,7 @@ ice:
 run:
   boxes:                          # regions that can be run alone for a quick look: x0, x1, y0, y1 in world km
     northwest: [-112, -22, -96, -2]    # North and West overlap in latitude, so they run together
+    nv_trial: [-106, -38, -58, -4]    # West and the south of North, for quick New Vanton trials (PROPOSAL, studies/layout/new_vanton_strait)
     east: [-22, 76, -62, 42]
     southwest: [-112, -34, -16, 54]
     arc: [-108, 100, 40, 133]
