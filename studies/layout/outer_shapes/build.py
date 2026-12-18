@@ -24,87 +24,18 @@ Lessons from the runs (17 December):
 - straight-sided sunk blocks show as dark rectangles on the sea floor: give water a wandering outline, a soft edge
   (edge_km 0.7 to 2) and a start no deeper than the sea around it.
 """
-import pathlib, re, sys, zlib
+import pathlib, re, sys
 import numpy as np
-from scipy import ndimage as ndi
 sys.path.insert(0, ".")
-from sim.tectonics import Noise, load_config, Grid
 
 CFG = pathlib.Path("config/planet.yaml")
 A, Z = "# >>> outer shapes (PROPOSAL, written by studies/layout/outer_shapes/build.py)", "# <<< outer shapes"
 text = CFG.read_text()
 text = re.sub(r"\n[ ]*" + re.escape(A) + r".*?" + re.escape(Z) + r"\n", "\n", text, flags=re.S)      # drop the old blocks
 CFG.write_text(text)                                                 # so the warp below is read from a config without them
-cfg = load_config(); noise = Noise(Grid.load()); MIN = 2.5 * cfg["run"]["levels"][-1][0] / 1000.0
 
 
-def warp(q):
-    """Only the builder's widest warp is undone, so a piece lands within about 1 km of where it is drawn and keeps the
-    same small-scale wobble as every native coast. Undoing all three made ruler-drawn shapes (Nick, 17 December)."""
-    q = np.array(q, np.float32); X, Y = q[:, 0].copy(), q[:, 1].copy()
-    amp, wl = cfg["warp_km"][0]
-    q[:, 0] += amp * noise(f"warp_x_{wl}", X, Y, wl, 2, MIN); q[:, 1] += amp * noise(f"warp_y_{wl}", X, Y, wl, 2, MIN)
-    return q
-
-
-def W(pts, step=0.5):
-    q = np.array(pts, np.float32); src = np.vstack([q, q[:1]]); out = []
-    for a, b in zip(src[:-1], src[1:]):
-        k = max(1, int(np.hypot(*(b - a)) / step)); out += [a + (b - a) * i / k for i in range(k)]
-    keep = []                                            # the builder's spline refuses points that coincide
-    for r in np.round(warp(out), 2):
-        if not keep or np.hypot(*(r - keep[-1])) > 0.12: keep.append(r)
-    while len(keep) > 3 and np.hypot(*(keep[0] - keep[-1])) <= 0.12: keep.pop()
-    return "[" + ", ".join("[%.2f, %.2f]" % tuple(r) for r in keep) + "]"
-
-
-def P(x, y): return [round(float(v), 2) for v in warp([(x, y)])[0]]
-
-
-def rng(name): return np.random.default_rng(zlib.crc32(name.encode()))
-
-
-def smooth_noise(r, n, sigma, wrap=False):
-    v = ndi.gaussian_filter1d(r.standard_normal(n), max(sigma, 0.5), mode="wrap" if wrap else "nearest")
-    return v / (np.abs(v).max() + 1e-9)
-
-
-def blob(name, x, y, a, b, turn_deg=0.0, lump=0.3, k=44):
-    """An irregular island or bay: half-axes a and b km, long axis turned clockwise from east, lobes and bights from the name."""
-    r = rng(name); th = np.linspace(0, 2 * np.pi, k, endpoint=False); m = np.ones(k)
-    for h, amp in ((2, 0.5), (3, 1.0), (4, 0.7), (5, 0.5), (7, 0.4), (9, 0.3), (13, 0.2)):
-        m += lump * amp * r.uniform(0.4, 1.0) * np.cos(h * th + r.uniform(0, 2 * np.pi)) / 1.5
-    m = np.clip(m, 0.45, 1.7); c, s = np.cos(np.deg2rad(turn_deg)), np.sin(np.deg2rad(turn_deg)); px, py = a * m * np.cos(th), b * m * np.sin(th)
-    return np.stack([x + px * c - py * s, y + px * s + py * c], 1).tolist()
-
-
-def eel(name, line, widths, lump=0.3, taper=(True, True), step=0.4):
-    """A long island, finger or inlet along a bent line: its width varies, each side wanders on its own, the ends come to a point."""
-    r = rng(name); q = np.array(line, float); d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); s = np.arange(0, d[-1] + step / 2, step); n = len(s)
-    c = np.stack([ndi.gaussian_filter1d(np.interp(s, d, q[:, i]), 2.5, mode="nearest") for i in (0, 1)], 1)
-    w = np.interp(s, d, np.broadcast_to(np.asarray(widths, float), (len(q),))) / 2
-    f = np.ones(n)
-    if taper[0]: f *= np.sqrt(np.clip((s + 0.15) / (1.4 * w), 0, 1))
-    if taper[1]: f *= np.sqrt(np.clip((d[-1] - s + 0.15) / (1.4 * w), 0, 1))
-    tg = np.gradient(c, axis=0); nr = np.stack([-tg[:, 1], tg[:, 0]], 1) / np.hypot(tg[:, 0], tg[:, 1])[:, None]
-    c = c + nr * (0.35 * lump * w * smooth_noise(r, n, 3.0 / step))[:, None]
-    def side():                                          # a wandering shore with a few coves and points of its own
-        m = 1 + lump * (0.7 * smooth_noise(r, n, 1.4 / step) + 0.5 * smooth_noise(r, n, 0.45 / step))
-        for _ in range(max(1, int(d[-1] / 3.0))):
-            m -= r.uniform(0.3, 0.6) * (lump / 0.35) * np.exp(-((s - r.uniform(0.15, 0.85) * d[-1]) / r.uniform(0.35, 0.8)) ** 2) * r.choice([1, 1, -0.6])
-        return np.clip(m, 0.3, 1.8)
-    L = c + nr * (w * f * side())[:, None]; R = c - nr * (w * f * side())[:, None]
-    return np.vstack([L, R[::-1]]).tolist()
-
-
-def wobble(name, pts, amp=0.35, wl=3.0, step=0.4):
-    """A hand-drawn outline with its straight sides made to wander by about amp km."""
-    q = np.array(pts, float); src = np.vstack([q, q[:1]]); out = []
-    for a, b in zip(src[:-1], src[1:]):
-        k = max(1, int(np.hypot(*(b - a)) / step)); out += [a + (b - a) * i / k for i in range(k)]
-    out = np.array(out); out = np.stack([ndi.gaussian_filter1d(out[:, i], 2.0, mode="wrap") for i in (0, 1)], 1)
-    tg = np.roll(out, -1, 0) - np.roll(out, 1, 0); nr = np.stack([-tg[:, 1], tg[:, 0]], 1) / (np.hypot(tg[:, 0], tg[:, 1])[:, None] + 1e-9)
-    return (out + nr * (amp * smooth_noise(rng(name), len(out), wl / step / 2.5, wrap=True))[:, None]).tolist()
+from studies.layout.shapes import W, P, blob, eel, wobble      # noqa: E402  (after the old blocks are dropped)
 
 
 SINK = -0.055                     # a block that stays water, mm/yr
@@ -124,15 +55,23 @@ PIECES = [
      "W1: the harbour's main water. The narrows, the ridge, the islands and the strait to the inner sea are the 20 m harbour rebuild's work: at this level the strait silted shut"),
     ("west_harbour_mouth", "west", eel("mouth", [(-82.2, -28.5), (-80.2, -28.8), (-78.6, -28.9)], [2.6, 1.6, 1.8], 0.2, (False, False)), SINK, -45, 0.6, "*greywacke", ["kept_share: 0.3"],
      "W1: the harbour mouth, about 1.6 km wide. New York's Narrows are 1.6 km"),
-    # Three UNEQUAL fingers, splayed, with funnel-shaped rias (wide at the mouth). The first try had three alike and
-    # parallel, with slot-shaped rias. Real ones differ a lot: Iveragh is fat, Sheep's Head thin, Crozon hooked.
-    ("west_finger_1", "west", eel("wf1", [(-79.5, -24.0), (-82.6, -25.0), (-84.6, -25.0), (-85.4, -26.4)], [3.0, 2.2, 1.6, 1.2], 0.32, (False, True)), 0.25, 200, 0.6, "*basement", ROCKY, "W2: a short hooked finger. Crozon in Brittany"),
-    ("west_finger_2", "west", eel("wf2", [(-79.5, -18.4), (-84.0, -18.2), (-88.4, -18.8)], [5.6, 4.6, 2.4], 0.32, (False, True)), 0.3, 260, 0.6, "*basement", ROCKY, "W2: the fat, high middle finger. Iveragh in Kerry"),
-    ("west_finger_3", "west", eel("wf3", [(-77.0, -12.6), (-81.5, -11.4), (-85.5, -10.2)], [3.0, 2.4, 1.6], 0.32, (False, True)), 0.25, 200, 0.6, "*basement", ROCKY, "W2: a long thin finger. Sheep's Head in Cork"),
-    ("west_ria_1", "west", eel("ria1", [(-83.5, -22.4), (-80.0, -22.0), (-76.5, -21.6)], [2.6, 1.8, 1.2], 0.25, (False, True)), SINK, -40, 0.7, "*basement", ["kept_share: 0.2"], "W2: the valley heads between the fingers, sunk; rivers fill them to tidal flats. Kenmare River, Bantry Bay"),
-    ("west_ria_2", "west", eel("ria2", [(-83.0, -14.2), (-79.5, -14.4), (-75.5, -15.4)], [3.0, 2.0, 1.3], 0.25, (False, True)), SINK, -40, 0.7, "*basement", ["kept_share: 0.2"], None),
-    ("west_skellig_1", "west", blob("sk1", -90.4, -19.6, 1.0, 0.7, 20, 0.35), 0.08, 160, 0.3, "*granite", [], "W2: rock islets off the finger tips. The Blaskets, Dursey"),
-    ("west_skellig_2", "west", blob("sk2", -87.6, -9.2, 0.8, 0.6, -30, 0.35), 0.08, 140, 0.3, "*granite", [], None),
+    # West's windward coast is a collage: each piece a different kind, size and direction. Nick, 18 December, on three
+    # westward fingers: "too uniform. Reference Long Island and Massachusetts ... Scotland, the UK, Western European
+    # windward coasts ... collage. Realism. Unique to reality, different but true to life."
+    ("west_knob", "west", blob("knob", -84.6, -25.2, 2.6, 2.0, 15, 0.42), 0.28, 210, 0.6, "*granite", ROCKY, "W2: a round granite knob on a low neck, a cove on every side. Cape Ann in Massachusetts"),
+    ("west_fork_body", "west", eel("fork", [(-79.5, -18.6), (-83.8, -18.5)], [5.6, 5.0], 0.25, (False, False)), 0.3, 250, 0.7, "*basement", ROCKY,
+     "W2: a peninsula that splits into two unequal forks round a bay. Long Island's North and South Forks; St Brides Bay in Pembrokeshire"),
+    ("west_fork_north", "west", eel("forkn", [(-83.2, -19.9), (-85.6, -20.5), (-87.4, -20.2)], [2.2, 1.9, 1.4], 0.35, (False, True)), 0.2, 150, 0.5, "*basement", ROCKY, None),
+    ("west_fork_south", "west", eel("forks", [(-83.2, -16.4), (-86.0, -15.6), (-88.6, -16.2)], [2.9, 2.6, 1.8], 0.35, (False, True)), 0.25, 200, 0.5, "*basement", ROCKY, None),
+    ("west_fork_isle", "west", blob("forkisle", -88.0, -18.4, 1.0, 0.75, 30, 0.35), 0.1, 130, 0.4, "*basement", ROCKY, "W2: an island in the mouth of the fork. Gardiners and Shelter Islands; Skomer"),
+    ("west_arm", "west", eel("arm", [(-77.0, -12.6), (-81.0, -11.6), (-83.8, -10.6), (-84.8, -8.6), (-84.0, -6.6)], [3.2, 3.0, 3.0, 2.8, 2.2], 0.3, (False, True)), 0.25, 200, 0.6, "*basement", ROCKY,
+     "W2: a long thin arm that turns a corner and holds a sheltered bay in its crook. Cape Cod's flexed arm, in hard rock like Kintyre in Scotland"),
+    ("west_guard_isle", "west", eel("guard", [(-89.0, -13.8), (-88.6, -12.4), (-88.9, -11.0)], [1.3, 2.1, 1.4], 0.4), 0.2, 260, 0.5, "*granite", ROCKY,
+     "W2: a high ridge island lying across the approach to the ria. The Cies and Ons islands off Galicia's rias; Arran in the Firth of Clyde"),
+    ("west_ria_1", "west", eel("ria1", [(-83.5, -22.4), (-80.0, -22.0), (-76.5, -21.6)], [2.6, 1.8, 1.2], 0.25, (False, True)), SINK, -40, 0.7, "*basement", ["kept_share: 0.2"], "W2: the valley heads between the pieces, sunk; rivers fill them to tidal flats. Kenmare River, Loch Fyne"),
+    ("west_ria_2", "west", eel("ria2", [(-83.0, -13.5), (-79.5, -13.9), (-75.5, -15.0)], [3.0, 2.0, 1.3], 0.25, (False, True)), SINK, -40, 0.7, "*basement", ["kept_share: 0.2"], None),
+    ("west_skellig_1", "west", blob("sk1", -89.6, -21.9, 0.8, 0.6, 20, 0.35), 0.08, 150, 0.3, "*granite", [], "W2: rock islets off the tips. The Blaskets, Block Island"),
+    ("west_skellig_2", "west", blob("sk2", -90.6, -17.6, 0.8, 0.6, -30, 0.35), 0.08, 140, 0.3, "*granite", [], None),
     ("west_sound_1", "west", eel("snd1", [(-47.2, -33.2), (-49.6, -31.6), (-52.2, -30.6)], [2.8, 2.1, 1.5], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, "W3: sounds biting into the sheltered east coast. Puget Sound, Hood Canal"),
     ("west_sound_2", "west", eel("snd2", [(-46.8, -22.8), (-50.0, -21.4), (-53.2, -21.8)], [3.0, 2.3, 1.5], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, None),
     ("west_sound_3", "west", eel("snd3", [(-47.4, -12.8), (-49.4, -13.4), (-51.6, -12.8)], [2.4, 1.9, 1.4], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, None),
