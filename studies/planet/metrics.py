@@ -1,8 +1,9 @@
 """Measure simulated terrain against real terrain, tile by tile, with the same code for both.
 
-    python3 -m studies.planet.metrics [--jobs 4] [--tile-km 24]
+    python3 -m studies.planet.metrics [--jobs 4] [--tile-km 24] [--dx 64]
 
-Reads out/planet/L0_64.npz and out/reference/<place>.npz (64 m sets).
+Reads out/planet/L0_<dx>.npz (the whole-map run; 64 m by default) and out/reference/<place>.npz (64 m sets; for --dx 128 they
+are block-averaged to 128 m so real and model are measured at the same cell size).
 Writes out/planet/metrics/: metrics.csv, summary.md, distributions.png, lineaments_world.png, lineaments_real.png.
 
 Method, in brief:
@@ -64,12 +65,20 @@ CLASS5 = {"flat": (FL,), "summit": (PK,), "ridge": (RI,), "slope": (SH, SP, SL, 
 def load_real(name):
     d = np.load(ROOT / "out" / "reference" / f"{name}.npz")
     h = d["height"].astype(np.float64)
+    sea = d["sea_filled"] | (h <= 0)
+    f = int(round(DX / float(d["cell_m"])))
+    if f > 1:   # coarser run: block-average the real heights, a block is sea when most of it is
+        ny, nx = h.shape[0] // f * f, h.shape[1] // f * f
+        h = h[:ny, :nx].reshape(ny // f, f, nx // f, f).mean((1, 3))
+        sea = sea[:ny, :nx].reshape(ny // f, f, nx // f, f).mean((1, 3)) > 0.5
+        h = np.where(sea, np.minimum(h, 0), h)
+        return h, sea
     assert float(d["cell_m"]) == DX
-    return h, d["sea_filled"] | (h <= 0)
+    return h, sea
 
 
 def load_sim():
-    d = np.load(ROOT / "out" / "planet" / "L0_64.npz")
+    d = np.load(ROOT / "out" / "planet" / f"L0_{DX:.0f}.npz")
     h, surf, sea = d["h"].astype(np.float64), d["surf"].astype(np.float64), d["ocean"]
     lake = ~sea & (surf - h > 1.0)
     return np.where(lake, surf, h), sea, float(d["x0"]), float(d["z0"])
@@ -519,7 +528,7 @@ def figure(res, pv, path):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    col = dict(zip(LANDMASSES, ["#c0392b", "#e67e22", "#7f8c8d", "#8e44ad", "#2471a3", "#16a085"]))
+    col = dict(zip(LANDMASSES, ["#c0392b", "#e67e22", "#d4a017", "#8e44ad", "#2471a3", "#16a085"]))
     fig = plt.figure(figsize=(18, 20), dpi=100)
     gs = fig.add_gridspec(3, 3, height_ratios=[1, 1, 1.6])
     ax = [fig.add_subplot(gs[i // 3, i % 3]) for i in range(6)]
@@ -590,7 +599,7 @@ def figure(res, pv, path):
     sx.set_xlabel("position in the real range (0 = lowest real place, 1 = highest; clipped at -1.5 and 2.5). Grey dots: real places")
     sx.invert_yaxis()
     fig.suptitle("Simulated landmasses (colour) against 15 real places (grey)", fontsize=16, weight="bold", x=0.02, ha="left")
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.975))
     fig.savefig(path)
     plt.close(fig)
 
@@ -605,6 +614,9 @@ def lineament_png(res, path):
     img = np.where(sea, 0.25 + 0.0 * img, 0.35 + 0.65 * img)
     ny, nx = z.shape
     fig, ax = plt.subplots(figsize=(22, 19.4), dpi=110)
+    rr, cc = np.nonzero(~sea)   # frame the land with a 5 km margin, so no island (New Vincentia sits west of -100) is cut off
+    xl0, xl1 = (x0 + cc.min() * DX) / 1000 - 5, (x0 + (cc.max() + 1) * DX) / 1000 + 5
+    yl0, yl1 = (z0 + rr.min() * DX) / 1000 - 5, (z0 + (rr.max() + 1) * DX) / 1000 + 5
     ax.imshow(img, cmap="gray", vmin=0, vmax=1, extent=[x0 / 1000, (x0 + nx * DX) / 1000, (z0 + ny * DX) / 1000, z0 / 1000])
     cols = {"valley": "#1f77ff", "ridge": "#ff3b30", "coast": "#ffd60a"}
     for x in res:
@@ -616,8 +628,8 @@ def lineament_png(res, path):
     for k, c in cols.items():
         ax.plot([], [], color=c, lw=2.5, label=f"straight {k} segment")
     ax.legend(loc="upper right", fontsize=12)
-    ax.set(xlabel="world x (km east)", ylabel="world y (km south)", xlim=(-100, 65), ylim=(80, -90))
-    ax.set_title(f"Straight segments of {LINE_KM[0]} km or longer staying within 1 pixel (64 m); thicker = longer than 5 and 10 km", fontsize=14, loc="left")
+    ax.set(xlabel="world x (km east)", ylabel="world y (km south)", xlim=(xl0, xl1), ylim=(yl1, yl0))
+    ax.set_title(f"Straight segments of {LINE_KM[0]} km or longer staying within 1 pixel ({DX:.0f} m); thicker = longer than 5 and 10 km", fontsize=14, loc="left")
     ax.grid(alpha=0.25)
     fig.tight_layout()
     fig.savefig(path)
@@ -638,18 +650,20 @@ def lineament_real_png(res, path):
             for a, b, c, d, km in segs:
                 ax.plot([a, c], [b, d], color=cols[k], lw=1 + 0.5 * sum(km >= t for t in LINE_KM))
         ax.set_title(x["name"])
+    fig.suptitle(f"Straight segments in real places ({DX:.0f} m cells; axes in km from each frame's centre or corner)", fontsize=14)
     fig.tight_layout()
     fig.savefig(path)
     plt.close(fig)
 
 
 def main(argv=None):
-    global TILE_KM
+    global TILE_KM, DX
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--tile-km", type=int, default=TILE_KM)
+    ap.add_argument("--dx", type=float, default=DX, help="cell size in metres of the whole-map file out/planet/L0_<dx>.npz")
     a = ap.parse_args(argv)
-    TILE_KM = a.tile_km
+    TILE_KM, DX = a.tile_km, a.dx
     OUT.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     jobs = [("sim", n) for n in LANDMASSES] + [("real", n) for n in REAL]
