@@ -92,7 +92,13 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
          int nx, int ny, double dx, int iters, double dt, double sea,
          double m, double P0, double Ksed, double G, double Sdep, double kd, double kw, double Kref, double eps, double keep,
          double sratio, double klat, double alat, double kcoast, double berm, double dean, double closure, double csand, double b0, double seed,
-         double bq0, double bpow, double bmax, double bload, double bcut, double bg0, double bg1){
+         double bq0, double bpow, double bmax, double bload, double bcut, double bg0, double bg1,
+         int gx0, int gy0, double pos_salt){
+    // gx0, gy0: this raster's first column and row on the whole map's grid at this cell size. With gx0 >= 0 every random
+    // draw is keyed on the cell's place on the whole map and on pos_salt (a step count from the caller), not on its index
+    // in this raster or on the state of the land, so two overlapping crops draw the same numbers in their overlap
+    // (sim/region.py). gx0 < 0 keeps the original draws exactly.
+    #define RI(i) (gx0<0 ? (unsigned)(i) : ((unsigned)(gy0+(i)/nx)<<16) ^ (unsigned)(gx0+(i)%nx) ^ ((unsigned)(gy0+(i)/nx)>>16)*2654435761u)
     // Loose sediment erodes sratio times faster than the rock beneath it, but never faster than Ksed. Tying it to the
     // rock keeps alluvial reaches from flattening far below their bedrock neighbours (which made rivers too concave).
     #define KS(k) ((k)*sratio<Ksed?((k)*sratio>(k)?(k)*sratio:(k)):((Ksed>(k))?Ksed:(k)))
@@ -106,6 +112,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
     // The random draws change with the seed, the step and the state of the land, so repeated calls never repeat them.
     double sum=0; for(int i=0;i<N;i+=97) sum+=h[i];
     unsigned salt0 = (unsigned)(seed*7919.0) ^ (unsigned)(fmod(fabs(sum)*1e3, 4294967291.0));
+    if(gx0>=0) salt0 = (unsigned)(seed*7919.0) ^ ((unsigned)pos_salt*2246822519u);
     for(int it=0; it<iters; it++){
         unsigned salt = salt0 + 104729u*(unsigned)it;
         for(int i=0;i<N;i++) h[i]+=U[i]*dt;
@@ -126,7 +133,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
             int r=p;
             if(!ocean[i]){ int c,d; double pd;
                 if(facet(surf,i,nx,dx,&c,&d,&pd)>0){
-                    int jc=i+oy[c]*nx+ox[c], jd=i+oy[d]*nx+ox[d], a=(rnd(i,salt)<pd)?jd:jc, b=(a==jd)?jc:jd;
+                    int jc=i+oy[c]*nx+ox[c], jd=i+oy[d]*nx+ox[d], a=(rnd(RI(i),salt)<pd)?jd:jc, b=(a==jd)?jc:jd;
                     r = surf[a]<surf[i]?a : surf[b]<surf[i]?b : p; } }
             recv[i]=r; }
         // A link's length is the straight distance a few links down the river, shared out per link. A staircase of
@@ -173,7 +180,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
             if(r<0||u<0||ocean[i]||A<alat*1e6||snew[i]>h[i]+0.5) continue;
             int ix=i%nx, iy=i/nx, ax=ix-u%nx, ay=iy-u/nx, bx=r%nx-ix, by=r/nx-iy, cr=ax*by-ay*bx, sx, sy;
             double bend=atan2(fabs((double)cr),(double)(ax*bx+ay*by)); if(bend<0.25)bend=0.25;
-            if(cr>0 || (cr==0 && rnd(i,salt+17u)<0.5)){ sx=by; sy=-bx; } else { sx=-by; sy=bx; }   // left or right bank
+            if(cr>0 || (cr==0 && rnd(RI(i),salt+17u)<0.5)){ sx=by; sy=-bx; } else { sx=-by; sy=bx; }   // left or right bank
             int x=ix+sx, y=iy+sy; if(x<1||y<1||x>=nx-1||y>=ny-1) continue; int j=y*nx+x;
             double Hb=h[j]-h[i]; if(ocean[j]||Hb<0.1) continue;
             double S=(h[i]-(ocean[r]?sea:h[r]))/dist[i]; if(S<1e-4)S=1e-4;
@@ -219,7 +226,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
         // ---- the sea: river sediment builds out from each mouth, filling low water first and wandering as it goes
         // kept[c] scales the share by the coast the river meets: near-tideless sheltered seas keep their river's sand at the
         // mouth and build deltas (Ebro, Rhone, Po); strong tides flush it out to sea and leave an estuary (Gironde, Severn).
-        for(int c=0;c<N;c++){ if(msrc[c]<=0)continue; double kc=keep*kept[c]; if(kc>1)kc=1; double V=msrc[c]*dt*kc; int cur=c; double top=sea+0.3; unsigned rs=(unsigned)c*2654435761u+salt*40503u;
+        for(int c=0;c<N;c++){ if(msrc[c]<=0)continue; double kc=keep*kept[c]; if(kc>1)kc=1; double V=msrc[c]*dt*kc; int cur=c; double top=sea+0.3; unsigned rs=RI(c)*2654435761u+salt*40503u;
             for(int step=0; step<600 && V>0; step++){
                 // the tide keeps a strait open: sand never builds dry land where it would cut the water behind from the sea
                 double room=(top>sea && splits_water(h,cur,nx,sea)?sea-2.0:top)-h[cur]; if(room>0){ double lay=room<6.0?room:6.0; double f=lay*cell; if(f>V)f=V; h[cur]+=f/cell; sed[cur]+=(float)(f/cell); V-=f; }
@@ -261,12 +268,16 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
             wave[i]+=(float)(kw*expo[i]*(Ke/Kref)*g*dt/dx);
             if(wave[i]>=1){ wave[i]=0; if(h[i]>sea-2){ double s=csand*(h[i]-(sea-2)); if(s>2.5)s=2.5; h[i]=sea-2+s; sed[i]=(float)s; } } }
         // ---- soil creep
-        if(kd>0){ memcpy(tmp,h,N*sizeof(double)); double c=kd*dt/cell;
+        // (explicit, so split into sub-steps where kd dt / dx2 passes 0.2: fine cells, as at 8 m, would otherwise blow up;
+        // at 64 m and coarser one sub-step is taken, exactly as before)
+        if(kd>0){ double c=kd*dt/cell; int ns=(int)ceil(c/0.2); if(ns<1)ns=1; c/=ns;
+            for(int sub=0; sub<ns; sub++){ memcpy(tmp,h,N*sizeof(double));
             for(int y=1;y<ny-1;y++) for(int x=1;x<nx-1;x++){ int i=y*nx+x; if(ocean[i])continue; double s=0;
                 int nb[4]={i-1,i+1,i-nx,i+nx}; for(int k=0;k<4;k++){ double v=tmp[nb[k]]; if(ocean[nb[k]]&&v<sea)v=sea; s+=v; }
-                h[i]=tmp[i]+c*(s-4*tmp[i]); } }
+                h[i]=tmp[i]+c*(s-4*tmp[i]); } } }
     }
     memcpy(q_out,q,N*sizeof(double)); memcpy(surf_out,surf,N*sizeof(double)); memcpy(ocean_out,ocean,N); memcpy(recv_out,recv,N*sizeof(int));
     free(recv);free(order);free(parent);free(don);free(act);free(state);free(ocean);free(wet);free(lake);free(dist);free(ero);free(D);free(zeq);
     free(surf);free(snew);free(q);free(qs);free(msrc);free(tmp);free(qn);free(hp);free(qm);
+    #undef RI
 }
