@@ -106,8 +106,8 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
   line is 15 GB of disk per GB of RAM at $2.75 per GB of RAM a month (8 GB $22 with 120 GB, up to 32 GB $88);
   Performance+ reaches 600 GB; bare metal is $99 a month for 2 x 500 GB and $149 for 2 x 1 TB.
 - The climate fixes, once the proposal shows before and after.
-- Nothing on the New Vanton strait: Nick ruled "No strait" after seeing it on a region run. The study is on branch
-  `claude/nv-strait-proposal` (being switched off for a safe merge as a record).
+- Nothing on the New Vanton strait: Nick ruled "No strait" after seeing it on a region run. The study is merged, switched off, in
+  `studies/layout/new_vanton_strait/` as the record.
 - Farmland near New Vanton: the trunk river trial is running (Nick: "Try trunk river"). The till plain with drumlins on
   the wet side is planned for the 8 m pass under his standing go-ahead for interest ideas; he has not ruled on it by name.
 
