@@ -1748,11 +1748,11 @@ run:
     - [0, 5000, 30, true, 0.15]       # every warm high of the past lumped together: waves cut exposed shores back
     - [-110, 5000, 6, false, 0.06]    # the last ice-age low: rivers flush their valley mouths again
     - [0, 2500, 3, true, 0.5]         # today: the sea drowns the valley mouths and rivers start to fill them
-  river_boost:                    # life-size rivers (DECISIONS.md, 17 December; PROPOSAL). The lands are squeezed, so a basin here is
-    from_m3s: 0.5                 # far smaller than the real basin it stands for. Above this flow (a stream about 5 m wide) a river's
-    power: 1.5                    # flow is multiplied by (flow / from_m3s) ^ power: small streams stay small, and East's trunk
-    max: 400                      # river reaches about 190 m. The boost never exceeds max
-    cut_share: 0.25               # down-cutting sees boost ^ cut_share: big rivers run on their own sand and cut rock slowly
+  river_boost:                    # OFF (Nick, 18 December: rivers true to their basins, maybe a few exceptions). With power above 0,
+    from_m3s: 0.5                 # flow above from_m3s is multiplied by (flow / from_m3s) ^ power; at 1.5 East's trunk river, which
+    power: 0                      # drains a basin the size of the Dart's in Devon (about 13 m3/s), was drawn 280 m wide.
+    max: 400                      # The boost never exceeds max
+    cut_share: 0.25               # down-cutting sees boost ^ cut_share
     mouth_load: 1.0               # in the last sea-level cycle, sand handed to the sea is multiplied by boost ^ mouth_load
   lee_wave_share: 0.3             # share of the wave attack that reaches a shore with land a few km upwind of it (swell follows the wind)
   wave_fetch_km: 5.0              # how far upwind the sea must be open for a shore to count as exposed
@@ -1760,7 +1760,7 @@ run:
 
 rivers:                           # river planform after the erosion run (sim/rivers.py, sim/cells.py; PROPOSAL, 17 Dec 2026)
   enabled: true
-  min_width_m: 25                 # narrower rivers stay as the erosion model drew them
+  min_width_m: 10                 # narrower rivers stay as the erosion model drew them (10 m: with natural flow the biggest are 20 to 35 m)
   width_coef: 7.0                 # width m = 7 sqrt(flow m3/s), as studies/planet/rivers.py (Leopold and Maddock 1953)
   depth_coef: 0.3                 # bankfull depth m = 0.3 Q^0.4 (Q in m3/s; Leopold and Maddock 1953): about 6 m at 1,600 m3/s
   depth_exp: 0.4
