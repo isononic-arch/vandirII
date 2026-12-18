@@ -22,7 +22,7 @@ OUT = ROOT / "out" / "planet" / "maps"
 VIEWS = {
     "north": ((-92, -28, -92, -34), "North: alpine fjord coast. Compare western Norway, south-east Alaska"),
     "west": ((-88, -42, -48, -6), "West: the coastal range and New Vanton's inlet. Compare Vancouver Island, Brittany"),
-    "vincentia": ((-110, -92, -36, -14), "New Vincentia: a small old volcanic island in two pieces. Compare St Kitts and Nevis"),
+    "vincentia": ((-117, -99, -49, -27), "New Vincentia: a small old volcanic island in two pieces. Compare St Kitts and Nevis"),
     "east": ((-16, 66, -54, 34), "East: Western Europe in small. Alpine chain, dry basin, old massif, scarplands, limestone south"),
     "southwest": ((-104, -42, -10, 46), "South-west: a hotspot volcano. Compare Madeira, Tenerife, Gran Canaria"),
     # The southern double ring (PROPOSAL). Frames follow run.boxes in config/planet.yaml, trimmed to the land and a margin of sea.
