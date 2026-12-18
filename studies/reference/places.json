@@ -1,0 +1,385 @@
+{
+ "_note": "Real-world reference places. Centres for corsica_north, skye, mallorca and faroe were moved from the first request to frame the island better. lat/lon are the grid centre in degrees (south and west negative); width_km x height_km is the extent; cell_m is the output cell size.",
+ "places": [
+  {
+   "name": "yakushima",
+   "set": "A",
+   "lat": 30.34,
+   "lon": 130.52,
+   "width_km": 48,
+   "height_km": 48,
+   "cell_m": 64,
+   "note": "small granite island reaching 1,936 m"
+  },
+  {
+   "name": "kauai",
+   "set": "A",
+   "lat": 22.07,
+   "lon": -159.52,
+   "width_km": 64,
+   "height_km": 64,
+   "cell_m": 64,
+   "note": "eroded shield volcano"
+  },
+  {
+   "name": "madeira",
+   "set": "A",
+   "lat": 32.75,
+   "lon": -16.98,
+   "width_km": 80,
+   "height_km": 48,
+   "cell_m": 64,
+   "note": "volcanic island"
+  },
+  {
+   "name": "tenerife",
+   "set": "A",
+   "lat": 28.28,
+   "lon": -16.57,
+   "width_km": 96,
+   "height_km": 80,
+   "cell_m": 64,
+   "note": "volcanic island with Teide"
+  },
+  {
+   "name": "corsica_north",
+   "set": "A",
+   "lat": 42.53,
+   "lon": 9.05,
+   "width_km": 96,
+   "height_km": 112,
+   "cell_m": 64,
+   "note": "granite mountains to 2,700 m"
+  },
+  {
+   "name": "skye",
+   "set": "A",
+   "lat": 57.36,
+   "lon": -6.22,
+   "width_km": 96,
+   "height_km": 80,
+   "cell_m": 64,
+   "note": "glaciated island"
+  },
+  {
+   "name": "lofoten",
+   "set": "A",
+   "lat": 68.15,
+   "lon": 13.75,
+   "width_km": 112,
+   "height_km": 80,
+   "cell_m": 64,
+   "note": "alpine fjord islands"
+  },
+  {
+   "name": "sunnmore",
+   "set": "A",
+   "lat": 62.25,
+   "lon": 6.6,
+   "width_km": 112,
+   "height_km": 96,
+   "cell_m": 64,
+   "note": "fjord coast"
+  },
+  {
+   "name": "faroe",
+   "set": "A",
+   "lat": 61.9,
+   "lon": -6.95,
+   "width_km": 96,
+   "height_km": 112,
+   "cell_m": 64,
+   "note": "glaciated basalt islands"
+  },
+  {
+   "name": "olympic",
+   "set": "A",
+   "lat": 47.8,
+   "lon": -123.7,
+   "width_km": 128,
+   "height_km": 128,
+   "cell_m": 64,
+   "note": "coastal range with a rain shadow"
+  },
+  {
+   "name": "vancouver_island_south",
+   "set": "A",
+   "lat": 48.85,
+   "lon": -124.1,
+   "width_km": 128,
+   "height_km": 96,
+   "cell_m": 64,
+   "note": "folded coastal ranges"
+  },
+  {
+   "name": "chiloe",
+   "set": "A",
+   "lat": -42.6,
+   "lon": -73.9,
+   "width_km": 96,
+   "height_km": 176,
+   "cell_m": 64,
+   "note": "glaciated island, Chile"
+  },
+  {
+   "name": "tahiti",
+   "set": "A",
+   "lat": -17.65,
+   "lon": -149.45,
+   "width_km": 80,
+   "height_km": 64,
+   "cell_m": 64,
+   "note": "volcanic island"
+  },
+  {
+   "name": "bora_bora",
+   "set": "A",
+   "lat": -16.5,
+   "lon": -151.74,
+   "width_km": 24,
+   "height_km": 24,
+   "cell_m": 64,
+   "note": "almost-atoll with lagoon"
+  },
+  {
+   "name": "mallorca",
+   "set": "A",
+   "lat": 39.62,
+   "lon": 2.9,
+   "width_km": 112,
+   "height_km": 96,
+   "cell_m": 64,
+   "note": "limestone ranges and plain"
+  },
+  {
+   "name": "new_york_harbor",
+   "set": "B",
+   "lat": 40.66,
+   "lon": -74.04,
+   "width_km": 32,
+   "height_km": 32,
+   "cell_m": 16,
+   "note": "the Narrows, Upper Bay, lower Manhattan"
+  },
+  {
+   "name": "boston_harbor",
+   "set": "B",
+   "lat": 42.32,
+   "lon": -70.97,
+   "width_km": 28,
+   "height_km": 24,
+   "cell_m": 16,
+   "note": "drumlin islands"
+  },
+  {
+   "name": "halifax",
+   "set": "B",
+   "lat": 44.64,
+   "lon": -63.57,
+   "width_km": 24,
+   "height_km": 24,
+   "cell_m": 16,
+   "note": "drowned glacial harbour"
+  },
+  {
+   "name": "casco_bay",
+   "set": "B",
+   "lat": 43.7,
+   "lon": -70.15,
+   "width_km": 32,
+   "height_km": 32,
+   "cell_m": 16,
+   "note": "drowned ridges and islands"
+  },
+  {
+   "name": "seattle",
+   "set": "B",
+   "lat": 47.6,
+   "lon": -122.38,
+   "width_km": 32,
+   "height_km": 32,
+   "cell_m": 16,
+   "note": "Puget Sound, glacial troughs and drumlinised uplands"
+  },
+  {
+   "name": "sydney_harbour",
+   "set": "B",
+   "lat": -33.85,
+   "lon": 151.24,
+   "width_km": 28,
+   "height_km": 24,
+   "cell_m": 16,
+   "note": "drowned river valley (ria)"
+  },
+  {
+   "name": "lesser_antilles",
+   "set": "C",
+   "lat": 15.1,
+   "lon": -61.6,
+   "width_km": 420,
+   "height_km": 800,
+   "cell_m": 256,
+   "note": "the whole island arc, Anguilla to Grenada: the template for the southern chain's layout"
+  },
+  {
+   "name": "st_kitts_nevis",
+   "set": "C",
+   "lat": 17.26,
+   "lon": -62.68,
+   "width_km": 64,
+   "height_km": 56,
+   "cell_m": 64,
+   "note": "a volcanic island in two pieces: the model for New Vincentia"
+  },
+  {
+   "name": "leeward_north",
+   "set": "C",
+   "lat": 17.2,
+   "lon": -62.2,
+   "width_km": 230,
+   "height_km": 200,
+   "cell_m": 128,
+   "note": "where the arc splits: volcanic inner line (Saba to Montserrat) and limestone outer line (Anguilla to Antigua)"
+  },
+  {
+   "name": "grenadines",
+   "set": "C",
+   "lat": 12.75,
+   "lon": -61.3,
+   "width_km": 70,
+   "height_km": 110,
+   "cell_m": 64,
+   "note": "an islet swarm on a drowned bank between two high islands"
+  },
+  {
+   "name": "guadeloupe",
+   "set": "C",
+   "lat": 16.2,
+   "lon": -61.45,
+   "width_km": 90,
+   "height_km": 80,
+   "cell_m": 64,
+   "note": "volcanic Basse-Terre joined to limestone Grande-Terre"
+  },
+  {
+   "name": "fiordland",
+   "set": "A",
+   "lat": -45.25,
+   "lon": 167.25,
+   "width_km": 112,
+   "height_km": 96,
+   "cell_m": 64,
+   "note": "New Zealand fjord coast: Doubtful, Thompson and Dusky Sounds cut into a high gneiss and granite upland"
+  },
+  {
+   "name": "lyngen",
+   "set": "A",
+   "lat": 69.75,
+   "lon": 20.1,
+   "width_km": 112,
+   "height_km": 96,
+   "cell_m": 64,
+   "note": "northern Norway: Lyngen Alps and Ullsfjord, alpine peaks to 1,833 m between long fjords"
+  },
+  {
+   "name": "allier_moulins",
+   "set": "R",
+   "lat": 46.47,
+   "lon": 3.36,
+   "width_km": 24,
+   "height_km": 20,
+   "cell_m": 16,
+   "note": "Allier middle course near Moulins: free meanders, oxbows, scroll bars (river ~100-150 m)"
+  },
+  {
+   "name": "loire_middle",
+   "set": "R",
+   "lat": 47.38,
+   "lon": 0.95,
+   "width_km": 24,
+   "height_km": 20,
+   "cell_m": 16,
+   "note": "Loire middle course near Tours: wide sandy channel with bars (~300 m)"
+  },
+  {
+   "name": "rhone_delta",
+   "set": "R",
+   "lat": 43.52,
+   "lon": 4.62,
+   "width_km": 24,
+   "height_km": 20,
+   "cell_m": 16,
+   "note": "lower Rhone and the Camargue delta: Grand and Petit Rhone distributaries"
+  },
+  {
+   "name": "gironde",
+   "set": "R",
+   "lat": 45.3,
+   "lon": -0.78,
+   "width_km": 24,
+   "height_km": 20,
+   "cell_m": 16,
+   "note": "Gironde estuary funnel"
+  },
+  {
+   "name": "tagliamento",
+   "set": "R",
+   "lat": 46.05,
+   "lon": 12.98,
+   "width_km": 24,
+   "height_km": 20,
+   "cell_m": 16,
+   "note": "Tagliamento braided reach below the Alps"
+  },
+  {
+   "name": "tisza",
+   "set": "R",
+   "lat": 46.95,
+   "lon": 20.15,
+   "width_km": 24,
+   "height_km": 20,
+   "cell_m": 16,
+   "note": "Tisza meanders on the Great Hungarian Plain, with cut-off oxbows"
+  },
+  {
+   "name": "mississippi_lower",
+   "set": "R",
+   "lat": 33.25,
+   "lon": -91.1,
+   "width_km": 48,
+   "height_km": 40,
+   "cell_m": 32,
+   "note": "lower Mississippi meander belt and oxbows (form only; ~1 km wide)"
+  },
+  {
+   "name": "devon_south",
+   "set": "R",
+   "lat": 50.5,
+   "lon": -3.75,
+   "width_km": 64,
+   "height_km": 56,
+   "cell_m": 64,
+   "note": "river country with drowned mouths (rias): Dart, Teign, Exe, Tamar, Avon; basins of 100 to 1,000 km2 with mouths 300 m to 2 km wide"
+  },
+  {
+   "name": "highland_edge",
+   "set": "E",
+   "lat": 56.72,
+   "lon": -3.25,
+   "width_km": 48,
+   "height_km": 48,
+   "cell_m": 64,
+   "note": "the Highland edge into Strathmore, Scotland: a plateau of 700 to 1,000 m stepping down to a lowland over foothills, along the Highland Boundary Fault"
+  },
+  {
+   "name": "djursland",
+   "set": "E",
+   "lat": 56.35,
+   "lon": 10.55,
+   "width_km": 48,
+   "height_km": 48,
+   "cell_m": 64,
+   "note": "a low glacial tail of Jutland, Denmark: moraine hills, bays and a ragged coast"
+  }
+ ]
+}
