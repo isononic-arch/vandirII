@@ -127,6 +127,8 @@ def large_scale(h, ocean, lat, dx, cell_m=512.0, cfg=None):
 
     sea_up    share of open sea upwind, fading over `upwind_km`: how maritime the air is
     sea_round share of sea within about `round_km` in every direction
+    island    0 to 1, how island-like the place is: much sea within about `wide_km`, on a land smaller than
+              `island_km2` (only when `wide_km` is set: the climate proposal)
     barrier   how far a place sits below the ground upwind (in the lee of a range), 0 to 1
     cont      continentality, 0 on an exposed coast, toward 1 deep inland behind ranges
     windward  1 where the ground climbs into the wind (air forced up), 0 in the lee
@@ -152,9 +154,33 @@ def large_scale(h, ocean, lat, dx, cell_m=512.0, cfg=None):
         (1 - w) * (gx * np.sin(np.radians(245.0)) - gy * np.cos(np.radians(245.0)))
     windward = np.clip(0.5 + lift / 0.06, 0, 1)
     out = dict(sea_up=sea_up, sea_round=sea_round, barrier=barrier, cont=cont, windward=windward)
+    if c.get("wide_km"):                                             # how island-like a place is (climate proposal, off by default)
+        out["island"] = island_index(oc, dc, c)
     out = {k: np.clip(v, 0, 1).astype(np.float32) for k, v in out.items()}
     out["_f"] = f
     return out
+
+
+def island_index(oc, dc, c):
+    """0 to 1: how island-like a place is, for the seasonal swing (climate proposal, PROPOSAL).
+
+    Much sea within about `wide_km` of world (`island_sea`: none at the first share, full at the second), on a land
+    smaller than `island_km2` (full below the second figure, none above the first). East, the old continent of the
+    design, keeps its continental seasons; North, West, South-west and the islands are islands, whose lee coasts keep
+    an ocean's small swing (Akureyri in Iceland's lee, Santa Cruz de Tenerife, Aberdeen in Scotland's)."""
+    sea_wide = ndi.gaussian_filter(oc, c["wide_km"] * 1000 / dc, mode="constant", cval=1.0)
+    land = oc < 0.5
+    lab, n = ndi.label(land, structure=np.ones((3, 3)))
+    area = np.bincount(lab.ravel(), minlength=n + 1).astype(np.float32) * dc * dc / 1e6
+    area[0] = 0.0
+    if n:
+        _, idx = ndi.distance_transform_edt(~land, return_indices=True)
+        a = area[lab[idx[0], idx[1]]]                                   # sea cells take the nearest land's size
+    else:
+        a = np.zeros_like(oc)
+    big, small = c.get("island_km2", [3000.0, 1500.0])
+    lo, hi = c.get("island_sea", [0.3, 0.65])
+    return smooth(sea_wide, lo, hi) * smooth(a, big, small)
 
 
 # ---------------------------------------------------------------- local fields
@@ -350,7 +376,8 @@ def half_swing(lat, cont, cfg=None):
     """Half the annual temperature swing (warmest month less annual mean), deg C.
 
     On the open-ocean side it is small and grows poleward (Funchal 3.3, Brest 4.9, Bergen 6.9); deep inland it is
-    large (Madrid 9.7, Spokane 12.2). Continentality blends the two.
+    large (Madrid 9.7, Spokane 12.2). Continentality blends the two. (`seasons` may first cut the continentality of
+    places with much sea within a wide radius: the climate proposal's island rule.)
     """
     c = cfg or {}
     o0, o1 = c.get("ocean", [0.8, 0.11])
@@ -429,7 +456,12 @@ def seasons(v, cfg=None):
     belt = v.get("lat_belt", lat)                                     # climate belts wobble about the true latitude
     cold = v.get("cold", np.zeros_like(lat))
     cc = c.get("cold_current", {})
-    A = half_swing(belt, v["cont"], c.get("swing"))
+    sw = c.get("swing") or {}
+    cont_sw = v["cont"]
+    if sw.get("island_cut") and "island" in v:                       # climate proposal (studies/climate/README.md), off by default:
+        cont_sw = v["cont"] * (1 - sw["island_cut"] * v["island"])   # a big island's lee coast keeps an ocean's small swing, as
+                                                                      # Iceland's, Tenerife's and eastern Scotland's do
+    A = half_swing(belt, cont_sw, sw)
     sunk = c.get("sun_dt", 2.0)
     dsun = sunk * (v["sun"] - 1.0)
     m = np.arange(12, dtype=np.float32)[:, None]

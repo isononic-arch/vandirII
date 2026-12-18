@@ -1684,6 +1684,38 @@ climate:
   open_sea_rain_22n_m: 1.0        # open-sea rain at 22 N and south: 1.0 to 1.4 m on the low Lesser Antilles (PROPOSAL, island arc)
   trade_moisture_from_sea: true   # the trade wind carries the water its own warm sea lets it hold (Clausius-Clapeyron), not a 6 C air mass's (PROPOSAL)
 
+# Climate fixes: a PROPOSAL, not approved by Nick (studies/climate/README.md). Off, the whole map comes out exactly as
+# without this block. Try it without editing: VANDIR_SET="climate_proposal.enabled=true" python3 -m sim.planet full
+# When on, the settings under `climate` here are laid over the block above (sim/climate.py, settings()).
+climate_proposal:
+  enabled: false
+  ice_keeps_old_temperature: true # the ice ages keep the air they were tuned on, so the ice reaches where it does now
+                                  # (the warmer present needs a deeper ice-age cooling by the same amount: same ice)
+  climate:
+    # sea-level annual mean by latitude, from real windward coasts on the warm side of an ocean (was 27 - 0.48 x (lat - 15)):
+    # Funchal 19.6 C at 32.6 N, Ponta Delgada 17.6 at 37.8, A Coruna 14.8 at 43.4, Brest 11.7 at 48.4, Valentia 10.9 at 51.9,
+    # Stornoway 8.3 at 58.2, Bergen about 8 at 60.4, Torshavn 6.8 at 62. South of 22 N it is the old line (coral is unchanged)
+    sea_temp_table: [[14, 27.48], [22, 23.64], [26, 22.4], [30, 20.6], [34, 19.0], [38, 17.3], [42, 15.4], [46, 13.3],
+                     [50, 11.4], [54, 10.0], [58, 8.6], [62, 7.0]]
+    mass_elev_c_per_km: 1.5       # big mountain masses warm the air over them: deg C per km of mean ground height around
+    mass_elev_km: 10              # over about this radius of world (about 40 km of real country)
+    belt_wobble_deg: 0.4          # the rain belts wander about this many degrees of latitude about their mean (at most twice it)
+    belt_wobble_km: 30            # over this length of world (about 130 km of real country)
+    inland_dry_share: 0.05        # background rain falls by up to this share where little sea lies upwind
+    inland_km: 25                 # sea air fades over this much land
+    floor_rise_per_km: 0.8        # the driest a lee gets rises by this share per km of smoothed ground height above floor_ref_m
+    floor_ref_m: 200              # and is never lower than before (rain where each dry community leads stays within about 10%)
+    floor_smooth_km: 3
+  veg:                            # laid over config/veg.yaml when on (sim/veg.py, load_cfg): the seasons only, no plant threshold
+    large:                        # how island-like a place is (sim/climate_fine.py, island_index)
+      wide_km: 15                 # sea share within about 15 km of world (about 60 km of real country)
+      island_sea: [0.3, 0.65]     # none at the first share, fully island-like at the second
+      island_km2: [3000, 1500]    # and only on lands smaller than this: East (about 3,400 km2), the old continent, keeps its
+                                  # continental seasons; North, West, South-west (1,000 to 1,250 km2) and the islands do not
+    seasons:
+      swing: {island_cut: 0.8}    # up to 80% of the continentality is cut from the seasonal swing of island-like places: a big
+                                  # island's lee coast stays oceanic (Akureyri, Santa Cruz de Tenerife, Aberdeen)
+
 # Coral and carbonate banks, grown after the erosion run where the sea is warm. Read by sim/reef.py.
 carbonate:
   warm_south_of_deg: 29.5         # reefs break the swell south of this latitude (sim/planet.py); where coral grows is set below
