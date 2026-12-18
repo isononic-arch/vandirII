@@ -132,3 +132,42 @@ Measured on the 128 m run: the plateau stands at about 1,000 m and the plain at 
 - That steep is real, but only at fault fronts and hard-rock scarps: the Tetons rise 2,000 m in 5 km, the Wasatch Front 1,500 m in 5 to 6 km, the Drakensberg 1,000 m in 3 to 5 km. All of them have a sloping apron of fans or foothills at the foot; ours has none.
 - It is not what this place is meant to be. `north_lee` in `config/planet.yaml` says "no wall between plateau and lowland", as Norway falls into Sweden over many km. The cause looks like rock: the plateau's gneiss is about 40 times harder to erode than the lee's sandstone and shale, so the lee wears flat and the plateau does not. (Not tested.)
 - It is the same in the "before" picture, so it is not from these pieces. Passed to the build chat, whose entries those are.
+
+## West's windward coast, third design (18 December). PROPOSAL
+
+Nick on the second design: "extend out or change or shape West so the finger harbors feel less like fingers and more...
+idk natural to life? I don't love them rn". Asked which way, he chose a mix of all three: the coast pushed out with fat,
+uneven land; New Vanton's harbour a branching drowned valley with a narrows and a basin (Halifax, Sydney), opening into a
+wide island-dotted bay (Boston), sheltered by one big offshore island (Long Island, Vancouver Island).
+
+`west_coast.py` replaces the W1 and W2 pieces. It does not draw pieces one by one. It builds one hilly surface (a
+trend that rises inland, fractal hills, an island's swell, New Vanton's valley, a few river valleys and a sound) and
+takes its zero contour as the coast, so headlands, coves, islands and inlets all come from the same ground, as a real
+drowned coast does. The pieces written: a slowly sinking floor (`west_coast_sea`), the low ground (`west_coast_land`),
+its hilly cores, a granite ridge the narrows cuts through, the islands, the sound behind the big island and the harbour
+water (both kept sinking). Preview without a run: `python3 studies/layout/outer_shapes/west_coast.py OUT.png`.
+Numbers: `west_measure.py`. Pictures: `out/swell/west/` in the main checkout.
+
+What the rounds taught:
+1. Fat outlines with an uneven-uplift mosaic (no sinking): every hollow, the harbour and all coves filled with river
+   sand. West became one smooth lowland of 1,154 km2.
+2. Contours of a hilly surface, placed through `W()`: still filled. The pieces had landed up to 2.5 km from where drawn
+   (`W()` undoes only the widest warp) and their 0.8 km soft edges blended every 1 to 2 km inlet away.
+3. Placed through the run's whole warp, sharp edges: the harbour, its narrows and basin held; the big island joined the
+   city's shore and the rias filled.
+4. and 5. A sinking sound behind the island, a fatter city ridge, bigger outer-bay islands. The range's uplift lowered
+   (below).
+
+On the 64 m region run (seeds 0, 1, 2): the harbour is 10.4 km from mouth to head in every seed, 1.5 to 2.5 km wide
+beside the city, with a narrows of 0.8 km at the granite ridge and a basin of 16.5 km2 behind it (Bedford Basin is
+about 17 km2), 37 m deep (median along the channel), 54 to 69 m at most. Land inside the drawn city polygon: 5.1 km2.
+The river at the head carries about 1 m3/s in seeds 0 and 1 (about 7 m wide by the model's own rule), less in seed 2;
+it is not West's biggest west-side river. West: 1,065 km2 (902 before), summit 1,652 to 1,675 m (1,509 before).
+
+Not held: the side arms and the rias are filled with river flats except at their mouths; the outer bay keeps two
+islands in its south-west, not a scatter; the big island came out as two islands of about 10 km2 each; the channel's
+north shore carries a thin hooked spit; the main channel is still straighter than Halifax's or Sydney's.
+
+The range: the new coast hills take the west wind's rain before it reaches the range (2.1 m a year at the summit fell to
+1.1), so the range wore down less and stood 270 to 390 m higher. `west_coast_range` uplift is now 0.72 (was 0.95),
+written by `build.py`.
