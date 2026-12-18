@@ -35,7 +35,8 @@ Rulings from the layout review and this session. The pieces themselves stay prop
 
 | Topic | Nick's words | What it means |
 |---|---|---|
-| Rivers, again | "Rivers true to their basins except maybe a few exceptions?" | The downstream flow boost is off (`run.river_boost.power: 0`). A river is as wide as its own basin's flow makes it: the biggest are 20 to 35 m, like the Dart in Devon or the Aulne in Brittany. Large mouths are to come from drowned lower valleys (estuaries), not from wide rivers. This overtakes the 17 December row's 300 m top end and its boost. Which rivers, if any, are the exceptions is still open |
+| Rivers, again | "Rivers true to their basins except maybe a few exceptions?" | The downstream flow boost is off for every river but the few great ones (next row). A river is as wide as its own basin's flow makes it: the biggest are 20 to 35 m, like the Dart in Devon or the Aulne in Brittany. Large mouths are to come from drowned lower valleys (estuaries), not from wide rivers. This overtakes the 17 December row's 300 m top end and its boost. Which rivers, if any, are the exceptions is still open |
+| The exceptions | "The ones that would most likely be the biggest rivers." | Only basins whose natural flow at the mouth passes 3.5 m3/s get any boost, and those above 7 m3/s get all of it (`run.river_boost.great_from_m3s`, `great_full_m3s`). Inside such a basin flow above 1 m3/s is multiplied by flow ^ 1.1. On East that makes two great rivers, about 76 m and 56 m wide at the mouth (between the Dart and the Tay at Perth); every other river keeps the width its basin gives it. The thresholds and the size are a proposal |
 | The south: a double ring | Approved the layout branch whole: "No changes" | The old island arc, a copy of the Lesser Antilles, is replaced. An inner hooked ring of volcanoes off East's southern peninsula (the Kostati chain, with one big island); an outer ring of long non-volcanic islands tied by barrier reef; an atoll trail in the open south-east ocean that fades northward. The real pattern is the Banda arc. Written by the builders in `studies/layout/double_ring/` |
 | South | Ruled out a South that rivals the main lands | South is one big island of about 750 km2 on the outer ring, with a hot swamp and mangrove shore |
 | East's gulf | Kept | East keeps the rift gulf drawn by `studies/layout/outer_shapes/build.py`; its trunk river ends at the gulf's head |
@@ -45,6 +46,7 @@ Rulings from the layout review and this session. The pieces themselves stay prop
 | Ocean frame | The frame can grow as far as needed | Open ocean is generated, not stored, so the map's edge may move outward for islands |
 | Wording | "we should not call this a planet - it is instead a whole continent, or major landmass, or another term" | New text says the whole map, or the continent. Existing file and module names (`sim/planet.py`, `out/planet`) are not renamed |
 | Land area, again | (follows from the approved layout) | The whole-map run at 128 m gives about 8,600 km2 of land. The 6,800 km2 working figure of 17 December is overtaken; the cap is still set by the storage and render-time test on Nick's PC |
+| West-coast trench | Not yet ruled (proposal by the build session) | No trench is drawn down the west coast. The west is a sideways-slipping margin like California's, which is what the story at the top of `config/planet.yaml` says and what lets New Vincentia be a hotspot island there. The only trench is the southern one outside the outer ring |
 
 ## Proposals awaiting Nick
 
