@@ -20,19 +20,21 @@ performance test: the ground is a smooth enlargement of the 64 m map plus random
 
 5. Start the server once with `java -Xmx8G -jar paper-26.3-277.jar --nogui`, accept the EULA in `eula.txt`, then stop
    it. Delete the `world` folder it made.
-6. In `server.properties` set `level-type=vandir\:open_sea`, `generate-structures=false`, `view-distance=16`.
+6. In `server.properties` set `generate-structures=false` and `view-distance=16`.
 7. Make `world\datapacks\` and copy in two folders from the repository's `render\datapack\`: `vandir_height` and
-   `vandir_sea_preset`.
+   `vandir_sea_dimension` (the proposed sea generator). The alternative, `vandir_sea_preset`, also needs
+   `level-type=vandir\:open_sea` in `server.properties`.
 8. Start the server again, wait for "Done", then `stop`.
 9. Copy every `r.*.mca` file into `world\dimensions\minecraft\overworld\region\` (replace any that are there).
 10. Start the server. It should report no chunk errors. Join from the Fabric client with Distant Horizons and shaders.
 
 ## What to look at
 
-11. `/tp @s -69536 1960 17248` puts you above the summit. `/tp @s -78900 80 26500` puts you on the coast.
+11. `/tp @s -69536 1960 17248` puts you above the summit. `/tp @s -78450 120 26050` puts you just above the shore.
 12. Fly from the coast to the summit and back. Look for: holes, missing chunks, wrong lighting, a hard line where one
     512-block tile meets the next.
-13. Fly out over the sea to the ring and past it (south-west of about x -82400). The written floor and the generated
+13. Fly out over the sea to the ring and past it (the strip's sea end is near x -81700, z 29100; the ring of plain
+    sea is one region, 512 blocks, wide, and generated sea begins beyond it). The written floor and the generated
     floor should meet with no change of colour or height. Dive with night vision to see the floor at y -52.
 14. The cut sides of the strip are walls into the sea. That is expected in this test.
 15. Look up from the summit: the sky, clouds and fog at y 1900 and above.
