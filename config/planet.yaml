@@ -1366,7 +1366,7 @@ volcanoes:
 chains:
   - name: vincentia               # New Vincentia: a small old volcanic island in two pieces. St Kitts and Nevis (PROPOSAL)
     land: vincentia
-    line: [[-110.5, -46], [-108.5, -40], [-107, -34.5], [-106.3, -31]]    # PROPOSAL, 18 Dec 2026: moved 7 km west and 13 km (3 degrees) north, clear of New Vanton's latitude
+    line: [[-110.5, -46], [-108.5, -40], [-107, -34.5], [-106.3, -31]]    # confirmed by Nick, 18 Dec 2026: moved 7 km west and 13 km (3 degrees) north, clear of New Vanton's latitude
     floor_m: -500
     lobes: 0.10
     runoff_share: 0.6
