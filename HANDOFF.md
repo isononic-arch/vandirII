@@ -59,6 +59,11 @@ Positions are world km, x east and y south. The map frame is x -121 to 109, y -9
 None of the three from the morning of 18 December is open. Nick confirmed the river ladder, left New Vanton's river as
 it is, and settled the floor at y -64 (rows at the end of the 18 December table in `DECISIONS.md`).
 
+## Priority (Nick, 18 December)
+
+The 8 m regional pass (M3) comes first: vegetation and ecology, and the fine geology that adds interest. It works through
+`studies/layout/world_checklist.md`. New Vanton keeps its harbour with no strait to the inner sea. The PC test is not pressing.
+
 ## Owed work
 
 1. The height test on Nick's PC (M1): does a world from y -64 to y 2031 run smoothly, and what does it cost in storage?

@@ -83,7 +83,7 @@ Five things are given, and everything else is designed fresh.
 
 ### Hardware and software
 
-- PC: Ryzen 5 7500X3D and RX 9070 XT, Windows. Client on Fabric with Distant Horizons, Axiom and shaders.
+- PC: PowerSpec G532. Ryzen 5 7500X3D, RX 9070 XT, 16 GB DDR5-6000, 1 TB NVMe SSD, plus a 1 TB SanDisk portable SSD, Windows 11. Client on Fabric with Distant Horizons, Axiom and shaders. On 18 December 2026 the live world (top y 703) ran at about 40 fps with Distant Horizons on maximum settings and shaders.
 - Server: Paper on Bloom.host, Minecraft 26.3.
 - View distance in use: about 16 km with Distant Horizons.
 - Terrain tools on hand: Gaea Community, World Machine, WorldPainter.
