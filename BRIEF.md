@@ -295,13 +295,13 @@ The harbour is rebuilt by simulation inside the world shape, as a mix of New Yor
 
 1. **Mainland outline.** The mainland stays inside the world shape's coastline band. New land appears only as islands and spits offshore.
 2. **Shelter from the west.** A chain of moraine islands lies a few kilometres offshore, where the ice stopped on ground the sea has since drowned. Long Island and Staten Island shelter New York in the same way. A gap between two islands is the narrows, with an outer bay and spits beyond.
-3. **The wide water behind the city.** A tidal strait, cut by ice along a belt of weak rock, runs through the 6 to 7 km of land to the inner sea. It plays the part of New York's East River.
+3. **The wide water behind the city.** A tidal strait, cut by ice along a belt of weak rock, runs through the 6 to 7 km of land to the inner sea. It plays the part of New York's East River. **Withdrawn by Nick on 18 December 2026: no strait. The harbour stays as redrawn that day; see `DECISIONS.md`.**
 4. **The river.** The true river is small and comes from the south-east. Its width follows from the catchment the landmass can supply.
 5. **The city's ground.** The old town stands on the tip of a hard ridge, with natural land at the wall and room for the city to grow behind it.
 6. **The bay.** Weak rock planed by ice holds drumlin islands, sand bars, salt marsh, a cliffed shore, ponds and lagoons, as in the free-standing study below.
 7. **Size.** Targets from the free-standing study: water about 2 km wide beside the city, and a narrows 1 to 1.6 km wide.
 
-Two consequences follow from the strait:
+Two consequences followed from the strait (withdrawn with it):
 
 - It is a second passage between the ocean and the inner sea, about 10 km south of the fault strait.
 - The horn north of it becomes an island.
