@@ -61,6 +61,11 @@ def shore_sort(h: np.ndarray, sed: np.ndarray, dx: float, sea: float = 0.0, keep
         wgt = ndi.gaussian_filter(band.astype(np.float32), 250.0 / dx)      # sand is averaged with sand only: mixing in the valley
         smooth = ndi.gaussian_filter(np.where(band, h, 0.0), 250.0 / dx) / np.maximum(wgt, 1e-6)   # walls beside a narrow estuary
         h[band] = np.maximum(rock[band], smooth[band])                      # would lift its floor out of the sea
+    # A sand flat lying within a few decimetres of sea level is neither land nor water cell by cell: the tide covers the
+    # lower part (a mud flat, drawn as shallow water) and leaves the upper part as beach. The line between them follows
+    # the smoothed surface, so it is a smooth shoreline and not a stipple of one-cell islets.
+    flat = (sed > 0.3) & (np.abs(h - sea) < 0.4) & loose
+    h[flat] = np.maximum(rock[flat], np.where(h[flat] > sea + 0.15, sea + 0.4, sea - 0.4))
     for land_side in (True, False):                                 # sand islets, then pools cut off behind sand
         m = (h > sea) if land_side else (h <= sea)
         lab, n = ndi.label(m)

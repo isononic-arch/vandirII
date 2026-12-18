@@ -84,7 +84,7 @@ def _water_overlay(img, q, surf, h, ocean, dx, river_from=None, boost=None):
     if boost:
         qn = natural_flow(q, boost) / 3.156e7 * (~ocean)                                # m3/s
         a = np.clip(np.log10(np.maximum(qn, 1e-6) / 0.05) / 1.3, 0, 1)
-        wpx = np.clip(np.sqrt(np.maximum(qn, 0) / 2.0), 0, 3.0)                         # drawn half-width in cells
+        wpx = np.clip(7.0 * np.sqrt(np.maximum(qn, 0)) * 1.25 / dx, 0, 3.0)             # drawn half-width in cells: 2.5 times the real width (7 x sqrt(flow)), so only a great river is drawn wider than one line
         wide = np.zeros_like(a)
         for r in (1, 2, 3):
             m = wpx >= r

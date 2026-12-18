@@ -1259,7 +1259,7 @@ belts:
     taper_km: 5
   east_alps:                      # the big range of the east, curved like the western Alps
     line: [[10, -35], [7.5, -26], [8.5, -15], [11.5, -4], [14.5, 3.5], [16, 7]]
-    uplift: 0.70                  # (0.56 until 18 Dec; raised once slopes shed their debris) lowered from 0.66 when the foreland became firm molasse: its rivers no longer cut to the low sea, so the chain stands higher
+    uplift: 0.59                  # (0.56 until 18 Dec; 0.70 put the crest at 1,990 m on the whole-map run, over the ceiling) lowered from 0.66 when the foreland became firm molasse: its rivers no longer cut to the low sea, so the chain stands higher
     half_width_km: [5.5, 4.8]
     strands_km: 4.2
     strand_depth: 0.4
