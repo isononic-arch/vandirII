@@ -360,6 +360,26 @@
    "height_km": 56,
    "cell_m": 64,
    "note": "river country with drowned mouths (rias): Dart, Teign, Exe, Tamar, Avon; basins of 100 to 1,000 km2 with mouths 300 m to 2 km wide"
+  },
+  {
+   "name": "highland_edge",
+   "set": "E",
+   "lat": 56.72,
+   "lon": -3.25,
+   "width_km": 48,
+   "height_km": 48,
+   "cell_m": 64,
+   "note": "the Highland edge into Strathmore, Scotland: a plateau of 700 to 1,000 m stepping down to a lowland over foothills, along the Highland Boundary Fault"
+  },
+  {
+   "name": "djursland",
+   "set": "E",
+   "lat": 56.35,
+   "lon": 10.55,
+   "width_km": 48,
+   "height_km": 48,
+   "cell_m": 64,
+   "note": "a low glacial tail of Jutland, Denmark: moraine hills, bays and a ragged coast"
   }
  ]
 }
