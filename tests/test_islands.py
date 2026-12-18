@@ -116,3 +116,28 @@ def test_simulated_islands_come_out_within_a_fifth_of_their_written_size():
     assert len(big) >= 12
     bad = [(r["name"], round(r["sim"] / r["written"], 2)) for r in big if abs(r["sim"] / r["written"] - 1) > 0.2]
     assert not bad, bad
+
+
+def test_editing_one_station_rerolls_no_other():
+    # every station draws from its own random stream (world seed + chain + station name): once one stream ran
+    # through a whole chain, so resizing or removing one island re-rolled the texture of every later one
+    import copy
+    from sim.grid import Grid
+    from sim.tectonics import Design
+
+    def stations(ch):
+        D = object.__new__(Design)
+        D.grid, D.cfg, D.volcanoes, D.islands = Grid.load(), load_config(), [], []
+        D._stations(ch)
+        return {v["name"]: v for v in D.volcanoes}
+
+    ch = next(c for c in load_config()["chains"] if c["name"] == "kostati_chain")
+    base = stations(ch)
+    edited = copy.deepcopy(ch)
+    edited["stations"][0]["area_km2"] = edited["stations"][0].get("area_km2", 1.0) * 3.0
+    removed = copy.deepcopy(ch)
+    first = f"kostati_chain_{removed['stations'].pop(0)['name']}"
+    for other in (stations(edited), stations(removed)):
+        for name, v in base.items():
+            if name != first:
+                assert other[name] == v, name
