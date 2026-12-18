@@ -55,6 +55,41 @@ BAY_ISLES = [(-89.6, -30.9, 0.7, 0.9), (-90.4, -28.4, 1.15, 1.4), (-87.9, -27.4,
 CITY = (-83.4, -31.5, 2.2, 1.15, -10, 1.0)       # the city's ridge: centre, half-length, half-width, turn, height
 RIDGE = [(-81.0, -32.6), (-81.6, -30.6), (-81.9, -28.4), (-81.5, -26.6)]   # the granite ridge the narrows cut through
 
+# ---------------------------------------------------------------------------------------------------------- PROPOSAL
+# New Vanton: strait, mouth and farmland (18 December). Nick: "So maybe we DO find some way through to the inner sea?",
+# "We want this to have lots of farmland then.", "Let's draw up the proposal ... Just a proposal as I do like the vibe now".
+# DECISIONS.md "New Vanton: no strait" stands until Nick rules on the pictures in studies/layout/new_vanton_strait/.
+# NV_PROPOSAL = False builds the 18 December design exactly as before. The basin, the narrows, the city ridge and its
+# peninsula and the river beside the city are not touched: every change lies west of the narrows, east of the basin's
+# head, or south of the harbour's south shore.
+NV_PROPOSAL = True
+# The farmland part ("farm") is off: three trials at 64 m (a province of its own at 0.1, 0.2 and 0.16 mm/yr, and the
+# hilly cores lowered here) all lost flat ground, and the last halved the river beside the city (see the README).
+NV_PARTS = set(__import__("os").environ.get("NV_PARTS", "strait,mouth").split(","))   # for trials: build only some parts
+# A. The strait: a crooked drowned valley from the basin's north-east corner over the range to the bay east of the horn,
+# cut by ice through a low saddle along a belt of crushed rock, then drowned. The Menai Strait, the Strait of Canso, Kyle
+# Rhea, Hell Gate. Centreline in world km, and the drawn full width (km) at each point; the pinch is at the old saddle.
+STRAIT = [(-76.9, -29.9), (-76.0, -30.6), (-75.3, -30.7), (-74.6, -31.3), (-73.7, -31.3), (-73.0, -31.8), (-72.4, -31.9),
+          (-71.9, -32.6), (-71.8, -33.4), (-71.0, -33.5), (-70.7, -34.3), (-69.9, -34.6), (-69.6, -35.3)]
+STRAIT_W = [0.3, 0.55, 0.8, 0.55, 0.45, 0.55, 0.38, 0.5, 0.7, 0.55, 0.8, 0.9, 1.1]   # pools and reaches; the pinch at the saddle
+STRAIT_SINK, STRAIT_START = -0.08, -30           # mm/yr and m: shallower than the harbour, so at low sea the basin's own
+                                                 # river does not leave by the strait and starve the basin of its fill
+# B. The mouth: the outer channel's new reach, from the west end of the narrows south-west to an anchorage in the lee of the
+# big island and on to the passage behind the long island, so a ship can leave on 230 to 250 degrees with the wind in the
+# north-west. The Downs behind the Goodwins, Spithead and Cowes Roads behind the Isle of Wight, Lamlash behind Holy Isle.
+# Only the design surface is cut: the reach sinks with the open sea, not with the harbour (sinking it with the harbour
+# deepened the whole harbour by 10 to 30 m in a trial).
+OUTER = [(-83.0, -29.9), (-84.6, -29.2), (-86.2, -28.5), (-87.6, -28.1), (-88.8, -27.3), (-89.6, -26.2)]   # cut west of x -84 only
+OUTER_W = 1.6                                    # full width of the cut in the design surface, km
+# C. Farmland: the wet lowland south of the harbour, widened and lowered to gently rolling ground. Inside FARMLAND the
+# design surface is held below FARM_CAP, under the hilly-core level, so the hills there are drawn as the same low coast
+# ground the existing plain stands on (a trial with a province of its own lifted and dissected the plain instead). The Boston Basin, County
+# Down's drumlins, the Fraser lowland. Outline in world km; kept back from the harbour's south shore.
+FARM_CAP = 0.6
+FARMLAND = [(-87.2, -26.2), (-85.9, -26.7), (-84.4, -26.2), (-82.6, -26.4), (-81.0, -25.9), (-80.2, -24.8), (-80.0, -23.4),
+            (-80.6, -22.4), (-81.8, -21.8), (-84.2, -21.8), (-86.4, -22.6), (-87.6, -24.2)]   # inside the city river's own basin, clear
+            # of the hills that drain into the harbour basin, whose sand keeps the basin as deep as it is
+
 
 def _grid():
     xs = np.arange(X0, X1 + 1e-6, STEP)
@@ -143,8 +178,19 @@ def surface():
         da = da + 0.45 * w * fine
         k = np.exp(-(np.maximum(da - 0.5 * w, 0) / (0.5 * w)) ** 2)
         S = np.where(S > lv, S + k * (lv - S), S)
+    S0 = S.copy()                                                           # without the proposal's cut: the harbour piece is drawn from it
+    if NV_PROPOSAL and "mouth" in NV_PARTS:                                 # B: the outer channel's south-west reach (west of the narrows only)
+        do, _ = _line_dist(X, Y, OUTER)
+        do = do + 0.45 * OUTER_W * fine
+        k = np.exp(-(np.maximum(do - 0.5 * OUTER_W, 0) / (0.5 * OUTER_W)) ** 2) * np.clip((-84.0 - X) / 0.6, 0, 1)
+        S = np.where(S > -1.2, S + k * (-1.2 - S), S)
+    if NV_PROPOSAL and "farm" in NV_PARTS:                                  # C: no hilly cores inside the farmland: it is all coast plain
+        from matplotlib.path import Path
+        inside = Path(FARMLAND).contains_points(np.stack([X.ravel(), Y.ravel()], 1)).reshape(X.shape)
+        wf = np.clip(ndi.gaussian_filter(inside.astype(float), 0.6 / STEP), 0, 1)
+        S = np.where(S > FARM_CAP, S - wf * (S - FARM_CAP), S)
     S += 0.3 * fine
-    return X, Y, S, dv, fine
+    return X, Y, S, dv, fine, S0 + 0.3 * fine
 
 
 def _outlines(mask, min_km2, X, Y):
@@ -166,7 +212,7 @@ MAINLAND = [(-43, -77.5), (-38, -77.0), (-34, -76.0), (-32, -74.0), (-26, -74.0)
 
 
 def shapes():
-    X, Y, S, dv, fine = surface()
+    X, Y, S, dv, fine, S0 = surface()
     my, mx = np.array(MAINLAND).T
     inside = X < np.interp(Y, my, mx) + 0.6 * fine
     land = (S > 0) & inside
@@ -176,7 +222,7 @@ def shapes():
     isl = (S > -0.18) & inside & ~ndi.binary_dilation(mainland, iterations=3)      # islands drawn ~0.5 km wider: waves cut them back
     sd, _ = _line_dist(X, Y, SOUNDS[0][0])
     sound = ndi.binary_opening((S < 0) & (sd < 1.2) & inside, iterations=2)
-    harbour = (S < 0) & (dv < 2.0) & (X > -87.6)
+    harbour = (S0 < 0) & (dv < 2.0) & (X > -87.6)                          # unchanged by the proposal
     hl, _ = ndi.label(harbour)
     biggest = np.argmax(np.bincount(hl.ravel())[1:]) + 1
     harbour = ndi.binary_opening(hl == biggest, iterations=2)
@@ -188,10 +234,10 @@ class Exact:
     """Write world km as design km through the run's own warp (all of it, as the run reads it, folds undone), so each
     piece lands where it is drawn. The outlines here are contours of a hilly surface, already as uneven as a real coast,
     so they need none of the warp's wobble; build.py's W() undoes only the widest warp and missed here by up to 2.5 km."""
-    def __init__(self):
+    def __init__(self, box=(X0 - 4, X1 + 4, Y0 - 4, Y1 + 4)):
         from sim.tectonics import World, load_config
         c = load_config()
-        self.w = World(128, None, c, (X0 - 4, X1 + 4, Y0 - 4, Y1 + 4))
+        self.w = World(128, None, c, box)
         self.x0, self.z0 = self.w.x0 / 1000.0, self.w.z0 / 1000.0
 
     def __call__(self, pts):
@@ -224,7 +270,7 @@ def pieces(MIXED, HARD, SOFT):
                     "the coast's low ground: the zero contour of a hilly surface drowned by the sea's rise. Galicia's rias, Nova Scotia's south shore, Casco Bay" if i == 0 else None))
     for i, (a, pts, _) in enumerate(sh["hills"]):
         out.append((f"west_coast_hills_{i}", "west", pts, 0.3, 160, 0.8, MIXED, ["start_rough_m: 50", "rough: [0.6, 2.4]"],
-                    "the hilly cores of the same ground, rising faster" if i == 0 else None))
+                    "the hilly cores of the same ground, in harder rock" if i == 0 else None))
     out.append(("west_nv_ridge", "west", _ridge(), 0.3, 140, 0.6, HARD, ["start_rough_m: 30", "rough: [0.7, 1.5]"],
                 "a granite ridge across the drowned valley: the river cut a gorge through it, which the sea drowned as the narrows. Halifax's Narrows; New York's Narrows"))
     for i, (a, pts, _) in enumerate([t for t in sh["islands"] if t[0] >= 0.6][:14]):     # smaller ones never reach half weight
@@ -239,6 +285,32 @@ def pieces(MIXED, HARD, SOFT):
     for i, (a, pts, _) in enumerate(sh["harbour"][:1]):
         out.append(("west_nv_harbour", "west", pts, -0.1, -45, 0.35, "*greywacke", ["kept_share: 0.1"] + SOFT,
                     "New Vanton's harbour, the drowned valley itself: crooked channel, narrows, basin and side arms, kept sinking so it stays open. Halifax, Port Jackson, New York's Narrows and Upper Bay"))
+    out = [(n, l, E(p), *rest) for n, l, p, *rest in out]
+    if NV_PROPOSAL:                       # painted in order: the farmland and the breach under the harbour, the strait over it
+        prop = {t[0]: t for t in proposal_pieces(MIXED, HARD, SOFT)}
+        names = [t[0] for t in out]
+        if "strait" in NV_PARTS:
+            out.insert(names.index("west_nv_harbour"), prop["west_nv_breach"])
+            out.append(prop["west_nv_strait"])
+    return out
+
+
+def proposal_pieces(MIXED, HARD, SOFT):
+    """PROPOSAL (18 December): the strait to the inner sea and the farmland south of the harbour. The mouth's south-west
+    reach is part of the harbour piece above. Pieces are in world km, written through the run's whole warp."""
+    from studies.layout.shapes import eel
+    E = Exact((-92.0, -62.0, -40.0, -16.0))
+    out = [
+        ("west_nv_breach", "west", eel("nvbreach", STRAIT[2:], [1.4] * (len(STRAIT) - 2), 0.3, (False, False)), 0.2, 150, 0.5, "*greywacke",
+         ["start_rough_m: 20", "rough: [0.4, 1.5]"],
+         "PROPOSAL: a low saddle across the range where a splay of the strait fault broke the rock; ice spilling east over "
+         "it cut a trough through it (a glacial breach, as at Kyle Rhea and the Pass of Brander)"),
+        ("west_nv_strait", "west", eel("nvstrait", STRAIT, STRAIT_W, 0.35, (True, False)), STRAIT_SINK, STRAIT_START, 0.3, "*greywacke",
+         ["kept_share: 0.1"] + SOFT,
+         "PROPOSAL: the strait, the drowned floor of that trough, kept sinking so the hillsides' and streams' sand does not "
+         "close it, as the harbour is. Crooked, with one pinch at the old saddle where the tide races. The Menai Strait, the "
+         "Strait of Canso, Kyle Rhea, Hell Gate on New York's East River, Deception Pass"),
+    ]
     return [(n, l, E(p), *rest) for n, l, p, *rest in out]
 
 
