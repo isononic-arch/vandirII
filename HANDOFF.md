@@ -97,11 +97,14 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
 ## Waiting on Nick
 
 - Storage: about 420 GiB of region files for the whole map (`studies/m1/README.md`); which lever to pull.
-- The server host's disk limit (he thinks about 250 GB; unconfirmed). The whole map as measured does not fit in that.
+- Storage: the server plan holds 250 GB in total; the whole map as measured (about 420 GiB) does not fit. Options
+  are being counted by the M1 follow-up.
 - The climate fixes, once the proposal shows before and after.
-- The New Vanton strait. The proposal is finished on branch `claude/nv-strait-proposal` (read
-  `studies/layout/new_vanton_strait/README.md` there). That branch is NOT merged: its `config/planet.yaml` has the
-  strait switched on. Merge it only if Nick approves, or with `NV_PROPOSAL = False` and the builder re-run.
+- The New Vanton strait: Nick said yes, region first, then the whole map. The cloud session on
+  `claude/nv-strait-proposal` is making close-ups of two variants (strait only; strait with the south-west mouth) and
+  whole-map runs of each. That branch is NOT merged: its `config/planet.yaml` has the strait switched on. Merge only
+  the variant Nick picks, after he has seen the pictures.
+- Farmland near New Vanton: a till plain at 8 m, a trunk river on the dry side, both or neither.
 
 ## Owed work
 
