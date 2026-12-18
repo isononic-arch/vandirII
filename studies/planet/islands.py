@@ -4,13 +4,15 @@
         ->  DIR/islands_vs_real.jpg   side-by-side sheets, simulated beside real
             DIR/island_sizes.csv      each drawn island: written size, simulated size, height, length and width
 
-FILE defaults to out/planet/L0_64.npz. Region results (L0_64_arc.npz, L0_64_kostati_chain.npz and so on) work too: a panel
+FILE defaults to out/planet/L0_64.npz (pass out/planet/L0_128.npz for the 128 m run). Region results (L0_64_arc.npz, L0_64_kostati_chain.npz and so on) work too: a panel
 is drawn from whichever file covers it. The whole map is about 1/4.2 of real length, so each real frame is 4.2 times
 wider than the simulated frame beside it. Real terrain comes from studies/reference/fetch.py (set "C" in places.json).
 """
 from __future__ import annotations
 
+import re
 import sys
+import textwrap
 from pathlib import Path
 
 import matplotlib
@@ -33,14 +35,14 @@ SCALE = 4.2
 # (chains and stations, as drawn_islands() names them): the frame is centred on their mean position.
 PAIRS = [("st_kitts_nevis", ["vincentia_main", "vincentia_tail", "vincentia_cone"], 15.2, 1200, 0, "St Kitts and Nevis (64 km wide)",
           "New Vincentia (15 km wide): a fat volcano, a low peninsula and a cone, an idea from the pair"),
-         ("bora_bora", ["atoll_trail_barrier_peak", "atoll_trail_barrier_twin"], 16, 900, 0, "Bora Bora (about 10 km wide): the peak inside a barrier reef",
-          "The atoll trail's barrier-reef island (16 km wide), borrowing the peak-in-a-lagoon idea"),
+         ("bora_bora", ["atoll_trail_barrier_peak"], 6, 900, 0, "Bora Bora (about 10 km wide island): the peak inside a barrier reef",
+          "The atoll trail's barrier-reef island (6 km wide), borrowing the peak-in-a-lagoon idea"),
          ("tahiti", ["atoll_trail_high"], 26, 1500, 0, "Tahiti (60 km wide): two volcanoes joined by a low neck, a fringing reef",
           "The atoll trail's high island (26 km wide), borrowing the fringing reef and the steep valleys"),
          ("skye", (-27.4, 8.9), 18, 1200, 0, "The Isle of Skye (80 km wide): wings and a jagged heart of old lava",
           "The northern middle island (18 km wide), borrowing the wings and the jagged heart"),
          ("mallorca", "land:kostati", 40, 1200, 0, "Mallorca (100 km wide): a wall range dropping to the sea, a hooked cape",
-          "The big Kostati island (40 km wide), borrowing the wall range and the hooked cape")]
+          "The big Kostati island (larger than the frame, which is cut by its right-hand cape), borrowing the wall range and the hooked cape")]
 
 
 def load(files):
@@ -85,6 +87,14 @@ def centre_of(spec, res, islands):
 def sheet(res, out, pairs=PAIRS, islands=None):
     islands = drawn_islands() if islands is None else islands
     pairs = [(p[0], centre_of(p[1], res, islands)) + tuple(p[2:]) for p in pairs]
+    fixed = []
+    for p in pairs:   # the real crop has a fixed size: the simulated frame is that width / SCALE, so both panels share one scale
+        rf = ROOT / "out" / "reference" / f"{p[0]}.npz"
+        if rf.exists():
+            w = float(np.load(rf)["width_km"]) / SCALE
+            p = p[:2] + (w,) + p[3:6] + (re.sub(r"\(\d+(\.\d+)? km wide\)", f"({w:.0f} km wide frame)", p[6]),)
+        fixed.append(p)
+    pairs = fixed
     rows = [p for p in pairs if p[1] and covering(res, p[1][0], p[1][1], p[2], p[2] * 0.6)]
     fig, ax = plt.subplots(len(rows), 2, figsize=(16, 6.6 * len(rows)), dpi=110, squeeze=False)
     for row, (place, (cx, cy), wk, top, rot, t_real, t_sim) in enumerate(rows):
@@ -96,15 +106,15 @@ def sheet(res, out, pairs=PAIRS, islands=None):
             hk = wk * rh.shape[0] / rh.shape[1]
         else:
             hk = wk * 0.7
-        ax[row, 0].set_title("REAL: " + t_real, fontsize=10.5)
+        ax[row, 0].set_title(textwrap.fill("REAL: " + t_real, 62), fontsize=10.5)
         r = covering(res, cx, cy, wk, hk)
         s = crop(r, cx, cy, wk, hk)
         ax[row, 1].imshow(maps.relief(s, s < 0, r["dx"], top=top / 1.6))
-        ax[row, 1].set_title("SIMULATED (proposal): " + t_sim, fontsize=10.5)
+        ax[row, 1].set_title(textwrap.fill("SIMULATED (proposal): " + t_sim, 62), fontsize=10.5)
         for a in ax[row]:
             a.set_xticks([]); a.set_yticks([])
-    fig.suptitle(f"Simulated islands beside the real places that gave them an idea (not copies). The whole map is about 1/{SCALE} of real length, so real frames are {SCALE} times wider.", fontsize=12)
-    fig.tight_layout(rect=(0, 0, 1, 0.985))
+    fig.suptitle(f"Simulated islands beside the real places that gave them an idea (not copies).\nThe whole map is about 1/{SCALE} of real length, so each real frame is {SCALE} times wider than the simulated frame beside it.", fontsize=12)
+    fig.tight_layout(rect=(0, 0, 1, 0.97))
     fig.savefig(out, pil_kwargs={"quality": 88})
     plt.close(fig)
     return out
