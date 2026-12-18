@@ -23,6 +23,8 @@ Lessons from the runs (17 December):
 - volcano vents need the warp, as provinces do;
 - straight-sided sunk blocks show as dark rectangles on the sea floor: give water a wandering outline, a soft edge
   (edge_km 0.7 to 2) and a start no deeper than the sea around it.
+- (18 December) pieces that all point the same way read as stamped on even when their sizes differ: mix directions,
+  with at least one piece lying along the coast; and the harbour below a river needs 0.1 mm/yr of sinking, not 0.055.
 """
 import pathlib, re, sys
 import numpy as np
@@ -51,27 +53,29 @@ PIECES = [
      0.32, 110, 2.0, "*greywacke", [], "W1: a basin of low hills round New Vanton, so the mountains stand back from the harbour. The Boston Basin, Halifax"),
     ("west_harbour_head_n", "west", blob("head_n", -80.2, -31.3, 1.7, 1.3, 20), 0.3, 170, 0.6, "*granite", ROCKY, "W1: hard-rock heads either side of the harbour mouth, which keep the swell out. Point Loma, the heads of Sydney and Halifax"),
     ("west_harbour_head_s", "west", blob("head_s", -80.5, -26.4, 1.5, 2.0, 0), 0.3, 170, 0.6, "*granite", ROCKY, None),
-    ("west_harbour_bay", "west", blob("bay", -77.0, -28.9, 2.6, 1.5, -6, 0.22), SINK, -45, 0.8, TILL, ["kept_share: 0.3"] + SOFT,
+    ("west_harbour_bay", "west", blob("bay", -77.0, -28.9, 2.6, 1.5, -6, 0.22), -0.1, -45, 0.8, TILL, ["kept_share: 0.1"] + SOFT,
      "W1: the harbour's main water. The narrows, the ridge, the islands and the strait to the inner sea are the 20 m harbour rebuild's work: at this level the strait silted shut"),
-    ("west_harbour_mouth", "west", eel("mouth", [(-82.2, -28.5), (-80.2, -28.8), (-78.6, -28.9)], [2.6, 1.6, 1.8], 0.2, (False, False)), SINK, -45, 0.6, "*greywacke", ["kept_share: 0.3"],
+    ("west_harbour_mouth", "west", eel("mouth", [(-82.2, -28.5), (-80.2, -28.8), (-78.6, -28.9)], [2.6, 1.6, 1.8], 0.2, (False, False)), -0.1, -45, 0.6, "*greywacke", ["kept_share: 0.1"],
      "W1: the harbour mouth, about 1.6 km wide. New York's Narrows are 1.6 km"),
-    # West's windward coast is a collage: each piece a different kind, size and direction. Nick, 18 December, on three
+    # West's windward coast is a collage: each piece a different kind, size and DIRECTION. Nick, 18 December, on three
     # westward fingers: "too uniform. Reference Long Island and Massachusetts ... Scotland, the UK, Western European
-    # windward coasts ... collage. Realism. Unique to reality, different but true to life."
+    # windward coasts ... collage. Realism. Unique to reality, different but true to life." A first collage (knob,
+    # fork, arm) was more varied but still four fingers pointing west. Real coasts of this kind mix directions:
+    # Long Island and Kintyre lie ALONG the coast with a sound behind them. So the middle piece now runs north to south.
     ("west_knob", "west", blob("knob", -84.6, -25.2, 2.6, 2.0, 15, 0.42), 0.28, 210, 0.6, "*granite", ROCKY, "W2: a round granite knob on a low neck, a cove on every side. Cape Ann in Massachusetts"),
-    ("west_fork_body", "west", eel("fork", [(-79.5, -18.6), (-83.8, -18.5)], [5.6, 5.0], 0.25, (False, False)), 0.3, 250, 0.7, "*basement", ROCKY,
-     "W2: a peninsula that splits into two unequal forks round a bay. Long Island's North and South Forks; St Brides Bay in Pembrokeshire"),
-    ("west_fork_north", "west", eel("forkn", [(-83.2, -19.9), (-85.6, -20.5), (-87.4, -20.2)], [2.2, 1.9, 1.4], 0.35, (False, True)), 0.2, 150, 0.5, "*basement", ROCKY, None),
-    ("west_fork_south", "west", eel("forks", [(-83.2, -16.4), (-86.0, -15.6), (-88.6, -16.2)], [2.9, 2.6, 1.8], 0.35, (False, True)), 0.25, 200, 0.5, "*basement", ROCKY, None),
-    ("west_fork_isle", "west", blob("forkisle", -88.0, -18.4, 1.0, 0.75, 30, 0.35), 0.1, 130, 0.4, "*basement", ROCKY, "W2: an island in the mouth of the fork. Gardiners and Shelter Islands; Skomer"),
+    ("west_long_body", "west", eel("long", [(-86.3, -23.6), (-86.9, -21.5), (-87.3, -19.5), (-87.0, -17.6)], [2.0, 3.6, 4.3, 3.6], 0.38, (False, False)), 0.28, 230, 0.6, "*basement", ROCKY,
+     "W2: a long hilly peninsula lying along the coast, hung from the knob by a narrow neck. Kintyre and its neck at Tarbert in Scotland; Long Island lying along Connecticut"),
+    ("west_long_fork_w", "west", eel("longw", [(-87.9, -18.0), (-88.6, -16.4), (-88.3, -14.8)], [2.2, 1.9, 1.4], 0.35, (False, True)), 0.24, 170, 0.5, "*basement", ROCKY,
+     "W2: its far end splits into two unequal forks round a bay. Long Island's North and South Forks round Peconic Bay"),
+    ("west_long_fork_e", "west", eel("longe", [(-86.3, -18.0), (-85.8, -16.8), (-86.0, -15.6)], [2.0, 1.8, 1.3], 0.35, (False, True)), 0.24, 150, 0.5, "*basement", ROCKY, None),
+    ("west_firth", "west", eel("firth", [(-83.9, -22.9), (-84.1, -20.6), (-83.6, -18.2), (-83.9, -15.6), (-85.6, -13.6), (-88.2, -12.9)], [1.9, 3.0, 2.4, 3.6, 3.4, 3.0], 0.3, (True, False)), SINK, -30, 0.9, "*greywacke", ["kept_share: 0.2"],
+     "W2: the sheltered water behind the peninsula, narrow at its head, with a waist, opening to the south-west. Kilbrannan Sound and the Firth of Clyde; Long Island Sound; Buzzards Bay"),
+    ("west_firth_isle", "west", blob("firthisle", -83.9, -16.4, 1.5, 1.1, 25, 0.4), 0.2, 240, 0.4, "*granite", ROCKY, "W2: a high granite island standing in the firth. Arran, Ailsa Craig; the Cies islands in a Galician ria"),
     ("west_arm", "west", eel("arm", [(-77.0, -12.6), (-81.0, -11.6), (-83.8, -10.6), (-84.8, -8.6), (-84.0, -6.6)], [3.2, 3.0, 3.0, 2.8, 2.2], 0.3, (False, True)), 0.25, 200, 0.6, "*basement", ROCKY,
-     "W2: a long thin arm that turns a corner and holds a sheltered bay in its crook. Cape Cod's flexed arm, in hard rock like Kintyre in Scotland"),
-    ("west_guard_isle", "west", eel("guard", [(-89.0, -13.8), (-88.6, -12.4), (-88.9, -11.0)], [1.3, 2.1, 1.4], 0.4), 0.2, 260, 0.5, "*granite", ROCKY,
-     "W2: a high ridge island lying across the approach to the ria. The Cies and Ons islands off Galicia's rias; Arran in the Firth of Clyde"),
-    ("west_ria_1", "west", eel("ria1", [(-83.5, -22.4), (-80.0, -22.0), (-76.5, -21.6)], [2.6, 1.8, 1.2], 0.25, (False, True)), SINK, -40, 0.7, "*basement", ["kept_share: 0.2"], "W2: the valley heads between the pieces, sunk; rivers fill them to tidal flats. Kenmare River, Loch Fyne"),
-    ("west_ria_2", "west", eel("ria2", [(-83.0, -13.5), (-79.5, -13.9), (-75.5, -15.0)], [3.0, 2.0, 1.3], 0.25, (False, True)), SINK, -40, 0.7, "*basement", ["kept_share: 0.2"], None),
-    ("west_skellig_1", "west", blob("sk1", -89.6, -21.9, 0.8, 0.6, 20, 0.35), 0.08, 150, 0.3, "*granite", [], "W2: rock islets off the tips. The Blaskets, Block Island"),
-    ("west_skellig_2", "west", blob("sk2", -90.6, -17.6, 0.8, 0.6, -30, 0.35), 0.08, 140, 0.3, "*granite", [], None),
+     "W2: a long thin arm that turns a corner and holds a sheltered bay in its crook. Cape Cod's flexed arm, in hard rock like the Crozon peninsula in Brittany"),
+    ("west_guard_isle", "west", eel("guard", [(-90.2, -13.2), (-89.9, -11.9), (-90.2, -10.6)], [1.3, 2.1, 1.4], 0.4), 0.2, 260, 0.5, "*granite", ROCKY,
+     "W2: a ridge island out in the approach. Block Island off Long Island; Ushant off Brittany"),
+    ("west_skellig_1", "west", blob("sk1", -91.3, -20.8, 0.8, 0.6, 20, 0.35), 0.08, 150, 0.3, "*granite", [], "W2: a rock islet off the outer shore. The Blaskets and Skelligs off Kerry"),
     ("west_sound_1", "west", eel("snd1", [(-47.2, -33.2), (-49.6, -31.6), (-52.2, -30.6)], [2.8, 2.1, 1.5], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, "W3: sounds biting into the sheltered east coast. Puget Sound, Hood Canal"),
     ("west_sound_2", "west", eel("snd2", [(-46.8, -22.8), (-50.0, -21.4), (-53.2, -21.8)], [3.0, 2.3, 1.5], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, None),
     ("west_sound_3", "west", eel("snd3", [(-47.4, -12.8), (-49.4, -13.4), (-51.6, -12.8)], [2.4, 1.9, 1.4], 0.3, (False, True)), SINK, -35, 0.9, TILL, SOFT, None),
