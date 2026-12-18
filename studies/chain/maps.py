@@ -72,15 +72,16 @@ def figure(key, out_dir, dst):
     box, title = CLOSEUPS[key]
     imgs, leg, kmpx = panel_images(box, out_dir)
     names = dict(veg="Vegetation (reads soil and coast)", soil="Surface materials (reads coast)", coast="Coast types (coast stage)",
-                 cap="Land capability (reads the vegetation's water balance)")
-    fig, axs = plt.subplots(2, 4, figsize=(22, 11), gridspec_kw=dict(height_ratios=[3, 1.25]), facecolor="#f6f2e8")
+                 cap="Land capability (reads the water balance)")
+    fig, axs = plt.subplots(2, 4, figsize=(20, 12.5), gridspec_kw=dict(width_ratios=[3, 1.5, 3, 1.5]), facecolor="#f6f2e8")
     ext = [box[0], box[1], box[3], box[2]]
     for j, k in enumerate(("veg", "soil", "coast", "cap")):
-        axs[0, j].imshow(imgs[k], extent=ext, interpolation="nearest")
-        axs[0, j].set_title(names[k], fontsize=11, weight="bold")
-        axs[0, j].set_xlabel("x km east"), axs[0, j].set_ylabel("y km south")
-        axs[1, j].axis("off")
-        axs[1, j].legend(handles=[Patch(color=c, label=l) for l, c in leg[k][:18]], loc="upper left", fontsize=8, frameon=False, ncol=2)
+        am, al = axs[j // 2, 2 * (j % 2)], axs[j // 2, 2 * (j % 2) + 1]
+        am.imshow(imgs[k], extent=ext, interpolation="nearest")
+        am.set_title(names[k], fontsize=12, weight="bold")
+        am.set_xlabel("x km east"), am.set_ylabel("y km south")
+        al.axis("off")
+        al.legend(handles=[Patch(color=c, label=l) for l, c in leg[k][:24]], loc="center left", fontsize=8.5, frameon=False)
     fig.suptitle(f"{title}  (PROPOSAL, 64 m whole map, chain wired)", fontsize=15, weight="bold", x=0.01, ha="left")
     fig.tight_layout()
     fig.savefig(dst, facecolor=fig.get_facecolor(), dpi=90)

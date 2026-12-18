@@ -77,11 +77,12 @@ Settings: `config/coast.yaml`. Tests: `tests/test_coast.py`.
 - Trade-wind coasts may be under-powered (about 3 kW/m).
 - Drift uses the CERC formula without calibration.
 - Tidal-flat width is capped at 10 km.
-- Mangrove uses annual mean temperature, not coldest-month sea temperature.
+- Mangrove now follows the coldest-month sea temperature (16.5 C start, full at 20 C;
+  memory, after Duke and others 1998). It used the annual mean before.
 - East's main estuary (checklist E4) reads as a ria because of its limestone
   walls, not a funnel.
 
-## Hooks for vegetation and soil (not wired in)
+## Hooks for vegetation and soil (wired: see `studies/chain/README.md`)
 
 Keys in `out/coast/coast_64.npz` that the later stages could read. Coast-type
 shares are one stacked array `shares`, layer order in `class_names`.

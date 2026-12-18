@@ -13,6 +13,7 @@ PROPOSAL, 18 December 2026. The order and what each step takes from which are in
 No step reads a later one, so there is no loop. Every stage still runs alone with its stand-ins.
 
     python3 -m sim.chain                       # whole map, writes out/{coast,soil,veg}/ (VANDIR_OUT moves them)
+    python3 -m sim.chain --from soil           # re-run from one step on (ice, tides, coast, soil, veg, capability)
     python3 -m sim.chain point X Y             # the drop report at world km X east, Y south: rock, soil, coast, vegetation
 """
 from __future__ import annotations
@@ -153,12 +154,17 @@ STEPS = [("2 ice age (soil.glacial)", "step_ice_age"), ("3 tides", "step_tides")
          ("5 soil", "step_soil"), ("6 vegetation", "step_veg"), ("7 land capability (water balance)", "step_capability")]
 
 
-def run(l0: Path = L0, out: Path = OUT, tides: bool = False, log=print) -> list:
-    """The whole chain. Returns rows (step, seconds, peak GB) and writes out/chain_timing.md."""
+def run(l0: Path = L0, out: Path = OUT, tides: bool = False, log=print, start: str | None = None) -> list:
+    """The whole chain, or from step `start` on (ice, tides, coast, soil, veg, capability), reusing earlier files.
+    Returns rows (step, seconds, peak GB) and writes out/chain_timing.md."""
     for sub in ("coast", "soil", "veg"):
         (out / sub).mkdir(parents=True, exist_ok=True)
     rows = []
-    for name, fn in STEPS:
+    steps = STEPS
+    if start:
+        keys = [fn.split("_", 1)[1] for _, fn in STEPS]
+        steps = STEPS[[k.startswith(start) for k in keys].index(True):]
+    for name, fn in steps:
         t0 = time.time()
         log(f"== {name}")
         args = (l0, out, tides) if fn == "step_tides" else (l0, out)
@@ -260,7 +266,8 @@ def main(argv):
         print(json.dumps(rep, indent=1, default=str))
         print(short(rep))
         return
-    run(tides="--tides" in argv, log=lambda s: print(time.strftime("%H:%M:%S"), s, flush=True))
+    start = argv[argv.index("--from") + 1] if "--from" in argv else None
+    run(tides="--tides" in argv, start=start, log=lambda s: print(time.strftime("%H:%M:%S"), s, flush=True))
 
 
 if __name__ == "__main__":
