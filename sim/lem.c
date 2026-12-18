@@ -13,7 +13,7 @@
 //   7. slope failure    no slope steeper than the rock can hold, measured on the true (facet) gradient
 //   8. sediment         eroded rock travels down the tree; it fills lakes, and where rivers run gently it settles
 //                       across the valley floor; a share of what reaches the sea builds out from the river mouth (more
-//                       on quiet, tideless coasts), and the rest is carried off to deep water
+//                       on quiet, tideless coasts), never closing a strait, and the rest is carried off to deep water
 //   9. the shore        waves sort loose sediment towards an equilibrium shoreface and a beach berm (Dean profile),
 //                       spreading it along the coast; sheltered shores keep their deltas and flats
 //  10. waves            exposed shores are cut back; a beach at the cliff foot shields it (Limber and Murray 2011),
@@ -33,6 +33,19 @@ static Node pop(Node *hp, int *n){ Node top=hp[0]; Node v=hp[--(*n)]; int k=0; f
 static inline double rnd(unsigned i, unsigned salt){ unsigned x = i*2654435761u ^ (salt+0x9e3779b9u)*2246822519u; x ^= x>>15; x *= 2246822519u; x ^= x>>13; x *= 3266489917u; x ^= x>>16; return (x & 0xffffff)/16777216.0; }
 
 static const int ox[8]={1,1,0,-1,-1,-1,0,1}, oy[8]={0,1,1,1,0,-1,-1,-1};      // E, SE, S, SW, W, NW, N, NE
+
+// Would raising cell i to dry land cut the water round it in two? The eight neighbours are walked in order round
+// the cell; wet ones that touch (8-connected) are one body of water. Two or more bodies means the cell is a strait.
+static int splits_water(const double *h, int i, int nx, double sea){
+    int w[8], comp=0, first=-1;
+    for(int k=0;k<8;k++) w[k]=h[i+oy[k]*nx+ox[k]]<sea;
+    for(int k=0;k<8;k++){ if(!w[k])continue;
+        int prev=(k+7)&7, prev2=(k+6)&7;                            // joined to the wet neighbour before it in the ring, or,
+        int joined=w[prev] || (!(k&1) && w[prev2]);                 // for a side cell, to the side cell beyond a dry corner
+        if(!joined) comp++; if(first<0) first=k; }
+    if(comp==0) return 0;                                           // the whole ring is water
+    return comp>1;
+}
 
 // The steepest facet of the eight triangles round a cell (Tarboton 1997). Returns its slope; *card and *diag are the
 // facet's two corner directions and *pdiag the share of the flow direction that leans to the diagonal one, chosen so
@@ -200,7 +213,8 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
         // mouth and build deltas (Ebro, Rhone, Po); strong tides flush it out to sea and leave an estuary (Gironde, Severn).
         for(int c=0;c<N;c++){ if(msrc[c]<=0)continue; double kc=keep*kept[c]; if(kc>1)kc=1; double V=msrc[c]*dt*kc; int cur=c; double top=sea+0.3; unsigned rs=(unsigned)c*2654435761u+salt*40503u;
             for(int step=0; step<600 && V>0; step++){
-                double room=top-h[cur]; if(room>0){ double lay=room<6.0?room:6.0; double f=lay*cell; if(f>V)f=V; h[cur]+=f/cell; sed[cur]+=(float)(f/cell); V-=f; }
+                // the tide keeps a strait open: sand never builds dry land where it would cut the water behind from the sea
+                double room=(top>sea && splits_water(h,cur,nx,sea)?sea-2.0:top)-h[cur]; if(room>0){ double lay=room<6.0?room:6.0; double f=lay*cell; if(f>V)f=V; h[cur]+=f/cell; sed[cur]+=(float)(f/cell); V-=f; }
                 if(V<=0)break;
                 int cx=cur%nx, cy=cur/nx, bn=-1; double bw=0;
                 for(int k=0;k<8;k++){ int x=cx+ox[k], y=cy+oy[k]; if(x<1||y<1||x>=nx-1||y>=ny-1)continue; int j=y*nx+x; if(h[j]>=top)continue;

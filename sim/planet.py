@@ -117,7 +117,8 @@ def run(levels=None, log=print, box=None, tag=None):
     rb = rc.get("river_boost", {})                              # life-size rivers (DECISIONS.md, 17 December)
     boost = dict(boost_from=float(rb.get("from_m3s", 0.12)), boost_power=float(rb.get("power", 0.0)), boost_max=float(rb.get("max", 400.0)),
                  boost_load=float(rb.get("mouth_load", 0.0)), boost_cut=float(rb.get("cut_share", 1.0)))
-    par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), **{**boost, "boost_load": 0.0})   # the extra mouth sand belongs to the
+    seed = int(rc.get("seed", 0))                               # VANDIR_SET="run.seed=1" re-rolls the kernel's random draws only
+    par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), seed=seed, **{**boost, "boost_load": 0.0})   # the extra mouth sand belongs to the
                                                                 # last sea-level cycle only: over millions of years it would silt up the seas
     t_now, h, sed, w = 0.0, None, None, None
     for dx, dt, nsteps in levels:
@@ -157,7 +158,7 @@ def run(levels=None, log=print, box=None, tag=None):
     dx = levels[-1][0]
     cb = cfg["carbonate"]
     for sea, dt, nsteps, waves, keep in rc["sea_cycle"]:
-        par = Params(kw=Params().kw if waves else 0.0, keep=keep, **boost)
+        par = Params(kw=Params().kw if waves else 0.0, keep=keep, seed=seed, **boost)
         for s in range(0, nsteps, 2):
             _, _, runoff = climate(h - sea, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
             runoff = runoff * w.runoff_share
