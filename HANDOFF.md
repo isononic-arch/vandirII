@@ -40,7 +40,7 @@ python3 -m studies.planet.atlas       # maps and out/planet/maps/numbers.csv, ab
 - Quick looks: `python3 -m sim.planet medium` (128 m, about 4 minutes) or one region, `python3 -m sim.planet full northwest`
   (names under `run.boxes` in `config/planet.yaml`).
 - Try a setting without editing the config: `VANDIR_SET="run.seed=1" VANDIR_TAG=_trial python3 -m sim.planet full east`.
-- Check: `pytest` (about 70 seconds; 102 pass, 1 skipped, 1 expected failure that now passes).
+- Check: `pytest` (about 80 seconds; 123 pass, 2 skipped, 1 expected failure that now passes).
 
 ## Tools worth knowing
 
@@ -75,6 +75,10 @@ Merged and tested:
 - `studies/tools/`: the engine comparison. Finding: at 8 m every engine gives ground that is too smooth (median slope
   12 degrees against 21 to 27 in real ranges), so fine relief needs its own source.
 - `studies/planet/harbours.py`: harbour site scores for the whole map. New Vanton ranks third.
+- `sim/soil.py`, `config/soil.yaml`, `studies/soil/`: surface materials, soil depth and land capability at 64 m
+  (proposals). `python3 -m sim.soil`.
+- `render/` and `studies/m1/`: the block writer, the height and sea datapacks, the test strip and the storage
+  figures; `studies/m1/PC_CHECKLIST.md` is the PC half.
 - `sim/veg.py`, `sim/climate_fine.py`, `config/veg.yaml`, `studies/veg/`: vegetation zones at 64 m, 59 communities,
   all proposals. `python3 -m sim.veg`, then `python3 -m studies.veg.maps`.
 
@@ -83,8 +87,6 @@ Still running when this was written (check before starting any of them again):
 | Work | Where | Branch |
 |---|---|---|
 | 8 m regional driver, two test tiles on West | worker clone `/tmp/work_region` | local `m3/region` |
-| Soil, surface and farmland map | worker clone `/tmp/work_soil` | local `m3/soil` |
-| M1 test kit (block writer, ocean datapack, storage) | cloud session | `claude/m1-test-kit` |
 | New Vanton strait, south-west mouth, farmland (proposal only) | cloud session | `claude/nv-strait-proposal` |
 | Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
 | Climate fixes at 64 m (proposal, behind switches) | cloud session | `claude/climate-fixes-proposal` |
@@ -93,9 +95,9 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
 
 ## Waiting on Nick
 
-- Tides and wave exposure as a module: explained, not ruled.
-- The bottle harbours: suggestion was to drop East's and try one at Kostati at 8 m.
-- The meteor crater: which kind and where (three options given).
+- The exact spot for the meteor crater on East's dry limestone plateau (he picked the kind).
+- Storage: about 420 GiB of region files for the whole map (`studies/m1/README.md`); which lever to pull.
+- Whether the live world's top water block is y 62 or y 63 (our writer fills to y 63).
 - The climate fixes, once the proposal shows before and after.
 - The New Vanton strait, once the proposal has pictures. Nothing changes on the map until he approves.
 
