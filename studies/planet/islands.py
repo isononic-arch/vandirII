@@ -4,8 +4,8 @@
         ->  DIR/islands_vs_real.jpg   side-by-side sheets, simulated beside real
             DIR/island_sizes.csv      each drawn island: written size, simulated size, height, length and width
 
-FILE defaults to out/planet/L0_64.npz. Region results (L0_64_arc.npz, L0_64_vincentia.npz) work too: a panel
-is drawn from whichever file covers it. The world is about 1/4.2 of real length, so each real frame is 4.2 times
+FILE defaults to out/planet/L0_64.npz. Region results (L0_64_arc.npz, L0_64_kostati_chain.npz and so on) work too: a panel
+is drawn from whichever file covers it. The whole map is about 1/4.2 of real length, so each real frame is 4.2 times
 wider than the simulated frame beside it. Real terrain comes from studies/reference/fetch.py (set "C" in places.json).
 """
 from __future__ import annotations
@@ -25,14 +25,22 @@ from sim.grid import Grid
 
 ROOT = Path(__file__).resolve().parents[2]
 SCALE = 4.2
-# real place, simulated frame centre in world km, simulated frame width in km, heights tinted up to, rotate the real
-# frame (quarter turns clockwise, so its north points the way the simulated chain runs), titles
-PAIRS = [("lesser_antilles", (-4, 88), 196, 1500, -1, "The Lesser Antilles, Grenada (left) to Anguilla, turned so north is to the right (800 km)",
-          "The island arc (196 km wide)"),
-         ("st_kitts_nevis", (-101.4, -25.0), 15.2, 1200, 0, "St Kitts and Nevis (64 km wide)", "New Vincentia (15 km wide)"),
-         ("leeward_north", (52, 76), 54, 1200, 0, "Northern Leewards: Guadeloupe corner to Anguilla (230 km wide)", "The arc's north-east end (54 km wide)"),
-         ("grenadines", (-72.5, 84.5), 26, 900, -1, "The Grenadines, turned so north is to the right (110 km)", "The islet swarm (26 km wide)"),
-         ("guadeloupe", (17, 94), 33, 1500, 0, "Guadeloupe and Marie-Galante (90 km wide)", "The two-part island (33 km wide)")]
+# Pairs of a real place and the simulated island or land that borrows an idea from it. Real places are inspiration, not
+# originals: no simulated island is a copy of its partner, so the titles say which idea is borrowed (from the layout notes in
+# studies/layout/double_ring/). The old pairs against the Lesser Antilles (the arc that was replaced) are dropped.
+# (real place, simulated centre, simulated frame width in km, heights tinted up to, quarter turns of the real frame, real title, simulated title)
+# The centre is a world-km point, or the name of a land ("land:kostati"), or a list of island names from the config
+# (chains and stations, as drawn_islands() names them): the frame is centred on their mean position.
+PAIRS = [("st_kitts_nevis", ["vincentia_main", "vincentia_tail", "vincentia_cone"], 15.2, 1200, 0, "St Kitts and Nevis (64 km wide)",
+          "New Vincentia (15 km wide): a fat volcano, a low peninsula and a cone, an idea from the pair"),
+         ("bora_bora", ["atoll_trail_barrier_peak", "atoll_trail_barrier_twin"], 16, 900, 0, "Bora Bora (about 10 km wide): the peak inside a barrier reef",
+          "The atoll trail's barrier-reef island (16 km wide), borrowing the peak-in-a-lagoon idea"),
+         ("tahiti", ["atoll_trail_high"], 26, 1500, 0, "Tahiti (60 km wide): two volcanoes joined by a low neck, a fringing reef",
+          "The atoll trail's high island (26 km wide), borrowing the fringing reef and the steep valleys"),
+         ("skye", (-27.4, 8.9), 18, 1200, 0, "The Isle of Skye (80 km wide): wings and a jagged heart of old lava",
+          "The northern middle island (18 km wide), borrowing the wings and the jagged heart"),
+         ("mallorca", "land:kostati", 40, 1200, 0, "Mallorca (100 km wide): a wall range dropping to the sea, a hooked cape",
+          "The big Kostati island (40 km wide), borrowing the wall range and the hooked cape")]
 
 
 def load(files):
@@ -59,8 +67,25 @@ def crop(r, cx, cy, wk, hk):
     return r["h"][i0:i0 + int(hk * 1000 / dx), j0:j0 + int(wk * 1000 / dx)]
 
 
-def sheet(res, out, pairs=PAIRS):
-    rows = [p for p in pairs if covering(res, p[1][0], p[1][1], p[2], p[2] * (0.45 if p[0] == "lesser_antilles" else 0.6))]
+def centre_of(spec, res, islands):
+    """World km (x, y) of a pair's simulated frame: a point, a land's mean position, or the mean of named islands; None if absent."""
+    if isinstance(spec, tuple):
+        return spec
+    if isinstance(spec, str):
+        for r in res:
+            if spec[5:] in r["lands"]:
+                rr, cc = np.nonzero((r["h"] > 0) & (r["land_id"] == r["lands"].index(spec[5:])))
+                if rr.size:
+                    return (r["x0"] + (cc.mean() + 0.5) * r["dx"] / 1000, r["z0"] + (rr.mean() + 0.5) * r["dx"] / 1000)
+        return None
+    pts = [(i["x"], i["y"]) for i in islands if i["name"] in spec]
+    return tuple(np.mean(pts, 0)) if pts else None
+
+
+def sheet(res, out, pairs=PAIRS, islands=None):
+    islands = drawn_islands() if islands is None else islands
+    pairs = [(p[0], centre_of(p[1], res, islands)) + tuple(p[2:]) for p in pairs]
+    rows = [p for p in pairs if p[1] and covering(res, p[1][0], p[1][1], p[2], p[2] * 0.6)]
     fig, ax = plt.subplots(len(rows), 2, figsize=(16, 6.6 * len(rows)), dpi=110, squeeze=False)
     for row, (place, (cx, cy), wk, top, rot, t_real, t_sim) in enumerate(rows):
         rf = ROOT / "out" / "reference" / f"{place}.npz"
@@ -68,7 +93,7 @@ def sheet(res, out, pairs=PAIRS):
             q = np.load(rf)
             rh, rdx = np.rot90(q["height"].astype(float), rot), float(q["cell_m"])
             ax[row, 0].imshow(maps.relief(rh, rh <= 0, rdx, top=top))
-            hk = min(wk * rh.shape[0] / rh.shape[1], 0.45 * wk if place == "lesser_antilles" else 1e9)
+            hk = wk * rh.shape[0] / rh.shape[1]
         else:
             hk = wk * 0.7
         ax[row, 0].set_title("REAL: " + t_real, fontsize=10.5)
@@ -78,7 +103,7 @@ def sheet(res, out, pairs=PAIRS):
         ax[row, 1].set_title("SIMULATED (proposal): " + t_sim, fontsize=10.5)
         for a in ax[row]:
             a.set_xticks([]); a.set_yticks([])
-    fig.suptitle(f"Simulated islands beside their real models. The world is about 1/{SCALE} of real length, so real frames are {SCALE} times wider.", fontsize=12)
+    fig.suptitle(f"Simulated islands beside the real places that gave them an idea (not copies). The whole map is about 1/{SCALE} of real length, so real frames are {SCALE} times wider.", fontsize=12)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
     fig.savefig(out, pil_kwargs={"quality": 88})
     plt.close(fig)
@@ -164,7 +189,7 @@ def vincentia_report(r):
 
 
 def classes(res, land_name="arc"):
-    """How many islands of each size class the arc holds."""
+    """How many islands of each size class a land holds (the arc land: the Kostati chain, its islets and the atoll trail)."""
     edges = [0.05, 0.5, 1, 5, 10, 30, 1e9]
     for r in res:
         if land_name not in r["lands"]:
@@ -187,7 +212,7 @@ def main(argv):
     files = argv or [str(ROOT / "out" / "planet" / "L0_64.npz")]
     res = load(files)
     out_dir.mkdir(parents=True, exist_ok=True)
-    print(sheet(res, out_dir / "islands_vs_real.jpg"))
+    print(sheet(res, out_dir / "islands_vs_real.jpg", islands=drawn_islands()))
     rows = measure(res, drawn_islands())
     lines = ["island, kind, written km2, simulated km2, ratio, top m, length km, width km, file"]
     for q in rows:
