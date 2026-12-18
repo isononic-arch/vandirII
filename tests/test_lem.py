@@ -171,3 +171,50 @@ def test_steep_uplifting_ridge_sheds_its_loose_cover():
     assert steep.sum() > 50
     assert np.median(a["sed"][steep]) < 3.0
     assert (a["sed"][steep] > 10.0).mean() < 0.05
+
+
+def test_basin_joined_to_the_sea_by_a_narrow_strait_stays_sea():
+    # A drowned basin 2 km across behind a strait 128 m wide, with hills shedding sand into it. The delta walker used to
+    # build dry land across the strait in the first step; the basin then counted as a lake, and a lake keeps all its
+    # river's sand, so it filled to the brim (New Vanton's harbour silted shut this way). The tide keeps a strait open:
+    # the basin stays sea and keeps only the mouth's share of the sand.
+    n = 120
+    y, x = np.mgrid[:n, :n]
+    h = np.full((n, n), -40.0)
+    land = x > 30
+    h[land] = 60.0 + 0.4 * (x[land] - 30)
+    basin = (x > 40) & (x < 70) & (y > 40) & (y < 80)
+    h[basin] = -15.0
+    strait = (y >= 59) & (y <= 60) & (x > 30) & (x <= 40)
+    h[strait] = -6.0
+    a = fields(h, k=2e-5, sc=0.8, p=1.0)
+    a["P"][land & ~basin] = 3.0
+    for _ in range(20):
+        q, surf, ocean, recv = run(h, a, iters=1, dt=2000.0, par=Params(kw=0.0, keep=0.1))
+    assert ocean[basin].mean() > 0.8
+    assert np.median(h[basin]) < -10.0
+
+
+def test_small_river_keeps_a_drowned_valley_through_the_sea_level_cycle():
+    # A valley 1 km wide cut to 25 m below today's sea at the coast, in hills that are still rising and shed sand. Run
+    # through the configured swing of sea level, it must end as a ria: the sea reaches more than 6 km up it, and its
+    # floor near the mouth stays more than 10 m deep (the Dart, the Fal and the rias of Galicia). The old cycle kept 0.15
+    # of every river's sand at its mouth through 150,000 years of lumped high stands and buried the valley.
+    from sim.tectonics import load_config
+    rows = load_config()["run"]["sea_cycle"]
+    ny, nx = 90, 200
+    y, x = np.mgrid[:ny, :nx].astype(float)
+    xs = (x - 40) * DX                                                  # m inland of today's coast
+    h = np.where(xs < 0, -20 + xs * 0.012, 70 + 0.004 * xs) + np.random.default_rng(1).normal(0, 0.5, (ny, nx))
+    axis = np.abs(y - 45.3) * DX
+    valley = (axis < 500) & (xs > -3000)
+    h = np.where(valley, np.minimum(h, -25 + 0.0025 * np.clip(xs, 0, None) + axis * 0.01), h)
+    h[:, :2] = h[:, -2:] = h[:2, :] = h[-2:, :] = -150
+    h = h.astype(np.float64)
+    a = fields(h, k=2e-5, sc=0.8, p=3.0)
+    a["U"][(xs > 1000) & (axis > 800)] = 1e-3
+    for sea, dt, n, waves, keep in rows:
+        run(h, a, iters=n, dt=dt, sea=float(sea), par=Params(kw=Params().kw if waves else 0.0, keep=keep))
+    line = valley & (axis < 2 * DX)
+    assert np.median(h[line & (xs > 500) & (xs < 4000)]) < -10.0
+    assert (h[line & (xs > 0)] < -2).sum() * DX / 3 > 6000

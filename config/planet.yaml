@@ -1840,7 +1840,10 @@ run:
     - [64, 5000, 36]
   sea_cycle:                      # run at the finest level: [sea level m, years per step, steps, waves on, share of river sediment kept near shore (scaled by kept_share)]
     - [-110, 5000, 8, false, 0.06]    # an ice-age low: rivers cut across the shelf
-    - [0, 5000, 30, true, 0.15]       # every warm high of the past lumped together: waves cut exposed shores back
+    - [0, 5000, 30, true, 0.03]       # every warm high of the past lumped together: waves cut exposed shores back. Each real high lasted
+                                      # 10 to 15 thousand years and the next fall of the sea flushed its river sand, so the lumped stand keeps
+                                      # one high's worth (0.5 x 10/150 = 0.03). At 0.15 it buried every drowned valley under 20 m of sand,
+                                      # which the last low stand could not dig out again (tests/test_lem.py, 18 December)
     - [-110, 5000, 6, false, 0.06]    # the last ice-age low: rivers flush their valley mouths again
     - [0, 2500, 3, true, 0.5]         # today: the sea drowns the valley mouths and rivers start to fill them
   river_boost:                    # THE FEW GREAT RIVERS (PROPOSAL, 18 December). Nick: rivers true to their basins, with a few exceptions,
@@ -1852,10 +1855,11 @@ run:
     power: 1.1                    # becomes about 230 m3/s and 105 m wide at its mouth (the Tay at Perth), North's about 60 m,
     max: 400                      # tributaries under 1 m3/s are untouched. 0 = off. The boost never exceeds max.
     cut_share: 0.25               # down-cutting sees boost ^ cut_share
-    mouth_load: 1.0               # in the last sea-level cycle, sand handed to the sea is multiplied by boost ^ mouth_load
+    mouth_load: 0                 # 0: a great river hands the sea only the sand of its real basin, so its drowned valley stays an estuary
   lee_wave_share: 0.3             # share of the wave attack that reaches a shore with land a few km upwind of it (swell follows the wind)
   wave_fetch_km: 5.0              # how far upwind the sea must be open for a shore to count as exposed
   climate_every: 20               # steps between rainfall updates
+  seed: 0                         # changes every random draw of the erosion kernel (river routing, the delta walker), nothing else
 
 rivers:                           # river planform after the erosion run (sim/rivers.py, sim/cells.py; PROPOSAL, 17 Dec 2026)
   enabled: true
