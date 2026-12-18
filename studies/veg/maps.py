@@ -37,7 +37,7 @@ GROUPS = [
     ("Tropical", ["tropical_rainforest", "tropical_cloud_forest", "tropical_seasonal_forest", "tropical_dry_forest", "cactus_scrub",
                   "tropical_savanna", "pine_rockland"]),
     ("Wet ground and coast", ["riparian_woodland", "swamp_forest", "reed_marsh", "blanket_bog", "raised_bog_fen", "heath_moor",
-                              "coastal_grassland", "salt_marsh", "mangrove", "dune_beach", "fog_desert_coast", "volcanic_barren", "open_water"]),
+                              "coastal_grassland", "tidal_flat", "salt_marsh", "mangrove", "dune_beach", "fog_desert_coast", "volcanic_barren", "open_water"]),
     ("Under water", ["coral_reef", "kelp_forest", "seagrass", "bare_sea_floor"]),
 ]
 

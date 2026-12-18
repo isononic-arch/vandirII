@@ -17,7 +17,7 @@ from scipy import ndimage as ndi
 from sim import maps
 from sim.soil import CONFIG, OUT, PLANET
 
-L0 = Path("/home/user/vandirII/out/planet/L0_64.npz")
+L0 = Path(__file__).resolve().parents[2] / "out" / "planet" / "L0_64.npz"
 CAP_COLOURS = ["#6fa8dc", "#11702a", "#4caf50", "#b8d96b", "#efe08a", "#d9a066", "#2f5d3a", "#6f8fa8", "#a3a3a3"]
 SECTIONS = {   # ridge to valley to coast, world km (x east, y south). PROPOSAL lines.
     "north": ("North: from the fjell plateau west to the fjord coast", (-56.0, -60.0), (-84.0, -64.0)),

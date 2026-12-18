@@ -457,7 +457,7 @@ def seasons(v, cfg=None):
     v["pet"] = pet.sum(0)
     v["mi"] = pe / np.maximum(v["pet"], 0.05)
     # snow and the soil-water bucket, three years to settle
-    cap = np.clip(v["soil"], 0.05, 1.5) * c.get("awc_mm_per_m", 150.0) / 1000.0
+    cap = np.clip(v["soil"], 0.05, 1.5) * v.get("awc", c.get("awc_mm_per_m", 150.0)) / 1000.0   # awc per cell when the soil stage gives texture
     ddf = c.get("melt_mm_per_cday", 3.5) / 1000.0 * (1 + 0.5 * (v["sun"] - 1))
     swe = np.zeros_like(pe)
     wat = cap.copy()

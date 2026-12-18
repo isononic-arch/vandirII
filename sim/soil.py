@@ -31,6 +31,7 @@ Output keys are listed in OUTPUT_KEYS and in studies/soil/README.md.
 
 from __future__ import annotations
 
+import os
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -42,7 +43,7 @@ from scipy import ndimage as ndi
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "config" / "soil.yaml"
 PLANET = ROOT / "config" / "planet.yaml"
-OUT = ROOT / "out" / "soil"
+OUT = Path(os.environ.get("VANDIR_OUT") or ROOT / "out") / "soil"   # VANDIR_OUT: write (and read the chain's files) elsewhere
 SECONDS_PER_YEAR = 3.156e7
 
 OUTPUT_KEYS = {
@@ -286,8 +287,97 @@ def assign_lands(f: dict) -> np.ndarray:
 
 # ---------------------------------------------------------------------------------------------- the model
 
-def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag: bool = False) -> dict:
-    """Run the soil stage on one set of rasters. Returns full-grid rasters (see OUTPUT_KEYS)."""
+def glacial(f: dict, cfg: dict | None = None, T: dict | None = None) -> dict:
+    """The ice age's part of the surface, which needs nothing from the coast stage: the ice-age cover used (0 to 1)
+    and the strength of marine clay below the raised shoreline on ice-pressed ground (0 to 1, full grid).
+
+    The coast stage reads this (raised beaches) before the full soil stage runs, so the chain has no loop:
+    glacial -> coast -> build. `T` is terrain() if already computed."""
+    cfg = cfg or load_config()
+    dx = float(f["dx"])
+    h = f["h"].astype(np.float32)
+    ocean = f["ocean"].astype(bool)
+    if f.get("ice_max") is not None:
+        ice = np.clip(f["ice_max"].astype(np.float32), 0, 1)
+    else:
+        ice = estimate_ice(f, cfg)
+    if T is None:
+        hl = np.where(ocean, np.maximum(h, -5.0), h).astype(np.float32)
+        gy, gx = np.gradient(hl, dx)
+        S = np.hypot(gx, gy).astype(np.float32)
+        del gx, gy, hl
+        dsea = (ndi.distance_transform_edt(~ocean) * dx).astype(np.float32)
+    else:
+        S, dsea = T["S"], T["dsea"]
+    icf = np.where(ocean, 0.0, ice).astype(np.float32)
+    fi = _factor(dx, 1000.0)
+    lnd = coarsen((~ocean).astype(np.float32), fi)                       # mean ice over the land around: the sea does not thin the ice
+    sig = 10000.0 / (dx * fi)
+    core = np.clip(2 * refine(ndi.gaussian_filter(coarsen(icf, fi), sig) / np.maximum(ndi.gaussian_filter(lnd, sig), 1e-3), fi, h.shape) - 1, 0, 1)
+    ml = (cfg["ice"]["marine_limit_m"] * core).astype(np.float32)
+    marine = 0.9 * (ml > 1) * down(h, ml, 15.0) * down(S, 0.05, 0.04) * down(dsea, 15000.0, 10000.0) * (~ocean)
+    return dict(ice=ice.astype(np.float32), marine=marine.astype(np.float32), marine_limit_m=ml)
+
+
+def foreshore(cs: dict, h, ocean, cfg) -> np.ndarray:
+    """Share of each sea cell beside the shore whose bed dries at low water springs (half the spring range below mean
+    sea level), 0 to 1 on the full grid; 0 on land. Only shore cells are worked, to keep memory flat."""
+    c = cfg["coast"]["wired"]
+    out = np.zeros(h.shape, np.float32)
+    i = np.flatnonzero(np.asarray(cs["shore"], bool) & ocean)
+    depth = np.maximum(-h.ravel()[i], 0.0)
+    R = np.asarray(cs["tide_range_spring"]).ravel()[i].astype(np.float32)
+    out.ravel()[i] = down(depth, 0.5 * R + c["foreshore_fade_m"], 2 * c["foreshore_fade_m"])
+    return out
+
+
+def coast_strengths(cs: dict, g, hh, onland, dsea, fore, dx, cfg) -> dict:
+    """Surface materials laid by the coast stage (sim/coast.py), as 0..1 strengths on the soil stage's cells (vectors;
+    `g` takes a full-grid array to those cells), and the mix of materials on the foreshore (`sea_mix`).
+
+    Land cells take each coast type over its own width from the waterline: a 64 m pixel whose near edge is 70 m from
+    the water is half beach when the beach is 100 m wide above the tide line (lengths in metres, so the same at 8 m).
+    Foreshore sea cells take the coast types directly. `cs` holds the coast stage's keys (coast_64.npz or a tile):
+    shares, class_names, shore, beach_width_m, tidal_flat_width_m, dune, raised_beach, tide_range_spring,
+    tide_high_water."""
+    c = cfg["coast"]["wired"]
+    names = [str(v) for v in cs["class_names"]]
+    scale = lambda a: g(a).astype(np.float32) / (250.0 if np.asarray(a).dtype == np.uint8 else 1.0)
+    sh = lambda k: scale(cs["shares"][names.index(k)])
+    hw = g(cs["tide_high_water"]).astype(np.float32)
+    bw = np.nan_to_num(g(cs["beach_width_m"]).astype(np.float32))
+    fw = np.nan_to_num(g(cs["tidal_flat_width_m"]).astype(np.float32))
+    near = np.maximum(dsea - dx, 0.0)                                   # land cells: distance from the waterline to the cell's near edge
+    cov = lambda w: np.clip((w - near) / dx, 0, 1) * onland             # share of a land cell inside a strip `w` metres wide
+    low = down(hh, hw + c["marsh_above_hw_m"], c["marsh_fade_m"])       # marsh and mangrove stand between mid-tide and high water springs
+    s_beach, s_shing, s_bould = sh("sand_beach"), sh("shingle"), sh("boulder")
+    s_flat, s_marsh, s_mang, s_reef = sh("tidal_flat"), sh("salt_marsh"), sh("mangrove"), sh("reef")
+    s_soft = sh("cliff_soft")
+    s_rock = sum(sh(k) for k in ("cliff_hard", "platform", "rock_shore", "skerry", "fjord"))
+    lw = c["beach_land_share"] * bw                                     # the part of the beach above mean sea level
+    marsh_w = np.maximum(c["marsh_share_of_flat"] * fw, c["marsh_min_m"])
+    out = {}
+    out["beach_sand"] = (s_beach + 0.5 * s_reef) * cov(lw)               # coral sand on reef coasts
+    out["shingle"] = (s_shing + 0.5 * s_bould) * cov(np.minimum(lw, c["shingle_max_m"]))
+    out["tidal_mud"] = s_flat * cov(c["flat_land_share"] * fw) * down(hh, hw, 1.0)
+    out["salt_marsh_mud"] = s_marsh * cov(marsh_w) * low
+    out["mangrove_mud"] = s_mang * cov(marsh_w) * low
+    out["dune_sand"] = scale(cs["dune"]) * onland
+    out["raised_beach"] = c["raised_beach_share"] * scale(cs["raised_beach"]) * onland
+    sea_mix = dict(tidal_mud=s_flat + 0.5 * s_marsh + 0.3 * s_mang + 0.5 * s_soft, salt_marsh_mud=0.5 * s_marsh, mangrove_mud=0.7 * s_mang,
+                   beach_sand=s_beach, shingle=s_shing + s_bould, bare_rock=s_rock + s_reef + 0.5 * s_soft)   # a reef flat is reef rock (the coral stays)
+    tot = np.maximum(sum(sea_mix.values()), 1e-6)
+    out["sea_mix"] = {k: np.where(fore > 0, v / tot, 0).astype(np.float32) for k, v in sea_mix.items()}
+    return out
+
+
+def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag: bool = False, coast: dict | None = None,
+          glac: dict | None = None) -> dict:
+    """Run the soil stage on one set of rasters. Returns full-grid rasters (see OUTPUT_KEYS).
+
+    coast: the coast stage's result (coast_64.npz keys, on this grid). When given, beaches, shingle, dunes, tidal mud,
+    salt-marsh and mangrove mud and raised beaches come from it, and the foreshore that dries at low tide is classed
+    too; without it the soil stage's own stand-in rules make beach, dune and mangrove. glac: glacial() if already run."""
     cfg = cfg or load_config()
     pc = planet_cfg or yaml.safe_load(PLANET.read_text())
     unit_names = list(pc["rock"]["units"])
@@ -305,13 +395,14 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     lat = f["lat"].astype(np.float32)
 
     T = terrain(f, cfg)
-    if f.get("ice_max") is not None:
-        ice = np.clip(f["ice_max"].astype(np.float32), 0, 1)
-    else:
-        ice = estimate_ice(f, cfg)
+    G = glac if glac is not None else glacial(f, cfg, T)
+    ice = G["ice"]
     expo = upwind_exposure(ocean, lat, dx, cfg)
+    fore_full = foreshore(coast, h, ocean, cfg) if coast is not None else None
 
     work = ~ocean
+    if fore_full is not None:
+        work = work | (fore_full > 0.02)                                # the foreshore that dries at low water is ground too
     idx = np.flatnonzero(work)
     g = lambda a: np.asarray(a).ravel()[idx]
     S, conv, relief, hand, Qch, Sch = g(T["S"]), g(T["conv"]), g(T["relief"]), g(T["hand"]), g(T["Qch"]), g(T["Sch"])
@@ -326,6 +417,8 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     vol_age = g(f["vol_age"]) if f.get("vol_age") is not None else np.full_like(hh, np.nan)
     n = idx.size
     del T
+    onland = g(~ocean).astype(np.float32)                                # 0 on foreshore cells (sea at mean tide)
+    CS = coast_strengths(coast, g, hh, onland, dsea, g(fore_full), dx, cfg) if coast is not None else None
 
     # ---- 1. in-situ soil: production against erosion (Heimsath et al. 1997)
     w = cfg["weathering"]
@@ -402,14 +495,8 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
 
     lakeclay = 0.8 * down(dlake, wa["lake_reach_m"], wa["lake_reach_m"]) * down(lake_rise, wa["lake_rise_m"], 6.0) * gentle(0.05, 0.04) * (1 - dry)
 
-    icf = np.zeros(shape, np.float32)
-    icf.ravel()[idx] = iv
-    fi = _factor(dx, 1000.0)
-    lnd = coarsen((~ocean).astype(np.float32), fi)                       # mean ice over the land around: the sea does not thin the ice
-    sig = 10000.0 / (dx * fi)
-    core = np.clip(2 * refine(ndi.gaussian_filter(coarsen(icf, fi), sig) / np.maximum(ndi.gaussian_filter(lnd, sig), 1e-3), fi, shape) - 1, 0, 1)
-    ml = cfg["ice"]["marine_limit_m"] * g(core)
-    marine = 0.9 * (ml > 1) * down(hh, ml, 15.0) * gentle(0.05, 0.04) * down(dsea, 15000.0, 10000.0)
+    icf = np.where(ocean, 0.0, ice).astype(np.float32)
+    marine = g(G["marine"])
     dice = g(ndi.distance_transform_edt(icf < 0.5) * dx) if (icf >= 0.5).any() else np.full(n, 1e9, np.float32)
     # meltwater rivers: outwash lies along streams that carried the melt (a broad belt beside bigger streams), not on every flat
     melt_belt = down(dist_ch, 400.0 + 150.0 * np.sqrt(np.maximum(Qch, 0)), 300.0) * up(Qch, 0.05, 0.3)
@@ -449,10 +536,21 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     strength = dict(young_lava=lava, volcanic_ash=ash, beach_sand=beach, mangrove_mud=mangrove, dune_sand=dune, salt_crust=salt,
                     fen_peat=fen, blanket_peat=blanket, alluvium=alluv, lake_clay=lakeclay, marine_clay=marine, outwash=outwash,
                     loess=loess, glacial_till=till, scree=scree, blockfield=blockf, bare_rock=rock, thin_stony_soil=thin)
+    coast_keys = ["beach_sand", "shingle", "tidal_mud", "salt_marsh_mud", "mangrove_mud", "dune_sand", "raised_beach"]
+    if CS is not None:                                                  # the coast stage's materials replace the stand-ins
+        for k in coast_keys:
+            strength[k] = CS[k]
+        for k in strength:                                              # the foreshore holds only what the coast stage puts there (below)
+            strength[k] = strength[k] * onland
+        redc, terra = redc * onland, terra * onland
+    else:
+        for k in ("shingle", "tidal_mud", "salt_marsh_mud", "raised_beach"):
+            strength[k] = np.zeros(n, np.float32)
     sh = np.zeros((len(names), n), np.float32)
     left = np.ones(n, np.float32)
-    for k in ["young_lava", "volcanic_ash", "beach_sand", "mangrove_mud", "dune_sand", "salt_crust", "fen_peat", "blanket_peat",
-              "outwash", "alluvium", "lake_clay", "marine_clay", "loess", "glacial_till", "scree", "blockfield", "bare_rock", "thin_stony_soil"]:
+    for k in ["young_lava", "volcanic_ash", "beach_sand", "shingle", "tidal_mud", "salt_marsh_mud", "mangrove_mud", "dune_sand", "salt_crust",
+              "fen_peat", "blanket_peat", "outwash", "alluvium", "lake_clay", "raised_beach", "marine_clay", "loess", "glacial_till", "scree",
+              "blockfield", "bare_rock", "thin_stony_soil"]:
         a = np.clip(strength[k], 0, 1) * left
         if k == "alluvium":
             for nm, p in (("alluvial_gravel", p_grav), ("alluvial_sand", p_sand), ("alluvial_silt", p_silt)):
@@ -465,6 +563,11 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     sh[names.index("red_clay")] = rc
     sh[names.index("terra_rossa")] = tr_
     sh[names.index("residual_soil")] = np.maximum(left - rc - tr_, 0)
+    if CS is not None:                                                  # foreshore cells: the coast types, as the coast stage mixed them
+        sea_c = onland < 0.5
+        sh[:, sea_c] = 0
+        for k, v in CS["sea_mix"].items():
+            sh[names.index(k), sea_c] = v[sea_c]
     lk = lake.astype(bool)                                              # lake floors: lake clay, or salt where the lake dries
     sh[:, lk] = 0
     sh[names.index("salt_crust"), lk] = dry[lk]
@@ -522,7 +625,8 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     site_wet = wet_site
     base = 0.25 + 0.45 * site_wet + 0.3 * up(clay, 25, 25) - 0.25 * up(sand, 60, 30) + 0.15 * up(runoff, 0.8, 1.5) - 0.2 * up(S, 0.1, 0.3)
     bias = dict(fen_peat=0.95, blanket_peat=0.85, mangrove_mud=1.0, salt_crust=0.6, dune_sand=0.05, beach_sand=0.1, outwash=0.08,
-                scree=0.03, blockfield=0.1, bare_rock=0.05, young_lava=0.03, alluvial_gravel=0.15)
+                scree=0.03, blockfield=0.1, bare_rock=0.05, young_lava=0.03, alluvial_gravel=0.15,
+                tidal_mud=1.0, salt_marsh_mud=0.95, shingle=0.03, raised_beach=0.15)
     drain = np.zeros(n, np.float32)
     for i, nm in enumerate(names):
         v = bias.get(nm)
@@ -533,8 +637,10 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     dclass = np.digitize(drain, [0.15, 0.3, 0.45, 0.6, 0.8]).astype(np.uint8)
 
     phc = dict(blanket_peat=4.0, fen_peat=5.5, salt_crust=9.0, marine_clay=7.2, loess=7.6, beach_sand=7.8, dune_sand=7.0, mangrove_mud=6.5,
+               tidal_mud=7.5, salt_marsh_mud=7.0, shingle=7.0, raised_beach=6.3,
                red_clay=5.0, terra_rossa=7.2, outwash=6.2, alluvial_gravel=6.6, alluvial_sand=6.6, alluvial_silt=6.8, lake_clay=6.8, volcanic_ash=6.2)
-    carb = dict(loess=0.5, beach_sand=0.8, marine_clay=0.3, salt_crust=1.0, terra_rossa=0.7)
+    carb = dict(loess=0.5, beach_sand=0.8, marine_clay=0.3, salt_crust=1.0, terra_rossa=0.7, tidal_mud=0.3, salt_marsh_mud=0.2, shingle=0.2,
+                raised_beach=0.2)
     ph = np.zeros(n, np.float32)
     cb = np.zeros(n, np.float32)
     for i, nm in enumerate(names):
@@ -543,7 +649,8 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     ph = np.clip(ph - 0.7 * np.clip(runoff, 0, 2.5) * (1 - 0.7 * cb) + 0.4 * down(runoff, 0.1, 0.1) * cb, 3.5, 9.5)
 
     bonus = dict(alluvial_silt=1.15, loess=1.15, volcanic_ash=1.15, red_clay=0.6, fen_peat=0.4, blanket_peat=0.3, salt_crust=0.1,
-                 dune_sand=0.3, beach_sand=0.2, young_lava=0.05, bare_rock=0.0, scree=0.1, blockfield=0.1, outwash=0.7)
+                 dune_sand=0.3, beach_sand=0.2, young_lava=0.05, bare_rock=0.0, scree=0.1, blockfield=0.1, outwash=0.7,
+                 tidal_mud=0.3, salt_marsh_mud=0.5, shingle=0.1, raised_beach=0.9)
     cls_f = np.zeros(n, np.float32)
     for i, nm in enumerate(names):
         cls_f += sh[i] * bonus.get(nm, 1.0)
@@ -559,30 +666,8 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
     # ---- 6. land capability (worst limitation wins)
     cap_cfg = cfg["capability"]
     sdeg = np.degrees(np.arctan(S))
-    rank = np.ones(n, np.int16)
-    rank = np.maximum(rank, _lookup(temp, cap_cfg["temp_c"]))
-    rank = np.maximum(rank, _lookup(rain, cap_cfg["dry_rain_m"]))
-    rank = np.maximum(rank, np.where(temp < 12.0, _lookup(rain, cap_cfg["wet_rain_m"], worse_above=True), 1))
-    rank = np.maximum(rank, _lookup(sdeg, cap_cfg["slope_deg"], worse_above=True))
-    rank = np.maximum(rank, _lookup(soil, cap_cfg["soil_m"]))
-    rank = np.maximum(rank, _lookup(stony, cap_cfg["stony"], worse_above=True))
-    rank = np.maximum(rank, np.where(ph < 4.5, 4, np.where(ph < 5.0, 3, 1)))
-    rank = np.maximum(rank, np.where(fert < 0.2, 4, np.where(fert < 0.33, 3, 1)))
-    rank = np.maximum(rank, np.where(drain > 0.7, 4, np.where(drain > 0.55, 2, 1)))
-    rank = np.where(rank == 6, 5, rank)                                 # "too steep for grazing" is settled below with the trees
-    tc = cap_cfg["tree_climate"]
-    trees = (temp >= tc["temp_c"]) & (rain >= tc["rain_m"]) & (soil >= 0.25) & (drain < 0.8)
-    rank = np.where((rank >= 5) & trees & ((sdeg >= 18) | (stony > 0.45) | (temp >= 5.0)), 6, rank)
-    barren = sum(sh[names.index(k)] for k in ("bare_rock", "scree", "blockfield", "young_lava", "salt_crust", "beach_sand"))
-    peatb, wetl = sh[names.index("blanket_peat")], sh[names.index("fen_peat")] + sh[names.index("mangrove_mud")]
-    rank = np.where(peatb > 0.5, np.maximum(rank, 5), rank)
-    rank = np.where((wetl > 0.5) | (drain > 0.85), 7, rank)
-    rank = np.where(barren > 0.6, 8, rank)
-    rank = np.where((soil < 0.15) & (rank < 8) & (rank != 7), np.where(trees | (temp > 3), 5, 8), rank)
-    rank = np.where(lk, 0, rank)
-    if f.get("riv_class") is not None:
-        rank = np.where(g(f["riv_class"]) == 1, 0, rank)
-    arable = np.clip(fert * down(sdeg, 11, 8) * up(temp, 5.0, 3.0) * up(rain, 0.28, 0.2) * (1 - 0.6 * up(drain, 0.55, 0.3)) * (1 - barren), 0, 1)
+    rivc = g(f["riv_class"]) if f.get("riv_class") is not None else None
+    rank, arable, lims = capability(temp, rain, sdeg, soil, stony, ph, fert, drain, sh, names, lk | (onland < 0.5), rivc, cap_cfg)
 
     # ---- 7. rock showing, cliffs
     bare_i = names.index("bare_rock")
@@ -609,20 +694,120 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
         fertility=full(q8(fert * 100), np.uint8), capability=full(rank.astype(np.uint8), np.uint8, 0),
         capability_names=np.array(cap_cfg["names"]), arable=full(q8(arable * 100), np.uint8),
         outcrop=full(q8(outcrop * 100), np.uint8), cliff=full(q8(cliff * 100), np.uint8), ice=q8(ice * 100),
+        foreshore=(q8(fore_full * 100) if fore_full is not None else np.zeros(shape, np.uint8)),
         dx=int(dx), x0=int(f.get("x0", 0)), z0=int(f.get("z0", 0)),
     )
     out["insitu_m"] = full(H)                                            # the weathering model's own soil, before deposits (diagnostic)
     if diag:                                                             # internals, for checking the rules
-        lim = dict(temp=_lookup(temp, cap_cfg["temp_c"]), dry=_lookup(rain, cap_cfg["dry_rain_m"]),
-                   wet=np.where(temp < 12.0, _lookup(rain, cap_cfg["wet_rain_m"], worse_above=True), 1),
-                   slope=_lookup(sdeg, cap_cfg["slope_deg"], worse_above=True), soil=_lookup(soil, cap_cfg["soil_m"]),
-                   stony=_lookup(stony, cap_cfg["stony"], worse_above=True), ph=np.where(ph < 4.5, 4, np.where(ph < 5.0, 3, 1)),
-                   fert=np.where(fert < 0.2, 4, np.where(fert < 0.33, 3, 1)), drain=np.where(drain > 0.7, 4, np.where(drain > 0.55, 2, 1)))
-        out["diag"] = dict(P0=P0, E=E, conv=conv, relief=relief, S=S, Hss=Hss, fert=fert, drain=drain, idx=idx, **{"lim_" + k: v for k, v in lim.items()})
+        out["diag"] = dict(P0=P0, E=E, conv=conv, relief=relief, S=S, Hss=Hss, fert=fert, drain=drain, idx=idx, **{"lim_" + k: v for k, v in lims.items()})
     return out
 
 
 # ---------------------------------------------------------------------------------------------- runs and queries
+
+def capability(temp, rain, sdeg, soil, stony, ph, fert, drain, sh, names, water, rivc, cap_cfg, wb: dict | None = None):
+    """Land capability rank (index into capability_names), continuous arable suitability, and each limitation, on
+    vectors of cells. The worst limitation wins: warmth, drought, wetness (cool country), slope, soil depth, stones,
+    pH, fertility, drainage; then bog, wetland and bare ground override. `water`: cells that are water (lakes, the
+    foreshore).
+
+    wb: the vegetation stage's water balance on the same cells, when the chain has it: alpha0 (share of the plants'
+    water demand met by rain and the soil's store, no ground water) and surplus (rain and fog drip less actual
+    evaporation, m a year). Drought and wetness are then judged from the water balance, as the Land Capability for
+    Agriculture judges them from the soil moisture deficit and field-capacity days (Bibby et al. 1982, memory),
+    instead of from yearly rain alone."""
+    rank = np.ones(np.shape(temp), np.int16)
+    lims = {}
+    lims["temp"] = _lookup(temp, cap_cfg["temp_c"])
+    if wb is None:
+        lims["dry"] = _lookup(rain, cap_cfg["dry_rain_m"])
+        lims["wet"] = np.where(temp < 12.0, _lookup(rain, cap_cfg["wet_rain_m"], worse_above=True), 1)
+        dry_ok = up(rain, 0.28, 0.2)
+        tree_water = rain >= cap_cfg["tree_climate"]["rain_m"]
+    else:
+        w = cap_cfg["water_balance"]
+        lims["dry"] = _lookup(wb["alpha0"], w["dry_alpha"])
+        lims["wet"] = np.where(temp < 12.0, _lookup(wb["surplus"], w["wet_surplus_m"], worse_above=True), 1)
+        dry_ok = up(wb["alpha0"], w["arable_alpha"][0], w["arable_alpha"][1])
+        tree_water = wb["alpha0"] >= w["tree_alpha"]
+    lims["slope"] = _lookup(sdeg, cap_cfg["slope_deg"], worse_above=True)
+    lims["soil"] = _lookup(soil, cap_cfg["soil_m"])
+    lims["stony"] = _lookup(stony, cap_cfg["stony"], worse_above=True)
+    lims["ph"] = np.where(ph < 4.5, 4, np.where(ph < 5.0, 3, 1))
+    lims["fert"] = np.where(fert < 0.2, 4, np.where(fert < 0.33, 3, 1))
+    lims["drain"] = np.where(drain > 0.7, 4, np.where(drain > 0.55, 2, 1))
+    for v in lims.values():
+        rank = np.maximum(rank, v)
+    rank = np.where(rank == 6, 5, rank)                                 # "too steep for grazing" is settled below with the trees
+    tc = cap_cfg["tree_climate"]
+    trees = (temp >= tc["temp_c"]) & tree_water & (soil >= 0.25) & (drain < 0.8)
+    rank = np.where((rank >= 5) & trees & ((sdeg >= 18) | (stony > 0.45) | (temp >= 5.0)), 6, rank)
+    shn = lambda k: sh[names.index(k)] if k in names else 0.0
+    barren = sum(shn(k) for k in ("bare_rock", "scree", "blockfield", "young_lava", "salt_crust", "beach_sand", "shingle"))
+    peatb = shn("blanket_peat")
+    wetl = shn("fen_peat") + shn("mangrove_mud") + shn("tidal_mud") + shn("salt_marsh_mud")
+    rank = np.where(peatb > 0.5, np.maximum(rank, 5), rank)
+    rank = np.where((wetl > 0.5) | (drain > 0.85), 7, rank)
+    rank = np.where(barren > 0.6, 8, rank)
+    rank = np.where((soil < 0.15) & (rank < 8) & (rank != 7), np.where(trees | (temp > 3), 5, 8), rank)
+    rank = np.where(water, 0, rank)
+    if rivc is not None:
+        rank = np.where(rivc == 1, 0, rank)
+    arable = np.clip(fert * down(sdeg, 11, 8) * up(temp, 5.0, 3.0) * dry_ok * (1 - 0.6 * up(drain, 0.55, 0.3)) * (1 - barren), 0, 1)
+    return rank, arable, lims
+
+
+def apply_water_balance(soil_out: dict, f: dict, wb: dict, cfg: dict | None = None) -> dict:
+    """Re-judge land capability with the vegetation stage's water balance (the chain's last step).
+
+    soil_out: build()'s result; f: the same inputs; wb: full-grid alpha0 and surplus (NaN where the vegetation stage
+    has no cell). Changes `capability` and `arable` and keeps the rain-only judgement as `capability_rain_only`.
+    Nothing else in the soil changes, and the vegetation stage never reads capability, so the chain has no loop."""
+    cfg = cfg or load_config()
+    ocean = f["ocean"].astype(bool)
+    idx = np.flatnonzero(soil_out["dominant"] != 255)
+    g = lambda a: np.asarray(a).ravel()[idx]
+    dx = float(f["dx"])
+    h = f["h"].astype(np.float32)
+    hl = np.where(ocean, np.maximum(h, -5.0), h).astype(np.float32)
+    gy, gx = np.gradient(hl, dx)
+    sdeg = np.degrees(np.arctan(np.hypot(gx, gy))).astype(np.float32)
+    del gx, gy, hl
+    names = [str(v) for v in soil_out["class_names"]]
+    sh = soil_out["shares"].reshape(len(names), -1)[:, idx].astype(np.float32) / 250.0
+    a0, sp = g(wb["alpha0"]).astype(np.float32), g(wb["surplus"]).astype(np.float32)
+    have = np.isfinite(a0) & np.isfinite(sp)
+    surf = f.get("surf")
+    lake = (~ocean) & ((np.maximum(surf, h) > h + 0.5) if surf is not None else np.zeros(h.shape, bool))
+    if f.get("riv_lake") is not None:
+        lake |= f["riv_lake"].astype(bool) & ~ocean
+    rivc = g(f["riv_class"]) if f.get("riv_class") is not None else None
+    args = (g(f["temp"]).astype(np.float32), g(f["rain"]).astype(np.float32), g(sdeg), g(soil_out["soil_m"]), g(soil_out["stony"]) / 100.0,
+            g(soil_out["ph"]), g(soil_out["fertility"]) / 100.0, g(soil_out["drainage"]) / 100.0, sh, names, g(lake | ocean), rivc,
+            cfg["capability"])
+    r_old, a_old, _ = capability(*args)
+    r_new, a_new, _ = capability(*args, wb=dict(alpha0=np.where(have, a0, 1.0), surplus=np.where(have, sp, 0.0)))
+    cap = soil_out["capability"].copy()
+    cap.ravel()[idx] = np.where(have, r_new, r_old).astype(np.uint8)
+    ar = soil_out["arable"].copy()
+    ar.ravel()[idx] = np.clip(np.rint(np.where(have, a_new, a_old) * 100), 0, 255).astype(np.uint8)
+    soil_out["capability_rain_only"] = soil_out["capability"]
+    soil_out["capability"], soil_out["arable"] = cap, ar
+    soil_out["capability_source"] = np.array("water balance from the vegetation stage")
+    return soil_out
+
+
+def load_coast(path: Path, shape) -> dict | None:
+    """The coast stage's keys that the soil stage reads, if the file exists and is on the same grid."""
+    p = Path(path)
+    if not p.exists():
+        return None
+    d = np.load(p)
+    if tuple(d["shore"].shape) != tuple(shape):
+        return None
+    keys = ("shares", "class_names", "shore", "beach_width_m", "tidal_flat_width_m", "dune", "raised_beach", "tide_range_spring", "tide_high_water")
+    return {k: d[k] for k in keys}
+
 
 def load_inputs(path: Path, vol_age_path: Path | None = None) -> dict:
     d = np.load(path)
@@ -661,10 +846,13 @@ def area_tables(out: dict, f: dict) -> tuple[list[str], list[str]]:
 
 def main():
     import time
-    src = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("/home/user/vandirII/out/planet/L0_64.npz")
+    src = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "out" / "planet" / "L0_64.npz"
     t0 = time.time()
-    f = load_inputs(src, OUT / "vol_age_64.npz")
-    out = build(f)
+    va = OUT / "vol_age_64.npz"
+    f = load_inputs(src, va if va.exists() else ROOT / "out" / "soil" / "vol_age_64.npz")
+    cs = load_coast(OUT.parent / "coast" / "coast_64.npz", f["h"].shape)
+    print("coast stage:", "read" if cs is not None else "not found, stand-in beaches and dunes")
+    out = build(f, coast=cs)
     OUT.mkdir(parents=True, exist_ok=True)
     dst = OUT / f"soil_{out['dx']}.npz"
     np.savez_compressed(dst, **out, land_id=f["land_id"], lands=f["lands"], source=str(src))
@@ -707,6 +895,7 @@ def point(x_km: float, y_km: float, path: str | Path | None = None) -> dict:
         "stones_pct": int(d["stony"][r, c]), "drainage": dn[int(d["drainage_class"][r, c])],
         "ph": round(float(d["ph"][r, c]), 1), "fertility": int(d["fertility"][r, c]),
         "capability": str(d["capability_names"][d["capability"][r, c]]), "rock_showing_pct": int(d["outcrop"][r, c]),
+        **({"foreshore_dries_pct": int(d["foreshore"][r, c])} if "foreshore" in d and d["foreshore"][r, c] > 0 else {}),
     }
 
 
