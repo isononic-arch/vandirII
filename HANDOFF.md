@@ -87,9 +87,10 @@ Still running when this was written (check before starting any of them again):
 | Work | Where | Branch |
 |---|---|---|
 | 8 m regional driver, two test tiles on West | worker clone `/tmp/work_region` | local `m3/region` |
-| New Vanton strait, south-west mouth, farmland (proposal only) | cloud session | `claude/nv-strait-proposal` |
 | Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
 | Climate fixes at 64 m (proposal, behind switches) | cloud session | `claude/climate-fixes-proposal` |
+| Tides, waves and coast types | worker clone `/tmp/work_coast` | local `m3/coast` |
+| M1 follow-up: noisy generated sea floor, sparse region files, storage counts | cloud session | `claude/m1-test-kit` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
@@ -99,7 +100,9 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
 - Storage: about 420 GiB of region files for the whole map (`studies/m1/README.md`); which lever to pull.
 - Whether the live world's top water block is y 62 or y 63 (our writer fills to y 63).
 - The climate fixes, once the proposal shows before and after.
-- The New Vanton strait, once the proposal has pictures. Nothing changes on the map until he approves.
+- The New Vanton strait. The proposal is finished on branch `claude/nv-strait-proposal` (read
+  `studies/layout/new_vanton_strait/README.md` there). That branch is NOT merged: its `config/planet.yaml` has the
+  strait switched on. Merge it only if Nick approves, or with `NV_PROPOSAL = False` and the builder re-run.
 
 ## Owed work
 
