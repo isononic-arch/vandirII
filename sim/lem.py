@@ -24,7 +24,7 @@ def _lib():
         p = np.ctypeslib.ndpointer
         f32, f64 = p(np.float32, flags="C"), p(np.float64, flags="C")
         lib.lem.argtypes = [f64, f32, f32, f32, f32, f32, f32, f32, f32, f64, f64, p(np.uint8, flags="C"), p(np.int32, flags="C"),
-                            ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int] + [ctypes.c_double] * 29
+                            ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int] + [ctypes.c_double] * 29 + [ctypes.c_int, ctypes.c_int, ctypes.c_double]
         lib.lem.restype = None
         _LIB = lib
     return _LIB
@@ -60,11 +60,14 @@ class Params:
     great_from: float = 0.0  # with great_full > 0 the boost applies only in basins whose natural flow at the mouth (m3/s) is
     great_full: float = 0.0  # above great_from, in full above great_full; 0 = the boost applies to every river
 
-def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Params(), kept=None):
+def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Params(), kept=None, origin=None, salt=0):
     """Advance the land surface. h (float64), sed and wave (float32) are changed in place.
 
     `kept` (optional raster) multiplies par.keep at each river mouth, capped at 1: higher on quiet, near-tideless
     coasts that keep their river's sand, lower where tides flush it out to sea.
+    `origin` (row, column of this raster's first cell on the whole map's grid at this cell size) keys every random draw
+    on world position and on `salt` (the caller's step count), so overlapping crops agree (sim/region.py). Without it
+    the draws are those of the original kernel.
     Returns discharge (m3/yr, with the life-size boost if par.boost_power > 0), the water surface, the sea mask and each cell's downstream neighbour.
     """
     ny, nx = h.shape
@@ -76,5 +79,6 @@ def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Para
                par.m, par.p0, par.k_sed, par.g, par.s_dep, par.kd, par.kw, par.k_ref, par.eps, par.keep,
                par.sed_ratio, par.k_lat, par.a_lat, par.k_coast, par.berm, par.dean, par.closure, par.c_sand, par.b0, float(par.seed),
                par.boost_from * 3.156e7, par.boost_power, par.boost_max, par.boost_load, par.boost_cut,
-               par.great_from * 3.156e7, par.great_full * 3.156e7)
+               par.great_from * 3.156e7, par.great_full * 3.156e7,
+               -1 if origin is None else int(origin[1]), -1 if origin is None else int(origin[0]), float(salt))
     return q, surf, ocean.astype(bool), recv

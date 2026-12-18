@@ -1795,6 +1795,32 @@ run:
   climate_every: 20               # steps between rainfall updates
   seed: 0                         # changes every random draw of the erosion kernel (river routing, the delta walker), nothing else
 
+region:                           # the regional pass at 8 m (sim/region.py; PROPOSAL, M3). Driver settings only: no layout here
+  margin_km: 4.0                  # extra ground simulated round each box, so the box edge (a fixed boundary) is far from the tile
+  edge_km: 1.0                    # band along the box edge eased back to the 64 m ground after each refinement burst
+  steer_km: 1.0                   # wavelengths longer than this are pinned to the 64 m ground while the grid is refined
+  levels:                         # refinement bursts at the long-term sea level: cell size m, years per step, steps
+    - [32, 2500, 12]
+    - [16, 1000, 12]
+    - [8, 500, 12]
+  sea_dt_max: 1250                # longest time step of the sea-level cycle at 8 m (waves undercut at most one cell a step)
+  kd: 0.002                       # soil creep, m2/yr (the kernel's default 0.02 is felt only at 8 m: over the sea-level cycle it
+                                  # rounded off every hollow narrower than about 150 m. Real creep is 0.001 to 0.01 m2/yr; on land
+                                  # squeezed 4.2 times it acts 17.6 times faster on a hill of the same height, so 0.02 / 17.6 = 0.0011)
+  uplift_share: 0.0               # share of the rock uplift felt at 8 m. Off: over a few hundred thousand years at 8 m uplift
+                                  # raises ridge cells faster than fine-cell erosion takes them down (the tool comparison measured
+                                  # summits up 13 to 87 m in 30,000 years); the big shape comes from the 64 m run and the pins instead
+  sc_factor: 1.5                  # the rocks' slope limits (set at 64 m) as tangents times this at 8 m: gneiss 41 -> 53 degrees
+  sc_min_deg: 30                  # ... and no rock gentler than this (soil-mantled slopes in wet ranges stand at 30 to 35 degrees)
+  sc_max_deg: 65                  # ... nor steeper
+  ice_dx: 32                      # the ice ages run on this grid (memory: the ice step needs about 400 bytes a cell)
+  ice_context_km: 12              # ... reaching this far beyond the box, so ice from the ranges outside flows in
+  final_steer: true               # after the ice, pin the long wavelengths to the finished 64 m ground (coast, troughs, summits)
+  chunk: 4                        # kernel steps between updates of rock, erodibility and wave exposure
+  tiles:                          # x0, x1, y0, y1 in world km
+    harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin
+    range_coast: [-82, -66, -21, -5]    # West's highest summit down to the north-west (windward) coast
+
 rivers:                           # river planform after the erosion run (sim/rivers.py, sim/cells.py; PROPOSAL, 17 Dec 2026)
   enabled: true
   min_width_m: 10                 # narrower rivers stay as the erosion model drew them (10 m: with natural flow the biggest are 20 to 35 m)
