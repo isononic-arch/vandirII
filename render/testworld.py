@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from . import anvil, chunks, seafloor
+from . import anvil, chunks, handover, seafloor
 
 ROOT = Path(__file__).resolve().parents[1]
 SEA = 63
@@ -179,13 +179,24 @@ def _bands():
 
 
 BANDS = None
+# Set by write(handover_dir=...): ring tiles become a hand-over band onto the relief-floor generator
+HANDOVER: dict = {}
 BAND_PAD = 600     # the tilt offset stays within +-BAND_PAD blocks over the strip
 
 
 def terrain(m: Map, rx: int, rz: int, ring: bool, detail=True) -> dict:
     """Elevation (m), top solid y and the column materials for region (rx, rz)."""
     bx, bz = rx * 512, rz * 512
-    if ring:
+    genlike = np.zeros((512, 512), bool)
+    if ring and HANDOVER.get("floor_dir"):
+        # hand-over band: converge from the true (squeezed) ground at the strip on the generator's sampled floor
+        t_true = terrain(m, rx, rz, False, detail)
+        gen = handover.load_floor(HANDOVER["floor_dir"], rx, rz)
+        w = handover.weight(handover.distance_to_regions(rx, rz, HANDOVER["strip"]), HANDOVER["band"])
+        top = np.rint((1 - w) * t_true["top"] + w * gen).astype(np.int32)
+        e = t_true["e"]
+        genlike = w >= 0.999
+    elif ring:
         e = np.full((512, 512), np.nan)
         top = np.full((512, 512), GEN_FLOOR_Y)
     else:
@@ -228,8 +239,11 @@ def terrain(m: Map, rx: int, rz: int, ring: bool, detail=True) -> dict:
            + (bz - SUMMIT[1] + np.arange(512)[:, None]) * 0.002 + BAND_PAD).astype(np.int32)
     if off.min() < 0 or off.max() > 2 * BAND_PAD:
         raise ValueError("band offset out of range; raise BAND_PAD")
+    surf[genlike] = SAND          # the generator's own column: two sand, one gravel, then stone
+    soil[genlike] = SAND
+    soil_d[genlike] = 2
     return {"e": e, "top": top, "surf": surf, "soil_d": soil_d, "soil": soil, "off": off, "slope": slope,
-            "ring": ring}
+            "ring": ring and not HANDOVER.get("floor_dir"), "genlike": genlike}
 
 
 def generator_column() -> np.ndarray:
@@ -258,6 +272,8 @@ def columns(t: dict, bands=True, rock_depth=0) -> chunks.RegionColumns:
     wet_top = np.maximum(top, SEA)          # water fills top+1 .. SEA
 
     gen = generator_column()
+    genlike = t.get("genlike", np.zeros(top.shape, bool))
+    genlike_any = bool(genlike.any())
 
     def layer(y0, n):
         Y = np.arange(y0, y0 + n, dtype=np.int32)[:, None, None]
@@ -274,6 +290,10 @@ def columns(t: dict, bands=True, rock_depth=0) -> chunks.RegionColumns:
             above = Y > top[None]
             np.copyto(out, np.uint8(WATER), where=above & (Y <= SEA))
             np.copyto(out, np.uint8(AIR), where=Y > wet_top[None])
+        if genlike_any:
+            gl = genlike[None]
+            np.copyto(out, np.uint8(STONE), where=gl & (Y < top[None] - 2) & (Y > MIN_Y))
+            np.copyto(out, np.uint8(GRAVEL), where=gl & (Y == top[None] - 2))
         if rock_depth:
             np.copyto(out, np.uint8(AIR), where=(Y < top[None] - rock_depth) & (Y > MIN_Y))
         if y0 <= MIN_Y:
@@ -285,7 +305,10 @@ def columns(t: dict, bands=True, rock_depth=0) -> chunks.RegionColumns:
                       ["minecraft:deep_ocean", "minecraft:ocean", "minecraft:beach", "minecraft:plains",
                        "minecraft:forest", "minecraft:windswept_hills"], "minecraft:snowy_slopes").astype(object)
     if t.get("ring"):
-        biome[:] = "minecraft:deep_ocean"      # the generator's biome, so water colour matches at the join
+        biome[:] = "minecraft:deep_ocean"      # the flat generator's biome, so water colour matches at the join
+    if genlike_any:
+        cg = genlike.reshape(32, 16, 32, 16).all(axis=(1, 3))
+        biome[cg] = handover.GENERATOR_BIOME   # the relief generator's biome
     return chunks.RegionColumns(layer, np.maximum(top, SEA), top, biome)
 
 
@@ -308,8 +331,10 @@ _MAP = None
 
 
 def _job(args):
-    rx, rz, ring, out_dir, kind, level, bands, detail, rock_depth = args
+    rx, rz, ring, out_dir, kind, level, bands, detail, rock_depth, ho = args
     global _MAP
+    HANDOVER.clear()
+    HANDOVER.update(ho)
     if _MAP is None:
         _MAP = Map()
     t0 = time.perf_counter()
@@ -326,9 +351,13 @@ def _job(args):
             "max_y": int(t["top"].max()), "min_y": int(t["top"].min()), "land_share": float((hm > 0).mean())}
 
 
-def write(out_dir, regions, ring_set, workers=4, kind=anvil.ZLIB, level=6, bands=True, detail=True, rock_depth=0):
+def write(out_dir, regions, ring_set, workers=4, kind=anvil.ZLIB, level=6, bands=True, detail=True, rock_depth=0,
+          handover_dir=None, band=448.0):
     Path(out_dir).mkdir(parents=True, exist_ok=True)
-    jobs = [(rx, rz, (rx, rz) in ring_set, str(out_dir), kind, level, bands, detail, rock_depth)
+    ho = {}
+    if handover_dir:
+        ho = {"floor_dir": str(handover_dir), "strip": set(strip_regions()[0]), "band": band}
+    jobs = [(rx, rz, (rx, rz) in ring_set, str(out_dir), kind, level, bands, detail, rock_depth, ho)
             for rx, rz in regions]
     t = time.perf_counter()
     if workers == 1:
@@ -347,6 +376,7 @@ def main():
     ap.add_argument("--level", type=int, default=6)
     ap.add_argument("--bands", type=int, default=1)
     ap.add_argument("--rock-depth", type=int, default=0, help="experiment: air below this many blocks of rock")
+    ap.add_argument("--handover", default="", help="region dir of the relief generator's floor, sampled on a server")
     ap.add_argument("--limit", type=int, default=0, help="write only the first N regions (for quick checks)")
     ap.add_argument("--regions", default="", help="rx,rz;rx,rz;... instead of the strip and ring")
     a = ap.parse_args()
@@ -359,7 +389,7 @@ def main():
     if a.limit:
         regs = regs[:a.limit]
     res, wall = write(a.out_dir, regs, set(ring), a.workers, kind, a.level, bool(a.bands),
-                      rock_depth=a.rock_depth)
+                      rock_depth=a.rock_depth, handover_dir=a.handover or None)
     summary = {"regions": len(res), "wall_s": wall, "workers": a.workers, "compression": a.compression,
                "level": a.level, "bands": a.bands, "rock_depth": a.rock_depth, "per_region": res}
     Path(a.out_dir, "write_stats.json").write_text(json.dumps(summary, indent=1))

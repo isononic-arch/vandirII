@@ -102,6 +102,18 @@ def main():
             "generated_floor_raised_blocks_p50_p95_max": [float(np.percentile(raised, 50)),
                                                            float(np.percentile(raised, 95)), float(raised.max())],
         }
+    # hand-over by true depth: a sea region is written when any of its 64 m pixels is shallower than the depth
+    ny8, nx8 = ny * 8, nx * 8
+    shallowest = (-h[:ny8, :nx8]).reshape(ny, 8, nx, 8).min(axis=(1, 3))     # least depth in the region
+    for label, depth in (("tanh curve, hands over at y -50 (148 m)", 148), ("about 200 m", 200),
+                         ("softlog curve, hands over at y -50 (435 m)", 435), ("about 500 m", 500),
+                         ("relief curve, hands over at y -50 (961 m)", 961), ("about 1,000 m", 1000)):
+        sea_written = (~has_land) & (shallowest < depth)
+        n_sea = int(sea_written.sum())
+        res[f"hand-over at true depth: {label}"] = {
+            "sea_regions_written": n_sea, "sea_share_of_sea_regions": n_sea / int((~has_land).sum()),
+            "sea_files_GiB": n_sea * file_bytes / GIB, "sea_data_GiB": n_sea * sea_payload / GIB,
+            "all_files_GiB_with_land": (n_sea + int(has_land.sum())) * file_bytes / GIB}
     print(json.dumps(res, indent=1))
     if out:
         out.write_text(json.dumps(res, indent=1))

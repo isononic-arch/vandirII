@@ -156,3 +156,29 @@ def test_ring_column_matches_generator():
     gen = tw.generator_column()
     assert [tw.STATES[i] for i in gen[:len(col)]] == col
     assert all(tw.STATES[i] == "minecraft:air" for i in gen[len(col):])
+
+
+def test_fast_floor_reader_matches_full_decode(tmp_path):
+    from render import handover
+    path, top, _ = _synthetic(tmp_path, anvil.ZLIB)
+    assert np.array_equal(handover.floor_of_region(path), top.astype(float))
+
+
+def test_handover_weight_and_distance():
+    from render import handover
+    d = handover.distance_to_regions(5, 0, {(4, 0)})        # the written region lies just west
+    assert d[0, 0] == pytest.approx(0.5) and d[0, -1] == pytest.approx(511.5)
+    w = handover.weight(d, 448.0)
+    assert w[:, 0].max() < 1e-6 and np.all(w[:, -64:] == 1.0)
+    assert np.all(np.diff(w[0]) >= 0)                       # rises monotonically away from the written area
+
+
+def test_relief_generator_pack():
+    base = DP / "vandir_sea_relief/data/vandir/worldgen"
+    ns = json.loads((base / "noise_settings/open_sea_relief.json").read_text())
+    assert ns["sea_level"] == 64                            # vanilla fills water to one below sea_level: y 63
+    assert ns["noise"]["min_y"] == -64 and ns["noise"]["height"] == 128
+    f = json.loads((base / "density_function/sea_floor_height.json").read_text())
+    assert -51 <= f["left"] <= -48                          # the floor is centred near y -50
+    dim = json.loads((DP / "vandir_sea_relief/data/minecraft/dimension/overworld.json").read_text())
+    assert dim["generator"]["settings"] == "vandir:open_sea_relief"

@@ -57,6 +57,12 @@ render:
   pack_format: 121              # data pack format for 26.3
   writer: purpose_written       # render/chunks.py; amulet-core 1.9.54 is the independent reader and fallback
   region_compression: deflate   # level 6. LZ4 doubles the file of high ground (chunks spill past one 4 KiB sector)
-  water_generator: datapack_dimension   # render/datapack/vandir_sea_dimension, with vandir_height
-  generator_floor_y: -52        # sand at y -53 and y -52, gravel y -54, stone to y -63, bedrock y -64; as the squeeze study proposed
+  # Nick's ruling (18 December 2026, via the lead): a subtly noisy generated floor near y -50, not a flat one.
+  water_generator: vandir_sea_relief    # render/datapack; dimension override; flat vandir_sea_dimension kept as fallback
+  generator_floor_y: -50        # centre of the noisy floor; measured on the server: y -53 to y -46 (1st to 99th percentile)
+  level_seed: 20261215          # MUST be the server's level-seed: the generated floor depends on it, and the hand-over
+                                # band is sampled from a server with this seed
+  handover_band_m: 448          # written floor converges on the generator's sampled floor over this distance
+  handover_depth_m: 961         # true depth where the relief squeeze reaches y -50 (vertical.squeeze unchanged; its
+                                # generator_depth_blocks would become 113 for a y -50 generator)
   water_top_y: 63               # writer and generator fill water up to y 63 (vanilla's own oceans stop at y 62: to check)

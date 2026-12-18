@@ -1,0 +1,34 @@
+{
+  "default_block": "minecraft:stone",
+  "default_fluid": "minecraft:water",
+  "disable_mob_generation": true,
+  "legacy_random_source": false,
+  "material_rule": "vandir:open_sea_relief",
+  "noise": {
+    "min_y": -64,
+    "height": 128
+  },
+  "sea_level": 64,
+  "spawn_target": [],
+  "noise_router": {
+    "chunk_surface_level": 0.0,
+    "continents": 0.0,
+    "depth": 0.0,
+    "erosion": 0.0,
+    "ridges": 0.0,
+    "temperature": 0.0,
+    "vegetation": 0.0,
+    "final_density": {
+      "type": "minecraft:sub",
+      "left": "vandir:sea_floor_height",
+      "right": {
+        "type": "minecraft:gradient",
+        "axis": "y",
+        "from_coordinate": -64,
+        "from_value": -64.0,
+        "to_coordinate": 64,
+        "to_value": 64.0
+      }
+    }
+  }
+}
