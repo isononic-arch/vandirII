@@ -23,7 +23,7 @@ grid:
     L2: 1    # tile
 
 vertical:
-  sea_level: 63     # vanilla
+  sea_level: 63     # vanilla: the top water block is y 62 and a player's feet stand at y 63 on the shore (Nick, 18 December 2026)
   floor_y_max: -64  # the old-town peninsula needs y -64 to exist
   floor_y: -64      # settled by Nick, 18 December 2026 ("We don't need anything more than that"), to keep the world file small.
                     # The sea is at most 127 blocks deep; anything deeper lives in lore. The deep sea floor must keep some

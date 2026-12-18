@@ -96,9 +96,8 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
 
 ## Waiting on Nick
 
-- The exact spot for the meteor crater on East's dry limestone plateau (he picked the kind).
 - Storage: about 420 GiB of region files for the whole map (`studies/m1/README.md`); which lever to pull.
-- Whether the live world's top water block is y 62 or y 63 (our writer fills to y 63).
+- The server host's disk limit (he thinks about 250 GB; unconfirmed). The whole map as measured does not fit in that.
 - The climate fixes, once the proposal shows before and after.
 - The New Vanton strait. The proposal is finished on branch `claude/nv-strait-proposal` (read
   `studies/layout/new_vanton_strait/README.md` there). That branch is NOT merged: its `config/planet.yaml` has the
