@@ -349,6 +349,18 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     if lake_level is not None:
         surf = np.where(np.isfinite(lake_level), np.maximum(lake_level, h), surf)
     mark("shore", t1)
+    if rg.get("guide_rivers", False):                            # keep the 64 m rivers' courses across flats, then route again
+        t1 = time.time()
+        h, guided = guide_rivers(h, W.l0, box, dx, float(rg.get("guide_max_m", 3.0)))
+        P = W.fine(W.runoff(0.0), box, dx, 1).astype(np.float32) * w.runoff_share
+        place_inflow(P, W.inflow(box), h, dx, W.dx // dx)
+        q, surf_k, ocean_k, recv = route_only(h, P, dx, kept, (int((w.z0 - W.grid.z0) // dx), int((w.x0 - W.grid.x0) // dx)), cfg)
+        ocean = sea_mask(h, ocean | ocean_k)
+        surf = np.where(ocean, 0.0, np.maximum(surf_k, h))
+        if lake_level is not None:
+            surf = np.where(np.isfinite(lake_level), np.maximum(lake_level, h), surf)
+        mark("guide_and_route", t1, guided_cells=int(guided))
+        del P, surf_k, ocean_k
     riv = {}
     if stop == "ice":
         return save(name, w, W, h, sed, q, surf, ocean, recv, kept, icerec, lake_level, stats, out_dir, cfg)
@@ -362,6 +374,53 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     mark("rivers", t1)
     stats["seconds"] = round(time.time() - t_all, 1)
     return save(name, w, W, h, sed, q, surf, ocean, recv, kept, {**icerec, **riv}, lake_level, stats, out_dir, cfg, coral=True)
+
+
+def guide_rivers(h, l0, box, dx, max_m):
+    """Hold the 64 m rivers (the river step's centrelines, 10 m wide and more) to their courses across flat ground.
+
+    On a wide flat floor the 8 m kernel's water follows the flood fill's paths, which are straight and can leave the
+    valley by any side (New Vanton's river was sent across its floodplain into the next valley). Walking each 64 m
+    centreline downstream, a cell is lowered to just under the lowest ground met so far upstream, so the line falls
+    all the way; but only by up to `max_m`: where more would be needed the 8 m valley has moved and is trusted.
+    Returns the new ground and the number of cells lowered."""
+    h = h.copy()
+    x, y, line, lev = l0["riv_x"], l0["riv_y"], l0["riv_line"], l0["riv_level"]
+    ny, nx = h.shape
+    c = ((x - box[0]) / dx).astype(np.int64)
+    r = ((y - box[2]) / dx).astype(np.int64)
+    inside = (c >= 2) & (c < nx - 2) & (r >= 2) & (r < ny - 2)
+    n = 0
+    for k in np.unique(line[inside]):
+        i = np.flatnonzero((line == k) & inside)
+        if i.size < 4:
+            continue
+        if lev[i[0]] < lev[i[-1]]:                                  # walk downstream
+            i = i[::-1]
+        run = np.inf
+        for rr, cc in zip(r[i], c[i]):
+            z = h[rr, cc]
+            if z <= 0.0:                                            # the sea or a drowned reach: the walk ends
+                break
+            if z > run + max_m:                                     # the 8 m valley lies elsewhere here
+                continue
+            if z >= run:
+                h[rr, cc] = run - 0.05
+                n += 1
+            run = min(run, h[rr, cc])
+    return h, n
+
+
+def route_only(h, P, dx, kept, origin, cfg):
+    """Water routed over the finished ground with nothing moved: the kernel with every process off. Flow, water
+    surface, sea and downstream links then fit the ground the later stages left, not the last erosion step's."""
+    rb = cfg["run"]
+    par = Params(kw=0.0, kd=0.0, k_lat=0.0, g=0.0, k_coast=0.0, seed=int(rb.get("seed", 0)), **boost_kw(rb))
+    z = np.zeros(h.shape, np.float32)
+    hh = np.array(h, np.float64)
+    out = erode(hh, z.copy(), z.copy(), z, z, P, np.full(h.shape, 1e3, np.float32), z, dx, 1, 1.0, 0.0, par, kept, origin, 10 ** 6)
+    assert np.array_equal(hh, h), "routing must not move ground"
+    return out
 
 
 def ice_stage(W, h, sed, box, dx, cfg, rg):

@@ -1816,6 +1816,8 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   ice_dx: 32                      # the ice ages run on this grid (memory: the ice step needs about 400 bytes a cell)
   ice_context_km: 12              # ... reaching this far beyond the box, so ice from the ranges outside flows in
   final_steer: true               # after the ice, pin the long wavelengths to the finished 64 m ground (coast, troughs, summits)
+  guide_rivers: true              # hold the 64 m rivers (10 m wide and more) to their courses across flats, lowering ground by at most
+  guide_max_m: 3.0                # ... this much; then route the water again over the finished ground
   chunk: 4                        # kernel steps between updates of rock, erodibility and wave exposure
   tiles:                          # x0, x1, y0, y1 in world km
     harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin

@@ -32,16 +32,18 @@ def realism(h, sea, dx=8.0):
 
 
 def cut(d, box_m, key, order=1):
-    """A key of a run file over box_m (metres), at 8 m (interpolated if the file is coarser)."""
+    """A key of a run file over box_m (metres, on 8 m lines), at 8 m (interpolated if the file is coarser)."""
     dx, x0, z0 = float(d["dx"]), float(d["x0"]), float(d["z0"])
     f = int(round(dx / 8))
     pad = 3
-    r0, c0 = int(round((box_m[2] - z0) / dx)) - pad, int(round((box_m[0] - x0) / dx)) - pad
-    r1, c1 = int(round((box_m[3] - z0) / dx)) + pad, int(round((box_m[1] - x0) / dx)) + pad
+    r0, c0 = int(np.floor((box_m[2] - z0) / dx)) - pad, int(np.floor((box_m[0] - x0) / dx)) - pad
+    r1, c1 = int(np.ceil((box_m[3] - z0) / dx)) + pad, int(np.ceil((box_m[1] - x0) / dx)) + pad
     a = d[key][r0:r1, c0:c1]
-    if f == 1:
-        return a[pad:-pad, pad:-pad]
-    return up(a.astype(np.float32), f, order)[pad * f:-pad * f, pad * f:-pad * f]
+    if f > 1:
+        a = up(a.astype(np.float32), f, order)
+    i0, j0 = int(round((box_m[2] - z0 - r0 * dx) / 8)), int(round((box_m[0] - x0 - c0 * dx) / 8))
+    ny, nx = int(round((box_m[3] - box_m[2]) / 8)), int(round((box_m[1] - box_m[0]) / 8))
+    return a[i0:i0 + ny, j0:j0 + nx]
 
 
 def coast_offset_m(sea_a, sea_b, dx=8.0):
