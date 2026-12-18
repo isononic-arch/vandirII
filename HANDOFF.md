@@ -89,6 +89,7 @@ Still running when this was written (check before starting any of them again):
 | 8 m regional driver, two test tiles on West | worker clone `/tmp/work_region` | local `m3/region` |
 | Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
 | Climate fixes at 64 m (proposal, behind switches) | cloud session | `claude/climate-fixes-proposal` |
+| A trunk river for West's dry grain side (trial, behind a switch) | cloud session | `claude/west-trunk-river` |
 | Tides, waves and coast types | worker clone `/tmp/work_coast` | local `m3/coast` |
 | M1 follow-up: noisy generated sea floor, sparse region files, storage counts | cloud session | `claude/m1-test-kit` |
 
@@ -104,7 +105,8 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
   `claude/nv-strait-proposal` is making close-ups of two variants (strait only; strait with the south-west mouth) and
   whole-map runs of each. That branch is NOT merged: its `config/planet.yaml` has the strait switched on. Merge only
   the variant Nick picks, after he has seen the pictures.
-- Farmland near New Vanton: a till plain at 8 m, a trunk river on the dry side, both or neither.
+- Farmland near New Vanton: the trunk river trial is running (Nick: "Try trunk river"). The till plain with drumlins on
+  the wet side is planned for the 8 m pass under his standing go-ahead for interest ideas; he has not ruled on it by name.
 
 ## Owed work
 
