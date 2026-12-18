@@ -39,8 +39,6 @@ PAIRS = [("st_kitts_nevis", ["vincentia_main", "vincentia_tail", "vincentia_cone
           "The atoll trail's barrier-reef island (6 km wide), borrowing the peak-in-a-lagoon idea"),
          ("tahiti", ["atoll_trail_high"], 26, 1500, 0, "Tahiti (60 km wide): two volcanoes joined by a low neck, a fringing reef",
           "The atoll trail's high island (26 km wide), borrowing the fringing reef and the steep valleys"),
-         ("skye", (-27.4, 8.9), 18, 1200, 0, "The Isle of Skye (80 km wide): wings and a jagged heart of old lava",
-          "The northern middle island (18 km wide), borrowing the wings and the jagged heart"),
          ("mallorca", "land:kostati", 40, 1200, 0, "Mallorca (100 km wide): a wall range dropping to the sea, a hooked cape",
           "The big Kostati island (larger than the frame, which is cut by its right-hand cape), borrowing the wall range and the hooked cape")]
 

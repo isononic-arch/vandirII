@@ -31,7 +31,7 @@ VIEWS = {
     "south": ((-98, -32, 70, 112), "South, the big island of the outer ring. A straight fault coast, a swampy bay, a dry west end: a mix of Timor, Seram, Crete, Cyprus, Nicoya"),
     "outer_ring": ((-98, 44, 26, 108), "The outer ring. Long low reef islands, an atoll, a drowned range: a mix of the Mentawai islands, Barbados, Niue, Anegada, Belize"),
     "trail": ((56, 94, 62, 132), "The atoll trail. Drowned banks, atolls, then high islands: a mix of the Emperor seamounts, the Tuamotus, the Society Islands"),
-    "middle_isles": ((-35, -7, 2, 40), "The middle islands. A high lava island and a low limestone one: a mix of Skye, the Faroes, Menorca, Malta"),
+    "middle_isles": ((-42, -19, 34, 55), "The middle island. A low limestone island alone in the inner sea: a mix of Menorca and Malta"),
 }
 
 

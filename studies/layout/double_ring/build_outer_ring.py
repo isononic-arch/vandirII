@@ -172,19 +172,8 @@ PIECES = [
      "W, the west wall: short, high and steep to the ocean (Nias, Enggano), two lobes either side of one deep inner bay (Simeulue's Sinabang bay)"),
     ("ring_w3_ridge", RING, w3_crest, 0.11, 260, 0.6, FOLDED % 6, ["runoff_share: 0.5", "start_rough_m: 20", "rough: [0.5, 3.0]"], False,
      "its ridge close behind the ocean shore, about 300 m: short and steep to the swell, long slopes to the lagoon"),
-    # ------------------------------------------------------------------ the two middle islands of the inner sea
-    ("middle_north", MID, blob("middle_north", -27.4, 9.6, 1.8, 1.5, 25, 0.25), 0.10, 320, 0.7, TRAP, ["start_rough_m: 40", "rough: [0.6, 2.0]"], True,
-     "the northern middle island (asked about 20 km2, 25 in the 128 m run): a high winged island of old lava. Wings and sea lochs from Skye, stepped lava cliffs from the Faroes"),
-    ("middle_north_core", MID, blob("middle_north_core", -28.1, 10.7, 1.4, 1.0, -20, 0.3), 0.20, 480, 0.5, "*granite", ["start_rough_m: 50"], True,
-     "its jagged hard-rock heart, off-centre (the Cuillin of Skye; Rum)"),
-    ("middle_north_wing_n", MID, eel("middle_north_wing_n", [(-27.3, 8.6), (-26.8, 6.0), (-26.0, 3.4)], [2.4, 2.1, 1.7], 0.32, (False, True)), 0.08, 260, 0.6, TRAP, ["start_rough_m: 35", "rough: [0.6, 2.0]"], True,
-     "the long north wing, an escarpment along one side (Trotternish on Skye)"),
-    ("middle_north_wing_w", MID, eel("middle_north_wing_w", [(-28.6, 8.9), (-30.6, 7.5), (-32.4, 6.6)], [2.3, 2.0, 1.6], 0.35, (False, True)), 0.07, 220, 0.6, TRAP, ["start_rough_m: 35", "rough: [0.6, 2.0]"], True,
-     "the short west wing, sheer to the open water (Vagar and Mykines in the Faroes)"),
-    ("middle_north_wing_s", MID, eel("middle_north_wing_s", [(-26.4, 10.6), (-24.7, 12.5), (-23.0, 13.7)], [2.3, 2.0, 1.6], 0.35, (False, True)), 0.055, 170, 0.6, "*basement", ["start_rough_m: 30", "rough: [0.7, 1.5]"], True,
-     "the low south-east wing of older, greyer rock (Sleat on Skye)"),
-    ("middle_north_isle", MID, eel("middle_north_isle", [(-23.7, 5.4), (-23.3, 7.0), (-23.5, 8.6)], [2.1, 2.7, 2.0], 0.35), 0.08, 210, 0.4, "*basement", ["start_rough_m: 30"], True,
-     "a long island lying off the sheltered side across a sound (Raasay off Skye; Nolsoy off Torshavn)"),
+    # ------------------------------------------------------------------ the middle island of the inner sea
+    # (the northern middle island, a winged lava island with an islet, was removed on 18 December at Nick's word; only the southern one, built as chain stations below, remains)
 ]
 
 # ---------------------------------------------------------------------------------------------- the sea floor
@@ -202,8 +191,6 @@ AREAS = [
     ("ring_apron_f", "outline", wobble("ring_apron_f", [(-33.6, 98.0), (-30.0, 97.2), (-26.6, 98.2), (-23.6, 100.4), (-23.4, 102.4), (-26.6, 103.4), (-30.6, 103.6), (-33.6, 102.6), (-34.6, 100.2)], 0.4, 3), -30, 1.5, 0.8, ["rough_m: 6"], None),
     ("ring_apron_west", "outline", wobble("ring_apron_west", [(-88.6, 58.2), (-86.8, 59.6), (-86.4, 63.6), (-85.0, 66.4), (-81.6, 69.6), (-80.6, 73.6), (-81.4, 77.2), (-83.4, 79.4), (-85.8, 79.2),
                                                               (-87.2, 76.2), (-87.4, 72.0), (-88.0, 68.0), (-90.2, 64.4), (-90.6, 60.4)], 0.4, 3), -36, 1.8, 0.9, ["rough_m: 8"], None),
-    ("middle_north_bank", "outline", blob("middle_north_bank", -27.3, 9.0, 6.4, 5.6, 30, 0.2), -75, 3.0, 1.2, ["rough_m: 10"],
-     "the shallow block the northern middle island stands on, at the edge of the shelf"),
     ("middle_south_bank", "outline", blob("middle_south_bank", -30.2, 44.7, 5.6, 3.8, 8, 0.2), -85, 2.5, 1.0, ["rough_m: 10"],
      "a lone block of old crust in the deep inner sea, under the southern middle island (the Balearic rise under Menorca)"),
 ]
@@ -329,7 +316,7 @@ before("\n# Rock. k is erodibility", "\n" + chains.rstrip("\n"))
 m = re.search(r"^lands: \[(.*?)\]", text, flags=re.M); have = [s.strip() for s in m.group(1).split(",")]
 text = text[:m.start(1)] + ", ".join(have + [n for n in (RING, MID) if n not in have]) + text[m.end(1):]
 BOXES = [("outer_ring", "[-38, 46, 28, 108]", "the outer ring's east and south (PROPOSAL)"), ("ring_west", "[-102, -74, 52, 82]", "the outer ring west of South (PROPOSAL)"),
-         ("middle_isles", "[-38, -8, -2, 52]", "the two middle islands of the inner sea (PROPOSAL)")]
+         ("middle_isles", "[-38, -8, -2, 52]", "the middle island of the inner sea (PROPOSAL; the northern one was removed on 18 December)")]
 for name, box, note in BOXES:
     if not re.search(r"^    " + name + r":", text, flags=re.M):
         before("\n  base_level_m:", f"\n    {name}: {box}     # {note}")
