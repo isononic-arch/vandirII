@@ -114,6 +114,14 @@ PIECES = [
 # South-west is built of volcano piles, which a sunk block cannot cut, so its shapes are flank collapses and new small vents
 VENTS = [
     # S3's lava islets came out as sand bars or pale shoals in three tries, so none is built at this level
+    # S4 (18 December, PROPOSAL): the 64 m run drew the south-east coast as two long straight sides meeting in a sharp point,
+    # where the main shield's cones meet. Young lava fields and cinder cones set on that coast build lobes and bights, as
+    # Montana Roja and Montana Pelada do on Tenerife's south coast and the young lavas do on Lanzarote. Placed in world km
+    # through P(), about a km inside today's shore, so each pushes out one lobe.
+    ("southwest_lava_1", P(-53.2, 33.4), 260, 6.0, -120, 0.08, ["runoff_share: 0.2"], "S4: a young lava field that pushes a lobe out of the straight south-east coast. Lanzarote's Malpais, Tenerife's Malpais de Guimar"),
+    ("southwest_cone_1", P(-59.8, 38.6), 300, 3.5, -100, 0.05, ["shape: strato", "runoff_share: 0.2"], "S4: a cinder cone on the shore with its own small headland. Montana Roja at El Medano on Tenerife"),
+    ("southwest_cone_2", P(-63.8, 40.4), 220, 3.0, -100, 0.04, ["shape: strato", "runoff_share: 0.2"], None),
+    ("southwest_lava_2", P(-67.2, 41.8), 200, 4.5, -120, 0.1, ["runoff_share: 0.2"], "S4: an older lava field on the south side of the point"),
 ]
 
 prov = f"\n  {A}\n"
