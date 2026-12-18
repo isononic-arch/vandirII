@@ -58,6 +58,28 @@ young_lava:               # lava fields and cinder cones younger than this stay 
   edge_noise: 0.35        # the field's edge wanders by this share of its radius, so it is lobed, not a circle
   edge_scale_m: 1500
 
+wobble:                   # no belt edge may be a straight line (the 64 m rain has straight east-west edges in places)
+  warp_m: 2000            # input rain is read through a warp of up to this much
+  warp_scale_m: 9000
+  rain_noise: 0.08        # and varied by about this share, as small hills and local showers do
+  rain_scale_m: 6000
+  belt_deg: 0.35          # climate belts (seasons, wind) wobble by this many degrees of latitude (about 1.5 km)
+  belt_scale_m: 14000
+
+cold_current:             # Nick, 18 December: a cold current along South-west's south-west coast only (California and Canary
+                          # currents; the Namib and Baja as the look). PROPOSAL: path, widths and effects are first estimates
+  path_km: [[-97, 8], [-93, 19], [-85, 27], [-80, 36], [-75, 43], [-68, 48]]   # offshore, about 3 to 6 km from the coast
+  band_km: 9              # cold water this far either side of the path
+  taper_km: 8             # fading in and out at the path's ends
+  reach_km: 4             # its air reaches this far inland (fades e-fold)
+  blur_km: 1.5            # softens the seam where the nearest shore changes
+  summer_cool_c: 5.0      # San Francisco and Swakopmund: summers 5 C or more cooler than the open-ocean coast at that latitude
+  winter_cool_c: 1.0
+  rain_cut: 0.55          # stable cold air rains little
+  sea_cool_c: 4.0         # cooler sea: kelp grows further south (Baja's kelp forests)
+  fog_top_m: 600          # summer fog under the inversion, below about this height
+  fog_strength: 0.8
+
 sea:
   max_depth_m: 30         # kelp and seagrass need light: the stage covers sea this shallow
   max_km: 6               # and this close to land
@@ -90,8 +112,10 @@ disturbance:
   snow_days: [90, 150]
   runout_m: 1500
   stop_deg: 12
+  gully_m: 25             # release needs a hollow this deep below the 1 km mean
+  gully_patch_m: 800
 
-save_drivers: [h, lat, slope, aspect, sun, cont, sea_up, windward, expo, sx, pool, fog, orog, twi, hand, qs, flood,
+save_drivers: [h, lat, lat_belt, cold, slope, aspect, sun, cont, sea_up, windward, expo, sx, pool, fog, orog, twi, hand, qs, flood,
                corridor, salt, dist_sea, soil, temp, rain, tw, tc, gdd5, frost, season, sshare, pet, pe, mi, alpha,
                deficit, snowd, perm, avalanche]
 
@@ -257,7 +281,7 @@ communities:
     analogues: the Jura, the Black Forest, Perucica in the Dinarides, the Pyrenees' Irati
     species: [European beech, silver fir, Norway spruce, sycamore]
   oak_hornbeam:
-    label: Mixed oak, hornbeam and lime forest (autumn colour)
+    label: Mixed oak, hornbeam and lime forest
     when: {tw: [18, 20, 24.5, 26.5], tc: [-7, -4, 4, 7], alpha: [0.58, 0.7, null, null], sshare: [0.25, 0.32, null, null]}
     boost: {rock_clay: 0.3}
     weight: 1.0
@@ -267,12 +291,12 @@ communities:
     analogues: Bialowieza, Burgundy's Bresse, Hungary's Bakony hills, the Loire's Foret de Troncais
     species: [pedunculate oak, hornbeam, small-leaved lime, field maple, wild cherry, ash]
   northern_hardwoods:
-    label: Maple, beech and birch hardwoods (autumn colour)
+    label: Maple, beech and birch hardwoods (shown in summer green)
     when: {tc: [null, null, -3.5, -1], tw: [15.5, 17.5, 22, 24], alpha: [0.72, 0.88, null, null]}
     weight: 0.9
     canopy: 0.88
     height_m: 26
-    colour: "#6b7d3a"
+    colour: "#4c7a3c"
     analogues: Vermont's Green Mountains, Quebec's Eastern Townships, the Adirondacks
     species: [sugar maple, red maple, yellow birch, American beech, eastern hemlock, paper birch]
   douglas_fir_oak:
@@ -336,7 +360,7 @@ communities:
     species: {temperate: [shadscale, winterfat, saltbush, Salsola vermiculata], dry: [shadscale, winterfat, saltbush, Salsola vermiculata], warm: [esparto, Launaea, jujube scrub, saltbush], tropical: [Opuntia, Lycium, saltbush]}
   salt_flat:
     label: Salt flats and salt scrub
-    when: {hollow: [0.3, 0.7, null, null], alpha: [null, null, 0.42, 0.55], dist_sea: [1000, 3000, null, null]}
+    when: {hollow: [0.3, 0.7, null, null], alpha: [null, null, 0.42, 0.55], closed: [0.3, 0.7, null, null]}
     weight: 2.0
     canopy: 0.0
     height_m: 0.4
@@ -424,7 +448,7 @@ communities:
     species: [tree heath, firetree (Morella faya), Madeira bilberry, Madeira broom]
   canary_pine:
     label: Subtropical pine forest above the cloud
-    when: {lat: [null, null, 36, 39], tc: [2, 5, 13, 15], alpha: [0.25, 0.35, 0.62, 0.78], tw: [13, 15, 23, 25]}
+    when: {lat: [null, null, 36, 39], tc: [2, 5, 13, 15], alpha: [0.25, 0.35, 0.62, 0.78], tw: [13, 15, 23, 25], h: [300, 700, null, null]}
     boost: {fog: -0.8}
     weight: 0.8
     canopy: 0.45
@@ -614,6 +638,16 @@ communities:
     colour: "#e2d6aa"
     analogues: Dune du Pilat, Holkham, the Outer Banks, Anegada's north shore
     species: {cold: [marram grass, lyme grass, sea sandwort], temperate: [marram grass, sea couch, sea holly, sea buckthorn], dry: [marram grass, sea daffodil, sea spurge], warm: [marram grass, sea daffodil, sea spurge, Phoenician juniper], tropical: [sea oats, sea grape, beach morning glory, seaside mahoe, coconut palm]}
+  fog_desert_coast:
+    label: Fog-desert coast (succulent and lichen scrub under coastal fog)
+    when: {cold: [0.25, 0.55, null, null], alpha: [null, null, 0.5, 0.7], tc: [4, 7, null, null]}
+    boost: {fog: 0.8}
+    weight: 1.8
+    canopy: 0.05
+    height_m: 2
+    colour: "#c4b08a"
+    analogues: Baja's Vizcaino coast, the Namib's lichen fields, Fuerteventura's Jandia, the Atacama's fog oases (lomas)
+    species: [cardon spurge (Euphorbia canariensis), cardon cactus (Pachycereus), agaves, ice plant, Tillandsia on fog dunes, orange lichen fields]
   volcanic_barren:
     label: Young lava and ash barrens
     when: {young: [0.25, 0.6, null, null], alpha: [null, null, 0.55, 0.85]}

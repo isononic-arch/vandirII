@@ -168,8 +168,22 @@ def local_drivers(f, win, inner, dx, x0, z0, lat_rows, LS, G, cfg, dom):
     sea_local = D["shore_open"] * np.exp(-D["dist_sea"] / 3000.0)
     D["expo"] = cf.wind_exposure(h, dx, lat, D["sx"], sea_local, cfg["exposure"])
     D["pool"] = cf.cold_pool(h, dx, slope, cfg["pool"])
-    rain = f["rain"][sy, sx_].astype(np.float32)
+    # the input rain and the latitude belts carry straight east-west edges in places (the 64 m rain floor depends
+    # on latitude alone over East's south): warp and vary them with noise fixed to the world, so no belt is a line
+    wb = cfg["wobble"]
+    XX = (x0 + dx * (cols + 0.5))[None, :] * np.ones((rows.size, 1))
+    ZZ = (z0 + dx * (rows + 0.5))[:, None] * np.ones((1, cols.size))
+    wx = wb["warp_m"] * world_noise(XX, ZZ, wb["warp_scale_m"], seed=601) / dx
+    wz = wb["warp_m"] * world_noise(XX, ZZ, wb["warp_scale_m"], seed=602) / dx
+    rr_, cc_ = np.meshgrid(np.arange(rows.size, dtype=np.float32), np.arange(cols.size, dtype=np.float32), indexing="ij")
+    rain = ndi.map_coordinates(f["rain"][sy, sx_].astype(np.float32), [rr_ + wz, cc_ + wx], order=1, mode="nearest")
+    rain = (rain * np.exp(wb["rain_noise"] * world_noise(XX, ZZ, wb["rain_scale_m"], seed=603))).astype(np.float32)
+    D["lat_belt"] = (lat + wb["belt_deg"] * world_noise(XX, ZZ, wb["belt_scale_m"], seed=604)).astype(np.float32)
+    del XX, ZZ, wx, wz, rr_, cc_
     D["fog"] = cf.fog_belt(h, lat, D["windward"], D["sea_up"], rain, cfg["fog"])
+    cc_cfg = cfg.get("cold_current") or {}
+    if cc_cfg:                                                       # low summer fog on a cold-current coast (Namib, Baja)
+        D["fog"] = np.maximum(D["fog"], D["cold"] * cf.smooth(h, cc_cfg["fog_top_m"], 0.5 * cc_cfg["fog_top_m"]) * cc_cfg["fog_strength"])
     bg = np.interp(lat, [22, 27, 32, 38, 46, 61], [1.0, 1.25, 0.55, 0.75, 1.25, 1.5]).astype(np.float32)
     D["orog"] = np.clip(1 - bg / np.maximum(rain, 0.05), 0, 1).astype(np.float32)
     D["temp"], D["rain"] = f["temp"][sy, sx_].astype(np.float32), rain
@@ -198,6 +212,7 @@ def local_drivers(f, win, inner, dx, x0, z0, lat_rows, LS, G, cfg, dom):
     oc = f["ocean"][sy, sx_]
     D["ocean"] = oc.astype(np.float32)
     D["sea_tc"] = (27.0 - 0.48 * (lat - 15.0) - (0.5 + 0.1 * (lat - 10.0))).astype(np.float32)   # coldest-month sea, as sim/climate.py
+    D["sea_tc"] -= cc_cfg.get("sea_cool_c", 0.0) * D["cold"]                                      # upwelled water
     # the window's inner part, as vectors
     iy = slice(inner[0].start - sy.start, inner[0].stop - sy.start)
     ix = slice(inner[1].start - sx_.start, inner[1].stop - sx_.start)
@@ -317,11 +332,16 @@ def disturbance(v, canopy, cfg, xs, zs):
             "avalanche": v.get("avalanche", np.zeros_like(canopy)).astype(np.float32)}
 
 
-def avalanche_tracks(v, flat, recv, dx, cfg):
-    """Release zones on steep snowy slopes, run down the flow path until the ground flattens (0 to 1 per cell)."""
+def avalanche_tracks(v, flat, recv, dx, cfg, xs=None, zs=None):
+    """Release zones on steep snowy slopes, run down the flow path until the ground flattens (0 to 1 per cell).
+    Snow releases from gullies and hollows, not whole walls: release needs a hollow in the slope, and only some
+    gullies run in any century (patch noise fixed to the world)."""
     a = cfg["disturbance"]
     rel = (cf.smooth(v["slope"], a["release_deg"][0], a["release_deg"][1]) * cf.smooth(v["slope"], 55, 48)
-           * cf.smooth(v["snowd"], a["snow_days"][0], a["snow_days"][1])).astype(np.float32)
+           * cf.smooth(v["snowd"], a["snow_days"][0], a["snow_days"][1])
+           * cf.smooth(-v["tpi_v"], 0.0, a["gully_m"])).astype(np.float32)
+    if xs is not None:
+        rel *= cf.smooth(world_noise(xs, zs, a["gully_patch_m"], seed=503, octaves=2), -0.1, 0.25)
     if recv is None:
         return rel
     track = rel.copy()
@@ -367,8 +387,13 @@ def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large
     if hand is None:
         hand = np.maximum(cf.tpi(h, dx, 400.0) + 20.0, 0).astype(np.float32)
         qs = np.zeros_like(h)
+    if f.get("recv") is not None and cf.LAST_OUTLET is not None:
+        closed = (~f["ocean"].ravel()[cf.LAST_OUTLET.ravel()]).reshape(h.shape)    # water ends inland: a closed basin
+    else:
+        closed = np.ones(h.shape, bool)
+    cf.LAST_OUTLET = None
     flood, corridor = cf.flood_and_corridor(hand, qs, f.get("riv_class"), f.get("riv_class_names"), cfg["water"])
-    G = {"twi": twi.astype(np.float16), "hand": np.minimum(hand, 6e4).astype(np.float16), "qs": qs.astype(np.float16),
+    G = {"closed": closed.astype(np.float16), "twi": twi.astype(np.float16), "hand": np.minimum(hand, 6e4).astype(np.float16), "qs": qs.astype(np.float16),
          "flood": flood.astype(np.float16), "corridor": corridor.astype(np.float16)}
     del twi, hand, qs, flood, corridor
     log("  water done")
@@ -376,6 +401,7 @@ def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large
     G.update({"dist_sea": dist, "shore_open": shore_open.astype(np.float16), "salt": salt.astype(np.float16),
               "open_water": open_water.astype(np.float16)})
     del shore_open, salt, open_water
+    G["cold"] = cf.cold_current(f["ocean"], dx, x0, z0, cfg.get("cold_current")).astype(np.float16)
     dom = domain(f, dist, cfg)
     log("  coast done")
     # windows
@@ -399,13 +425,13 @@ def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large
     del parts, flats
     log(f"  local drivers done: {flat.size} cells")
     v["gw"] = np.clip(np.maximum(v["corridor"], 0.8 * v["flood"]) * cfg["water"]["gw_share"], 0, 1).astype(np.float32)
-    cf.seasons(v, cfg["seasons"])
+    cf.seasons(v, {**cfg["seasons"], "cold_current": cfg.get("cold_current") or {}})
     log("  seasons done")
-    v["avalanche"] = avalanche_tracks(v, flat, f.get("recv"), dx, cfg)
-    derived(v, cfg)
     rr, cc = np.divmod(flat, shape[1])
     xs = (x0 + dx * (cc + 0.5)).astype(np.float64)
     zs = (z0 + dx * (rr + 0.5)).astype(np.float64)
+    v["avalanche"] = avalanche_tracks(v, flat, f.get("recv"), dx, cfg, xs, zs)
+    derived(v, cfg)
     S, names = scores(v, cfg, xs, zs, log)
     P, fit = mix(S, cfg)
     del S

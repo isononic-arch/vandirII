@@ -184,6 +184,9 @@ def fog_belt(h, lat, windward, sea_up, rain, cfg=None):
     return (belt * moist * (0.35 + 0.65 * windward)).astype(np.float32)
 
 
+LAST_OUTLET = None   # flat index of each cell's final outlet, set by wetness() when a flow tree is given
+
+
 def wetness(h, surf, q, runoff, slope_deg, dx, recv=None, cfg=None):
     """Topographic wetness index, height above the nearest stream (m), and that stream's flow (m3/s).
 
@@ -218,6 +221,16 @@ def wetness(h, surf, q, runoff, slope_deg, dx, recv=None, cfg=None):
             break
         ptr = nxt
     zf = z.ravel()
+    # where the water finally goes: follow receivers to the end without stopping at streams
+    end = recv.ravel().astype(np.int64).copy()
+    end[end < 0] = me[end < 0]
+    for _ in range(26):
+        nxt = end[end]
+        if np.array_equal(nxt, end):
+            break
+        end = nxt
+    global LAST_OUTLET
+    LAST_OUTLET = end.reshape(h.shape)
     hand = np.maximum(zf - zf[ptr], 0).reshape(h.shape).astype(np.float32)
     qs = (q.ravel()[ptr] / 3.156e7).reshape(h.shape).astype(np.float32)
     hand[~stream.reshape(h.shape) & (ptr == me).reshape(h.shape) & (h > 0)] = 50.0   # ends in a sink that is no stream: treat as dry
@@ -290,6 +303,45 @@ def soil_standin(slope_deg, curv, sed, h, units=None, unit_names=None):
             if name in uid:
                 d = np.where(units == uid[name], d * fac, d)
     return np.clip(d, 0.02, 3.0).astype(np.float32)
+
+
+def cold_current(ocean, dx, x0, z0, cfg):
+    """0 to 1: how much a cold, upwelling current offshore governs a place (Nick, 18 December: South-west's
+    south-west coast only; the California and Canary currents, with the Namib and Baja as the look).
+
+    Sea within `band_km` of the current's path is cold (tapering at the path's ends); on land the influence is the
+    nearest shore's, fading inland over `reach_km`. Effects are applied in seasons(): cool summers, little rain,
+    the driest summers, and low coastal fog. PROPOSAL.
+    """
+    c = cfg
+    out = np.zeros(ocean.shape, np.float32)
+    if not c or not c.get("path_km"):
+        return out
+    P = np.array(c["path_km"], np.float64) * 1000.0
+    pad = (c["band_km"] + 3 * c["reach_km"] + 2) * 1000.0
+    ny, nx = ocean.shape
+    r0 = max(0, int((P[:, 1].min() - pad - z0) // dx)); r1 = min(ny, int((P[:, 1].max() + pad - z0) // dx) + 1)
+    c0 = max(0, int((P[:, 0].min() - pad - x0) // dx)); c1 = min(nx, int((P[:, 0].max() + pad - x0) // dx) + 1)
+    if r0 >= r1 or c0 >= c1:
+        return out
+    zz = (z0 + dx * (np.arange(r0, r1) + 0.5))[:, None]
+    xx = (x0 + dx * (np.arange(c0, c1) + 0.5))[None, :]
+    dist = np.full((r1 - r0, c1 - c0), np.inf)
+    for (ax, az), (bx, bz) in zip(P[:-1], P[1:]):
+        vx, vz = bx - ax, bz - az
+        t = np.clip(((xx - ax) * vx + (zz - az) * vz) / (vx * vx + vz * vz), 0, 1)
+        dist = np.minimum(dist, np.hypot(xx - ax - t * vx, zz - az - t * vz))
+    taper = smooth(np.hypot(xx - P[0, 0], zz - P[0, 1]), 0, c["taper_km"] * 1000) * smooth(np.hypot(xx - P[-1, 0], zz - P[-1, 1]), 0, c["taper_km"] * 1000)
+    oc = ocean[r0:r1, c0:c1]
+    sea = (smooth(dist, c["band_km"] * 1000, c["band_km"] * 500) * taper * oc).astype(np.float32)
+    if (~oc).any() and oc.any():
+        d, idx = ndi.distance_transform_edt(~oc, return_indices=True)
+        land = sea[idx[0], idx[1]] * np.exp(-d * dx / (c["reach_km"] * 1000.0))
+        # the nearest shore switches along a sharp line where two coasts meet: blur so the influence fades instead
+        land = ndi.gaussian_filter(land, c.get("blur_km", 1.5) * 1000.0 / dx)
+        sea = np.where(oc, sea, land).astype(np.float32)
+    out[r0:r1, c0:c1] = sea
+    return out
 
 
 # ---------------------------------------------------------------- the seasons (on vectors of cells)
@@ -374,13 +426,19 @@ def seasons(v, cfg=None):
     """
     c = cfg or {}
     lat = v["lat"]
-    A = half_swing(lat, v["cont"], c.get("swing"))
+    belt = v.get("lat_belt", lat)                                     # climate belts wobble about the true latitude
+    cold = v.get("cold", np.zeros_like(lat))
+    cc = c.get("cold_current", {})
+    A = half_swing(belt, v["cont"], c.get("swing"))
     sunk = c.get("sun_dt", 2.0)
     dsun = sunk * (v["sun"] - 1.0)
     m = np.arange(12, dtype=np.float32)[:, None]
     tm = v["temp"][None, :] + A[None, :] * np.cos(2 * np.pi * (m - 6) / 12) + dsun[None, :]
     # cold air pools in hollows in the cold half of the year
     tm = tm - c.get("pool_dt", 2.5) * v["pool"][None, :] * np.clip(np.cos(2 * np.pi * m / 12), 0, 1) ** 0.5
+    # a cold current offshore: upwelling is strongest in summer, so summers are cool and winters barely changed
+    sc, wc = cc.get("summer_cool_c", 5.0), cc.get("winter_cool_c", 1.0)
+    tm = tm - cold[None, :] * (wc + (sc - wc) * (0.5 + 0.5 * np.cos(2 * np.pi * (m - 7) / 12)))
     v["tw"] = tm.max(0)
     v["tc"] = tm.min(0)
     sd = c.get("daily_sd", 3.0)
@@ -389,9 +447,10 @@ def seasons(v, cfg=None):
     dtr = 5.0 + 7.0 * v["cont"] + 2.0 * v["pool"]                     # day-night range, C
     v["frost"] = (ndtr((0.0 - (tm - dtr[None, :] / 2)) / 3.5) * DAYS[:, None]).sum(0)
     v["season"] = (smooth(tm, 4.0, 6.0) * (DAYS[:, None] / 30.4)).sum(0)
-    s = summer_share(lat, v["cont"], v["orog"], c.get("summer_share"))
+    s = summer_share(belt, v["cont"], v["orog"], c.get("summer_share")) * (1 - 0.6 * cold)
     v["sshare"] = s
-    pe = v["rain"] * (1 + c.get("fog_drip", 0.4) * v["fog"])          # fog drip adds water (Madeira, Tenerife's laurel forest)
+    rain = v["rain"] * (1 - cc.get("rain_cut", 0.5) * cold)
+    pe = rain * (1 + c.get("fog_drip", 0.4) * v["fog"])          # fog drip adds water (Madeira, Tenerife's laurel forest)
     v["pe"] = pe
     pm = monthly_rain_shares(s) * pe[None, :]
     pet = thornthwaite(tm, lat) * (1 + c.get("sun_pet", 0.3) * (v["sun"][None, :] - 1)) * (1 - 0.3 * v["fog"][None, :])
