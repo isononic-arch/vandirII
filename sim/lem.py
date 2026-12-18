@@ -24,7 +24,7 @@ def _lib():
         p = np.ctypeslib.ndpointer
         f32, f64 = p(np.float32, flags="C"), p(np.float64, flags="C")
         lib.lem.argtypes = [f64, f32, f32, f32, f32, f32, f32, f32, f32, f64, f64, p(np.uint8, flags="C"), p(np.int32, flags="C"),
-                            ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int] + [ctypes.c_double] * 27
+                            ctypes.c_int, ctypes.c_int, ctypes.c_double, ctypes.c_int] + [ctypes.c_double] * 29
         lib.lem.restype = None
         _LIB = lib
     return _LIB
@@ -57,6 +57,8 @@ class Params:
     boost_max: float = 400.0 # the boost never exceeds this
     boost_load: float = 0.0  # sand handed to the sea at a river mouth is multiplied by boost ^ boost_load
     boost_cut: float = 1.0   # down-cutting sees boost ^ boost_cut; width, bank erosion and floodplain see all of it
+    great_from: float = 0.0  # with great_full > 0 the boost applies only in basins whose natural flow at the mouth (m3/s) is
+    great_full: float = 0.0  # above great_from, in full above great_full; 0 = the boost applies to every river
 
 def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Params(), kept=None):
     """Advance the land surface. h (float64), sed and wave (float32) are changed in place.
@@ -73,5 +75,6 @@ def step(h, sed, wave, U, K, P, Sc, expo, dx, iters, dt, sea, par: Params = Para
     _lib().lem(h, sed, wave, c(U), c(K), c(P), c(Sc), c(expo), kept, q, surf, ocean, recv, nx, ny, float(dx), int(iters), float(dt), float(sea),
                par.m, par.p0, par.k_sed, par.g, par.s_dep, par.kd, par.kw, par.k_ref, par.eps, par.keep,
                par.sed_ratio, par.k_lat, par.a_lat, par.k_coast, par.berm, par.dean, par.closure, par.c_sand, par.b0, float(par.seed),
-               par.boost_from * 3.156e7, par.boost_power, par.boost_max, par.boost_load, par.boost_cut)
+               par.boost_from * 3.156e7, par.boost_power, par.boost_max, par.boost_load, par.boost_cut,
+               par.great_from * 3.156e7, par.great_full * 3.156e7)
     return q, surf, ocean.astype(bool), recv

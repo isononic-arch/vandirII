@@ -116,7 +116,8 @@ def run(levels=None, log=print, box=None, tag=None):
     built = set()
     rb = rc.get("river_boost", {})                              # life-size rivers (DECISIONS.md, 17 December)
     boost = dict(boost_from=float(rb.get("from_m3s", 0.12)), boost_power=float(rb.get("power", 0.0)), boost_max=float(rb.get("max", 400.0)),
-                 boost_load=float(rb.get("mouth_load", 0.0)), boost_cut=float(rb.get("cut_share", 1.0)))
+                 boost_load=float(rb.get("mouth_load", 0.0)), boost_cut=float(rb.get("cut_share", 1.0)),
+                 great_from=float(rb.get("great_from_m3s", 0.0)), great_full=float(rb.get("great_full_m3s", 0.0)))
     par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), **{**boost, "boost_load": 0.0})   # the extra mouth sand belongs to the
                                                                 # last sea-level cycle only: over millions of years it would silt up the seas
     t_now, h, sed, w = 0.0, None, None, None

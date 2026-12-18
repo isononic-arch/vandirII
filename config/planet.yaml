@@ -1748,10 +1748,14 @@ run:
     - [0, 5000, 30, true, 0.15]       # every warm high of the past lumped together: waves cut exposed shores back
     - [-110, 5000, 6, false, 0.06]    # the last ice-age low: rivers flush their valley mouths again
     - [0, 2500, 3, true, 0.5]         # today: the sea drowns the valley mouths and rivers start to fill them
-  river_boost:                    # OFF (Nick, 18 December: rivers true to their basins, maybe a few exceptions). With power above 0,
-    from_m3s: 0.5                 # flow above from_m3s is multiplied by (flow / from_m3s) ^ power; at 1.5 East's trunk river, which
-    power: 0                      # drains a basin the size of the Dart's in Devon (about 13 m3/s), was drawn 280 m wide.
-    max: 400                      # The boost never exceeds max
+  river_boost:                    # THE FEW GREAT RIVERS (PROPOSAL, 18 December). Nick: rivers true to their basins, with a few exceptions,
+                                  # the ones most likely to be the biggest. Only basins whose natural flow at the mouth passes
+    great_from_m3s: 3.5           # great_from get any boost, and those above great_full get all of it (smooth ramp between). On the
+    great_full_m3s: 7.0           # 18 December map that is East's trunk river (13 m3/s natural, a basin like the Dart's in Devon) and
+                                  # North's biggest (8) in full, and three more in part. Every other river keeps its natural flow.
+    from_m3s: 1.0                 # Inside such a basin, flow above from_m3s is multiplied by (flow / from_m3s) ^ power: East's trunk
+    power: 1.1                    # becomes about 230 m3/s and 105 m wide at its mouth (the Tay at Perth), North's about 60 m,
+    max: 400                      # tributaries under 1 m3/s are untouched. 0 = off. The boost never exceeds max.
     cut_share: 0.25               # down-cutting sees boost ^ cut_share
     mouth_load: 1.0               # in the last sea-level cycle, sand handed to the sea is multiplied by boost ^ mouth_load
   lee_wave_share: 0.3             # share of the wave attack that reaches a shore with land a few km upwind of it (swell follows the wind)

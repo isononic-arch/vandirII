@@ -62,8 +62,8 @@ def natural_flow(q, boost=None):
     qn x min((qn / q0) ^ p, max), which is inverted exactly. The map draws rivers from this, so that what is drawn follows
     the basin and its rain, not the boost.
     """
-    if not boost or float(boost.get("power", 0.0)) <= 0:
-        return q
+    if not boost or float(boost.get("power", 0.0)) <= 0 or float(boost.get("great_full_m3s", 0.0)) > 0:
+        return q                    # no boost, or a boost kept to a few great rivers: those are drawn as wide as they were built
     q0, p, bmax = float(boost.get("from_m3s", 0.5)) * 3.156e7, float(boost["power"]), float(boost.get("max", 400.0))
     q = np.asarray(q, np.float64)
     qn = np.where(q > q0, q0 * (q / q0) ** (1.0 / (1.0 + p)), q)

@@ -79,14 +79,14 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
          int nx, int ny, double dx, int iters, double dt, double sea,
          double m, double P0, double Ksed, double G, double Sdep, double kd, double kw, double Kref, double eps, double keep,
          double sratio, double klat, double alat, double kcoast, double berm, double dean, double closure, double csand, double b0, double seed,
-         double bq0, double bpow, double bmax, double bload, double bcut){
+         double bq0, double bpow, double bmax, double bload, double bcut, double bg0, double bg1){
     // Loose sediment erodes sratio times faster than the rock beneath it, but never faster than Ksed. Tying it to the
     // rock keeps alluvial reaches from flattening far below their bedrock neighbours (which made rivers too concave).
     #define KS(k) ((k)*sratio<Ksed?((k)*sratio>(k)?(k)*sratio:(k)):((Ksed>(k))?Ksed:(k)))
     int N=nx*ny;
     int *recv=malloc(N*sizeof(int)), *order=malloc(N*sizeof(int)), *parent=malloc(N*sizeof(int)), *don=malloc(N*sizeof(int)), *act=malloc(N*sizeof(int));
     char *state=malloc(N); unsigned char *ocean=malloc(N), *wet=malloc(N), *lake=malloc(N);
-    float *dist=malloc(N*sizeof(float)), *ero=malloc(N*sizeof(float)), *D=malloc(N*sizeof(float)), *zeq=malloc(N*sizeof(float));
+    float *dist=malloc(N*sizeof(float)), *ero=malloc(N*sizeof(float)), *D=malloc(N*sizeof(float)), *zeq=malloc(N*sizeof(float)), *qm=malloc(N*sizeof(float));
     double *surf=malloc(N*sizeof(double)), *snew=malloc(N*sizeof(double)), *q=malloc(N*sizeof(double)), *qs=malloc(N*sizeof(double)), *msrc=malloc(N*sizeof(double)), *tmp=malloc(N*sizeof(double)), *qn=malloc(N*sizeof(double));
     Node *hp=malloc((N+8)*sizeof(Node));
     double cell=dx*dx;
@@ -131,8 +131,16 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
         // (qn): otherwise every trunk river would be starved of sand, cut its lowland below the sea and build no delta.
         // What it hands to the sea at its mouth, though, is the load of the big river it stands for (boost^bload): that
         // sand fills the valley the river cut when the sea stood low, as the Rhone, the Po and the Rhine have filled theirs.
+        // With bg1 > 0 the boost is an exception, not the rule: it applies only inside the basins of the few biggest rivers,
+        // judged by the natural flow at the river's mouth. Below bg0 a basin has none of it, above bg1 all of it, with a
+        // smooth ramp between, so a basin near the line does not flick on and off as its divides shift.
         for(int i=0;i<N;i++) qn[i]=q[i];
-        if(bpow>0) for(int i=0;i<N;i++){ if(ocean[i])continue; double r=q[i]/bq0; if(r>1){ double b=pow(r,bpow); q[i]*=(b<bmax?b:bmax); } }
+        if(bpow>0 && bg1>0){
+            for(int k=0;k<N;k++){ int i=order[k], r=recv[i]; qm[i] = (r<0||ocean[i]) ? 0.0f : ocean[r] ? (float)qn[i] : qm[r]; }
+            for(int i=0;i<N;i++){ if(ocean[i])continue; double r=q[i]/bq0; if(r<=1)continue;
+                double t=(qm[i]-bg0)/(bg1-bg0); if(t<=0)continue; if(t>1)t=1; t=t*t*(3-2*t);
+                double b=pow(r,bpow*t); q[i]*=(b<bmax?b:bmax); } }
+        else if(bpow>0) for(int i=0;i<N;i++){ if(ocean[i])continue; double r=q[i]/bq0; if(r>1){ double b=pow(r,bpow); q[i]*=(b<bmax?b:bmax); } }
         // ---- river incision. Loose sediment goes at KS(K); once it is gone the rock beneath goes at K.
         for(int k=0;k<N;k++){ int i=order[k]; ero[i]=0;
             if(recv[i]<0 || ocean[i]){ snew[i]=surf[i]; continue; }
@@ -246,5 +254,5 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
     }
     memcpy(q_out,q,N*sizeof(double)); memcpy(surf_out,surf,N*sizeof(double)); memcpy(ocean_out,ocean,N); memcpy(recv_out,recv,N*sizeof(int));
     free(recv);free(order);free(parent);free(don);free(act);free(state);free(ocean);free(wet);free(lake);free(dist);free(ero);free(D);free(zeq);
-    free(surf);free(snew);free(q);free(qs);free(msrc);free(tmp);free(qn);free(hp);
+    free(surf);free(snew);free(q);free(qs);free(msrc);free(tmp);free(qn);free(hp);free(qm);
 }
