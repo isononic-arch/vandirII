@@ -74,7 +74,13 @@ All of `config/planet.yaml`: the tectonic story, every province and its rock, th
 
 ## Tool comparisons
 
-None settled yet. The six jobs to compare are listed in `BRIEF.md` under "Tools, environments and repository". Each entry here will name the test tile, the candidates, the winner and the reason.
+The six jobs to compare are listed in `BRIEF.md` under "Tools, environments and repository". Each entry names the test tile, the candidates, the winner and the reason.
+
+| Date | Job | Test tile | Candidates | Winner | Reason |
+| --- | --- | --- | --- | --- | --- |
+| 18 Dec 2026 | Regional erosion and water routing (PROPOSAL until Nick confirms) | 16 x 16 km of West, summit to south-west coast (x -85 to -69, y -25 to -9), at 8 m and 16 m; `studies/tools/` | The project's own kernel (`sim/lem.c`); Landlab 2.12; fastscapelib 0.3.0 | The project's own kernel | Realism: it is the only one whose drainage is not tied to the grid's eight directions (grid bias 0.97 to 1.03 against 1.10, rising to 1.33 on long runs, for both libraries; real ranges 1.00 to 1.08), and the only one with lakes, sediment, bank erosion, floodplains, wave-cut coasts and the river ladder together. Speed: 100 to 112 s for the tile at 8 m, level with fastscapelib (108 s) and 17 times faster than Landlab (1,822 s), with the least memory (0.77 GB). Upkeep is its weak point: every fix is ours. fastscapelib is kept as a cross-check: on a matched job the three agree to 0.1 m at the median |
+
+Found by the same test, and true of every engine: stream-power erosion alone does not make believable 8 m ground from the upsampled 64 m map. Median slope stays 12 degrees against 21 to 27 in real wet coastal ranges (Paparoa, Oregon Coast Range, Big Sur at 8 m); the ground is too smooth at short wavelengths (spectral slope 4.0 against 3.3 to 3.4); the slope limits tuned at 64 m plane steep faces into flat facets at 8 m; uplift outruns erosion on ridges. The 8 m pass needs its own source of fine relief and its own slope settings.
 
 ## Engineering conventions
 
