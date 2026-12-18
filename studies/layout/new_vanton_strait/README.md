@@ -7,6 +7,7 @@ strait") stands until Nick rules on these pictures. Nothing here is merged into 
 - Built in the builder, not by hand: `studies/layout/outer_shapes/west_coast.py` (section marked PROPOSAL), written into
   `config/planet.yaml` by `python3 studies/layout/outer_shapes/build.py`. `NV_PROPOSAL = False` there gives back the
   18 December design exactly (checked: the config comes out identical).
+- Round 1 (below the round 2 section) delivered SM; the default is now S.
 - New pieces: `west_nv_breach` (the saddle) and `west_nv_strait` (the water). The mouth is a cut in the design surface,
   so it shows only as changed outlines of `west_coast_land`, `west_coast_hills_*` and the bay islands. The harbour piece
   `west_nv_harbour` is unchanged.
@@ -14,7 +15,76 @@ strait") stands until Nick rules on these pictures. Nothing here is merged into 
   used a smaller box, `nv_trial` (2 minutes instead of 5).
 - Numbers: `measure.py`. Pictures: `pictures.py`. Maps with a km grid: `look.py`.
 
-## What was asked, and what came out
+## Round 2 (18 December, evening): S and SM. PROPOSAL
+
+Nick, relayed by the lead: "Strait on the map, run a region first. lets see how it would look. then we work into
+worldmap." Farmland is not ruled, and the mouth is not clearly wanted, so two variants are shown.
+
+**The switch** (in `studies/layout/outer_shapes/west_coast.py`; `build.py` re-runs cleanly for each, checked):
+
+| Variant | What | How to build |
+|---|---|---|
+| S | Strait only; the ocean side exactly as on the 18 December design | `python3 studies/layout/outer_shapes/build.py` (the default, `NV_PARTS` = `strait`; this is what `config/planet.yaml` holds) |
+| SM | Strait and the south-west mouth (round 1's delivery) | `NV_PARTS=strait,mouth python3 studies/layout/outer_shapes/build.py` |
+| Before | The 18 December design | set `NV_PROPOSAL = False` in `west_coast.py`, then `build.py` |
+
+**Pictures** in `pics/` (64 m `northwest` region runs, seed 0, natural colour with drawn rivers; Before, S, SM side by side):
+
+![west](pics/west_60km.jpg)
+![harbour](pics/harbour_24km.jpg)
+![strait](pics/strait_12km.jpg)
+![horn](pics/horn_island_bay_20km.jpg)
+![oblique](pics/oblique_true_height.jpg)
+
+**Numbers, S against Before** (seeds 0, 1, 2; SM where it differs). Region runs read summits about 15% low.
+
+| Measure | Before | S | SM |
+|---|---|---|---|
+| Strait | closed, lowest pass 270 to 292 m | open in 3 of 3 | open in 3 of 3 |
+| Strait length, width (median), pinch | | 8.5 to 8.6 km, 0.78 to 0.81 km, 0.51 to 0.53 km | same |
+| Strait depth: median, shallowest | | 19 to 22 m, 1 to 9 m (seed 1 has a 1 m sill) | 19 m, 5 to 8 m |
+| Horn island | joined | 121 to 122 km2 | same |
+| Basin inside its old shore | 16.3 km2 | 16.7 to 16.8 km2 | 16.9 km2 |
+| Narrows width, depth | 0.77 km, 41 to 42 m | 0.77 km, 43 to 45 m | 0.90 km, 52 to 63 m |
+| Harbour depth, median (max) along the channel | 38 to 41 m (60 to 65) | 43 to 46 m (75 to 93) | 51 to 62 m (81 to 176) |
+| Open ocean seen from the quays | 18 degrees | 18 to 20 degrees | 44 degrees |
+| Waves at the quays, 20 m/s gale: north-west, worst | 0.3 m, 1.0 m | 0.3 m, 1.0 m | 0.3 m, 1.06 m |
+| Sheltered anchoring ground (8 to 25 m) | 4.4 to 4.7 km2 | 4.4 to 4.5 km2 | 3.5 to 3.6 km2 |
+| Leaving to the ocean on one tack, wind 315 | 2 of 3 seeds, 15.8 km dog-leg | 2 of 3, same route | 3 of 3, one board on 231 |
+| The sound (second exit), narrowest | 0.36 to 0.51 km | 0.26 to 0.40 km | 0.26 to 0.40 km |
+| River beside the city | 39 to 42 m | 40 m | 39 to 41 m |
+| River at the basin's head | 21 to 22 m | 15 to 16 m | 15 m |
+| West, main body / all pieces | 1,036 to 1,040 / 1,176 to 1,180 km2 | 905 to 909 / 1,166 to 1,171 km2 | 901 / 1,159 to 1,160 km2 |
+| Flat ground near the city / inner-sea side | 32.5 to 32.8 / 108 to 120 km2 | 31.5 to 33.4 / 112 to 120 km2 | 30.8 to 32.7 / 115 to 119 km2 |
+
+**Sailing distances from the quays** (shortest water route, any heading; same in S and SM to 0.4 km):
+
+| To | Before | After |
+|---|---|---|
+| The dry grain shore near (-52, -31) | 58.6 to 59.0 km | 47.0 to 47.5 km |
+| The middle of the inner sea (-30, -20) | 79.3 to 79.4 km | 67.6 to 67.7 km |
+| The narrowest point of the fault strait (5.5 km wide, near -71.4, -47.8) | 28.7 to 28.8 km | 28.4 to 28.6 km |
+| Open ocean (-100, -30) | 17.6 km | 17.6 km |
+
+**Through the strait under sail, wind 315** (headings along the strait, every km):
+- Eastbound, out to the inner sea: 39 to 74 degrees. The closest any leg comes to the wind is 84 degrees: a beam reach
+  to a broad reach the whole way, as the lead guessed.
+- Westbound, home from the inner sea: 219 to 254 degrees. Two 1 km reaches (254 and 250) are 61 to 65 degrees off the
+  wind, at or 4 degrees inside a square-rigger's limit: there a ship short-tacks, kedges, or waits for the flood, as
+  ships did in the Menai Strait and Hell Gate.
+- Narrowest water on the route 0.51 to 0.53 km; shallowest 1 to 9 m (S), 5 to 8 m (SM), at the old saddle.
+
+**What S holds and what it does not.**
+- Holds: narrows width, basin area (+3%), city ground, the city's river, shelter at the quays and the anchorage, flat
+  ground, the ocean-side exit (unchanged from Before).
+- Not held: the harbour is 4 to 5 m deeper on the median (2 to 3 m at the narrows) with a few pits of 75 to 93 m in
+  the basin, which show as dark spots in the pictures. The basin-head river still loses about a third of its basin
+  (48 to 37 km2) to the strait and narrows from 22 to 15 m.
+- The one try at keeping that river: the strait's take-off moved about 1 km north, onto the basin's north shore, so
+  the captured slope drains to the basin again. The river held better (16.7 m), but the strait closed: a pass of
+  12 m (seed 0). Dropped, as the lead asked.
+
+## Round 1: what was asked, and what came out (SM)
 
 | Piece | Asked | Result |
 |---|---|---|

@@ -65,7 +65,7 @@ RIDGE = [(-81.0, -32.6), (-81.6, -30.6), (-81.9, -28.4), (-81.5, -26.6)]   # the
 NV_PROPOSAL = True
 # The farmland part ("farm") is off: three trials at 64 m (a province of its own at 0.1, 0.2 and 0.16 mm/yr, and the
 # hilly cores lowered here) all lost flat ground, and the last halved the river beside the city (see the README).
-NV_PARTS = set(__import__("os").environ.get("NV_PARTS", "strait,mouth").split(","))   # for trials: build only some parts
+NV_PARTS = set(__import__("os").environ.get("NV_PARTS", "strait").split(","))   # "strait" = variant S, "strait,mouth" = SM
 # A. The strait: a crooked drowned valley from the basin's north-east corner over the range to the bay east of the horn,
 # cut by ice through a low saddle along a belt of crushed rock, then drowned. The Menai Strait, the Strait of Canso, Kyle
 # Rhea, Hell Gate. Centreline in world km, and the drawn full width (km) at each point; the pinch is at the old saddle.

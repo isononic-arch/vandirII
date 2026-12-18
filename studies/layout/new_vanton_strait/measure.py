@@ -299,6 +299,55 @@ def fetch(run, U=20.0):
                 worst_enclosed=dict(bearing=worst[1], fetch_km=round(worst[0], 2), wave_m=round(wave(worst[0]), 2)))
 
 
+QUAYS = (-82.6, -30.4)              # the city's harbour-side quays, on the channel just west of the narrows
+DESTS = {"grain_shore": (-52.0, -31.0), "inner_sea_middle": (-30.0, -20.0), "open_ocean": (-100.0, -30.0)}
+
+
+def sail_distance(run, a, b, box=(-108.0, -24.0, -60.0, -6.0), min_cells=2):
+    """Shortest water route a -> b (km) through water at least min_cells wide, any heading (a ship may tack)."""
+    sl = run.window(box)
+    sea = run.ocean[sl]
+    ok = sea & (ndi.distance_transform_edt(sea) >= 0.5 * min_cells)
+    r0, c0 = sl[0].start, sl[1].start
+    pa, pb = run.rc(*a), run.rc(*b)
+    pa, pb = snap(ok, (pa[0] - r0, pa[1] - c0)), snap(ok, (pb[0] - r0, pb[1] - c0))
+    lab, _ = ndi.label(ok, structure=np.ones((3, 3)))
+    if lab[pa] != lab[pb]:
+        return None, None
+    path, cost = graph.route_through_array(np.where(ok, 1.0, 1e9), pa, pb, fully_connected=True, geometric=True)
+    X, Y = run.grid(sl)
+    path = np.array(path)
+    return round(float(cost * run.dx), 1), path
+
+
+def voyages(run):
+    """Sailing distances from the quays, and the fault strait's narrowest point (found on the route to the north-west
+    ocean through the strait between North and West)."""
+    out = {k: sail_distance(run, QUAYS, v)[0] for k, v in DESTS.items()}
+    # the fault strait between North and West: the widest-water route from the inner sea to the ocean north-west of West,
+    # and its narrowest place between x -82 and -50
+    rt = route(run, (-40.0, -40.0), (-100.0, -50.0), (-108.0, -24.0, -60.0, -30.0), wide_power=1.5)
+    if rt is not None:
+        m = (rt["x"] > -82) & (rt["x"] < -50)
+        k = np.flatnonzero(m)[np.argmin(rt["width"][m])]
+        p = (float(rt["x"][k]), float(rt["y"][k]))
+        out["fault_strait_narrowest_xy"] = [round(p[0], 1), round(p[1], 1)]
+        out["fault_strait_narrowest_km"] = round(float(rt["width"][k]), 2)
+        out["fault_strait_narrowest"] = sail_distance(run, QUAYS, p)[0]
+    return out
+
+
+def strait_sailing(st):
+    """Headings along the strait both ways against the 65 degree limit in a north-west (315) wind."""
+    if not st.get("open"):
+        return None
+    out_legs = st["leg_bearings"]
+    in_legs = [(b + 180) % 360 for b in out_legs]
+    return dict(eastbound_headings=out_legs, eastbound_closest_to_wind=min(off_wind(b) for b in out_legs),
+                westbound_headings=in_legs, westbound_closest_to_wind=min(off_wind(b) for b in in_legs),
+                narrowest_km=st["pinch_km"], shallowest_m=st["depth_min_m"])
+
+
 def anchorage(run, box=(-91.0, -83.0, -38.0, -27.0), U=20.0):
     """Anchoring ground in the outer bay: water 8 to 25 m deep whose fetch to the north-west is under 3 km (sheltered
     from the prevailing gale), its area, and the worst north-west wave on it."""
@@ -374,7 +423,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     run = R(a.file)
     ref = basin_window(a.ref)
-    out = dict(harbour=harbour(run, ref), strait=strait(run, ref=ref), exits=exits(run), fetch=fetch(run),
+    st = strait(run, ref=ref)
+    out = dict(harbour=harbour(run, ref), strait=st, strait_sailing=strait_sailing(st), voyages=voyages(run), exits=exits(run), fetch=fetch(run),
                anchorage=anchorage(run), flat_near_city=flat(run, CITY_ZONE), flat_south_lowland=flat(run, SOUTH_LOW), flat_inner_sea=flat(run, INNER),
                lands=lands(run), rivers=rivers(run))
     print(json.dumps(out, indent=1))
