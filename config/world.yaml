@@ -31,3 +31,20 @@ vertical:
   top_y_min: 703    # the live server's top; the peninsula must copy in uncut
   top_y: 2031       # settled by Nick, 18 December 2026: the tallest world Minecraft allows (a dimension is at most 4,064 blocks,
                     # y -2032 to y 2031). The map's highest summit (1,859 m) is y 1922. The M1 height test must still prove the PC runs it
+
+  # PROPOSAL (study/squeeze, 18 December 2026; not settled, not used by any stage): the squeeze of the deep sea floor.
+  # True depth down to knee_m stays one block per metre; deeper floor is squeezed smoothly into the blocks left above
+  # floor_y + margin_blocks, never reaching them. Function: render/seafloor.py. Study and numbers: studies/seafloor/README.md.
+  squeeze:
+    curve: relief             # which candidate: tanh, softlog or relief
+    knee_m: 60                # true to this depth: harbours, reefs, atoll lagoons (Bikini about 55 m), the inner shelf
+    margin_blocks: 9          # y -64 bedrock, stone and 2 blocks of sand or gravel up to y -56: the floor surface stays at y -55 or above
+    generator_depth_blocks: 115   # the flat water generator's floor: y -52, about 1,030 m true on the relief curve
+    softlog_a: 77.5           # the softlog curve's scale in metres, fitted so 1,600 m lands 1 block above the limit
+    # The relief curve's slope in blocks per metre at true depths (m), linear between knots. From 60 to 1,000 m it follows
+    # this whole map's contour length per metre of depth (studies/seafloor/squeeze.py, fit_relief): blocks go where the
+    # floor has relief. Below 1,000 m (the top of the abyss here) the last 4 blocks close on the limit, so the abyss is
+    # nearly flat and the generator can take it over.
+    relief_knots: [[60, 1.0000], [65, 0.8261], [70, 0.6837], [75, 0.5671], [80, 0.4717], [90, 0.3294], [100, 0.2338],
+                   [115, 0.1459], [130, 0.0971], [150, 0.0638], [175, 0.0455], [200, 0.0378], [250, 0.0321], [300, 0.0301],
+                   [400, 0.0291], [500, 0.0295], [600, 0.0296], [700, 0.0287], [800, 0.0286], [900, 0.0307], [1000, 0.0400]]
