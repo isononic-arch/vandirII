@@ -124,7 +124,7 @@ summer-dry. The island count within 5 km of each land was not re-measured.
 <!-- <<< stages -->
 
 <!-- >>> counts -->
-Items in the checklist rows reviewed here: 168. Ticked (verified on today's run): 42. Built first in the 8 m regional pass: 111. Built first at 1 m: 5. Needing a layout change in a builder: 7. Needing an addition to the 64 m simulation: 11. With no honest home (a substitute is offered): 8.
+Items in the checklist rows reviewed here: 168. Ticked (verified on today's run): 42. Built first in the 8 m regional pass: 111. Built first at 1 m: 5. Needing a layout change in a builder: 7. Needing an addition to the 64 m simulation: 11. With no honest home as written: 8 (a substitute is named for most; see the flags).
 <!-- <<< counts -->
 
 ## Modules for parallel workers, in order

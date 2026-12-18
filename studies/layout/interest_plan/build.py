@@ -296,7 +296,7 @@ def main(argv):
                       ("counts", f"Items in the checklist rows reviewed here: {c['total']}. Ticked (verified on today's run): "
                        f"{c['done']}. Built first in the 8 m regional pass: {c['r8']}. Built first at 1 m: {c['t1']}. "
                        f"Needing a layout change in a builder: {c['lay']}. Needing an addition to the 64 m simulation: {c['sim']}. "
-                       f"With no honest home (a substitute is offered): {c['nohome']}."),
+                       f"With no honest home as written: {c['nohome']} (a substitute is named for most; see the flags)."),
                       ("stages", "\n".join(f"| {k} | {v} |" for k, v in STAGES.items()))):
         doc = re.sub(f"(<!-- >>> {key} -->\n).*?(<!-- <<< {key} -->)", lambda m: m.group(1) + text + "\n" + m.group(2), doc, flags=re.S)
     DOC.write_text(doc)
