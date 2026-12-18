@@ -105,7 +105,7 @@ def test_inland_drying_and_the_floor_rising_with_ground():
 def test_switched_off_the_seasons_config_is_exactly_the_file(monkeypatch):
     import yaml
     from sim import veg
-    monkeypatch.delenv("VANDIR_SET", raising=False)
+    monkeypatch.setenv("VANDIR_SET", "climate_proposal.enabled=false")   # the switch is on in the file since 18 December 2026
     assert veg.load_cfg() == yaml.safe_load(veg.CONFIG.read_text())
     monkeypatch.setenv("VANDIR_SET", "climate_proposal.enabled=true")
     on = veg.load_cfg()

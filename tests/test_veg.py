@@ -87,6 +87,10 @@ def test_sunny_and_shaded_slopes_differ(cfg):
 
 
 def test_rivers_carry_trees_into_dry_land(cfg):
+    import copy
+    cfg = copy.deepcopy(cfg)
+    if "island_km2" in cfg["large"]:                                 # the 24 km test block must read as dry continent, not as a
+        cfg["large"]["island_km2"] = [1.0, 0.5]                      # small ocean island (the island rule of the climate fixes)
     f, dx = synthetic(lat_top=44, lat_bottom=42, rain=0.3, river=True)
     out = run(f, dx, cfg)
     can = veg.grid(out, out["canopy"])

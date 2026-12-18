@@ -1684,11 +1684,11 @@ climate:
   open_sea_rain_22n_m: 1.0        # open-sea rain at 22 N and south: 1.0 to 1.4 m on the low Lesser Antilles (PROPOSAL, island arc)
   trade_moisture_from_sea: true   # the trade wind carries the water its own warm sea lets it hold (Clausius-Clapeyron), not a 6 C air mass's (PROPOSAL)
 
-# Climate fixes: a PROPOSAL, not approved by Nick (studies/climate/README.md). Off, the whole map comes out exactly as
-# without this block. Try it without editing: VANDIR_SET="climate_proposal.enabled=true" python3 -m sim.planet full
+# Climate fixes (studies/climate/README.md): approved and switched on by Nick on 18 December 2026. Off, the whole map
+# comes out exactly as without this block. Try it without editing: VANDIR_SET="climate_proposal.enabled=true" python3 -m sim.planet full
 # When on, the settings under `climate` here are laid over the block above (sim/climate.py, settings()).
 climate_proposal:
-  enabled: false
+  enabled: true                   # switched on by Nick on 18 December 2026 (DECISIONS.md)
   ice_keeps_old_temperature: true # the ice ages keep the air they were tuned on, so the ice reaches where it does now
                                   # (the warmer present needs a deeper ice-age cooling by the same amount: same ice)
   climate:
@@ -1921,7 +1921,7 @@ rivers:                           # river planform after the erosion run (sim/ri
   delta_half_angle_deg: 80.0      # the delta window opens this far either side of the river's direction
   tidal_range_m: 4.0              # spring tidal range on open coasts (PROPOSAL: macro-tidal north and west, like the Severn's neighbours)
   tidal_zones:                    # ... except in these boxes (x0, x1, y0, y1 km, range m; PROPOSAL)
-    - [-45, -4, -62, 35, 0.5]     # the inner sea between West and East: micro-tidal, like the Baltic's mouth
+    - [-45, -4, -62, 35, 2.0]     # the inner sea between West and East: about 2 m, as the tide solve gives for a sea open at both ends (Seto Inland Sea, Irish Sea); was 0.5, accepted by Nick on 18 December 2026
     - [-120, 110, 40, 140, 0.8]   # the south: micro-tidal, like the Mediterranean
   estuary_prism_coef: 100.0       # extra mouth width m = coef x tidal range x sqrt(flow m3/s) (Gironde, Scheldt, Thames)
   estuary_conv_widths: 4.5        # the funnel narrows by e over this many mouth widths upstream (Savenije 2005)
