@@ -22,6 +22,7 @@ Outputs are on the same grid as the input; large rasters stay out of git (out/ i
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -34,7 +35,7 @@ from sim import climate_fine as cf
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config" / "veg.yaml"
 L0 = ROOT / "out" / "planet" / "L0_64.npz"
-OUT = ROOT / "out" / "veg"
+OUT = Path(os.environ.get("VANDIR_OUT") or ROOT / "out") / "veg"   # VANDIR_OUT: write (and read the chain's files) elsewhere
 LAT0, LAT_PER_M = 63.7055385, 0.0147692308 / 64.0   # latitude at the whole map's top edge (z = -96256), and per m south
 Z_TOP = -96256.0
 
@@ -267,6 +268,9 @@ def derived(v, cfg):
     v["peat"] = (cf.smooth(v["tw"], 18, 14) * cf.smooth(v["mi"], 1.3, 2.2) * cf.smooth(v["slope"], 9, 3)
                  * (0.5 + 0.5 * cf.smooth(v["twi"], 7, 11))).astype(np.float32)
     v["wetland"] = np.maximum(v["flood"], cf.smooth(v["twi"], c["wet_twi"][0], c["wet_twi"][1]) * cf.smooth(v["slope"], 3, 0.8)).astype(np.float32)
+    if "drain" in v and "wired" in cfg:                                # the soil stage's waterlogged ground (gleys, peat, marine clay hollows)
+        wd = cfg["wired"]["wet_drain"]
+        v["wetland"] = np.maximum(v["wetland"], cf.smooth(v["drain"], wd[0], wd[1]) * cf.smooth(v["slope"], 3, 0.8)).astype(np.float32)
     v["tidal"] = (cf.smooth(v["h"], 5.0, 1.5) * cf.smooth(v["dist_sea"], 900, 0) * (1 - v["ocean"]) * cf.smooth(v["slope"], 3, 0.5)).astype(np.float32)
     v["coastsand"] = (cf.smooth(v["dist_sea"], 500, 0) * cf.smooth(v["h"], 25, 3) * np.maximum(v["loose"], v["rock_sand"]) * (1 - v["ocean"])).astype(np.float32)
     v["steep"] = cf.smooth(v["slope"], 30, 42)
@@ -286,7 +290,7 @@ def scores(v, cfg, xs, zs, log=print):
         c = comm[n]
         s = np.full(v["h"].size, float(c.get("weight", 1.0)), np.float32)
         realm = c.get("realm", "land")
-        s *= {"land": (1 - v["ocean"]) * (1 - v["lake"]), "lake": v["lake"] * (1 - v["ocean"]), "sea": v["ocean"]}[realm]
+        s *= {"land": (1 - v["ocean"]) * (1 - v["lake"]), "lake": v["lake"] * (1 - v["ocean"]), "sea": v["ocean"], "shore": 1 - v["lake"]}[realm]
         for drv, rng in c["when"].items():
             s *= trap(v[drv], rng)
         for drv, gain in (c.get("boost") or {}).items():          # soft preferences: multiply by 1 + gain x driver
@@ -299,13 +303,53 @@ def scores(v, cfg, xs, zs, log=print):
     return S, names
 
 
-def mix(S, cfg):
-    """Shares that sum to 1 (in place on S), and how well the best community fits (its raw score)."""
+def mix(S, cfg, pins=None):
+    """Shares that sum to 1 (in place on S), and how well the best community fits (its raw score).
+
+    pins: (rows, shares) from pinned_shares: the shares the soil stage fixes for those community rows; the scored mix
+    fills what they leave."""
     fit = S.max(0)
     np.maximum(S, 1e-12, out=S)
     np.power(S, cfg["mix"]["sharpen"], out=S)
     S /= S.sum(0)
+    if pins is not None:
+        rows, A = pins
+        S *= 1 - A.sum(0)
+        S[rows] += A
     return S, fit
+
+
+def pinned_shares(v, soil_sh, soil_names, names, cfg):
+    """Shares of the communities that the soil stage's materials give straight (config `pinned`): (rows, A), the
+    community rows and their shares (len(rows), n) float32.
+
+    soil_sh: (n_materials, n) shares 0..1 on the stage's cells; on foreshore cells they describe the ground that dries
+    at low tide, so they are scaled by v["foreshore"]. Lakes take none."""
+    pc = cfg["pinned"]
+    land = (1 - v["ocean"]) * (1 - v["lake"])
+    shore = np.where(v["ocean"] > 0.5, v.get("foreshore", 0 * land), 1 - v["lake"])
+    w = cfg["wired"]
+    fac = {"yellow_dune": np.exp(-v["dist_sea"] / w["yellow_dune_m"]),
+           "cool_peat": cf.smooth(v["tw"], 21.0, 18.0), "warm_peat": cf.smooth(v["tw"], 18.0, 21.0)}
+    rows = [names.index(c) for c in pc if c in names]
+    pins = np.zeros((len(rows), v["h"].size), np.float32)
+    for k, com in enumerate(c for c in pc if c in names):
+        p = pc[com]
+        for mat in p["from"]:
+            if mat not in soil_names:
+                continue
+            a = soil_sh[soil_names.index(mat)].astype(np.float32) / 250.0
+            f_ = (p.get("factor") or {}).get(mat)
+            if f_:
+                a = a * fac[f_]
+            pins[k] += a
+        pins[k] *= land if p.get("land_only") else shore
+        if p.get("under_snow"):                                      # lasting snow lies on the rock: it is not bare
+            pins[k] *= 1 - cf.smooth(v["perm"], 0.1, 0.4)
+    tot = pins.sum(0)
+    over = tot > 1
+    pins[:, over] /= tot[over]
+    return rows, pins
 
 
 def structure(v, P, names, cfg, xs, zs):
@@ -378,12 +422,81 @@ def avalanche_tracks(v, flat, recv, dx, cfg, xs=None, zs=None):
 
 # ---------------------------------------------------------------- the whole stage
 
+def coast_drivers(ocean, dist, coast, cfg):
+    """Drivers from the coast stage, full grid (float16): wave exposure of the nearest shore (it replaces the stand-in
+    shore_open and open_water on sea cells, for kelp and seagrass; the wind exposure of the land keeps its own), salt
+    spray from it (thrown further on cliffs), and how rocky the sea bed is.
+
+    Exposure is read from the yearly storm wave height at the shore, not from the coast stage's own `exposure` (mean
+    wave power 5 to 25 kW/m): at 64 m the first sea cell is often only 1 to 3 m deep, so mean power there is depth-
+    limited and only about a fifth of the open northern shores reach 5 kW/m. Storm height carries the swell better."""
+    w = cfg["wired"]
+    names = [str(v) for v in coast["class_names"]]
+    sea_shore = np.asarray(coast["shore"], bool) & ocean
+    if not sea_shore.any():
+        return {}
+    _, (ri, ci) = ndi.distance_transform_edt(~sea_shore, return_indices=True)
+    sc = lambda a: np.asarray(a, np.float32) / (250.0 if np.asarray(a).dtype == np.uint8 else 1.0)
+    sw = w["storm_wave_m"]
+    if "wave_hs_storm" in coast:
+        expo = cf.smooth(np.asarray(coast["wave_hs_storm"], np.float32)[ri, ci], sw[0], sw[1])
+    else:
+        expo = sc(coast["exposure"])[ri, ci]
+    cliff = (sc(coast["shares"][names.index("cliff_hard")]) + sc(coast["shares"][names.index("cliff_soft")]))[ri, ci]
+    rocky = sum(sc(coast["shares"][names.index(k)]) for k in w["rock_bed"] if k in names)[ri, ci]
+    if "tide_scour" in coast:                                        # a bed the tide scours is rock and gravel
+        rocky = np.maximum(rocky, np.asarray(coast["tide_scour"], np.float32))
+    del ri, ci
+    reach = cfg["coast"].get("salt_reach_m", [150.0, 900.0])
+    L = (reach[0] + (reach[1] - reach[0]) * expo) * (1 + w["spray_cliff"] * cliff)
+    salt = np.exp(-dist / L) * (0.3 + 0.7 * expo)
+    salt[ocean] = 1.0
+    return {"coast_expo": expo.astype(np.float16), "salt": salt.astype(np.float16), "rocky_bed": np.clip(rocky, 0, 1).astype(np.float16)}
+
+
+def soil_drivers(v, flat, soil, cfg):
+    """Replace the stand-in soil drivers with the soil stage's on the stage's cells (in place on v). Returns the
+    material shares (uint8, n_materials x n) and names, for the pinned communities."""
+    w = cfg["wired"]
+    g = lambda k, fill=0.0: np.nan_to_num(np.asarray(soil[k]).ravel()[flat].astype(np.float32), nan=fill)
+    names = [str(s) for s in soil["class_names"]]
+    sh = np.asarray(soil["shares"]).reshape(len(names), -1)[:, flat]
+    v["soil"] = g("soil_m")
+    sand, silt, clay, stony = g("sand"), g("silt"), g("clay"), g("stony") / 100.0
+    a = w["awc"]
+    v["awc"] = ((a["base_mm"] + a["per_silt"] * silt + a["per_clay"] * clay) * (1 - a["stones_cut"] * stony)).astype(np.float32)
+    has = (sand + silt + clay) > 0
+    v["awc"] = np.where(has, v["awc"], cfg["seasons"].get("awc_mm_per_m", 150.0)).astype(np.float32)
+    land = v["ocean"] < 0.5
+    v["rock_acid"] = np.where(land & has, cf.smooth(g("ph", 7.0), w["acid_ph"][0], w["acid_ph"][1]), v["rock_acid"]).astype(np.float32)
+    v["rock_sand"] = np.where(land & has, cf.smooth(sand, w["sandy_pct"][0], w["sandy_pct"][1]), v["rock_sand"]).astype(np.float32)
+    v["drain"] = g("drainage") / 100.0
+    v["fert"] = np.where(has, g("fertility") / 100.0, 0.5).astype(np.float32)
+    if "young_lava" in names:
+        v["young"] = sh[names.index("young_lava")].astype(np.float32) / 250.0
+    if "foreshore" in soil:
+        v["foreshore"] = g("foreshore") / 100.0
+    wl = w["waterlogged"]
+    v["gw"] = np.maximum(v["gw"], w["waterlogged_gw"] * cf.smooth(v["drain"], wl[0], wl[1])).astype(np.float32)
+    return sh, names
+
+
+
 CLIMATE_KEYS = ["tw", "tc", "gdd5", "gdd0", "frost", "season", "sshare", "pet", "pe", "mi", "alpha", "alpha0", "deficit", "snowd", "perm"]
 
 
-def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large: dict | None = None, log=print):
+def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large: dict | None = None, log=print,
+        soil: dict | None = None, coast: dict | None = None, release_inputs: bool = False):
     """The vegetation stage on one raster set (any resolution). Works through the grid in windows so memory stays
     small; fields that follow water or the coast are computed over the whole set first.
+
+    soil: the soil stage's result on this grid (soil_64.npz keys: shares, class_names, soil_m, drainage, sand, silt,
+    clay, stony, ph, fertility, foreshore). It replaces the stand-in soil depth, and gives texture, drainage, pH and
+    fertility, and the areas of bare rock, scree, lava, peat, salt, beach, dune, tidal mud, salt marsh and mangrove
+    (config `pinned`). coast: the coast stage's result (coast_64.npz keys: shore, exposure, shares, class_names,
+    tide_scour). It replaces the stand-in wave exposure (salt spray, kelp, seagrass) and gives the sea bed's rock or
+    sand. Without them every driver keeps its stand-in. release_inputs: empty the soil and coast dicts once read
+    (the chain does, to keep the whole map under about 4 GB).
 
     Returns a dict: per-cell vectors over the domain cells (`flat` holds their flat indices), the mix stack as
     uint8 shares (250 = all), canopy, height, disturbance, and the drivers."""
@@ -415,6 +528,10 @@ def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large
               "open_water": open_water.astype(np.float16)})
     del shore_open, salt, open_water
     G["cold"] = cf.cold_current(f["ocean"], dx, x0, z0, cfg.get("cold_current")).astype(np.float16)
+    if coast is not None:
+        G.update(coast_drivers(f["ocean"], dist, coast, cfg))
+        if release_inputs:
+            coast.clear()
     dom = domain(f, dist, cfg)
     log("  coast done")
     # windows
@@ -438,7 +555,19 @@ def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large
     del parts, flats
     log(f"  local drivers done: {flat.size} cells")
     v["gw"] = np.clip(np.maximum(v["corridor"], 0.8 * v["flood"]) * cfg["water"]["gw_share"], 0, 1).astype(np.float32)
+    soil_sh = soil_names = None
+    if soil is not None:
+        soil_sh, soil_names = soil_drivers(v, flat, soil, cfg)
+        if release_inputs:
+            soil.clear()
+        log("  soil stage read")
+    if "coast_expo" in v:                                            # the sea bed in front of rocky coasts is rock (kelp), else sand and mud
+        sea = v["ocean"] > 0.5
+        v["loose"] = np.where(sea, 1 - v["rocky_bed"], v["loose"]).astype(np.float32)
+        v["shore_open"] = np.where(sea, v["coast_expo"], v["shore_open"]).astype(np.float32)
+        v["open_water"] = np.where(sea, v["coast_expo"], v["open_water"]).astype(np.float32)
     cf.seasons(v, {**cfg["seasons"], "cold_current": cfg.get("cold_current") or {}})
+    v["surplus"] = np.maximum(v["pe"] - v["alpha0"] * v["pet"], 0).astype(np.float32)   # rain and fog less what evaporates, m
     log("  seasons done")
     rr, cc = np.divmod(flat, shape[1])
     xs = (x0 + dx * (cc + 0.5)).astype(np.float64)
@@ -446,9 +575,23 @@ def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large
     v["avalanche"] = avalanche_tracks(v, flat, f.get("recv"), dx, cfg, xs, zs)
     derived(v, cfg)
     S, names = scores(v, cfg, xs, zs, log)
-    P, fit = mix(S, cfg)
-    del S
+    pins = None
+    if soil_sh is not None:
+        pins = pinned_shares(v, soil_sh, soil_names, names, cfg)
+        del soil_sh
+        rep = [names.index(c) for c, p in cfg["pinned"].items() if p.get("replace") and c in names]
+        S0 = S[rep].copy()
+        S[rep] = 0                                                   # their stand-in scores are replaced by the soil's areas
+        lost = S.max(0) <= 0                                         # nothing else fits there: the stand-in scores stay
+        S[np.ix_(rep, np.flatnonzero(lost))] = S0[:, lost]
+        del S0
+        log(f"  pinned {len(cfg['pinned'])} communities to the soil stage's materials")
+    P, fit = mix(S, cfg, pins)
+    del S, pins
     canopy, height, dist_ = structure(v, P, names, cfg, xs, zs)
+    if "fert" in v:                                                  # poor soils grow shorter trees (Landes and Breckland pine)
+        pf = cfg["wired"]["poor_height"]
+        height = (height * (pf[2] + (1 - pf[2]) * cf.smooth(v["fert"], pf[0], pf[1]))).astype(np.float32)
     out = dict(names=np.array(names), flat=flat.astype(np.int64), shape=np.array(shape), dx=dx, x0=x0, z0=z0,
                mix=np.round(P * 250).astype(np.uint8), fit=fit.astype(np.float32),
                canopy=canopy, height=height, **{"dist_" + k: x for k, x in dist_.items()})
@@ -580,6 +723,21 @@ def run_tile(path: Path, cfg=None, log=print):
     return run(f, dx, x0, z0, cfg, large, log)
 
 
+SOIL_KEYS = ("shares", "class_names", "soil_m", "drainage", "sand", "silt", "clay", "stony", "ph", "fertility", "foreshore")
+COAST_KEYS = ("shore", "wave_hs_storm", "shares", "class_names", "tide_scour")
+
+
+def load_stage(path, keys, shape):
+    """Another stage's result for this one to read, if the file exists and is on the same grid (else None)."""
+    p = Path(path)
+    if not p.exists():
+        return None
+    d = np.load(p)
+    if tuple(d["shares"].shape[1:]) != tuple(shape):
+        return None
+    return {k: d[k] for k in keys if k in d.files}
+
+
 def main(argv):
     cfg = load_cfg()
     if len(argv) >= 1 and argv[0] == "drop":
@@ -594,7 +752,10 @@ def main(argv):
     import time
     t0 = time.time()
     f, dx, x0, z0, _ = load_l0()
-    out = run(f, dx, x0, z0, cfg, log=lambda s: print(f"{time.time() - t0:6.1f}s {s}", flush=True))
+    soil = load_stage(OUT.parent / "soil" / f"soil_{int(dx)}.npz", SOIL_KEYS, f["h"].shape)
+    coast = load_stage(OUT.parent / "coast" / f"coast_{int(dx)}.npz", COAST_KEYS, f["h"].shape)
+    print("soil stage:", "read" if soil is not None else "not found, stand-in soil", "| coast stage:", "read" if coast is not None else "not found, stand-in exposure")
+    out = run(f, dx, x0, z0, cfg, log=lambda s: print(f"{time.time() - t0:6.1f}s {s}", flush=True), soil=soil, coast=coast)
     save(out, OUT / f"veg_{int(dx)}.npz")
     print(f"{time.time() - t0:6.1f}s saved {OUT / f'veg_{int(dx)}.npz'}")
 

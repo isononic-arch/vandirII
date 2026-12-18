@@ -51,8 +51,8 @@ coast:
   exposed_power_kw: [5.0, 25.0]  # mean wave power per metre of crest: sheltered below the first, exposed above the second (memory: UK west coast 20 to 70, North Sea 5 to 15)
   flat_range_m: [1.5, 3.0]       # tidal flats need this spring range (Wadden Sea 1.5 to 3.5 m; Morecambe 8 to 9)
   flat_slope: [0.002, 0.012]     # gentle sea floor beside the shore
-  marsh_temp_c: 18.5             # coldest-month-blind proxy: mean annual temperature above which mangrove replaces salt marsh, with the band below
-  marsh_band_c: 3.0
+  mangrove_sea_tc: [16.5, 20.0]  # coldest-month sea, C: mangrove starts to replace salt marsh at the first and has replaced it at the second
+                                 # (mangroves' poleward edge follows the 20 C winter sea isotherm, a little beyond on warm water; memory, Duke et al. 1998)
   dune_rain_m: 2.2               # dunes need a sand beach facing the wind; very wet coasts grow over them
   sand_supply_q_m3s: 2.0         # river flow at which a mouth counts as a big sand source
   spit_drift_min: 0.25           # drift strength (0 to 1) for spits off headlands and across bays

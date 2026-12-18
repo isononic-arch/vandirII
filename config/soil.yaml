@@ -7,6 +7,9 @@ classes:                       # surface materials, top of the pile first: each 
   - {name: young_lava,    colour: "#2b2526", soil: 0.0,  depth: 0.0,  stony: 0.95, tex: [60, 30, 10]}
   - {name: volcanic_ash,  colour: "#6e5f58", soil: 1.0,  depth: 2.0,  stony: 0.10, tex: [40, 45, 15]}
   - {name: beach_sand,    colour: "#f3e4b0", soil: 0.05, depth: 3.0,  stony: 0.05, tex: [95, 3, 2]}
+  - {name: shingle,       colour: "#bdb7a6", soil: 0.05, depth: 3.0,  stony: 0.90, tex: [85, 10, 5]}     # from the coast stage only
+  - {name: tidal_mud,     colour: "#7a6a52", soil: 1.0,  depth: 5.0,  stony: 0.0,  tex: [25, 50, 25]}    # tidal flats, from the coast stage only
+  - {name: salt_marsh_mud, colour: "#6f8a5a", soil: 1.0, depth: 3.0,  stony: 0.0,  tex: [15, 50, 35]}    # from the coast stage only
   - {name: mangrove_mud,  colour: "#4f5d3a", soil: 1.0,  depth: 3.0,  stony: 0.0,  tex: [15, 45, 40]}
   - {name: dune_sand,     colour: "#e8cf7a", soil: 0.3,  depth: 8.0,  stony: 0.0,  tex: [95, 3, 2]}
   - {name: salt_crust,    colour: "#f4f1ea", soil: 0.2,  depth: 1.0,  stony: 0.0,  tex: [20, 40, 40]}
@@ -16,6 +19,7 @@ classes:                       # surface materials, top of the pile first: each 
   - {name: alluvial_sand, colour: "#e3d6a0", soil: 1.2,  depth: 5.0,  stony: 0.05, tex: [75, 18, 7]}
   - {name: alluvial_silt, colour: "#9c8a5a", soil: 1.5,  depth: 6.0,  stony: 0.0,  tex: [20, 55, 25]}
   - {name: lake_clay,     colour: "#8e8fa6", soil: 1.2,  depth: 5.0,  stony: 0.0,  tex: [10, 40, 50]}
+  - {name: raised_beach,  colour: "#cbb98a", soil: 0.8,  depth: 4.0,  stony: 0.30, tex: [80, 12, 8]}     # old shoreline terraces, from the coast stage only
   - {name: marine_clay,   colour: "#6f86a0", soil: 1.2,  depth: 8.0,  stony: 0.0,  tex: [10, 40, 50]}
   - {name: outwash,       colour: "#d6c18a", soil: 0.8,  depth: 8.0,  stony: 0.50, tex: [85, 10, 5]}
   - {name: loess,         colour: "#d9b56f", soil: 1.5,  depth: 3.0,  stony: 0.0,  tex: [10, 75, 15]}
@@ -105,6 +109,16 @@ coast:
   mangrove: {temp_c: [21.0, 1.5], height_m: 3, reach_m: 300}
   dune_reach_m: 1000             # dunes run this far inland downwind of a sandy beach (e-folding). The Landes 5 to 10 km, Cornwall towans 0.5 to 1 km (memory)
   dune_height_m: 40
+  wired:                         # how the coast stage's result is laid down as surface materials (used when the chain passes it)
+    beach_land_share: 0.6        # share of the coast stage's beach width that lies above mean sea level
+    shingle_max_m: 40            # shingle ridges are narrower than sand beaches: Chesil about 150 m, most 20 to 50 m (memory)
+    flat_land_share: 0.15        # share of a tidal flat's width above mean sea level (the upper flat, below the marsh)
+    marsh_share_of_flat: 0.4     # salt marsh and mangrove take the upper part of the flats belt
+    marsh_min_m: 100             # ... at least this wide where the coast stage puts them
+    marsh_above_hw_m: 1.0        # marsh and mangrove fade out from high water springs plus this
+    marsh_fade_m: 2.0            # ... over this many metres of height
+    foreshore_fade_m: 0.5        # a sea cell dries at low water when its bed is above half the spring range (blended over +-this)
+    raised_beach_share: 0.35     # share of the coast stage's raised-beach strength that is beach terrace (the rest stays marine clay)
 
 wind:                           # wind belts of the brief: westerlies from the north-west north of 37 N, trades from the east-north-east south of 29 N
   westerly_from_deg: 315
@@ -140,3 +154,11 @@ capability:                      # land capability, after the Land Capability fo
   soil_m: [[0.8, 1], [0.5, 2], [0.3, 3], [0.15, 5], [-1, 8]]
   stony: [[0.25, 1], [0.4, 3], [0.6, 4], [99, 5]]
   tree_climate: {temp_c: 3.5, rain_m: 0.35}
+  water_balance:                 # used instead of the rain tables when the chain hands over the vegetation stage's water balance.
+    # Set so that at the map's median evaporation they match the rain tables above (measured on the whole-map run:
+    # 0.30, 0.40, 0.55 m of rain give alpha0 0.36, 0.49, 0.64; 1.4 and 2.0 m in cool country give a surplus of 0.78 and
+    # 1.41 m). They differ where evaporation does: sunny slopes, the warm south, fog belts, sandy or stony soils.
+    dry_alpha: [[0.64, 1], [0.49, 2], [0.36, 3], [-1, 5]]         # alpha0 (share of water demand met, no ground water) at or above: best class
+    wet_surplus_m: [[0.78, 1], [1.41, 3], [99, 4]]                # cool country (under 12 C): rain and fog less evaporation, m a year, at or below
+    arable_alpha: [0.33, 0.27]                                    # arable suitability fades in from alpha0 0.33 to 0.60 (rain 0.28 to 0.48 m)
+    tree_alpha: 0.42                                              # trees can stand where this share of demand is met (rain 0.35 m)

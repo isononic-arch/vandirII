@@ -24,6 +24,7 @@ offshore waves. `point(x_km, y_km)` gives the drop report's coast part.
 """
 from __future__ import annotations
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -39,8 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "config" / "coast.yaml"
 PLANET = ROOT / "config" / "planet.yaml"
 L0 = ROOT / "out" / "planet" / "L0_64.npz"
-SOIL = ROOT / "out" / "soil" / "soil_64.npz"
-OUT = ROOT / "out" / "coast"
+OUT = Path(os.environ.get("VANDIR_OUT") or ROOT / "out") / "coast"   # VANDIR_OUT: write (and read the chain's files) elsewhere
 G = 9.81
 YEAR = 3.156e7
 
@@ -281,10 +281,16 @@ def recipe(F: dict, W: dict, T: dict, dx: float, x0: float, z0: float, cfg: dict
     lo, hi = c["exposed_power_kw"]
     expo = up(np.log(np.maximum(P, 0.01)), np.log(lo), np.log(hi / lo))
     shel = 1 - expo
-    temp = F.get("temp", np.full(h.shape, 12.0, np.float32))
     rain = F.get("rain", np.full(h.shape, 1.0, np.float32))
     ice = F.get("ice", np.zeros(h.shape, np.float32))
-    warm = up(temp, c["marsh_temp_c"] + 1.5, c["marsh_band_c"])
+    # mangrove against salt marsh: frost and cold water set mangroves' poleward edge, so the coldest month's sea decides,
+    # not the yearly mean (mangroves stop near the 20 C winter isotherm of the sea; Avicennia goes a little further on
+    # warm currents, Bermuda at 32 N; memory, after Duke et al. 1998). Without sea_tc the design latitude gives it.
+    sea_tc = F.get("sea_tc")
+    if sea_tc is None:
+        from sim.climate import coldest_month_sea
+        sea_tc = coldest_month_sea(F.get("lat", np.full(h.shape, 45.0, np.float32))).astype(np.float32)
+    warm = up(sea_tc, c["mangrove_sea_tc"][0], c["mangrove_sea_tc"][1] - c["mangrove_sea_tc"][0])
     # supply: river sand (flow at mouths within ~4 km), soft cliffs and loose ground nearby, reef sand, glacial gravel
     q = F.get("q_m3s")
     if q is None:
@@ -628,17 +634,24 @@ def run_tiled(F: dict, T: dict, dx, x0, z0, cfg, tile=1024, margin=96, log=print
     return P
 
 
-def load_fields(path: Path = L0, soil: Path = SOIL) -> tuple[dict, dict]:
+def load_fields(path: Path = L0, glac: dict | None = None, sea_cool: np.ndarray | None = None) -> tuple[dict, dict]:
+    """The whole-map inputs. The ice-age cover and the marine clay below the raised shoreline come from the soil
+    stage's ice-age step (sim.soil.glacial), which needs nothing from the coast, so coast and soil do not read each
+    other in a loop (studies/chain/README.md). glac: that step's result if the chain already has it.
+    sea_cool: C to take off the coldest-month sea (a cold current), if known."""
     d = np.load(path, allow_pickle=True)
     L = {k: d[k] for k in ("h", "ocean", "units", "temp", "rain", "lat", "sed", "q", "recv", "runoff", "land_id", "lands", "dx", "x0", "z0")}
     L["_path"] = path
     F = dict(h=L["h"], ocean=L["ocean"], units=L["units"], temp=L["temp"], rain=L["rain"], lat=L["lat"], sed=L["sed"],
              q_m3s=(L["q"] / YEAR).astype(np.float32))
-    if Path(soil).exists():
-        s = np.load(soil)
-        names = [str(x) for x in s["class_names"]]
-        F["ice"] = s["ice"].astype(np.float32) / 100.0
-        F["marine_clay"] = s["shares"][names.index("marine_clay")].astype(np.float32) / 250.0
+    if glac is None:
+        from sim import soil as SO
+        glac = SO.glacial(dict(h=L["h"], ocean=L["ocean"], lat=L["lat"], land_id=SO.assign_lands(L), lands=L["lands"],
+                               dx=int(L["dx"]), x0=int(L["x0"]), z0=int(L["z0"])))
+    F["ice"] = glac["ice"]
+    F["marine_clay"] = glac["marine"]
+    from sim.climate import coldest_month_sea
+    F["sea_tc"] = (coldest_month_sea(L["lat"]) - (0 if sea_cool is None else sea_cool)).astype(np.float32)
     return L, F
 
 

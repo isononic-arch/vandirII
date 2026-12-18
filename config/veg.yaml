@@ -115,9 +115,40 @@ disturbance:
   gully_m: 25             # release needs a hollow this deep below the 1 km mean
   gully_patch_m: 800
 
+# ---- the chain (sim/chain.py): what this stage reads from the soil and coast stages when they are given.
+# Without them every driver keeps its stand-in, and the stage runs alone as before.
+wired:
+  awc: {base_mm: 70, per_silt: 1.6, per_clay: 0.6, stones_cut: 0.8}   # water a metre of soil holds for plants: sand 80 mm, loam 150, silt loam 180 (memory, after Saxton and Rawls)
+  acid_ph: [6.0, 4.6]        # soil pH where ground counts as acid (heath, pine, oakwood boosts), fading in between
+  sandy_pct: [55, 80]        # sand per cent where ground counts as sandy (pine on poor sand)
+  waterlogged: [0.7, 0.95]   # soil drainage (0 free to 1 waterlogged) where the water table stays in the roots' reach all year
+  waterlogged_gw: 0.85       # ... and the share of the dry season's shortfall that it makes good
+  wet_drain: [0.8, 0.97]     # drainage that makes wet ground (swamp forest, reed marsh) on gentle slopes
+  poor_height: [0.15, 0.5, 0.8]   # trees on infertile soil (fertility under the first, full by the second) reach this share of their height
+  yellow_dune_m: 300         # dune sand within this distance of the sea is open dune; further in it is old dune that carries heath and pine
+  spray_cliff: 0.5           # salt spray reaches further on cliffed coasts (thrown up the cliff): reach x (1 + this x cliff share)
+  storm_wave_m: [1.5, 5.5]   # yearly storm wave height at the shore: sheltered below the first (sea lochs, fjord heads), fully exposed above the second (open Atlantic shores 8 to 10 m; memory)
+  rock_bed: [cliff_hard, platform, boulder, rock_shore, skerry, fjord]   # coast types with a rocky sea bed in front (kelp); the rest are soft (seagrass)
+
+# Plant communities given straight by the soil stage's materials (they are areas, not scores). Each lists the soil
+# materials that make it; `factor` scales one material by a driver; `land_only` keeps it off the foreshore; `replace`
+# drops the community's own score (its stand-in), so it is not counted twice; `under_snow` gives way to lasting snow.
+pinned:
+  cliffs_scree:    {from: [bare_rock, scree], land_only: true, replace: true, under_snow: true}
+  tundra_fjell:    {from: [blockfield], land_only: true, replace: false, under_snow: true}
+  volcanic_barren: {from: [young_lava], land_only: true, replace: true}
+  dune_beach:      {from: [beach_sand, shingle, dune_sand], factor: {dune_sand: yellow_dune}, replace: true}
+  tidal_flat:      {from: [tidal_mud], replace: true}
+  salt_marsh:      {from: [salt_marsh_mud], replace: true}
+  mangrove:        {from: [mangrove_mud], replace: true}
+  blanket_bog:     {from: [blanket_peat], land_only: true, replace: true}
+  raised_bog_fen:  {from: [fen_peat], factor: {fen_peat: cool_peat}, land_only: true, replace: true}
+  swamp_forest:    {from: [fen_peat], factor: {fen_peat: warm_peat}, land_only: true, replace: false}
+  salt_flat:       {from: [salt_crust], land_only: true, replace: true}
+
 save_drivers: [h, lat, lat_belt, cold, slope, aspect, sun, cont, sea_up, windward, expo, sx, pool, fog, orog, twi, hand, qs, flood,
                corridor, salt, dist_sea, soil, temp, rain, tw, tc, gdd5, frost, season, sshare, pet, pe, mi, alpha,
-               deficit, snowd, perm, avalanche]
+               deficit, snowd, perm, avalanche, alpha0, surplus, drain, fert, rocky_bed]
 
 # ---------------------------------------------------------------------------------------------------------------
 # Plant communities. Every one is a PROPOSAL.
@@ -145,7 +176,7 @@ communities:
     analogues: Jostedalsbreen's outlet snowfields, Folgefonna
     species: []
   cliffs_scree:
-    label: Cliffs, crags and scree
+    label: Bare rock, cliffs, crags and scree
     when: {slope: [33, 45, null, null]}
     boost: {expo: 0.5}
     weight: 1.2
@@ -629,6 +660,17 @@ communities:
     colour: "#2f4f2c"
     analogues: the Ten Thousand Islands, Belize's cayes, Guadeloupe's Grand Cul-de-Sac Marin
     species: [red mangrove, black mangrove, white mangrove, buttonwood]
+  tidal_flat:
+    label: Tidal flats (bare mud and sand)
+    realm: shore            # land or sea: only ever given by the soil stage's tidal mud (see `pinned`), never scored
+    when: {}
+    weight: 0
+    patchy: false
+    canopy: 0.0
+    height_m: 0
+    colour: "#9a8a6c"
+    analogues: the Wadden Sea, Morecambe Bay, the Severn's flats, Mont-Saint-Michel's bay
+    species: [bare mud and sand with lugworm casts, eelgrass and green algae in the pools, glasswort at the upper edge]
   dune_beach:
     label: Dunes and beach vegetation
     when: {coastsand: [0.25, 0.55, null, null]}
