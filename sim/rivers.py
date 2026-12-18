@@ -51,7 +51,9 @@ DEFAULTS = dict(
     enabled=True,
     min_width_m=25.0,          # rivers narrower than this are left as the erosion kernel drew them
     width_coef=7.0,            # width m = width_coef * sqrt(flow m3/s) (Leopold and Maddock 1953)
-    depth_coef=0.3,            # bankfull depth m = depth_coef * flow(m3/s) ^ depth_exp: about 6 m at 1,600 m3/s
+    depth_coef=0.5,            # bankfull depth m = depth_coef * flow(m3/s) ^ depth_exp; the ordinary water depth is water_share of it
+    riffle_share=0.75,         # depth on the straight crossings between bends (riffles), as a share of the reach's depth ...
+    pool_share=1.25,           # ... and at the tightest bends (pools)
     depth_exp=0.4,
     meanders=True,             # feature switches: bend migration ...
     braids=True,               # ... braided reaches (cellular model) ...
@@ -1110,7 +1112,8 @@ def paint_lines(geo, h, dx, X0, Z0, box=None, px=None, ocean=None, lagoon=None, 
     # the channel: deeper on the outside of a bend, a point bar on the inside
     asym = np.clip(-C * b * 1.5, -0.8, 0.8)                                  # curvature > 0 turns left: the outside is to the right
     shape = (1 - xi ** 2) * (1 + asym * xi)
-    bedz = zb - D * np.clip(shape, 0, None) * 1.25
+    along = c["riffle_share"] + (c["pool_share"] - c["riffle_share"]) * np.abs(asym) / 0.8    # pools at the bends, riffles on the crossings between
+    bedz = zb - D * along * np.clip(shape, 0, None) * 1.25
     chan = ins & (D > 0)
     gg = np.where(chan, np.minimum(gg, bedz), gg)
     wet = chan & (bedz < zw - 0.05)

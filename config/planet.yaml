@@ -1776,16 +1776,20 @@ run:
     - [0, 2500, 3, true, 0.5]         # today: the sea drowns the valley mouths and rivers start to fill them
   sink_keep: 0.15                 # in a high stand, the share kept on quiet sinking shelves drawn to hold their river's mud (kept_share above 1):
                                   # deltas and swamp shores stack their mud through every high stand; only valley mouths are flushed (PROPOSAL)
-  river_boost:                    # THE FEW GREAT RIVERS (PROPOSAL, 18 December). Nick: rivers true to their basins, with a few exceptions,
-                                  # the ones most likely to be the biggest. Only basins whose natural flow at the mouth passes
-    great_from_m3s: 3.5           # great_from get any boost, and those above great_full get all of it (smooth ramp between). On the
-    great_full_m3s: 7.0           # 18 December map that is East's trunk river (13 m3/s natural, a basin like the Dart's in Devon) and
-                                  # North's biggest (8) in full, and three more in part. Every other river keeps its natural flow.
-    from_m3s: 1.0                 # Inside such a basin, flow above from_m3s is multiplied by (flow / from_m3s) ^ power: East's trunk
-    power: 1.1                    # becomes about 230 m3/s and 105 m wide at its mouth (the Tay at Perth), North's about 60 m,
-    max: 400                      # tributaries under 1 m3/s are untouched. 0 = off. The boost never exceeds max.
+  river_boost:                    # A LADDER OF RIVERS (PROPOSAL; Nick, 18 December: "ladders worldwide", "realistic variation. REALISM.").
+                                  # The map is drawn at 1:4.2, so a basin stands for 4.2 x 4.2 = 17.6 times its own area and its river
+                                  # for 17.6 times its own flow. A brook is a brook at any scale, so the rule fades in with size:
+    from_m3s: 0.12                # up to from_m3s (a brook 2 to 3 m wide) the flow is untouched; above it the flow is multiplied by
+    power: 1.1                    # (flow / from_m3s) ^ power, and never by more than
+    max: 17.6                     # max, which a river reaches at about 1.6 m3/s of natural flow (a basin of 30 to 60 km2).
+                                  # Natural 0.3 m3/s becomes a 6 m stream, 0.5 an 11 m river, 1 a 22 m river (the Dart at Totnes, the
+                                  # Wharfe), 2 a 41 m river, 3 a 51 m river; East's trunk (12.5) about 100 m (the Tiber in Rome).
+                                  # Check against England and Wales, which are the map's land area at full size: about 15 rivers
+                                  # there carry more than 33 m3/s (40 m wide); the rule gives the map about 17.
+    great_from_m3s: 0             # 0 and 0: the rule applies in every basin. Above 0 it applies only in basins whose natural flow at the
+    great_full_m3s: 0             # mouth passes great_from, in full above great_full (the rule of earlier on 18 December: 3.5 and 7.0)
     cut_share: 0.25               # down-cutting sees boost ^ cut_share
-    mouth_load: 0                 # 0: a great river hands the sea only the sand of its real basin, so its drowned valley stays an estuary
+    mouth_load: 0                 # 0: a river hands the sea only the sand of its real basin, so its drowned valley stays an estuary
   lee_wave_share: 0.3             # share of the wave attack that reaches a shore with land a few km upwind of it (swell follows the wind)
   wave_fetch_km: 5.0              # how far upwind the sea must be open for a shore to count as exposed
   climate_every: 20               # steps between rainfall updates
@@ -1795,7 +1799,11 @@ rivers:                           # river planform after the erosion run (sim/ri
   enabled: true
   min_width_m: 10                 # narrower rivers stay as the erosion model drew them (10 m: with natural flow the biggest are 20 to 35 m)
   width_coef: 7.0                 # width m = 7 sqrt(flow m3/s), as studies/planet/rivers.py (Leopold and Maddock 1953)
-  depth_coef: 0.3                 # bankfull depth m = 0.3 Q^0.4 (Q in m3/s; Leopold and Maddock 1953): about 6 m at 1,600 m3/s
+  depth_coef: 0.5                 # bankfull depth m = 0.5 Q^0.4 (Q in m3/s). The water at ordinary flow stands at 0.6 of that, so the
+                                  # ordinary depth is 0.3 Q^0.4, Leopold and Maddock's (1953) depth at mean flow: 0.3 m in a 7 m stream,
+                                  # 0.75 m in a 22 m river, 1.5 m in a 54 m river, 2.4 m in East's trunk, about 6 m at 1,600 m3/s
+  riffle_share: 0.75              # depth on the straight crossings between bends (riffles), as a share of the reach's depth
+  pool_share: 1.25                # ... and at the tightest bends (pools). Real pools are 1.5 to 2 times as deep as their riffles
   depth_exp: 0.4
   meanders: true                  # feature switches: bend migration (off: the erosion model's path, smoothed)
   braids: false                   # braided reaches (cellular model) OFF: on real terrain the patch is a wedge with one channel
