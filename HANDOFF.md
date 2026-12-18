@@ -77,6 +77,9 @@ Merged and tested:
 - `studies/planet/harbours.py`: harbour site scores for the whole map. New Vanton ranks third.
 - `sim/soil.py`, `config/soil.yaml`, `studies/soil/`: surface materials, soil depth and land capability at 64 m
   (proposals). `python3 -m sim.soil`.
+- `sim/tides.py`, `sim/coast.py`, `config/coast.yaml`, `studies/coast/`: tide range and currents from a shallow-water
+  solve, waves, drift, 13 coast types and river-mouth types at 64 m (proposals). The inner sea comes out at about
+  2 m of tide, not the half metre Nick was first told: it is open at both ends.
 - `render/` and `studies/m1/`: the block writer, the height and sea datapacks, the test strip and the storage
   figures; `studies/m1/PC_CHECKLIST.md` is the PC half.
 - `sim/veg.py`, `sim/climate_fine.py`, `config/veg.yaml`, `studies/veg/`: vegetation zones at 64 m, 59 communities,
@@ -90,7 +93,7 @@ Still running when this was written (check before starting any of them again):
 | Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
 | Climate fixes at 64 m (proposal, behind switches) | cloud session | `claude/climate-fixes-proposal` |
 | A trunk river for West's dry grain side (trial, behind a switch) | cloud session | `claude/west-trunk-river` |
-| Tides, waves and coast types | worker clone `/tmp/work_coast` | local `m3/coast` |
+| Wiring soil, coast and vegetation into one chain | worker clone `/tmp/work_wire` | local `m3/wire` |
 | M1 follow-up: noisy generated sea floor, sparse region files, storage counts | cloud session | `claude/m1-test-kit` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
