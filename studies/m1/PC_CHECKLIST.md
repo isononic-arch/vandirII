@@ -32,13 +32,13 @@ performance test: the ground is a smooth enlargement of the 64 m map plus random
 
 ## What to look at
 
-11. `/tp @s -69536 1960 17248` puts you above the summit. `/tp @s -78450 120 26050` puts you just above the shore.
+11. `/tp @s -69536 1960 17248` puts you above the summit (its top block is about y 1929 with the test's fine detail). `/tp @s -78450 120 26050` puts you just above the shore.
 12. Fly from the coast to the summit and back. Look for: holes, missing chunks, wrong lighting, a hard line where one
     512-block tile meets the next.
 13. Fly out over the sea to the ring and past it (the strip's sea end is near x -81700, z 29100; the ring of plain
     sea is one region, 512 blocks, wide, and generated sea begins beyond it). The written floor and the generated
-    floor should meet with no change of colour or height. Dive with night vision: the floor should wander gently between about y -53 and y -46, with
-    no line where the written tiles end.
+    floor should meet with no change of colour or height. Dive with night vision: the floor should wander gently between about y -54 and y -45, sand with
+    gravel patches, with no line where the written tiles end. The top water block is y 62, as in vanilla.
 14. The cut sides of the strip are walls into the sea. That is expected in this test.
 15. Look up from the summit: the sky, clouds and fog at y 1900 and above.
 

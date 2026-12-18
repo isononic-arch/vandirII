@@ -119,5 +119,64 @@ def main():
         out.write_text(json.dumps(res, indent=1))
 
 
+
+
+
+def budget(out=None):
+    """Whole-map region files under each hand-over choice, whole regions against sparse (chunk) files. INFERRED from
+    the 64 m map and the measured sizes: one 4 KiB sector a chunk as written (every chunk of the test world), 1.10
+    sectors a chunk for land after lighting with a dense forest (measured on one region), 2 as the worst case."""
+    from scipy import ndimage as ndi
+    d = np.load(ROOT / "out/planet/L0_64.npz")
+    h = d["h"].astype(np.float64)
+    cfg = seafloor.load()
+    ny, nx = h.shape[0] // 8, h.shape[1] // 8
+    h = h[:ny * 8, :nx * 8]
+    land_px = h > 0
+    land_reg = land_px.reshape(ny, 8, nx, 8).any(axis=(1, 3))
+    LR = np.repeat(np.repeat(land_reg, 8, 0), 8, 1)
+    dd = np.linspace(1, 1700, 17000)
+    opts = {}
+    for name, curve, squeeze in (("no squeeze (true depth)", None, False), ("tanh", "tanh", True),
+                                 ("softlog", "softlog", True), ("relief", "relief", True)):
+        y = seafloor.top_block_y(-dd, cfg, curve, squeeze)
+        opts[name] = float(dd[np.argmax(y <= -50)])           # true depth where the floor reaches y -50
+    rows = {}
+    for name, depth in list(opts.items()) + [("hand-over at 60 m (no sea beyond the true shelf)", 60.0),
+                                             ("hand-over at 30 m", 30.0)]:
+        need_px = land_px | (h > -depth)                        # pixels (4 x 4 chunks) that must be written
+        band = ndi.binary_dilation(need_px, iterations=7)       # plus the 448 m blend band
+        sea_reg = (~land_reg) & band.reshape(ny, 8, nx, 8).any(axis=(1, 3))
+        files_whole = int(land_reg.sum() + sea_reg.sum())
+        land_chunks_whole = int(land_reg.sum()) * 1024
+        sea_chunks_whole = int(sea_reg.sum()) * 1024
+        land_chunks_sparse = int((band & LR).sum()) * 16
+        sea_chunks_sparse = int((band & ~LR).sum()) * 16
+        hdr = files_whole * 8192
+
+        def gb(chunks_, sectors):
+            return chunks_ * 4096 * sectors / 1e9
+
+        rows[name] = {
+            "handover_true_depth_m": depth,
+            "sea_regions_written": int(sea_reg.sum()),
+            "whole_regions_GB_bare": gb(land_chunks_whole + sea_chunks_whole, 1) + hdr / 1e9,
+            "sparse_GB_bare": gb(land_chunks_sparse + sea_chunks_sparse, 1) + hdr / 1e9,
+            "sparse_GB_land_forest_1.10": gb(land_chunks_sparse, 1.10) + gb(sea_chunks_sparse, 1) + hdr / 1e9,
+            "sparse_GB_land_worst_2": gb(land_chunks_sparse, 2) + gb(sea_chunks_sparse, 1) + hdr / 1e9,
+            "land_GB_sparse_bare": gb(land_chunks_sparse, 1),
+            "sea_GB_sparse": gb(sea_chunks_sparse, 1),
+            "sparse_saving_on_sea_pct": 100 * (1 - sea_chunks_sparse / max(1, sea_chunks_whole)),
+        }
+    res = {"land_regions": int(land_reg.sum()), "rows": rows}
+    print(json.dumps(res, indent=1))
+    if out:
+        Path(out).write_text(json.dumps(res, indent=1))
+    return res
+
+
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "budget":
+        budget(sys.argv[2] if len(sys.argv) > 2 else None)
+    else:
+        main()

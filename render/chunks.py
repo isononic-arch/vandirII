@@ -119,11 +119,14 @@ class RegionColumns:
     top: int (512, 512) y of the highest non-air block per column.
     floor: int (512, 512) y of the highest solid (non-fluid) block per column, for OCEAN_FLOOR.
     biome: (32, 32) array of biome names per chunk, [cz, cx].
+    present: optional (32, 32) bool, [cz, cx]: chunks to write. The rest are left out of the region file, and the
+        server generates them (a sparse region file).
     """
     layer: callable
     top: np.ndarray
     floor: np.ndarray
     biome: np.ndarray
+    present: np.ndarray | None = None
 
 
 def encode_region(rx: int, rz: int, cols: RegionColumns, palette: Palette, kind: int = anvil.ZLIB,
@@ -131,6 +134,8 @@ def encode_region(rx: int, rz: int, cols: RegionColumns, palette: Palette, kind:
     """Encode and compress every chunk of region (rx, rz). Returns ({(lx, lz): payload}, stats)."""
     nchunk = CHUNKS * CHUNKS
     ctop = cols.top.reshape(CHUNKS, 16, CHUNKS, 16).max(axis=(1, 3)).reshape(nchunk)   # [cz*32+cx]
+    keep = np.ones(nchunk, bool) if cols.present is None else np.asarray(cols.present, bool).reshape(nchunk)
+    ctop = np.where(keep, ctop, MIN_Y - 16)          # left-out chunks need no sections
     csec_top = np.floor_divide(ctop, 16)
     sec_lo = MIN_Y // 16
     sec_hi = int(csec_top.max())
@@ -198,6 +203,8 @@ def encode_region(rx: int, rz: int, cols: RegionColumns, palette: Palette, kind:
     raw_total = 0
     empty_list = struct.pack(">bi", nbt.END, 0)
     for c in range(nchunk):
+        if not keep[c]:
+            continue
         cz, cx = divmod(c, CHUNKS)
         hm_top = _heightmap(top_c[c] - MIN_Y + 1)
         hm_floor = _heightmap(flo_c[c] - MIN_Y + 1)

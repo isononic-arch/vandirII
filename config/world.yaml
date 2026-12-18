@@ -24,6 +24,10 @@ grid:
 
 vertical:
   sea_level: 63     # vanilla: the top water block is y 62 and a player's feet stand at y 63 on the shore (Nick, 18 December 2026)
+  water_top_y: 62   # the top water block, in the writer and every generator (Nick: "fill to 62 for consistency with vanilla").
+                    # One convention (render/seafloor.py, top_block_y): the top solid block of ground h metres above the
+                    # sea is y 62 + round(h) (feet at y 63 + h); a sea floor of game depth D blocks has its top block at
+                    # y 62 - round(D), with D blocks of water above it
   floor_y_max: -64  # the old-town peninsula needs y -64 to exist
   floor_y: -64      # settled by Nick, 18 December 2026 ("We don't need anything more than that"), to keep the world file small.
                     # The sea is at most 127 blocks deep; anything deeper lives in lore. The deep sea floor must keep some
@@ -59,10 +63,12 @@ render:
   region_compression: deflate   # level 6. LZ4 doubles the file of high ground (chunks spill past one 4 KiB sector)
   # Nick's ruling (18 December 2026, via the lead): a subtly noisy generated floor near y -50, not a flat one.
   water_generator: vandir_sea_relief    # render/datapack; dimension override; flat vandir_sea_dimension kept as fallback
-  generator_floor_y: -50        # centre of the noisy floor; measured on the server: y -53 to y -46 (1st to 99th percentile)
+  generator_floor_y: -50        # centre of the noisy floor; measured on the server: y -54 to y -45, 1st to 99th percentile
+                                # y -52 to y -46, mean -49.2, gravel patches on 13 to 22% of it
   level_seed: 20261215          # MUST be the server's level-seed: the generated floor depends on it, and the hand-over
                                 # band is sampled from a server with this seed
   handover_band_m: 448          # written floor converges on the generator's sampled floor over this distance
-  handover_depth_m: 961         # true depth where the relief squeeze reaches y -50 (vertical.squeeze unchanged; its
-                                # generator_depth_blocks would become 113 for a y -50 generator)
-  water_top_y: 63               # writer and generator fill water up to y 63 (vanilla's own oceans stop at y 62: to check)
+  handover_floor_y: -50         # written tiles hand over where their floor comes down to y -50 (true depth 932 m on the
+                                # relief squeeze, 415 m softlog, 145 m tanh, 112 m with no squeeze); vertical.squeeze is
+                                # unchanged: its generator_depth_blocks would become 112 for this generator
+  sparse_regions: true          # region files hold only the chunks we wrote; render/cleanup.py removes the rest

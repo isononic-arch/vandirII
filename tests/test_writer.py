@@ -121,7 +121,7 @@ def test_sea_generator_layers(pack, path):
             floor = y + lay["height"] - 1
         y += lay["height"]
     assert layers[0]["block"] == "minecraft:bedrock"
-    assert floor == -52 and y - 1 == 63            # sand floor at y -52, water up to y 63
+    assert floor == -50 and y - 1 == 62            # sand floor at y -50, water up to y 62 (Nick, 18 December 2026)
     assert gen["settings"]["structure_overrides"] == [] and gen["settings"]["features"] is False
 
 
@@ -176,9 +176,44 @@ def test_handover_weight_and_distance():
 def test_relief_generator_pack():
     base = DP / "vandir_sea_relief/data/vandir/worldgen"
     ns = json.loads((base / "noise_settings/open_sea_relief.json").read_text())
-    assert ns["sea_level"] == 64                            # vanilla fills water to one below sea_level: y 63
+    assert ns["sea_level"] == 63                            # vanilla fills water to one below sea_level: y 62
     assert ns["noise"]["min_y"] == -64 and ns["noise"]["height"] == 128
     f = json.loads((base / "density_function/sea_floor_height.json").read_text())
     assert -51 <= f["left"] <= -48                          # the floor is centred near y -50
     dim = json.loads((DP / "vandir_sea_relief/data/minecraft/dimension/overworld.json").read_text())
     assert dim["generator"]["settings"] == "vandir:open_sea_relief"
+
+
+def test_sparse_region_and_cleanup(tmp_path):
+    """A region file may hold only some chunks; the clean-up keeps manifest chunks and inhabited ones only."""
+    from render import cleanup
+    pal = chunks.Palette(["minecraft:air", "minecraft:bedrock", "minecraft:stone", "minecraft:water"])
+    top = np.full((512, 512), 10, np.int32)
+
+    def layer(y0, n):
+        Y = np.arange(y0, y0 + n)[:, None, None]
+        return np.broadcast_to(np.where(Y <= 10, 2, np.where(Y <= 62, 3, 0)).astype(np.uint8), (n, 512, 512)).copy()
+
+    present = np.zeros((32, 32), bool)
+    present[:, :16] = True                                    # the western half only
+    cols = chunks.RegionColumns(layer, np.maximum(top, 62), top, np.full((32, 32), "minecraft:ocean", object),
+                                present)
+    payloads, _ = chunks.encode_region(0, 0, cols, pal)
+    assert len(payloads) == 512 and all(lx < 16 for lx, _ in payloads)
+    dim = tmp_path / "overworld"
+    (dim / "region").mkdir(parents=True)
+    anvil.write_region(dim / "region/r.0.0.mca", payloads)
+    # the server would add the eastern half; simulate it, with one chunk a player spent ten minutes in
+    full = chunks.RegionColumns(layer, np.maximum(top, 62), top, np.full((32, 32), "minecraft:ocean", object))
+    allp, _ = chunks.encode_region(0, 0, full, pal)
+    lived = nbt.loads(anvil.decompress(allp[(20, 3)], anvil.ZLIB))[1]
+    lived["InhabitedTime"] = nbt.Long(12000)
+    allp[(20, 3)] = anvil.compress(nbt.dumps(lived))
+    anvil.write_region(dim / "region/r.0.0.mca", allp)
+    anvil.write_region(dim / "region/r.1.0.mca", allp)       # a region we never wrote
+    manifest = {"r.0.0.mca": cleanup.mask_to_hex(present)}
+    st = cleanup.clean(dim, manifest)
+    kept = anvil.read_region(dim / "region/r.0.0.mca")
+    assert set(kept) == {(lx, lz) for lx in range(16) for lz in range(32)} | {(20, 3)}
+    assert set(anvil.read_region(dim / "region/r.1.0.mca")) == {(20, 3)}     # only the inhabited chunk survives
+    assert st["chunks_kept_inhabited"] == 2 and st["chunks_removed"] == 2 * 1024 - 512 - 2

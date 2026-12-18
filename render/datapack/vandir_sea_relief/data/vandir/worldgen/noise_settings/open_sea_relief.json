@@ -8,7 +8,7 @@
     "min_y": -64,
     "height": 128
   },
-  "sea_level": 64,
+  "sea_level": 63,
   "spawn_target": [],
   "noise_router": {
     "chunk_surface_level": 0.0,

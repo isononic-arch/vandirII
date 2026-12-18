@@ -1,6 +1,6 @@
 {
   "pack": {
-    "description": "Vandir II: overworld generator replaced by open sea (option B, flat)",
+    "description": "Vandir II: FALLBACK: overworld generator replaced by flat open sea (floor y -50, water to y 62)",
     "min_format": 121,
     "max_format": 121
   }
