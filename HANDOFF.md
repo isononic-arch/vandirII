@@ -340,6 +340,12 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   creeks) and West's coast session (flats, delta front, shore band), with this mouth as their acceptance scene;
   the block writer's own faults to a worker in `/tmp/work_writer` (branch `m3/writer`). Isometric views are now
   asked of every session (`studies/sessions/COMMON.md`).
+- Nick, about 17:55 UTC, narrowed it: "the coastal mudflat and beach painting looks a little strange. That's all.
+  And the river has a few random squiggles not attached to anything near the bottom of the topdown. It's not one
+  contiguous line." Measured on the tile: 25 water bodies besides the sea-plus-trunk one (a cut-off loop of 16,705
+  blocks, a sine squiggle of 2,716, about ten creeks that stop a few blocks short of the river, a dozen shore
+  specks). These two points are the writer worker's first job; a detached-water count goes into
+  `render.tile verify`.
 - ROCK FABRIC (bf6c6c1): walls PASS as a proposal for steep rock only (`fabric.walls_only`, over 28 degrees);
   North merges that with its rerun. Gentle ice-scoured ground failed three times (dashed grain, washboard,
   outlined blocks) and is parked. A fresh side session takes it: `session_01Ejhtbwyzzq4WMKv6A5wDep`, branch
