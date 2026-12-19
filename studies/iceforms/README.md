@@ -10,6 +10,18 @@
 > icefield; the 3 to 4 C cooler what-ifs below are history. Draft of all North (12 tiles, 43 min, 6.2 GB):
 > `pictures/north_all_draft.jpg`; 1,148 km2, 73 km2 of lakes (64 m: 48), 54 cirques, 25 km2 of moraine, bare rock 10.4 %,
 > one glacieret of 0.4 km2 and 1 km2 of snow lying into August. A draft until the lead passes it.
+>
+> **Later the same evening (the lead's plateau review; wall texture handed to the rock-fabric session).** The plateau has
+> joint-guided rock basins (soft, flat-floored hollows in short segments along three fixed joint bearings of North's
+> gneiss, 40, 125 and 165 degrees, a proposal), stronger knobs (180 x 450 m, two octaves), lakes needing 3 m of closed
+> depth; the old |sin| joint trenches are off (they drew thin creases), and basin slivers narrower than about 40 m blur
+> away (creases per km2 1.9 -> 0.9; 0.5 with no basins). Plateau tile: lakes 7.0 %, 2.9 per km2, knobs 8.5 m; fjord tile:
+> 7.9 %, 2.9 per km2, knobs 10.7 m (real: Hardangervidda 10.8 %, 3.0 per km2, 8.7 m; the range 2.4 to 10.8 %, 2.2 to 3.8,
+> 4.9 to 15.2 m). The plateau tile's trough walls stay at 26 degrees, because its 64 m troughs start at 23: left as they
+> are (lead, 19 December). The 64 m plateau's faint corduroy (crests about north-south, 100 to 300 m apart, under 1 m) is
+> buried 2 to 4 times over by the new relief; no notch. Seams: two extra tiles shifted 8 km across four tile edges match
+> the mosaic on 100 % of land within 1 m. Still visible: faint thin outline strokes on the plateau from the basins' edges
+> (two tries: halved, not gone). Draft of all North: 12 tiles, 42 min, 6.4 GB; 80 km2 of lakes in 1,861 lakes.
 
 **Everything here is a PROPOSAL until Nick confirms it.** Nick's ruling (19 December 2026): on North keep the 64 m
 ice-carved ground and add ice forms on top. North is this world's western Norway and Fiordland kind of country: gneiss,
