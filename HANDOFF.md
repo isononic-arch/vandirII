@@ -92,14 +92,21 @@ Merged and tested:
 - `sim/veg.py`, `sim/climate_fine.py`, `config/veg.yaml`, `studies/veg/`: vegetation zones at 64 m, 59 communities,
   all proposals. `python3 -m sim.veg`, then `python3 -m studies.veg.maps`.
 
-- `sim/region.py`, `studies/region/`, the `region:` block in `config/planet.yaml`: the 8 m regional pass (L1), first
-  cut. `python3 -m sim.region west harbour` (22 km, about 34 min, 6 GB) or `range_coast` (16 km, 18 min, 4 GB). It
+- `sim/region.py`, `studies/region/`, the `region:` block in `config/planet.yaml`: the 8 m regional pass (L1), second
+  cut. `python3 -m sim.region west harbour` (22 km, about 42 min, 6.6 GB) or `range_coast` (16 km, 22 min, 4.3 GB). It
   needs `out/planet/L0_64_presea.npz`, written when the whole map is run with `VANDIR_CHECKPOINT=1`. The harbour holds
-  its shape; summits and river flows agree with the 64 m map within a few percent; tiles agree at their seam (98.8%
-  of land within 1 m). Flaws at 8 m, in `studies/region/README.md`: fake shallow lakes on filled basins (0.5 to
-  7.4 km2 on the harbour tile), a wide wave-cut apron round sheltered headlands, straight furrows on drowned floors,
-  floodplains 8 times too narrow, median slope 16 to 18 degrees against 21 to 27 real. All of West would be six
-  tiles, about 4 hours, one at a time.
+  its shape (narrows 771 m, basin 16.43 km2); summits within 0.7%; tiles agree at their seam (99.1% of land within
+  1 m). The second cut cured the fake lakes on valley fills (7.4 to 1.43 km2 on the harbour tile; the 64 m map has
+  1.16), the wave-cut skirt round sheltered headlands (waves now scale with fetch), the furrows on drowned floors
+  (a mud drape) and the narrow floodplains (width in metres). Still wrong: slopes too gentle (median 17 degrees
+  against 21 to 27 real), the trunk river south of the harbour wanders off its 64 m line in two threads, straight
+  creeks on filled flats. All of West would be six tiles, about 4 to 5 hours, one at a time.
+- `studies/relief/`, `config/relief.yaml`: the fine-relief study. On wet river-cut ranges (West) the engine alone
+  gives realistic 8 m detail (7 of 10 measures inside the real range; median slope 12.7 to 19.7 degrees) with 8 m
+  failure angles per rock, channel heads near 2,000 m2, nonlinear creep and faster cutting on small streams; on dry
+  East it does not (5 of 10; borrowed real detail gets 9), on North nothing beats the ice-carved 64 m ground. Noise
+  loses everywhere. The kernel has the two new parameters, off by default. Nick's ruling "Our engine" covers West;
+  East and North are his call when we get there.
 
 - `sim/chain.py`, `studies/chain/`: one command, `python3 -m sim.chain`, runs the ice-age step, coast, soil,
   vegetation and land capability in order, each reading the others (about 245 s, 4.1 GB; `--tides` to solve the
@@ -122,8 +129,7 @@ Still running when this was written (check before starting any of them again):
 
 | Work | Where | Branch |
 |---|---|---|
-| Fixing the 8 m flaws above | worker clone `/tmp/work_region2` | local `m3/region2` |
-| Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
+| 8 m pass, third cut: fine relief from the engine built in, the pin as slow uplift, feathered tile overlaps | worker clone `/tmp/work_region3` | local `m3/region3` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
