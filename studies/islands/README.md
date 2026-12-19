@@ -362,18 +362,19 @@ ponds the 64 m map has as sea. The -1 to -2 m reef flats keep their 8 m coast, a
   an arc front, `sim/tectonics.py`), already in the agreed 64 m map. Cause and a lobed replacement are written up as a
   switched-off proposal for the 64 m batch: `studies/islands/proposals/apron_lobes.md`.
 - Sea cliffs (`sim/cliff8.py`, `cliff8:`; run on the tile before the reef step). Same 8 m measure for all
-  (`measure.coast_cliffs`: a shore cell is cliffed where the ground rises more than 15 m within 60 m inland; height is
-  the highest ground within 150 m):
+  (`measure.coast_cliffs`: a shore cell is cliffed where the ground within 60 m inland stands more than 15 m above the
+  sea; height is the highest ground within 150 m; corrected the same evening: it first measured from the shore cell's
+  own height, which hid cliffs whose top is the shore cell):
 
 | | cliffed share | cliff height median m | p90 m | land km2 |
 |---|---|---|---|---|
-| ours, 8 m pass alone | 0.27 | 63 | 92 | 13.31 |
-| ours, shore cut back 90 m | 0.45 | 55 | 86 | 12.32 (7 % lost) |
-| **ours, cliff top carried to the shore (adopted)** | **0.56** | **62** | **99** | **13.31** |
-| Saba (terrarium, 8 m) | 0.76 | 104 | 149 | |
-| Statia, the Quill (terrarium, 8 m) | 0.58 | 77 | 119 | |
+| ours, 8 m pass alone | 0.34 | 61 | 93 | 13.31 |
+| **ours, cliff top carried to the shore (adopted; no cut-back)** | **0.74** | **74** | **118** | **13.31** |
+| Saba (terrarium, 8 m) | 0.89 | 114 | 165 | |
+| Statia, the Quill (terrarium, 8 m) | 0.82 | 55 | 127 | |
 
-  Saba is a 887 m cone, ours 408 m, so lower cliffs are expected; Statia is the nearer match. Guts draining 0.2 km2 keep
+  (A 90 m cut-back of the shore was tried first: it cost 7 % of the island's land and was dropped.) Saba is a 887 m
+  cone, ours 408 m; ours now lies between Saba and Statia. Guts draining 0.2 km2 keep
   low mouths through the cliffs. Picture: `vincentia_iso_cliffs.jpg` (6 km, true height, beside Saba and Statia).
 
 **Isometric views beside real places** (`isoview.py`, one scale, one colour ramp; real heights despiked of terrarium
