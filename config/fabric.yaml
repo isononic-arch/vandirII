@@ -81,6 +81,7 @@ incise:                         # gullies cut by a short run of channel cutting 
 quarry_share: 1.0
 quarry_recentre_m: 300          # the block step's mean change over this is taken back out (the wall keeps its place)               # block quarry amplitude after the gullies are cut
 despeckle: true                 # 3 x 3 median on the exposed cells after the block step
+no_steepen_over_deg: null       # set (for example 46 on West) to trim no face steeper than before where it already passed this
 summit_guard_m: 1000            # no ground raised above the highest point of the ground before within this
 search_m: 1.0                   # vertical step of the block search (m)
 failure_trim: true              # trim faces steeper than the rock holds at 8 m

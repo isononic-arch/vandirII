@@ -712,6 +712,8 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
         for ui, name in enumerate(unit_names):
             if c["units"].get(name):
                 tan_i[units == ui] = np.tan(np.deg2rad(c["units"][name]["trim_deg"]))
+        if c.get("no_steepen_over_deg"):
+            tan_i = np.minimum(tan_i, np.tan(np.deg2rad(np.maximum(c["no_steepen_over_deg"], slope_deg(h, dx) + 2.0))))
         gi = c["incise"]
         # gullies only on crush zones and weak lines (rock breaking along them, not running water rilling a smooth wall),
         # and only on walls: none under min_deg
@@ -742,6 +744,9 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
             spec = c["units"].get(name)
             if spec:
                 tan[units == ui] = np.tan(np.deg2rad(spec["trim_deg"]))
+        if c.get("no_steepen_over_deg"):             # (West) no face left steeper than it was where it was already steeper than
+            s0_ = slope_deg(h, dx)                    # ... this (Mount Finlayson: steepest 48 m 45.7 deg)
+            tan = np.minimum(tan, np.tan(np.deg2rad(np.maximum(c["no_steepen_over_deg"], s0_ + 2.0))))
         keep = ~on
         tr = trim(out, tan, dx, keep)
         removed += out - tr
