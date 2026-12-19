@@ -362,7 +362,10 @@ def build_context(cfg, paths, log=print):
             tt = np.clip((np.minimum(s_, s_[-1] - s_) - plug) / plug, 0, 1)   # nothing over the plug, then opens up
             taper = tt * tt * (3 - 2 * tt)
             b = P[:, 2] * wc["oxbow_width_factor"]
-            marsh.append(np.c_[P[:, :2], b + wc["oxbow_marsh_m"]])
+            wet_ = b * taper >= 1.0
+            plugd = np.maximum(np.maximum(s_[wet_][0] - s_, s_ - s_[wet_][-1]), 0) if wet_.any() else s_ * 0 + 1
+            marsh.append(np.c_[P[:, :2], b + wc["oxbow_marsh_m"], plugd, b])
+            ctr = P[:, :2].mean(0)                       # the loop's inside (the old point bar) is toward its centre
             P[:, 2] = b * taper
             P[:, 3] = np.maximum(P[:, 3] * wc["oxbow_depth_factor"] * np.sqrt(taper), wc["min_depth_m"])
             P = P[P[:, 2] >= 1.0]
@@ -373,13 +376,37 @@ def build_context(cfg, paths, log=print):
             P, mouth = _river_mouth(P, ctx, wc)
             if len(P) < 2:
                 continue
-        pts.append(_with_flow(P, 1.0 if oxbow else 0.0, mouth))
+        Q = _with_flow(P, 1.0 if oxbow else 0.0, mouth, 1 if oxbow else wc["level_smooth_m"])
+        if oxbow:                                        # kappa column: which side is the loop's inside (+1 or -1)
+            Q[:, 9] = np.sign((ctr[0] - Q[:, 0]) * -Q[:, 7] + (ctr[1] - Q[:, 1]) * Q[:, 6])
+        pts.append(Q)
+    # a river line's free end (one that meets no other line and not the sea) narrows to a point over a few widths,
+    # as a side channel silts shut or a headwater thins out, instead of ending in a round cap
+    if len(pts) > 1:
+        lid = np.concatenate([np.full(len(Q), i) for i, Q in enumerate(pts)])
+        allp = np.concatenate(pts)
+        kd = cKDTree(allp[:, :2])
+        for i, Q in enumerate(pts):
+            if Q[0, 8] > 0.5 or len(Q) < 4:
+                continue
+            s_ = np.r_[0, np.cumsum(np.hypot(np.diff(Q[:, 0]), np.diff(Q[:, 1])))]
+            for e, dist_e in ((0, s_), (len(Q) - 1, s_[-1] - s_)):
+                if Q[e, 10] > 0 or not (bx0 - m + 200 < Q[e, 0] < bx1 + m - 200 and bz0 - m + 200 < Q[e, 1] < bz1 + m - 200):
+                    continue                                     # the sea, or cut by the edge of the context
+                near = kd.query_ball_point(Q[e, :2], Q[e, 2] + wc["free_end_join_m"])
+                if any(lid[k] != i for k in near):
+                    continue
+                L = max(wc["free_end_taper_widths"] * 2 * Q[e, 2], wc["free_end_taper_m"])
+                tt = np.clip(dist_e / L, 0, 1)
+                f = 0.1 + 0.9 * tt * tt * (3 - 2 * tt)
+                Q[:, 2] = np.maximum(Q[:, 2] * f, np.minimum(Q[:, 2], 0.5))
+                Q[:, 3] = np.maximum(Q[:, 3] * np.sqrt(f), wc["min_depth_m"])
     V = np.concatenate(pts) if pts else np.zeros((0, NCOL))
     ox = V[:, 8] > 0.5
     if ox.any() and (~ox).any():                       # the old loop stands at or just under the live river beside it
         _, jl = cKDTree(V[~ox, :2]).query(V[ox, :2])
         V[ox, 4] = np.minimum(V[ox, 4], V[~ox][jl, 4].min() - wc["oxbow_below_river_m"])
-    ctx["oxbow_marsh"] = (np.concatenate(marsh) if marsh else np.zeros((0, 3))).astype(np.float32)
+    ctx["oxbow_marsh"] = (np.concatenate(marsh) if marsh else np.zeros((0, 5))).astype(np.float32)   # x z r plug b
     # drop river points out at sea
     oc = ctx["ocean"]
     ci = np.clip(((V[:, 0] - ctx["x0"]) / 8).astype(int), 0, nx - 1)
@@ -419,12 +446,20 @@ def _river_mouth(P, ctx, wc):
     return P, sm
 
 
-def _with_flow(P, kind, mouth=None):
-    """Add the water slope (m per m, smoothed) and the downstream unit direction to a line of points x, z, b, depth, level."""
+def _with_flow(P, kind, mouth=None, level_smooth=1):
+    """Add the water slope (m per m, smoothed) and the downstream unit direction to a line of points x, z, b, depth, level.
+    level_smooth (points): the level is first smoothed along the line and kept falling downstream, so a staircase of
+    8 m levels becomes an even fall and the riffle fronts can be placed by their slant, not by the 8 m cell edges."""
     n = len(P)
     dx, dz = np.gradient(P[:, 0]), np.gradient(P[:, 1])
     ds = np.maximum(np.hypot(dx, dz), 1e-6)
     sgn = 1.0 if P[-1, 4] <= P[0, 4] else -1.0                  # orient downstream
+    if level_smooth > 1 and n > 2:
+        P = P.copy()
+        ls = ndi.uniform_filter1d(P[:, 4], min(n, int(level_smooth)), mode="nearest")
+        ls = np.minimum.accumulate(ls) if sgn > 0 else np.minimum.accumulate(ls[::-1])[::-1]
+        keep = np.zeros(n, bool) if mouth is None else mouth > 0
+        P[:, 4] = np.where(keep, np.minimum(P[:, 4], ls), ls)
     lv = ndi.uniform_filter1d(P[:, 4], min(n, 11), mode="nearest")
     sl = np.abs(ndi.uniform_filter1d(-np.gradient(lv) / ds, min(n, 11), mode="nearest"))   # the local fall, m per m
     ux, uz = sgn * dx / ds, sgn * dz / ds
@@ -515,12 +550,14 @@ def _creeks(ctx, cfg, V):
         P = np.c_[xc[c], zc[c], width[c] / 2, depth[c], lv[c]]
         tail = np.zeros((0, 5))
         if j >= 0 and cr[j]:                                         # a junction with a creek drawn before:
-            tail = np.c_[xc[j], zc[j], width[j] / 2, depth[j], lv[j]]   # end on its line as drawn (it wanders)
+            # end on its line as drawn (it wanders), at its own width: the receiving creek's width here would swell
+            # the tail into a round bulb where the two lines do not quite meet
+            tail = np.c_[xc[j], zc[j], P[-1, 2], P[-1, 3], lv[j]]
             if out:
                 D = np.concatenate(out)
                 k = int(np.argmin((D[:, 0] - xc[j]) ** 2 + (D[:, 1] - zc[j]) ** 2))
                 if (D[k, 0] - xc[j]) ** 2 + (D[k, 1] - zc[j]) ** 2 < 24 ** 2:
-                    tail = np.r_[tail, [[D[k, 0], D[k, 1], width[j] / 2, depth[j], min(lv[j], D[k, 4])]]]
+                    tail = np.r_[tail, [[D[k, 0], D[k, 1], P[-1, 2], P[-1, 3], min(lv[j], D[k, 4])]]]
         elif j >= 0 and oc[j]:
             tail = _sea_tail(j, P[-1], ctx, w, hr, oc, xc, zc)
         elif j >= 0 and ctx["lake"].ravel()[j]:
@@ -597,6 +634,8 @@ def _wander(P, n_own, w, area, h, ctx):
     rng = np.random.default_rng(_seed(f"creek_{int(x0)}_{int(z0)}"))
     b = float(np.median(D[:, 2]))
     amp = w["creek_wander"][0 if flat else 1] * max(2 * b, 2.0)
+    if fall / run < w["creek_wander_min_slope"]:                    # not on steep step-pool creeks: they keep to the
+        amp = max(amp, w["creek_wander_min_m"][0 if flat else 1])    # gully, and a wander there strands pools
     off = np.zeros(len(t))
     for lam, g in ((max(w["creek_wander_wl"] * 2 * b, 24.0), 1.0), (max(w["creek_wander_wl"] * b, 10.0), 0.45)):
         kn = np.arange(-1, t[-1] / lam + 3) * lam + rng.uniform(0, lam)
@@ -922,22 +961,41 @@ def ground(ctx, cfg, rx, rz):
     sf = np.tanh(1.5 * fbm(x0, z0, n, _seed("riffle_slant"), [wc["riffle_wl_m"], wc["riffle_wl_m"] / 3]))
     slant = wc["riffle_skew"] * np.sign(sf) * (wc["riffle_skew_min"] + (1 - wc["riffle_skew_min"]) * np.abs(sf))
     bow = wc["riffle_bow"] * np.tanh(fbm(x0, z0, n, _seed("riffle_bow"), [wc["riffle_wl_m"] * 1.5]))
-    shift = G["lat"] * slant + bow * bb * u * u + 0.15 * bb * fbm(x0, z0, n, _seed("riffle_rag"), [12, 5])
+    shift = G["lat"] * slant + bow * bb * u * u + wc["riffle_rag"] * bb * fbm(x0, z0, n, _seed("riffle_rag"), [12, 5])
     lev_q = lev + np.where(G["kind"] < 0.5, np.clip(G["slope"], 0, 0.2) * shift, 0)
     yw_ch = np.rint(WATER_TOP + lev_q).astype(np.int32)
     top = np.where(chan, np.minimum(top, yw_ch - 1), top)
 
-    # an old cut-off loop sits in its old channel: the ground round it slopes down to its water instead of standing
-    # over it as a wall (the old cut bank stays a little steeper than the rest)
+    # an old cut-off loop (PROPOSAL) lies in the scar of its old channel, its water at the river's level: on the outside
+    # of the loop the old cut bank stands as one steep vegetated scarp, on the inside the old point bar rises gently
+    # (Snohomish and Nooksack cut-offs; the scar's depth is that of the ground above the river, here up to 6 m)
     oxp = ctx["rivers"][ctx["rivers"][:, 8] > 0.5]
+    ox_in = np.zeros((n, n), bool)
+    oxe = np.full((n, n), np.inf)
     if len(oxp):
-        ox = _channel(oxp, flat(XX), flat(ZZ), float(oxp[:, 2].max()) + wc["oxbow_grade_m"] + 2)
+        ox = _channel(oxp, flat(XX), flat(ZZ), float(oxp[:, 2].max()) + 2 * wc["oxbow_ramp_m"] + wc["oxbow_plug_m"][1])
         oxe = ox["edge"].reshape(n, n)
+        ox_in = (ox["lat"] * ox["kappa"]).reshape(n, n) > 0
         live_far = np.where(rv["kind"] < 0.5, rv["edge"], np.inf).reshape(n, n) > wc["bank_m"] + 3
         yox = np.rint(WATER_TOP + ox["level"].reshape(n, n) - off).astype(np.int32)
-        cap = yox + np.ceil(oxe * wc["oxbow_grade"]).astype(np.int32)
-        gr = ~chan & np.isfinite(oxe) & (oxe <= wc["oxbow_grade_m"]) & live_far
-        top = np.where(gr, np.maximum(np.minimum(top, cap), yox), top)
+        oxe_f = np.where(np.isfinite(oxe), oxe, 1e9)
+        rise = np.where(ox_in, np.floor(oxe_f * wc["oxbow_ramp_rise_m"] / wc["oxbow_ramp_m"]),
+                        np.ceil(oxe_f * wc["oxbow_scarp_grade"]))
+        reach = np.where(ox_in, wc["oxbow_ramp_m"], wc["oxbow_ramp_rise_m"] / wc["oxbow_scarp_grade"] + 2)
+        # never under the bank of another stream (a creek beside the scar keeps its banks)
+        live_far &= ~((G["kind"].reshape(n, n) < 0.5) & (edge < wc["bank_m"] + 3))
+        gr = ~chan & (oxe_f <= reach) & live_far
+        top = np.where(gr, np.maximum(np.minimum(top, yox + rise.astype(np.int32)), yox), top)
+        # the silted ends: the old channel filled to a block over the water, the ground round them graded the same way
+        om_ = ctx["oxbow_marsh"]
+        pl = om_[om_[:, 3] > 0]
+        if len(pl):
+            dpl, jpl = cKDTree(pl[:, :2]).query(np.c_[flat(XX), flat(ZZ)], distance_upper_bound=wc["oxbow_ramp_m"] + 40)
+            ep = (np.where(np.isfinite(dpl), dpl, 1e9) - pl[np.minimum(jpl, len(pl) - 1), 4]).reshape(n, n)
+            ylo = yox
+            ok_p = ~chan & live_far & (ep <= wc["oxbow_ramp_m"]) & np.isfinite(oxe)
+            capp = ylo + 1 + np.floor(np.maximum(ep, 0) * wc["oxbow_ramp_rise_m"] / wc["oxbow_ramp_m"]).astype(np.int32)
+            top = np.where(ok_p, np.maximum(np.minimum(top, capp), ylo + 1), top)
 
     # banks hold the water (at least level with it, or bank_rise_blocks above), except where the channel meets the sea.
     # Inside another channel there is no bank: creeks run open into their river.
@@ -1059,18 +1117,38 @@ def ground(ctx, cfg, rx, rz):
     lab_, _ = ndi.label(low | tidal_w)
     joined = np.isin(lab_, np.unique(lab_[tidal_w])) & low & (tdist <= sc["tidal_reach_m"])
     below = np.clip(sc["mhwn_m"] - zf, -1, 1)                           # metres under neap high water
-    mud_w = np.maximum(sc["mud_m"] * (1 + below / sc["mud_per_m"]), 0) + sc["edge_noise_blocks"] * n1
+    # up a tidal creek the flat narrows with distance from open water (the tide's silt runs out), as up the sloughs
+    # of the Skagit and Snohomish deltas: full width at the shore, mud_taper_min of it mud_taper_m inland
+    taper = np.clip(1 - sdist8 / sc["mud_taper_m"], sc["mud_taper_min"], 1)        # 8 m: seams agree
+    mud_w = np.maximum(sc["mud_m"] * (1 + below / sc["mud_per_m"]), 0) * taper + sc["edge_noise_blocks"] * n1
     mud = joined & sheltered_l & (tdist <= mud_w)
     marsh = joined & ~mud & (zf <= half + sc["high_marsh_above_m"])
     wave &= ~((mud | marsh) & sheltered_l)                              # a flat fronting sheltered water: no beach
     mud &= ~wave
     marsh &= ~wave
     style[mud] = "mud"
+    style[mud & (ndi.distance_transform_edt(~(chan & water)) <= sc["mud_bank_m"])] = "mud_bank"
     style[marsh] = "marsh"
     # pans: a few bare mud hollows in the middle of the marsh, away from creeks, channels and the upland edge
     inner_m = ndi.distance_transform_edt(marsh) >= sc["pan_clear_m"]
     inner_m &= (tdist >= sc["pan_clear_m"]) & (edge >= sc["pan_clear_m"])
-    pan = inner_m & (uniform(x0, z0, n, "marsh_pan", sc["pan_wl_m"]) > 1 - sc["pan_share"])
+    # each holds a block of standing water (PROPOSAL), as pans do after spring tides (Wash, Dengie, Fraser marshes);
+    # outlines are made irregular by a finer noise, and only hollows of pan_blocks are kept
+    pu = uniform(x0, z0, n, "marsh_pan", sc["pan_wl_m"]) + sc["pan_rag"] * (uniform(x0, z0, n, "marsh_pan_rag", [4, 2]) - 0.5)
+    pan0 = inner_m & (pu > 1 - sc["pan_share"])
+    plab, npan = ndi.label(pan0)
+    pan = np.zeros((n, n), bool)
+    if npan:
+        psz = np.bincount(plab.ravel(), minlength=npan + 1)
+        ring = ndi.grey_dilation(plab, size=3) * (plab == 0)                # label of the pan each ring block borders
+        rtop = ndi.minimum(top, ring, index=np.arange(1, npan + 1))       # the lowest ground round each pan
+        okp = np.r_[False, (psz[1:] >= sc["pan_blocks"][0]) & (psz[1:] <= sc["pan_blocks"][1])]
+        pan = okp[plab] & pan0
+        wl = np.r_[0, np.asarray(rtop, np.int32)][plab]
+        top = np.where(pan, np.minimum(top, wl) - 1, top).astype(top.dtype)
+        wtop = np.where(pan, wl, wtop).astype(wtop.dtype)
+        water = water | pan
+        dry = dry & ~pan
     style[pan] = "marsh_pan"
     style[wave & gravelly] = "shingle"
     style[wave & ~gravelly & (top <= hw)] = "beach"
@@ -1095,10 +1173,13 @@ def ground(ctx, cfg, rx, rz):
     nk = near_kind[lr, lc]
     # the beach face (PROPOSAL): off a beach the floor rises to the waterline at about 1 in 8 (sand) or 1 in 5
     # (gravel) instead of standing as the 8 m sea floor's step; only ever raised, and always kept under water
-    face = open_w & np.isin(nk, (1, 2)) & ~sheltered & (landdist <= sc["beach_face_m"])
+    # past beach_face_m the face steepens to 1 in 2 until it meets the floor, so it never ends in a step
+    fm = sc["beach_face_m"]
+    face = open_w & np.isin(nk, (1, 2)) & ~sheltered & (landdist <= fm + 40)
     if face.any():
         grad = np.where(nk == 2, sc["beach_face_grad"][1], sc["beach_face_grad"][0])
-        ft = WATER_TOP - 1 - np.floor((landdist - 1) * grad).astype(np.int32)
+        fall = np.minimum(landdist - 1, fm - 1) * grad + np.maximum(landdist - fm, 0) * 0.5
+        ft = WATER_TOP - 1 - np.floor(fall).astype(np.int32)
         top = np.where(face, np.maximum(top, np.minimum(ft, WATER_TOP - 1)), top).astype(top.dtype)
     style[sea] = np.where(~sheltered[sea] | (expo[sea] > sc["exposure_open"] + 0.03 * n1[sea]), np.where(depth[sea] <= 8, "sea_shallow", "sea_deep"), "mud")
     close = open_w & (depth <= 2)
@@ -1111,14 +1192,21 @@ def ground(ctx, cfg, rx, rz):
     style[chs] = np.where(is_river[chs], np.where(mo > 0.7, "mud", np.where(mo > 0.35, "river_sand", "river_bed")),
                           np.where(wtop[chs] <= WATER_TOP + 1, "mud", "creek_bed"))
     # old cut-off loops: marsh round the water and over the silted ends
+    # old cut-off loops: the silted ends are mud for their length (20 to 40 m), then marsh; a low marsh fringe on the
+    # inside (the old point bar), only a narrow one under the outer scarp
     om = ctx.get("oxbow_marsh")
     if om is not None and len(om):
         sel = (om[:, 0] > x0 - 60) & (om[:, 0] < x0 + n + 60) & (om[:, 1] > z0 - 60) & (om[:, 1] < z0 + n + 60)
         if sel.any():
             d, j = cKDTree(om[sel, :2]).query(np.c_[XX.ravel(), ZZ.ravel()], distance_upper_bound=60)
-            r_ = np.where(np.isfinite(d), om[sel][np.minimum(j, sel.sum() - 1), 2], 0)
-            inm = (np.where(np.isfinite(d), d, 1e9) < r_ + 0.5 * sc["edge_noise_blocks"] * n1.ravel()).reshape(n, n)
-            style[inm & dry & ~np.isin(style, ["rock", "scree"])] = "wet"
+            q = om[sel][np.minimum(j, sel.sum() - 1)]
+            d = np.where(np.isfinite(d), d, 1e9).reshape(n, n)
+            rr_, plg, bo = q[:, 2].reshape(n, n), q[:, 3].reshape(n, n), q[:, 4].reshape(n, n)
+            nz = 0.5 * sc["edge_noise_blocks"] * n1
+            fringe = np.where(ox_in | (plg > 0), rr_, bo + wc["oxbow_outer_marsh_m"])
+            ok_ = dry & ~np.isin(style, ["rock", "scree"])
+            style[ok_ & (d < fringe + nz)] = "wet"
+            style[ok_ & (plg > 0) & (d < bo + 0.3 * nz)] = "mud"
     style[chw & ~chs] = np.where(is_river[chw & ~chs], "river_bed", "creek_bed")
     style[chw & (G["kind"] > 0.5)] = "oxbow_bed"
     style[lkw] = "lake_bed"
@@ -1283,7 +1371,7 @@ def columns(t, M: Materials, cfg):
         if mc(nm) in B.idx:
             surf[water & (surf == B[nm])] = B["dirt"]
     # loose sediment under flats and sea floor, else weathered rock
-    sed_d = np.where(np.isin(style, ["riparian", "river_bed", "oxbow_bed", "creek_bed", "lake_bed", "sea_deep", "sea_shallow", "mud",
+    sed_d = np.where(np.isin(style, ["riparian", "river_bed", "oxbow_bed", "creek_bed", "lake_bed", "sea_deep", "sea_shallow", "mud", "mud_bank",
                                      "beach", "backshore", "shingle", "wet"]) | (t["kind"][c] == KINDS.index("alluvium")),
                      np.minimum(np.rint(t["sed"][c]), cc["sed_max_m"]), 0).astype(np.int32)
     marine = water & t["sea"][c]
