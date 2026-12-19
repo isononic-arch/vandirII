@@ -305,6 +305,7 @@ def build(d, c=None, log=print, h64=None):
     # deepest along the island's side, with sand waves; lagoon_depth_m is the deepest, so the mean is about 0.5 to 0.7 of it
     sf = c["shore_flat_m"][0] + (c["shore_flat_m"][1] - c["shore_flat_m"][0]) * smoothstep(unit(noise(X, Y, 500.0, 13)))
     Lr = c["apron_m"] * (0.5 + 1.5 * wwd) * (1 + 0.35 * np.clip(noise(X, Y, 350.0, 24), -1.5, 1.5))
+    Lr = ndi.gaussian_filter(Lr, c["floor_smooth_m"] / dx)          # (unsmoothed it turned by 3 times in 100 m: a straight step)
     # distances smoothed first: a distance field's ridge lines are straight, and would print as straight-edged wedges
     e_s = ndi.gaussian_filter(np.minimum(e, 3000.0), c["floor_smooth_m"] / dx)
     s_s = ndi.gaussian_filter(np.minimum(s, 3000.0), c["floor_smooth_m"] / dx)
@@ -316,9 +317,10 @@ def build(d, c=None, log=print, h64=None):
     if h64 is not None:
         lag = np.maximum(lag, np.minimum(c["flat_m"], c["design_depth_share"] * ndi.gaussian_filter(h64, c["design_smooth_m"] / dx) - 2.0))
     # drowned valleys: where the regional pass's floor is deeper but plausible, near a high island, it is kept (bays)
-    bay = (h0 < lag) & (h0 > -1.3 * lag_d) & (sb < c["bay_reach_m"])
-    wbay = smoothstep((lag_d - depth_of["bank"]) / 6.0) * smoothstep(1 - sb / c["bay_reach_m"])
-    lag = np.where(bay, lag + (np.minimum(lag, 0.5 * (lag + h0)) - lag) * wbay, lag)
+    # (weighted, not switched: a hard depth threshold printed a straight 7 m step across the ring's tile 6 lagoon)
+    wbay = smoothstep((lag_d - depth_of["bank"]) / 6.0) * smoothstep(1 - sb / c["bay_reach_m"]) \
+        * smoothstep((lag - h0) / 2.0) * (1 - smoothstep((-h0 - 1.3 * lag_d) / 10.0 + 0.5))
+    lag = lag + (np.minimum(lag, 0.5 * (lag + h0)) - lag) * wbay
     # a carbonate bank keeps the regional pass's own floor where it is plausible (its channels, hollows and keys' shoals)
     # weighted, not switched: the bank share fades out where the blended class depth leaves the bank's (towards another
     # island's lagoon) and where the floor runs deeper than bank_keep_m, so no hard edge is left (the ring's deep tongue)

@@ -390,3 +390,11 @@ same short-wave relief as the 64 m map read bilinearly at 8 m (sd 26 to 31 m aga
 64 m floor's facets and low-stand gullies carried through, not made at 8 m. The reef step now smooths the open shelf
 outside the reef (shallower than about 80 m) at 250 m, keeping its mean depth (`shelf_smooth_m`), on every island tile:
 a shelf of sand, as off Menorca. `middle_iso_wide.jpg` redrawn.
+
+**Ring whole-land run, first tiles.** Tile 6 showed a straight north-south step of 5 to 7 m across its lagoon. Two
+causes, both fixed in the reef step: the apron length that shoals the lagoon floor came from noise that turned by three
+times within 100 m along a lattice line (now smoothed at 150 m, like the floor's distances), and the drowned-valley rule
+kept the old floor only above a hard depth threshold (now a weight). `ring_t6.jpg`. The island assembly
+(`studies/islands/assemble.py`) takes each 8 m cell from the tile whose island unit is nearest, so tiles hand over only
+midway between islands, over deep sea; heights are feathered over 400 m there and at box edges, and the 64 m map fills in
+outside every tile.
