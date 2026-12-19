@@ -26,6 +26,7 @@ COL = {  # surface colours (natural, as seen from the air in the dry season)
     4: "#7f6d57",   # patchy soil
     5: "#9b7d5c",   # soiled, scrub
     6: "#9a5d40",   # deeply weathered red soil
+    7: "#5a2f25",   # bare scoria cone (red-brown cinders)
 }
 LAKE, SALT, MUD, GYP, SEA = "#5f9fae", "#f1eee6", "#a99d86", "#fbfaf4", "#2c5c82"
 

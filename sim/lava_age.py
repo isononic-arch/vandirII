@@ -83,6 +83,36 @@ def trace(hs, r, c, n_max, dx):
     return np.array(path)
 
 
+def path_dir(path):
+    """Direction (radians, rows down) the first stretch of a flow path runs."""
+    j = min(len(path) - 1, 12)
+    return float(np.arctan2(path[j, 0] - path[0, 0], path[j, 1] - path[0, 1]))
+
+
+def add_cone(f, d, forms, age, fid, cone, k, dx, c, ok):
+    """A scoria cone at a flow's vent: height 0.18 x basal width and a crater 0.4 x basal width (Wood 1980), lowered as it
+    ages (Wood's cones lose height and steepness over 10^5 years), breached on the side the flow left by."""
+    W = f["Wco"]
+    H = c["cone_h_ratio"] * W * np.exp(-f["age"] / c["cone_decay_ka"])
+    R = int(W / 2 / dx) + 2
+    r0, c0 = f["r"], f["c"]
+    ny, nx = forms.shape
+    sl = (slice(max(r0 - R, 0), min(r0 + R + 1, ny)), slice(max(c0 - R, 0), min(c0 + R + 1, nx)))
+    yy, xx = np.mgrid[sl]
+    rr = np.hypot(yy - r0, xx - c0) * dx / (W / 2)                    # 0 at the centre, 1 at the base
+    ang = np.abs((np.arctan2(yy - r0, xx - c0) - d + np.pi) % (2 * np.pi) - np.pi)
+    rim = c["cone_crater"]
+    prof = np.where(rr < rim, H * (1 - 0.5 * (1 - rr / rim) ** 2) - c["cone_crater_depth"] * H * (1 - (rr / rim) ** 2),
+                    H * np.clip((1 - rr) / (1 - rim), 0, 1) ** 1.2)
+    breach = np.clip(1 - ang / 0.5, 0, 1) * np.clip(1.2 - rr, 0, 1)    # a notch on the downflow side
+    prof = np.clip(prof * (1 - 0.7 * breach), 0, None)
+    m = (rr < 1) & ok[sl]
+    forms[sl] = np.where(m, np.maximum(forms[sl], prof), forms[sl])
+    age[sl][m] = f["age"]
+    fid[sl][m] = k
+    cone[sl] |= m
+
+
 def run(tile, ground=None, out=None, cfg=None, log=print):
     cfg = cfg or load_cfg()
     c = cfg["lava_age"]
@@ -118,6 +148,7 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
     fid = np.zeros(h.shape, np.int32)
     thick = np.zeros(h.shape, np.float32)
     forms = np.zeros(h.shape, np.float32)
+    cone = np.zeros(h.shape, bool)
     flows = []
     for v in vols:
         built = (v["rise"] > 5 + edge_n) & land & ~water
@@ -139,7 +170,9 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
             flows.append(dict(vol=v["name"], r=int(s_ // nx), c=int(s_ % nx), age=float(a), seed=int(rng.integers(1 << 30)),
                               L=float(rng.lognormal(np.log(c["length_km"][0] * 1000), c["length_km"][1])),
                               W=float(rng.lognormal(np.log(c["width_m"][0]), c["width_m"][1])),
-                              T=float(rng.lognormal(np.log(c["thick_m"][0]), c["thick_m"][1]))))
+                              T=float(rng.lognormal(np.log(c["thick_m"][0]), c["thick_m"][1])),
+                              cone=bool(v["age"] < c["active_myr"] and rng.uniform() < c["cone_share"]),
+                              Wco=float(rng.lognormal(np.log(c["cone_width_m"][0]), c["cone_width_m"][1]))))
     flows.sort(key=lambda f: -f["age"])                               # oldest first
     S = np.degrees(np.arctan(np.hypot(*np.gradient(hs, float(dx)))))
     tan_e = np.tan(np.radians(c["edge_deg"]))
@@ -193,13 +226,15 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
         if inside.sum() < 10:
             continue
         a = age[r0:r1, c0:c1]
-        newer = inside & ~(a < f["age"])
+        newer = inside & ~(a < f["age"]) & ~cone[r0:r1, c0:c1]          # a flow runs round a cone, not over it
         a[newer] = f["age"]
         fid[r0:r1, c0:c1][newer] = k
         thick[r0:r1, c0:c1][newer] = T
         fm = forms[r0:r1, c0:c1]
         fm[newer] = shape[newer]                                       # a young flow buries the forms under it
         f["km2"] = float(newer.sum() * dx * dx / 1e6)
+        if f["cone"]:                                                  # the flow's vent: a scoria cone (Wood 1980: height 0.18 x
+            add_cone(f, path_dir(main), forms, age, fid, cone, k, dx, c, land & ~water)   # base, crater 0.4 x base), breached downflow
     log(f"{len(flows)} flows on {len(vols)} piles; youngest volcano {young * 1e3:.0f} ka")
 
     # ---- 2. ageing of forms and roughness
@@ -242,17 +277,19 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
     cl[vol & (A >= b[1]) & (A < b[2])] = 4
     cl[vol & (A >= b[2]) & (A < b[3])] = 5
     cl[vol & (A >= b[3])] = 6
+    cl[cone & (A < b[1])] = 7                                         # bare scoria cones (red-brown and black cinders)
     cl[oc] = 0
 
     name = Path(tile).stem.replace("L1_", "")
     OUT.mkdir(parents=True, exist_ok=True)
     out = Path(out or OUT / f"{name}_lava.npz")
     np.savez_compressed(out, dx=dx, x0=x0, z0=z0, h=hn.astype(np.float32), age_ka=age, surface=cl, flow_id=fid,
-                        thick_m=thick, gully_keep=d.astype(np.float32))
+                        thick_m=thick, cone=cone, gully_keep=d.astype(np.float32))
     km = lambda m: round(float(m.sum()) * dx * dx / 1e6, 2)
     rep = dict(flows=len(flows), piles=[dict(name=v["name"], age_ka=round(v["age"] * 1e3, 1)) for v in vols],
                class_km2={n: km(cl == i) for i, n in enumerate(["none", "fresh_aa", "fresh_pahoehoe", "lichen", "patchy_soil",
-                                                                "soiled", "weathered"])},
+                                                                "soiled", "weathered", "scoria_cone"])},
+               cones=int(sum(1 for f in flows if f.get("cone") and "km2" in f)),
                change_m=dict(mean=round(float(np.abs(hn - h)[land].mean()), 2), p99=round(float(np.percentile(np.abs(hn - h)[land], 99)), 1)))
     out.with_suffix(".json").write_text(json.dumps(rep, indent=1))
     log(json.dumps(rep))

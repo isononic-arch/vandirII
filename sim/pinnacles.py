@@ -100,6 +100,15 @@ def run(tile, out=None, cfg=None, log=print):
                depth_mean_m=round(float(cut[k > 0.5].mean()), 1) if (k > 0.5).any() else 0, dolines=int(n))
     out.with_suffix(".json").write_text(json.dumps(rep, indent=1))
     log(json.dumps(rep))
+    # the finished tile for the tile chain: the regional tile with the karst ground (the regional tile is not changed)
+    full = dict(t)
+    full["h"] = hn.astype(np.float32)
+    wet = t["surf"] > t["h"] + 0.05                                   # water stays where it was; grikes and dolines stay dry
+    full["surf"] = np.where(wet, np.maximum(t["surf"], full["h"]), full["h"]).astype(np.float32)
+    ft = Path(tile).with_name(f"L1_{name}_karst.npz")
+    np.savez_compressed(ft, **full)
+    if Path(tile).with_suffix(".json").exists():
+        ft.with_suffix(".json").write_text(Path(tile).with_suffix(".json").read_text())
     return rep
 
 

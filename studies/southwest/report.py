@@ -137,7 +137,10 @@ def pictures(name, oblique_box=None, real_pairs=()):
         hh = h[sl]
         water = lk["lake"][sl] | oc[sl]
         topw = np.where(lk["lake"][sl], lk["surf"][sl], np.where(oc[sl], 0.0, hh))
-        im, _ = oblique(np.where(oc[sl], np.minimum(hh, -1), hh), topw, img[sl], dx, from_deg=200.0, pitch_deg=28.0, vert=1.5)
+        up = max(1, int(round(1600 / max(hh.shape))))                 # draw at least 1,600 px across
+        z = lambda a, o=1: ndi.zoom(a, up, order=o) if up > 1 else a
+        rgbz = np.stack([z(img[sl][..., i]) for i in range(3)], -1)
+        im, _ = oblique(z(np.where(oc[sl], np.minimum(hh, -1), hh)), z(topw), rgbz, dx / up, from_deg=200.0, pitch_deg=28.0, vert=1.5)
         p = PI.PIC / f"{name}_oblique.jpg"
         PI.save(np.asarray(im)[..., :3] / 255.0, p, f"PROPOSAL - South-west {name}, from the south-south-west, heights x1.5")
     # 4. ours beside real

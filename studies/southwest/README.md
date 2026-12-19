@@ -1,0 +1,93 @@
+# South-west and South at 8 m (iteration 8) — PROPOSAL
+
+Side session, branch `claude/m3-southwest`, started 19 December 2026. Everything here is a proposal for Nick.
+The 64 m whole map is unchanged (fingerprint SAME); new work lives in new modules that read and write tile files.
+
+## Commands
+
+```bash
+python3 -m sim.region west -76,-60,26,40 sw_dryflank      # the 8 m pass as merged (33 min, 4.2 GB)
+python3 -m sim.dryflank out/region/L1_sw_dryflank.npz     # salt lakes, lava ages, fans (about 4 min) -> L1_sw_dryflank_dry.npz
+python3 -m sim.tile_chain out/region/L1_sw_dryflank_dry.npz   # soil and plants on the finished ground (5.5 min, 2.6 GB)
+python3 -m studies.southwest.report sw_dryflank           # numbers against the yardsticks
+python3 -m sim.region west -70,-56,91,105 s_spine         # South (45 min, 4.1 GB)
+python3 -m sim.pinnacles out/region/L1_s_spine.npz        # pinnacle karst (20 s)
+python3 -m studies.southwest.south s_spine                # South's pictures and numbers
+python3 -m studies.southwest.real                         # fetch the real yardsticks (terrarium tiles)
+```
+
+Settings: `config/southwest.yaml` (8 m only). Tiles: `tiles` there. The one hook into existing code: `sim/tile_chain.py`
+passes a tile's `vol_age` (lava age, Myr) to the soil stage when the tile has one.
+
+## Why these tiles
+
+- `sw_dryflank` (x -76..-60, y 26..40) holds the item homes of `studies/layout/interest_plan.md` for South-west's
+  dry side in one box: both salt lakes (1.24, 2.79), the shield foot and its fans (2.80), the young field's vent
+  (1.26), the tuff (2.58) and oasis (2.81) spots, and the fog coast (1.25).
+- `s_spine` (x -70..-56, y 91..105) runs from the limestone spine (pinnacle home 2.41 at -66, 104) down through
+  the lowland (1.23) to the swamp shore (1.02).
+
+## Yardsticks (real elevation, terrarium tiles at 8 m; native cell size measured)
+
+| Place | Kind | Surface age ka | Rain m | Native m | Slope med | Gully km/km2 | Cut share | Rough m |
+|---|---|---|---|---|---|---|---|---|
+| Kiholo (Hualalai 1801, Mauna Loa 1859), Hawaii | lava | 0.2 | 0.3 | 16 | 3.8 | 0.31 | 0.009 | 0.41 |
+| Ka'u Desert, Kilauea | lava | 0.5 | 0.9 | 26 | 2.4 | 0.49 | 0.016 | 0.43 |
+| Timanfaya, Lanzarote | lava | 0.29 | 0.15 | 31 | 3.3 | 0.65 | 0.025 | 0.53 |
+| Fuencaliente, La Palma | lava | 5 | 0.3 | 16 | 17.7 | 0.29 | 0.008 | 0.73 |
+| Fernandina, Galapagos | lava | 1 | 0.3 | 38 | 14.9 | 3.03 | 0.042 | 1.61 |
+| Reunion's dry west | lava | 100 | 0.6 | 38 | 10.4 | 2.76 | 0.111 | 1.19 |
+| Kohala's dry west flank | lava | 300 | 0.3 | 56 | 8.1 | 3.74 | 0.147 | 1.61 |
+| Tenerife's dry south | fan | 1,000 | 0.15 | 16 | 8.1 | 0.62 | 0.018 | 0.58 |
+| Famara, Lanzarote | lava | 10,000 | 0.2 | 38 | 10.3 | 1.12 | 0.031 | 0.88 |
+| Death Valley, west side | fan | | 0.05 | 62 | 3.5 | 1.26 | 0.083 | 0.55 |
+| Mulu, Sarawak | karst | | 5.0 | 46 | 21.6 | 5.14 | 0.246 | 5.67 |
+| Bemaraha, Madagascar | karst | | 1.0 | 26 | 6.3 | 3.89 | 0.179 | 0.77 |
+| North Seram | karst | | 3.0 | 39 | 8.4 | 4.37 | 0.228 | 1.11 |
+
+Measures (`studies/southwest/measure.py`): gully density counts channels draining 0.005 km2 or more whose bed lies
+2 m or more below the ground closed over 120 m; cut share is the land so far below; roughness is the height left after
+a 40 m low-pass. Our 8 m ground is smoothed (Gaussian 10 m) before it is measured, so it is seen as a 25 m model sees it.
+Ages and rain are rounded from memory of the published maps and normals. Fan gradients measured here: Death Valley's
+Panamint fans 3.4 to 7.1 degrees (median 4.9); Tenerife's dry south below 500 m, median 6.1.
+
+## What the 8 m pass gives on dry volcanic ground (its settings were tuned on West's wet greywacke)
+
+About 0.5 km of gully per km2 and 1 % of land cut, on ground of EVERY age from 2 ka to 800 ka, median slope 4 to 8
+degrees. That is right for fresh lava (0.3 to 0.65) and at the low end for old dry flanks whose uplands are also dry
+(Tenerife south 0.62, Famara 1.12), but far below old flanks with wet uplands (Kohala 3.7, Reunion 2.8). There is no
+age ladder: erosion at 0.25 to 0.4 m of rain is too slow in 120,000 model years to tell 60 ka from 800 ka. A trial with
+`region.relief.k_factor` 30 (West: 10) is under way.
+
+## Salt lakes: the water balance (sim/saltlake.py)
+
+| | Big lake (-67.4, 34.5) | Small lake (-65.8, 32.3) |
+|---|---|---|
+| 64 m lake (held to spill) | 3.18 km2 at 316.6 m | 2.20 km2 at 316.8 m |
+| Catchment | 95 km2, up to 1,794 m, rain 0.35 m, runoff 0.029 m | 12.7 km2, up to 636 m, runoff 0.004 m |
+| Inflow | 2.79 million m3 a year | 0.04 million m3 a year |
+| Evaporation (17.8 C, brine) | 1.27 m, rain on the lake 0.25 m | 1.26 m |
+| Today's lake | 3.08 km2 at 304.9 m, 29 m deep, 11.7 m below spill | playa: hollow filled flat, a 0.04 km2 brine pool |
+| Lake / catchment | 0.032 | 0.003 |
+| Old shorelines | 308.8, 312.7, 316.6 m (spill) | 309.9, 313.3, 316.8 m |
+| Lunette (wind from N, south shore) | crest about 7 m | crest about 7 m |
+
+Real lake/catchment ratios: Mono Lake about 0.09 and Fuente de Piedra about 0.09 (both fed by wetter uplands or
+a wet season), Lake Enriquillo about 0.09, Lake Lucero's playa about 0.002. The big lake sits between a perennial lake
+and a playa, as 0.25 m of rain should give; the small one is a playa. The checklist's "5.5 and 2.4 km2" are from an
+older map: today's 64 m lakes are 3.2 and 2.2 km2.
+
+Known: the 64 m map labels 13.8 km2 of South-west's land `sea_floor` (Nick's held flaw); 6.2 km2 of it lies in this
+tile, mostly the lake beds and shores near 318 m. Treated as lake mud there, which is what such ground would be.
+
+## Lava ages (sim/lava_age.py) — RULE PROPOSED, the map has one age per volcano
+
+Each volcano's flows span its own age down to 15 % of it; volcanoes younger than 0.1 Myr form the active field
+and run on to historic flows (0.3 ka). Flows start high on their pile, run down the ground (pit-filled, with noise so
+they wander), widen where the ground flattens, end in lobes; a'a above 5 degrees, pahoehoe below. 12 % of the active
+field's flows start at a scoria cone (Wood 1980 proportions). Forms soften and roughness fades with age and rain; the 8
+m pass's gullies are kept in proportion 1 - exp(-age / tau), tau = 30 ka / rain (m).
+
+## Open flaws (honest)
+
+See the latest report to the lead in this README's history; kept current at the end of the session.

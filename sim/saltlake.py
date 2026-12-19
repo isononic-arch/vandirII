@@ -237,7 +237,9 @@ def run(tile, out=None, cfg=None, log=print):
         res["h"] = hn
         S = np.degrees(np.arctan(np.hypot(*np.gradient(hn, float(dx)))))
         flat_floor = pool(hn, basin | zone, deep, lf + c["flat_above_m"]) & (S < c["flat_slope_deg"])
-        salt = (flood | flat_floor) & ~lake
+        # salt crust on the flat floor of the flood zone; its steeper inner shore is mud and gravel (the white is patchy)
+        salt = ((flood & (S < c["crust_slope_deg"])) | flat_floor) & ~lake
+        res["mud_flat"] |= flood & ~salt & ~lake
         res["salt_flat"] |= salt
         res["mud_flat"] |= (lake & ~pool(hn, basin, deep, lw))      # wet in winter and spring, cracked mud by late summer
         res["lake"] |= lake

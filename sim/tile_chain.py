@@ -244,8 +244,11 @@ def coast_pre(ocean, h, lat, x0, z0, dx, l0, vcfg, fcfg):
     dist, shore_open, salt, open_water = cf.coast_fields(ocean, h, dx, lat_rows, vcfg["coast"])
     far = dist_sea_64(x0, z0, ocean.shape, dx, l0, fcfg["work"].get("sea_reach_km", 12.0))
     dist = np.where(ocean, 0.0, np.minimum(dist, np.maximum(far, 0.0))).astype(np.float32)
+    # the cold current's reach (nearest shore, then a blur) once over the whole work area too: per crop it drew straight
+    # seams in the fog and the plants along the crop edges (found on South-west's fog coast, 19 December)
+    cold = cf.cold_current(ocean, dx, x0, z0, vcfg.get("cold_current")).astype(np.float16)
     return dict(pre_dist_sea=dist, pre_shore_open=shore_open.astype(np.float16), pre_salt=salt.astype(np.float16),
-                pre_open_water=open_water.astype(np.float16))
+                pre_open_water=open_water.astype(np.float16), pre_cold=cold)
 
 
 def crops(meta, fcfg):
@@ -295,7 +298,8 @@ def run_crop(wdir: str, win, inner, out_path: str, fcfg_path: str = str(CONFIG))
     vf["recv"] = remap_recv(ld("recv"), nx_w, r0, c0, shape)
     vf["riv_class_names"] = np.array(meta["riv_class_names"])
     vf["unit_names"] = VG.unit_names()
-    for k in ("pre_twi", "pre_hand", "pre_qs", "pre_closed", "pre_dist_sea", "pre_shore_open", "pre_salt", "pre_open_water"):
+    for k in ("pre_twi", "pre_hand", "pre_qs", "pre_closed", "pre_dist_sea", "pre_shore_open", "pre_salt", "pre_open_water",
+              "pre_cold"):
         if k in have:
             vf[k] = ld(k)
     large = VG.large_from_l0(x0, z0, dx, shape, cfg=vcfg)

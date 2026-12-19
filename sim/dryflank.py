@@ -35,6 +35,8 @@ def run(tile, log=print):
     h = fa["h"].astype(np.float32)
     t["h"] = h
     t["surf"] = np.where(lk["lake"], lk["surf"], np.where(lk["basin"], h, np.maximum(t["surf"], h))).astype(np.float32)
+    if "riv_lake" in t:                                              # the 64 m lakes' outline: only today's water stays a lake
+        t["riv_lake"] = np.where(lk["basin"] & ~lk["lake"], 0, t["riv_lake"]).astype(t["riv_lake"].dtype)
     t["vol_age"] = np.where(np.isfinite(lv["age_ka"]), lv["age_ka"] / 1000.0, np.nan).astype(np.float32)
     out = Path(tile).with_name(f"L1_{name}_dry.npz")
     np.savez_compressed(out, **t)
