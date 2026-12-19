@@ -24,6 +24,10 @@ The L1 file has the same keys as `L0_64.npz` with `dx = 8`, plus the ice-age rec
 | `python3 -m studies.region.real` | real 8 m tiles: Paparoa, Oregon Coast Range, Big Sur, Vancouver Island (Clayoquot) |
 | `python3 -m studies.region.same A.npz B.npz` | array-by-array identity of two run files |
 | `python3 -m studies.region.shore L1 x0,x1,y0,y1 [OUT.json]` | shore-platform widths by wave power, closed hollows, low-stand furrows on drowned floors |
+| `python3 -m studies.region.lowland fetch` / `measure L0 L1 box` | real lowlands (Saanich, Willamette, Skagit, Lynden, Canterbury) and our gentle ground |
+| `python3 -m studies.region.checks4 L0 L1 box [OUT.json]` | slope by 64 m class, the granite knob, gentle ground, long-wave difference, lake levels |
+| `python3 -m sim.region join OUT A B --box ... --cut` then `python3 -m studies.region.seam_cut A B OUT OUT.jpg` | the catchment-cut join and its seam numbers |
+| `python3 -m studies.region.strait_check FILE` | lowest pass from the harbour basin to the far sea |
 
 ## Order of work, each at 8 m
 
@@ -47,6 +51,155 @@ The erosion engine is called only in `erode()`. Every random draw of the kernel 
 of land within 1 m). With it they do not: the fast fine valley network is sensitive to where the box ends, and two
 tiles agree on only 75 % of land within 1 m even 4 to 6 km inside both (third cut, below). Tiles must be blended
 (`join`), not cut at their inner boxes.
+
+## Fourth cut (20 December, PROPOSAL): gentle ground, stepped faces, catchment seams
+
+Settings: new keys in `region.relief` (`gentle_deg`, `gentle_rough_share`, `ach_by_slope`, `sc_noise`, `strata`),
+`sc_floor_factor` 1.1 -> 1.15, `hold_lakes_max_m` 3 -> 10, and `python3 -m sim.region join OUT A B --cut`. Nothing in the
+shared code changed (`sim/lem.c`, `sim/lem.py`, `sim/planet.py`, `sim/ice.py`, `sim/rivers.py` as merged), so the 64 m
+whole map cannot change. New tools: `studies/region/lowland.py` (real lowlands, gentle-ground numbers),
+`lowland_panel.py`, `checks4.py` (slope by 64 m class, the knob, the lake levels, the long-wave difference), `seam_cut.py`.
+
+What changed, in the driver only:
+
+- **Gentle ground is not a hillside.** On ground the finished 64 m map holds under 4 degrees (over one 64 m cell), fading
+  back by 9 degrees: no x10 speed-up, and only 15 % of the refinement roughness and of the starting roughness. Real
+  lowlands of this kind are built by deposition, not cut.
+- **Channel heads move with slope** (Montgomery and Dietrich 1988: the area a channel needs grows as one over the slope
+  squared). 2,000 m2 at 25 degrees, about 57,000 m2 at 5, capped at 0.5 km2 (lowland channel heads are 0.1 to 1 km2).
+  The kernel takes one head area, so the driver turns its rule into this one through the erodibility, from the last
+  routing's flow.
+- **Faces fail in steps.** The 8 m failure slope is multiplied by 1.55 on hard beds (a quarter of the thickness) and
+  0.85 on soft beds; beds follow the rock's structure surface with a thickness of 50 to 150 m from place to place. A face
+  of many beds stands at about 0.96 x the rock's angle on average, as cliff bands over gentler ground (Paparoa's and the
+  Olympics' greywacke). The spread of the failure angle from place to place is 0.15, not 0.25 (the study's 0.25 put
+  whole faces at 52 degrees). The floor under it (1.15 x the 64 m slope) is stepped the same way.
+- **Lakes keep their level**: a 64 m lake's sill may be raised up to 10 m where the 8 m outlet is cut deeper.
+- **The join cuts along whole catchments** (`--cut`): every small catchment of the 64 m map (cells draining to the same
+  trunk-river cell, 2 km2 and up, from the same bank, or to the sea) goes whole to the tile it sits deeper inside on
+  average; trunk rivers and sea go cell by cell to the deeper tile. The line is rounded over 48 m and feathered over
+  40 m only; then the clean-up, routing, the river step, reefs and climate run on the joined ground.
+- **Runoff as the whole-map run has it** (found by the West water session and the lead): `Whole.runoff` now calls the
+  climate with `sim.climate.settings` (the climate proposal laid over the block, on since 18 December), no pad and the
+  map's origin, exactly as `sim/planet.py`; the last routing of the finished ground uses runoff from the finished 64 m
+  ground. The old call gave 7 % more runoff over West (harbour box 1.026 against 0.971 m/yr).
+- **Lakes need a cause on flats too** (`clean_gentle_depth_m` 15): with no speed-up on gentle ground the flats kept
+  closed hollows 3 to 15 m deep, and the clean-up made 5.6 km2 of lakes without a cause on the harbour tile; on gentle
+  64 m ground such hollows are now filled (a valley fill is not a lake), and a hollow that holds a 64 m lake keeps water
+  only on that lake's cells.
+
+### Measured (fourth cut)
+
+Gentle ground (64 m slope under 5 degrees), `python3 -m studies.region.lowland` and `checks4`; real lowlands at 8 m
+(US and New Zealand data near 10 and 8 m, Canada about 20 m), same rule:
+
+| | km2 | 8 m slope under 2 / 5 / 10 deg | median slope | relief in 100 m, median |
+|---|---|---|---|---|
+| Saanich peninsula | 41 | 27 / 79 / 97 % | 3.0 | 6.3 m |
+| Willamette floor near Salem | 54 | 41 / 80 / 97 % | 2.6 | 5.7 m |
+| Skagit flats | 91 | 81 / 95 / 99 % | 0.7 | 1.3 m |
+| Fraser lowland at Lynden | 95 | 84 / 96 / 99 % | 0.7 | 1.3 m |
+| Canterbury plain's inland edge | 94 | 97 / 100 / 100 % | 0.6 | 1.3 m |
+| Harbour tile, 64 m interpolated | 60 | 46 / 95 / 100 % | 2.2 | 5.2 m |
+| Harbour tile, third cut | 60 | 14 / 32 / 54 % | 9.0 | 16.4 m |
+| **Harbour tile, fourth cut** | 54 | **31 / 72 / 92 %** | **3.3** | **7.1 m** |
+| Range coast, third cut | 20 | 15 / 37 / 63 % | 7.2 | 14.2 m |
+| **Range coast, fourth cut** | 20 | **29 / 79 / 96 %** | **3.2** | **6.9 m** |
+
+The raised bog near (-85, -23) and the river flats south of the harbour are now flat, rolling ground like Saanich's or
+the Willamette's edge, not like the Skagit's or Canterbury's dead-flat plains. Prime farmland was not re-run (it needs
+`python3 -m sim.tile_chain`); the ground under 5 degrees more than doubled.
+
+Range coast (tile B), the region measures against the real 8 m ranges:
+
+| | median slope | p90 | drainage density | hilltop curvature | spectral slope | concavity | valley shape |
+|---|---|---|---|---|---|---|---|
+| third cut | 24.9 | 44.2 | 5.25 | -0.0175 | 3.24 | 0.45 | 0.99 |
+| **fourth cut** | **20.5** | **42.9** | **4.68** | **-0.0216** | **3.34** | **0.43** | **0.99** |
+| real (Paparoa, Oregon Coast Range, Big Sur) | 20.7 to 27.2 | 36.0 to 39.8 | 5.6 to 7.0 | -0.0155 to -0.0222 | 3.25 to 3.42 | 0.25 to 0.52 | 1.15 to 1.77 |
+
+Inside the real range now: hilltop curvature, spectral slope, concavity. Just under: median slope (20.5 against 20.7).
+Still off: p90 (42.9), drainage density (4.7, worse: the larger channel heads on 5 to 15 degree ground), valley shape (V).
+
+Why the steep tail is hard: the 64 m map is already steep. Averaged to 64 m, the real ranges' p90 slopes are 29 to 34
+degrees and their 8 m p90s stand 4 to 7 degrees above that (Big Sur 33.5 -> 39.9, Oregon 29.0 -> 36.0, Paparoa 33.6 ->
+38.6, Clayoquot on Vancouver Island 41.8 -> 45.9). Tile B's 64 m p90 is 34.0, so 38 to 41 is what the real ranges
+would give; the third cut added 10.2 degrees, the fourth 8.9. The granite knob south of the harbour (-81.8, -28.4)
+stands at a median 35.5 degrees at 64 m (Mount Finlayson would be about 20 to 25): at 8 m 45.1 -> 42.2 median, p90
+52.3 -> 52.0, now as cliff bands (p95 55) over soft beds. Making it as gentle as the Gulf Islands' knobs means changing
+the 64 m map or freeing the 8 m pass from the 64 m slope at that scale; neither is done.
+
+Harbour tile (`L1_harbour_v4.npz`):
+
+| check | wanted | third cut | fourth cut |
+|---|---|---|---|
+| narrows | 700 to 780 m | 739 | 748 |
+| water in the basin box | 16.4 to 16.8 km2 | 16.69 | 16.77 |
+| lowest pass from the basin to the far sea (`strait_check.py`; 64 m: 227.7 m) | no strait | 221.5 m | 222.9 m |
+| summits against 64 m | within 1 % | +0.3 to +1.0 % | +0.6 to +0.8 % |
+| long-wave difference, mean on land (250 m Gaussian, `checks4.py`) | about 0.2 to 0.3 m | 0.32 m | 0.31 m |
+| median / p90 slope | | 28.9 / 45.9 | 24.7 / 44.0 |
+| lakes (river step), 64 m 1.16 km2 | | 1.54 | 1.32 |
+| the 0.68 km2 lake east of the harbour, level (64 m 34.0 m) | | 29.1 m | 34.1 m (outline 0.91 km2, overlap 0.65) |
+| trunk river south of the harbour, most flow within 750 m of (-82.14, -24.23) | 30.6 m3/s | 31.6 | 32.0 |
+| other trunk flows against 64 m | | +16 to +25 % | +11 to +19 % |
+| coast offset median / p90 | | 58 / 341 m | 40 / 164 m |
+| creeks on flats: median sinuosity, share straight (64 m 1.07, 10 %) | | 1.20, 7 % | 1.08, 20 % |
+
+Range coast: summits +0.4 to +0.8 %, long-wave 0.34 m (third cut 0.34), trunk flows +11 to +13 % (were +19 to +23 %).
+The trunk confluence south of the harbour still sits 300 to 700 m from its 64 m place, so the 250 m check point reads 0.
+
+Runoff fix, before and after on the finished ground (routing only; the erosion of both v4 tiles ran with the old
+runoff): flows at the trunk points of tile B 1.19 to 1.23 -> 1.11 to 1.13 of the 64 m flows; harbour 1.16 to 1.25 ->
+1.11 to 1.19. The rest may be 8 m divides that moved (catchments differ) and is untested; the ground made with the new
+runoff is untested too (expect slightly less incision on the dry side).
+
+Seam (A-B overlap, 56 km2, joined with `--cut` on the tiles run to `--stop ice`, `seam_cut.py`, `seam_A_B_v4.jpg`):
+38 km of cut; the step the cut hands over |A - B| median 0.19 m, 95th percentile 14.3 m, most 29 m (on ridges in the
+range at x -72 to -68, where the tiles' fine valleys differ by tens of metres); slope on the cut median 16.1, p95 45.3
+degrees against 16.3 and 46.1 on the same cells of the tiles alone, so the 40 m feather leaves no ramp you can see; of
+32 channels that cross the cut one is broken (joined flow under half the tile's own); 99.4 % of joined land is within
+1 m of the tile it came from. The two tiles alone agree on 64.5 % of land within 1 m (third cut 75 %). Join cost on an
+18 x 8 km box: 44 s, 1.6 GB peak. First try; no fallback needed.
+
+Cost: range coast 51 min, 4.7 GB peak (refine 2.5, relief 23, sea cycle 22, finish 3); harbour 95 min, 7.3 GB (refine
+4.5, relief 46, sea cycle 40, finish 5). The fine-relief stage is about 25 % slower per step than in the third cut.
+A finish-only rerun (`--resume sea`) is 4 to 6 minutes.
+
+Still wrong, for the next cut: drainage density on the range 4.7 (5.6 to 7.0 real; set `ach_by_slope.ref_deg` to about
+15 so only gentle ground loses channels); p90 slope 43 to 44 (see above); V-shaped valleys (valley shape 0.99 against
+1.15 to 1.77); creeks across the smoothed flats run straight (20 %); hard beds read as regular stripes on some faces in
+the oblique view (bed thickness could wander more); the 0.68 km2 lake's outline grew to 0.91 km2; the trunk confluence.
+
+Pictures (full size in `out/region/`, small here in `pictures/`): `A_harbour_64_vs_8_v4.jpg`, `A_harbour_oblique_v4.jpg`,
+`B_range_coast_vs_real_v4.jpg`, `lowland_vs_real_v4.jpg`, `seam_A_B_v4.jpg`.
+
+### Plan for all of West (PROPOSAL, ready to run)
+
+Six tiles, `region.tiles.west_1` to `west_6` (inner 22 x 23 or 22 x 22 km, 3 km overlaps, 4 km margins, about 14.3 M
+cells each; New Vanton's harbour lies whole inside `west_1`). West's land is 1,066 km2; every 64 m land cell of West is
+inside one tile.
+
+```bash
+VANDIR_CHECKPOINT=1 python3 -m sim.planet full     # only if out/planet/L0_64_presea.npz is missing (it exists)
+for t in west_1 west_2 west_4 west_5 west_3 west_6; do      # one at a time; after a crash add --resume auto
+  python3 -m sim.region west $t ${t}_v4                     # the finished tile, about 100 min, 7.5 GB each
+  VANDIR_TAG=_ice python3 -m sim.region west $t ${t}_v4 --resume sea --stop ice   # its copy for the join, 5 min
+done
+# the join in strips, one per overlap (two tiles each), about 1 to 2 min and 2 GB each:
+python3 -m sim.region join W12 west_1_v4_ice west_2_v4_ice --box -77,-70,-46,-23 --cut
+python3 -m sim.region join W23 west_2_v4_ice west_3_v4_ice --box -58,-51,-46,-23 --cut
+python3 -m sim.region join W45 west_4_v4_ice west_5_v4_ice --box -77,-70,-26,-4 --cut
+python3 -m sim.region join W56 west_5_v4_ice west_6_v4_ice --box -58,-51,-26,-4 --cut
+python3 -m sim.region join W14 west_1_v4_ice west_4_v4_ice --box -94,-72,-28,-21 --cut      # and W25, W36 the same way
+```
+
+Time: about 10 to 11 hours of tile runs (six times the harbour's 95 minutes, plus 5 minutes each for the join copy),
+then about 15 minutes of joins. Memory: 7.5 GB peak per tile, 2 GB per strip. Disk: about 3.5 GB of part states per
+tile (delete `_state_*` after a tile is done) plus 0.35 GB per finished file. The ownership rule is the same in every
+strip (each 64 m catchment goes to the tile it lies deeper inside), so where strips meet (the four corners) they agree;
+the last piece of code still to write is the mosaic that takes each cell from its tile, or its strip near a cut
+(next step, small). Check after the first tile: flows against the 64 m map with the runoff fix in the erosion.
 
 ## Third cut (19 December, PROPOSAL): fine relief from process, the pin as slow uplift
 
