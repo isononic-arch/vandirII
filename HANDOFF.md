@@ -333,6 +333,16 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   North merges that with its rerun. Gentle ice-scoured ground failed three times (dashed grain, washboard,
   outlined blocks) and is parked. A fresh side session takes it: `session_01Ejhtbwyzzq4WMKv6A5wDep`, branch
   `claude/m3-scoured-ground` (started from the fabric branch), brief `studies/sessions/scoured_ground.md`.
+- SOUTH-WEST (b597c53, not passed): the flank built from flows reads as a field of short worm-shaped bumps
+  beside Haleakala's smooth dry flank; cones are low red flans (real: height 0.18 of base, 25 to 33 degree sides);
+  the lunette is a hard white crescent and two ruled lines sit by the lake; the 1 m pinnacle stamp is a street
+  grid of flat blocks. South: the 64 m spine matches Mulu (median slope 24 to 28 against 25) and the 8 m pass adds
+  7 degrees; a South-only `region_over` trial is running.
+- GRID GRAIN first results (17:27 UTC): real ground's diagonal over axis power is 0.8 to 1.25; our kernel gives
+  0.79 to 0.82 on a cone (not East's 0.29, which nobody reproduces). Cause: the nonlinear creep factor reads only
+  the edge-normal step. Fix `grain` bit 1 in `sim/lem.c`, off by default, +17 % run time, bit for bit the old
+  kernel when off. It does not block West. Real valleys hold a grid bearing over 400 m on 0.0 to 1.4 % of their
+  length (measured on a raster turned 22.5 degrees; plain eight-way tracing fakes straight runs on any ground).
 - GRID GRAIN, a new side session (`session_01Ejhtby5AacWW68r22KpPPo`, branch `claude/m3-grid-grain`, brief
   `studies/sessions/grid_grain.md`). Two things found by East: (A) the 8 m kernel favours the grid axes at 16 to
   160 m (diagonal over axis power 0.29 to 0.55 on a round cone); (B) valleys run in straight 45 and 90 degree
