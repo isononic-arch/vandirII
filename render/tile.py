@@ -1512,10 +1512,7 @@ def main():
     a = ap.parse_args()
     cfg = load_cfg()
     if a.cmd == "write":
-        paths = dict(INPUTS)
-        for k in ("tile", "soil", "veg", "coast", "fine"):
-            if getattr(a, k):
-                paths[k] = Path(getattr(a, k))
+        paths = input_paths({k: getattr(a, k) for k in ("tile", "soil", "veg", "coast", "fine")})
         only = [tuple(int(v) for v in r.split(",")) for r in a.only.split(";")] if a.only else None
         write(a.out_dir, paths, cfg, a.workers, only)
     elif a.cmd == "pictures":
@@ -1524,6 +1521,23 @@ def main():
     elif a.cmd == "verify":
         from .tile_views import verify
         verify(a.out_dir, a.out_json, cfg, written_tile(a.out_dir, a.tile))
+
+
+def input_paths(given, defaults=None, log=print):
+    """The write inputs: the defaults, overridden by the paths given (None: not given). The 8 m surface maps (fine) are
+    optional: a missing default falls back to the 64 m soil and plant maps with one log line; a missing path that was
+    given is an error."""
+    paths = dict(INPUTS if defaults is None else defaults)
+    for k, v in given.items():
+        if v:
+            paths[k] = Path(v)
+    if given.get("fine"):
+        if not Path(given["fine"]).exists():
+            raise SystemExit(f"--fine {given['fine']} does not exist")
+    elif paths.get("fine") and not Path(paths["fine"]).exists():
+        log(f"no 8 m surface maps: default {paths['fine']} is missing, using the 64 m soil and plant maps")
+        paths["fine"] = None
+    return paths
 
 
 def written_tile(out_dir, tile=None):
