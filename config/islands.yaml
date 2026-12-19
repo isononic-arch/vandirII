@@ -100,6 +100,13 @@ reef8:
   mangrove_slope: 0.04
   mangrove_flat_m: 1.5            # ... or on tidal flats lower than this with no stream (low limestone shores)
   mangrove_width_m: 120           # ... in a fringe up to this wide
+  cala_reef_gap_m: 150           # no reef flat this close to a cala the limestone step cut (fresh water, sand)
+  cliff_reach_m: 40               # shore character from the highest ground within this inland of the shore:
+  cliff_rise_m: 12                # ... more than this: a cliff (bare foot, no beach, no reef flat for cliff_gap_m out)
+  beach_max_rise_m: 5             # ... more than this: a steep bare rock shore, no beach band
+  cliff_gap_m: 70                 # deep water this close under a cliff (varies 0.6 to 1.4 times along the coast)
+  cliff_foot_depth_m: 4           # ... its depth at the foot (a notch and a narrow rock bench) ...
+  cliff_foot_slope: 0.12          # ... deepening outward this much per metre
   seagrass_max_m: 12              # seagrass on sheltered lagoon sand from 1 m down to this
   porous_rocks: [basalt, tuff, ash]   # ponds on these, higher than porous_dry_above_m, drain (no lake without a cause) ...
   porous_dry_above_m: 20
@@ -151,16 +158,24 @@ lime8:
   plateau_share: 0.0              # ... and the ground pulled this far towards it (interfluves flatten; 1 = a perfect table)
   bench_m: 12                     # beds in benches this high: near-flat treads, short risers
   edge_m: 60                      # the plateau reaches to within this of the shore
+  rough_m: 0                      # the plateau's micro-relief (knolls and hollows, MDT05 over the Migjorn) ...
+  rough_wl_m: 400                 # ... wavelengths from this down to 24 m (fbm, spectral slope 2): the drainage branches on it
+  joint_furrow_m: 0               # barrancs follow the map's joint sets: furrows this deep steer the drainage (not cut) ...
+  joint_spacing_m: 450            # ... about this far apart (Migjorn barrancs 300 to 600 m apart) ...
+  joint_width_m: 60               # ... this wide ...
+  joint_wander_m: 40              # ... wandering this much ...
+  joint_dip_smooth_m: 300         # ... the set whose strike lies nearer the downslope direction (ground smoothed at this) wins
   barranc_area_km2: 0.15          # a barranc starts where this much drains (Menorca's barrancs drain 1 to 30 km2)
   barranc_depth_m: [15, 55]       # its depth from its head to where it drains 100 times as much (Algendar area, Spain's 5 m lidar
                                   # model MDT05 via IGN's WCS: median 47 m, p90 75 m)
   max_cut_share: 0.8              # never deeper than this share of the ground's height above the sea
   floor_width_m: [16, 70]         # flat floor, head .. mouth
   wall_run_m: 55                  # horizontal run of each wall (MDT05 over Algendar: wall slope p90 35.5 degrees at 8 m, p99 59)
-  cala_length_m: 350              # a cala runs this far into the land and out to sea (Cala Galdana about 400 m, Macarella 300)
+  cala_area_km2: 0.4              # a barranc draining this much ends in a cala (Menorca's south coast: one every 1 to 2 km)
+  cala_length_m: 450              # a cala runs this far into the land and out to sea (Cala Galdana about 400 m, Macarella 300)
   cala_depth_m: 6                 # ... and is this deep at its mouth
   exposure_window_m: 600          # a coast stretch with this much water round it ...
-  cliff_exposure: 0.45            # ... sea share above this is cliffed
+  cliff_exposure: 0.55            # ... sea share above this is cliffed
   cliff_edge_m: 40                # the plateau is carried to within one cell of the shore over this band
   cliff_foot_m: 4                 # the water at a cliff's foot is at least this deep
 

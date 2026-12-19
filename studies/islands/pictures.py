@@ -42,8 +42,11 @@ def load(path):
     return h, sea, code, float(d["dx"]), (float(d["x0"]), float(d["z0"]))
 
 
-def render(h, sea, code, dx, depth_max=60.0):
-    land_img = maps.relief(np.where(sea, -1.0, h), sea, dx, top=max(400.0, float(np.percentile(h[~sea], 99.9)) if (~sea).any() else 400.0))
+def render(h, sea, code, dx, depth_max=60.0, top=None):
+    """top: the height at the top of the land colour ramp; give one value to put several panels on one ramp."""
+    if top is None:
+        top = max(400.0, float(np.percentile(h[~sea], 99.9)) if (~sea).any() else 400.0)
+    land_img = maps.relief(np.where(sea, -1.0, h), sea, dx, top=top)
     land_img = np.asarray(land_img, float)
     if land_img.max() > 1.5:
         land_img /= 255

@@ -80,13 +80,46 @@ def build(d, c, log=print):
     rim = smoothstep(ds / c["edge_m"])
     h = np.where(keep & (h0 > 0), np.maximum(h0 + (target - h0) * rim, 0.5), h)
 
-    # 2. barrancs along the tile's own drainage, deepening downstream
-    A, rec = flow_area(h, sea, dx)
+    # 2. barrancs along the tile's own drainage, deepening downstream. On a smooth dome D8 flow gathers into a few lines
+    # 800 m and more apart; Menorca's Migjorn barrancs are 300 to 600 m apart because they follow joints in the slab.
+    # So the drainage is found on the ground with shallow furrows along the map's two joint sets (`rock: joints:` in
+    # config/planet.yaml), each set weighted by how near its strike lies to the local downslope direction; the furrows only steer
+    # the flow, the ground itself is cut by the barrancs alone.
+    # the plateau's own rough micro-relief (the lidar shows 2 to 5 m of knolls and hollows on the Migjorn slab): put on the
+    # ground, so the drainage found on it branches like the real barrancs instead of running down the dome's fall lines
+    if c["rough_m"] > 0:
+        from studies.relief.common import fbm
+        rough = c["rough_m"] * fbm(X, Y, c["rough_wl_m"], 24.0, 2.0, 81) * smoothstep(ds / 80.0) * keep
+        h = np.where(keep & (h > 0), np.maximum(h + rough, 0.5), h)
+    guide = h
+    if c["joint_furrow_m"] > 0:
+        az = yaml.safe_load(open(ROOT / "config" / "planet.yaml"))["rock"]["joints"]["azimuths_deg"]
+        hs_ = ndi.gaussian_filter(np.where(keep, h, 0.0), c["joint_dip_smooth_m"] / dx)
+        gy, gx = np.gradient(hs_, dx)
+        gn = np.hypot(gx, gy) + 1e-9
+        furrow, wsum = np.zeros_like(h), np.zeros_like(h)
+        sp = c["joint_spacing_m"]
+        for k, a in enumerate(az):
+            sx_, sy_ = np.cos(np.radians(a)), np.sin(np.radians(a))           # strike
+            u = -X * sy_ + Y * sx_                                              # across the strike
+            t = X * sx_ + Y * sy_                                               # along it
+            u = u + c["joint_wander_m"] * gradient_noise(X, Y, 900.0, 70 + k) / 0.3 \
+                + 0.3 * sp * gradient_noise(t, np.full_like(t, 37.0 * k), 2000.0, 72 + k) / 0.3   # uneven spacing
+            dist = np.abs(((u / sp) % 1.0) - 0.5) * sp                          # to the nearest joint line
+            f = 1 - smoothstep(dist / c["joint_width_m"])
+            w = (np.abs(gx * sx_ + gy * sy_) / gn) ** 4                         # strike along the dip
+            furrow += w * f
+            wsum += w
+        furrow = furrow / np.maximum(wsum, 1e-6)
+        guide = np.where(keep & (h > 0), h - c["joint_furrow_m"] * furrow * smoothstep(ds / 50.0), h)
+    A, rec = flow_area(guide, sea, dx)
     ch = keep & (A >= c["barranc_area_km2"])
     depth = np.clip(c["barranc_depth_m"][0] + (c["barranc_depth_m"][1] - c["barranc_depth_m"][0])
                     * np.log10(np.maximum(A, 1e-6) / c["barranc_area_km2"]) / 2.0, 0, c["barranc_depth_m"][1])
     # near the coast the floor may run below the sea (a cala); inland never deeper than the plateau allows
-    depth = np.minimum(depth, np.maximum(h, 0) * c["max_cut_share"] + c["cala_depth_m"] * (1 - smoothstep(ds / c["cala_length_m"])))
+    # (only barrancs big enough for a cala: smaller ones end at the shore, at a cliff or a pocket of shingle)
+    big = smoothstep(2 * np.log10(np.maximum(A, 1e-6) / c["cala_area_km2"]) + 1)
+    depth = np.minimum(depth, np.maximum(h, 0) * c["max_cut_share"] + big * c["cala_depth_m"] * (1 - smoothstep(ds / c["cala_length_m"])))
     dch, (iy, ix) = ndi.distance_transform_edt(~ch, return_indices=True)
     dch = dch * dx
     D = depth[iy, ix]
@@ -98,8 +131,8 @@ def build(d, c, log=print):
     h = np.where(zone, np.minimum(h, np.maximum(floor_z, h - cut)), h)
 
     # 3. calas: the barranc floors continue below the sea for a few hundred metres, a narrow drowned inlet
-    mouths = ch & (ds <= 2 * dx)
-    sea_d, (sy, sx) = ndi.distance_transform_edt(~ndi.binary_dilation(mouths, iterations=1), return_indices=True)
+    mouths = ch & (ds <= 2 * dx) & (A >= c["cala_area_km2"])                # only the larger barrancs end in a cala
+    sea_d, (sy, sx) = ndi.distance_transform_edt(~mouths, return_indices=True)   # (not dilated: its index must be a mouth)
     sea_d = sea_d * dx
     Am = A[sy, sx]
     cala_len = c["cala_length_m"] * smoothstep(np.log10(np.maximum(Am, 1e-6) / c["barranc_area_km2"]) / 2 + 0.3)
@@ -107,7 +140,7 @@ def build(d, c, log=print):
     # the inlet: a corridor out from each mouth, as wide as the barranc floor plus its walls, sloping to cala_depth
     inlet = sea & (sea_d < floor_half[sy, sx] + c["wall_run_m"]) & (dshore_sea < cala_len) & (mouths[sy, sx])
     # carve the inlet into the land too: the last stretch of the barranc floor sinks below the sea
-    last = keep & zone & (ds < cala_len * 0.6) & (dch < floor_half + 1)
+    last = keep & zone & (ds < cala_len * 0.6) & (dch < floor_half + 1) & (A[iy, ix] >= c["cala_area_km2"])
     h = np.where(last, np.minimum(h, -c["cala_depth_m"] * smoothstep(1 - ds / np.maximum(cala_len * 0.6, 1))), h)
     h = np.where(inlet, np.minimum(h, -c["cala_depth_m"] - dshore_sea * 0.02), h)
 
@@ -129,6 +162,7 @@ def build(d, c, log=print):
                  calas=int(ndi.label(inlet)[1]), cliff_share=round(float((coast & ndi.binary_dilation(cliffy, iterations=2)).sum() / max(coast.sum(), 1)), 2),
                  lowered_km2=round(float(cut_cells.sum() * dx * dx / 1e6), 2), raised_km2=round(float((keep & (h > h0 + 1)).sum() * dx * dx / 1e6), 2))
     log(stats)
+    stats["_cala"] = ndi.binary_dilation(inlet | last, iterations=2)
     return h.astype(np.float32), ocean, stats
 
 
@@ -137,6 +171,7 @@ def main(argv):
     c = yaml.safe_load(open(ROOT / "config" / "islands.yaml"))["lime8"]
     d = dict(np.load(path))
     h, ocean, stats = build(d, c)
+    d["cala8"] = stats.pop("_cala", np.zeros(h.shape, bool))           # the reef step keeps its reef off the calas
     changed = np.abs(h - d["h"]) > 1e-3
     d["h"], d["ocean"] = h, ocean
     d["surf"] = np.where(ocean, np.maximum(h, 0), np.where(changed, h, np.maximum(d["surf"], h)))

@@ -557,6 +557,27 @@ def build(d, c=None, log=print, h64=None):
     code[rubble] = SHORE["boulder_shore"]
     code[mang] = SHORE["mangrove_mud"]
     code[motu_rubble] = SHORE["boulder_shore"]
+    # cliffed and steep shores: no beach band and no reef flat at a cliff's foot. A real limestone or lava coast alternates
+    # cliff foot (bare rock, a notch, deep water close in: Menorca's south coast, the Na Pali coast), pocket beaches in
+    # coves and low bare platforms; reef flats fringe the low shores. Rise: the highest ground within cliff_reach_m inland.
+    rise = ndi.grey_dilation(np.where(land, h, -1e3), size=int(2 * c["cliff_reach_m"] / dx) + 1)
+    near_l, (ly, lx) = ndi.distance_transform_edt(~land, return_indices=True)
+    near_l = near_l * dx
+    rise_at = rise[ly, lx] - np.maximum(h[ly, lx], 0)
+    cliff_land = shore & (rise - np.maximum(h, 0) > c["cliff_rise_m"])
+    steep_land = shore & (rise - np.maximum(h, 0) > c["beach_max_rise_m"]) & ~cliff_land
+    code[cliff_land] = SHORE["none"]                                   # bare cliff foot
+    code[steep_land & (code == SHORE["coral_sand_beach"])] = SHORE["none"]   # bare rock shore: no beach on a steep shore
+    gap = c["cliff_gap_m"] * (0.6 + 0.8 * (0.5 + 0.5 * np.clip(noise(X, Y, 400.0, 43) / 0.3, -1, 1)))
+    foot = sea & (near_l > 0) & (near_l < gap) & (rise_at > c["cliff_rise_m"]) & \
+        np.isin(code, [SHORE["reef_flat"], SHORE["reef_crest"], SHORE["shore_flat"], SHORE["lagoon_sand"], SHORE["seagrass"]])
+    h = np.where(foot, np.minimum(h, -c["cliff_foot_depth_m"] - near_l * c["cliff_foot_slope"]), h)
+    code[foot] = SHORE["fore_reef_sand"]
+    if "cala8" in d:                                                   # a cala's mouth: fresh water and sand, no reef flat
+        dc = ndi.distance_transform_edt(~d["cala8"].astype(bool)) * dx
+        gapc = sea & (dc < c["cala_reef_gap_m"]) & np.isin(code, [SHORE["reef_flat"], SHORE["reef_crest"], SHORE["shore_flat"]])
+        h = np.where(gapc, np.minimum(h, -2.0 - 4.0 * smoothstep(1 - dc / c["cala_reef_gap_m"])), h)
+        code[gapc] = SHORE["lagoon_sand"]
 
     # seagrass on sheltered lagoon sand 1 to 12 m down (turtle grass of the Bahamas, Posidonia's tropical cousins)
     grass = (code == SHORE["lagoon_sand"]) & (h < -1) & (h > -c["seagrass_max_m"]) & (expo < 0.45) & \

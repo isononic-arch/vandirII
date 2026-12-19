@@ -320,3 +320,39 @@ deep tongue reaches towards the barrier-reef islands the switch flipped along a 
 was lifted up to 20 m. It is now a weight that fades over 12 m of class depth and 15 m of floor depth
 (`bank_keep_band_m`, `bank_blend_depth_m`); the tongue runs on unbroken. Land unchanged (41.76 km2 on the tile).
 Picture: `ring_8m.jpg`.
+
+## Lead's reviews of 17:45 and 18:35 (19 December): layout, seam, middle island
+
+**Tile layout** (`studies/islands/layout.py`, `layout8:` in config/islands.yaml; `layout_<land>.csv`,
+`pictures/layout_<land>.jpg`). Every island lies wholly inside one tile with its reef (sea shallower than 30 m joined
+to it) and 1.5 km of sea round it; tiles meet only over deeper sea. Tiles are capped at 30 km a side and 600 km2
+(memory grows with area: the ring's 72 km2 tile peaked at 2.6 GB, its 81 km2 tile at 3.0 GB). Outer ring 7 tiles,
+the chain's volcanoes (`arc`) 6, the big Kostati island 2, the middle isles 1, New Vincentia 1. No island is too big
+for one tile, so no catchment-cut join is needed.
+
+**Sea from the 64 m map.** The seam test's one real difference (a 0.3 km2 low flat at x 70.6, y 107.5: sea in one tile,
+2 m land in the other) was 8 m ground over the 64 m map's open sea 8 m deep. The reef step now returns 8 m ground over
+64 m open sea deeper than 4 m to the 64 m floor, with a soft edge (0.4 km2 on the high island tile), and opens coastal
+ponds the 64 m map has as sea. The -1 to -2 m reef flats keep their 8 m coast, as accepted for the ring.
+
+**Middle island.**
+- Calas: the step's cala corridor never formed (it looked up the nearest cell of a dilated mouth mask, which in the sea is
+  almost never a mouth). Fixed; and only barrancs draining 0.4 km2 or more end in a cala (7 now, about one per 3 km of
+  coast); smaller barrancs end at the shore. The reef step keeps its reef flat 150 m off each cala (fresh water, sand).
+- Shore: no beach and no reef flat at a cliff's foot (ground rising more than 12 m within 40 m of the shore): a bare
+  foot, 4 m of water at the foot deepening outward, for 40 to 100 m out; no beach on a steep shore (more than 5 m rise).
+  This applies on every island tile (the Na Pali coast has no fringing reef under its cliffs either).
+- Cliffed share: Menorca's Migjorn from IGN MDT05 lidar (16 x 9 km at 8 m) 0.21; from terrarium tiles 0.49; Malta 0.30.
+  Ours 0.42 after the reef step (cliff exposure threshold raised 0.45 to 0.55).
+- Barranc spacing (lidar Migjorn: gully spacing 468 m, wall slope p90 30, valley depth 37 m): three tries failed and
+  are left in the code switched off. (1) Winding the channels: comb-like spurs. (2) Furrows along the map's two joint
+  sets steering the drainage (`joint_furrow_m`): spacing 581 m, but straight parallel scratches across the dome, and
+  walls fell to p90 24. (3) Rough micro-relief on the plateau so drainage branches (`rough_m`): median slope 16.7 against
+  4.3, crumpled. Kept: walls as accepted (p90 34.1, median 11.6), spacing 890 m. Proposed: barranc networks to the rock
+  fabric session (structure-controlled relief), or a dendritic network grown from the coast inward.
+- Pictures: `middle_iso_wide.jpg` (ours beside the lidar Migjorn round Cala Galdana, 9 km, x3, one colour ramp),
+  `middle_iso_cala.jpg` (one barranc mouth and its cala beside Cala Galdana, 1.6 km, true height). The lidar panels
+  show what is missing: Algendar's floor is 100 to 250 m wide and winds, with tributaries, on a plateau with metres of
+  knolls and hollows; ours are narrow straight trenches on a smooth dome.
+- Isometric pictures (`studies/islands/isoview.py`) use the lead's `studies/tile/iso.py` `iso()`; any 8 m tile, real
+  place or lon/lat GeoTIFF, resampled to 8 m, one scale and one colour ramp.
