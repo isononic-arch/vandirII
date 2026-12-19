@@ -50,7 +50,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 from sim import ice, reef
-from sim.climate import climate, sea_level_temperature
+from sim.climate import climate, sea_level_temperature, settings as climate_settings
 from sim.grid import Grid
 from sim.lem import Params, step
 from sim.planet import carry_flow, exposure, kept_share, sea_mask, shore_sort
@@ -321,7 +321,10 @@ class Whole:
         The rain model needs the whole map: a box alone loses its neighbours' rain shadow."""
         if sea not in self._climate:
             h = self.ck["h"]
-            _, _, r = climate(h - sea, self.dx, self.l0["lat"], regions=self.l0["land_id"], **self.cfg["climate"])
+            # exactly as sim/planet.py calls it on the whole map: the climate block with the proposal laid over it, no pad
+            # (the whole map is not a region), the map's own origin (fourth cut: the old call used the climate block alone)
+            _, _, r = climate(h - sea, self.dx, self.l0["lat"], regions=self.l0["land_id"], pad_km=0.0, origin=(self.x0, self.z0),
+                              **climate_settings(self.cfg))
             self._climate[sea] = r
         return self._climate[sea]
 
