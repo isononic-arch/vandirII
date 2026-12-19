@@ -157,6 +157,14 @@ def cmd_real(wfile, out, view, *reals):
         r0, c0 = max(min(r0, h.shape[0] - n), 0), max(min(c0, h.shape[1] - n), 0)
         hh = h[r0:r0 + n, c0:c0 + n]
         kind = np.where(hh <= 0.3, 3, 0).astype(np.int8)
+        from studies.water.yardsticks import ESTUARIES
+        if name in ESTUARIES:                                      # flats and marsh by the same height rule as ours
+            hw = ESTUARIES[name]["hw"]
+            lab, _ = ndi.label(hh <= hw + 0.05)
+            ids = np.unique(lab[kind == 3])
+            joined = np.isin(lab, ids[ids > 0]) & (kind == 0)
+            kind[joined & (hh > hw - 0.4)] = 7
+            kind[joined & (hh <= hw - 0.4)] = 8
         panels.append((f"{name} ({str(d['note']).split(':')[0]})", paint(hh, 8.0, kind)))
     fig, ax = plt.subplots(1, len(panels), figsize=(6.2 * len(panels), 6.6), dpi=90)
     for a, (t, img) in zip(np.atleast_1d(ax), panels):

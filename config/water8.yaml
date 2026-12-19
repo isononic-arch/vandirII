@@ -8,6 +8,8 @@ flow:
   # Whole.runoff); the 64 m map routes it WITH. Re-route the 8 m ground here with the runoff the 64 m map used, until
   # the region driver is fixed (studies/water/flowcheck.py measures the difference).
   reroute: true
+  inflow_in_cells: 4       # water from 64 m rivers entering the tile is put on the 8 m valley line this many 64 m cells
+                           # inside the edge (the 8 m pass's own placement can drain the wrong way)
   # the life-size ladder of run.river_boost is read from config/planet.yaml, so widths match the 64 m map's rule
 
 channel:
@@ -98,10 +100,24 @@ estuary:
   head_taper_km: 1.0       # the head narrows to the river over this
   max_length_km: 16        # never longer than the Deben
   end_share: 3.0           # the drowned reach ends where it is no more than this many times the river's width
-  low_channel_share: 0.22  # the low-water channel takes this share of the half width
+  low_channel_share: 0.2   # the low-water channel takes this share of the half width
+  flat_exp: 0.6            # the flats rise from the channel's edge to the marsh as (share)^this: under 1, they climb
+                           # quickly out of the water and stay broad and gently sloping (at mid-tide the Deben is a 100
+                           # to 200 m channel between broad flats and marsh)
   channel_depth_m: 2.5     # ... cut this far under mean sea level on its axis (the Deben holds 2 to 4 m at low water)
+  bend_channel_widths: 10  # the low-water channel bends at about this many of its widths (Leopold and Wolman: 10 to 14)
+  bend_amp: 0.35           # ... swinging this share of the half width either side of the axis
+  edge_noise: 0.08         # the marsh edge and high-water line wander by this share of the half width
+  edge_noise_m: 64         # ... over about this length
   marsh_from: 0.8          # salt marsh from this share of the half width out to the high-water line
   marsh_below_hw_m: 0.4    # marsh stands from this far under high water up to it
-  toe_m: 40                # the valley wall meets the marsh over this distance
+  axis_smooth_m: 120       # the estuary's axis: the river's 8 m path rounded over this
+  side_deg: 8              # the drowned valley's sides rise at this slope from the high-water line (the Deben's valley
+                           # sides at Waldringfield and Ramsholt: about 5 to 10 degrees)
+  side_reach_m: 400        # ... worked out to this far beyond the high-water line
+  side_cap_m: 6            # ... cutting spurs further out by at most this, so they keep their shape
+  side_decay_m: 150        # ... the cut allowed falls from max_lower_m at the high-water line to side_cap_m over this
+  arm_min_share: 0.004     # side creeks: tributaries joining the drowned reach with at least this share of its flow
+  arms_max: 6              # ... at most this many
   max_lower_m: 22          # the valley floor is drowned and filled where it stands at most this over high water: the
                            # Deben's buried low-stand channel lies 15 to 20 m under today's flats

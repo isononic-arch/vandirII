@@ -126,6 +126,50 @@ def runoff_ratio(T, planet_cfg, l0_dir):
     return rat[o[0]:o[0] + ny, o[1]:o[1] + nx].astype(np.float32), float(old.mean()), float(new.mean())
 
 
+def place_inflow(T, local, A, l0_dir, rb, inward):
+    """Water the 64 m rivers carry into the tile across its edge, put on the 8 m valley line a few 64 m cells inside:
+    each 64 m river is followed `inward` cells down its 64 m path from where it enters, and its natural flow is added to
+    the 8 m cell that drains the most inside that 64 m cell. (The 8 m pass puts it on the lowest cell of the first 64 m
+    cell, which can drain the wrong way: on the dry-side tile it sent West's dry-side river 12 km south.)"""
+    l0 = np.load(l0_dir / "L0_64.npz")
+    dx0, dx = int(l0["dx"]), int(T["dx"])
+    f = dx0 // dx
+    ny, nx = local.shape
+    r0, c0 = (int(T["z0"]) - int(l0["z0"])) // dx0, (int(T["x0"]) - int(l0["x0"])) // dx0
+    r1, c1 = r0 + ny // f, c0 + nx // f
+    recv = l0["recv"].ravel()
+    NX = l0["recv"].shape[1]
+    inside = np.zeros(l0["recv"].shape, bool)
+    inside[r0:r1, c0:c1] = True
+    ring = ndi.binary_dilation(inside) & ~inside & ~l0["ocean"]
+    cells = np.flatnonzero(ring)
+    rc = recv[cells]
+    ok = rc >= 0
+    cells, rc = cells[ok], rc[ok]
+    into = inside.ravel()[rc]
+    qn = unboost(l0["q"].ravel().astype(np.float64) / YEAR, rb)
+    local = local.copy()
+    total = 0.0
+    for src, dst in zip(cells[into], rc[into]):
+        q_in = float(qn[src])
+        if q_in <= 1e-4:
+            continue
+        j = int(dst)
+        for _ in range(inward):                                    # a few 64 m cells down the river, inside the tile
+            nj = int(recv[j])
+            if nj < 0 or not inside.ravel()[nj] or l0["ocean"].ravel()[nj]:
+                break
+            j = nj
+        rr, cc = (j // NX - r0) * f, (j % NX - c0) * f
+        blk = A[rr:rr + f, cc:cc + f]
+        if blk.size == 0:
+            continue
+        a, b = np.unravel_index(int(np.argmax(blk)), blk.shape)
+        local[rr + a, cc + b] += q_in
+        total += q_in
+    return local, total
+
+
 def flows(T, cfg, planet_cfg, l0_dir, log=print):
     """Natural flow Qn and life-size flow Q (m3/s), catchment A (km2) on the tile's own downstream links."""
     rb = planet_cfg["run"].get("river_boost", {})
@@ -147,11 +191,14 @@ def flows(T, cfg, planet_cfg, l0_dir, log=print):
         rim[:k], rim[-k:], rim[:, :k], rim[:, -k:] = True, True, True, True
         med = np.median(local[local > 0]) if (local > 0).any() else 0.0
         inflow = rim & (local > 50 * med) & ~T["ocean"]
-        scale = np.where(inflow, 1.0, rat)                          # water from outside the box already has the map's flow
-        info["inflow_m3s"] = round(float(local[inflow].sum()), 3)
+        info["inflow_8m_pass_m3s"] = round(float(local[inflow].sum()), 3)
+        scale = np.where(inflow, 0.0, rat)                          # the 8 m pass's inflow is taken out and put back below
+        info["inflow_m3s"] = 0.0
         local = local * scale
         info.update(runoff_ratio_mean=round(float(rat[~T["ocean"]].mean()), 3), whole_map_runoff_old_m=round(mo, 4),
                     whole_map_runoff_new_m=round(mn, 4))
+        local, placed = place_inflow(T, local, A, l0_dir, rb, cfg["flow"]["inflow_in_cells"])
+        info["inflow_m3s"] = round(placed, 3)
     Qn, _ = accumulate(local, recv, order)
     Q = boost(Qn, rb)
     log(f"flows: natural {Qn.max():.2f} m3/s at most, life-size {Q.max():.1f}; {info}")
@@ -611,20 +658,102 @@ def main_stem(Q, recv, start, nx, q_min=0.0):
     return np.array(path)
 
 
+def _reach(h, path, sd, W0, Wr, hw, ec, dx):
+    """Width below high water along a path from its mouth, and how far the drowned reach runs: W0 exp(-x / Lb), until
+    the valley floor stands max_lower_m over high water (the low stand's cutting reached only so far up a small river:
+    the knickpoint of the last low sea), narrowing over head_taper_km to end_share x the river."""
+    Wx = W0 * np.exp(-sd / (ec["converge_km"] * 1000))
+    hp = h.ravel()[path]
+    over = np.flatnonzero(ndi.uniform_filter1d(hp, 9) - hw.ravel()[path] > ec["max_lower_m"])
+    L = min(float(sd[over[0]]) if len(over) else float(sd[-1]), ec["max_length_km"] * 1000)
+    Wx = Wx * np.clip((L - sd) / (ec["head_taper_km"] * 1000), 0, 1) ** 0.7
+    keep = (sd <= L) & (Wx > ec["end_share"] * Wr)
+    n = int(np.flatnonzero(keep)[-1]) + 1 if keep.any() else 0
+    return Wx, n
+
+
+def _drown(h, hw, pr, pc, sd, Wx, n, ec, x0, z0, dx, phase):
+    """Shape one drowned reach along cells (pr, pc)[:n]: a smooth axis, a low-water channel swinging across mud flats,
+    salt marsh at the margins, valley sides at side_deg. Ground is only lowered. Returns the new ground."""
+    ny, nx = h.shape
+    sm = ec["axis_smooth_m"] / dx
+    ax_x = ndi.gaussian_filter1d(x0 + (pc[:n] + 0.5) * dx, sm, mode="nearest")
+    ax_y = ndi.gaussian_filter1d(z0 + (pr[:n] + 0.5) * dx, sm, mode="nearest")
+    sa = np.r_[0, np.cumsum(np.hypot(np.diff(ax_x), np.diff(ax_y)))]
+    if sa[-1] < 4 * dx:
+        return h
+    tt = np.arange(0, sa[-1], 2.0)
+    AX, AY = np.interp(tt, sa, ax_x), np.interp(tt, sa, ax_y)
+    Bt = np.interp(tt, sd[:n] * sa[-1] / max(sd[n - 1], 1.0), Wx[:n]) / 2.0
+    reach = float(Bt.max()) + ec["side_reach_m"]
+    rlo = max(int((AY.min() - reach - z0) // dx), 0)
+    rhi = min(int((AY.max() + reach - z0) // dx) + 1, ny)
+    clo = max(int((AX.min() - reach - x0) // dx), 0)
+    chi = min(int((AX.max() + reach - x0) // dx) + 1, nx)
+    sub = np.s_[rlo:rhi, clo:chi]
+    gy, gx = np.mgrid[rlo:rhi, clo:chi]
+    dist, jj = cKDTree(np.c_[AX, AY]).query(np.c_[x0 + (gx.ravel() + 0.5) * dx, z0 + (gy.ravel() + 0.5) * dx],
+                                            distance_upper_bound=reach)
+    far = ~np.isfinite(dist)
+    jj = np.where(far, 0, jj)
+    dist = np.where(far, 1e9, dist).reshape(gy.shape)
+    B = Bt[jj].reshape(gy.shape)
+    hs = h[sub]
+    hwl = hw[sub]
+    u = dist / np.maximum(B, 1.0)                                   # 0 on the axis, 1 at the high-water line
+    ch, depth = ec["low_channel_share"], ec["channel_depth_m"]
+    mf, mb = ec["marsh_from"], ec["marsh_below_hw_m"]
+    # the low-water channel swings across its flats (the Deben's at about ten channel widths a bend), and the marsh edge
+    # is ragged; both keyed on world position so neighbouring tiles agree
+    tx, ty = np.gradient(AX), np.gradient(AY)
+    tn = np.hypot(tx, ty) + 1e-9
+    vx = x0 + (gx + 0.5) * dx - AX[jj].reshape(gy.shape)
+    vy = z0 + (gy + 0.5) * dx - AY[jj].reshape(gy.shape)
+    sgn = np.sign((tx[jj] / tn[jj]).reshape(gy.shape) * vy - (ty[jj] / tn[jj]).reshape(gy.shape) * vx)
+    lat = sgn * dist
+    s_al = tt[jj].reshape(gy.shape)
+    lam = ec["bend_channel_widths"] * 2 * ch * np.maximum(B, 1.0)
+    off = ec["bend_amp"] * B * np.sin(2 * np.pi * s_al / np.maximum(lam, 1.0) + phase)
+    uc = np.abs(lat - off) / np.maximum(B, 1.0)
+    from render.testworld import value_noise
+    noise = value_noise(int(x0 // dx) + clo, int(z0 // dx) + rlo, max(gy.shape), max(int(ec["edge_noise_m"] / dx), 2),
+                        4242)[:gy.shape[0], :gy.shape[1]]
+    un = u * (1 + ec["edge_noise"] * noise)
+    zf = -0.3 + (hwl - mb + 0.3) * np.clip((uc - ch) / (mf - ch), 0, 1) ** ec["flat_exp"]
+    z = np.where(uc <= ch, -depth * (1 - (uc / ch) ** 2) - 0.3,
+        np.where(un <= mf, zf, np.maximum(zf, hwl - mb + (mb + 0.05) * np.clip((un - mf) / (1 - mf), 0, 1))))
+    side = np.tan(np.radians(ec["side_deg"]))
+    z = np.where(un <= 1, z, hwl + 0.05 + (dist - B) * side)        # valley sides at side_deg up to the old ground
+    # the cut allowed falls from max_lower_m at the high-water line to side_cap_m over side_decay_m: the valley side is a
+    # slope, not a bluff, and spurs further out keep their shape
+    out_d = np.maximum(dist - B, 0.0)
+    cap = ec["side_cap_m"] + (ec["max_lower_m"] - ec["side_cap_m"]) * np.exp(-out_d / ec["side_decay_m"])
+    want = np.maximum(hs - z, 0.0)
+    cs = 0.8 * cap                                                  # exact up to 0.8 x the cap, then eased in: no step
+    cut = np.where(want <= cs, want, cs + (cap - cs) * np.tanh((want - cs) / (cap - cs)))
+    fade = np.clip((ec["side_reach_m"] - np.maximum(dist - B, 0.0)) / 100.0, 0.0, 1.0)   # no step at the band's edge
+    new = h.copy()
+    new[sub] = hs - np.where(far.reshape(gy.shape), 0.0, cut * fade)
+    return new
+
+
 def estuary(T, h, Q, W, sea, hw, cfg, log=print):
-    """A funnel at each named river mouth (estuary.mouths, world km). The lower valley, cut when the sea stood low and
-    drowned when it rose, is filled by tidal mud to the flats' level: below high water the width follows
-    W(x) = W0 exp(-x / Lb) from the mouth until it is no wider than end_share times the river's channel. Across
-    it: a low-water channel (low_channel_share of the width) cut below mean sea level, mud flats rising to high water,
-    salt marsh in the top band at the margins. Ground is only lowered, by at most max_lower_m, and the valley wall
-    meets the marsh over toe_m. Returns h and a report."""
+    """A drowned river mouth at each named mouth (estuary.mouths, world km). The lower valley, cut when the sea stood
+    low and drowned when it rose, is filled by tidal mud to the flats' level. Below high water the width follows
+    W(x) = W0 exp(-x / Lb) from the mouth; the reach runs up the valley until its floor stands max_lower_m over high
+    water. Across it: a low-water channel swinging across mud flats, salt marsh at the margins, valley sides at
+    side_deg. Tributaries that join inside the drowned reach are drowned too, as side creeks, W0 scaled by the square
+    root of their share of the flow (Martlesham Creek on the Deben, Holbrook Creek on the Stour). Ground is only
+    lowered. Returns h and a report."""
     ec = cfg["estuary"]
     if not ec.get("enabled", True) or not ec.get("mouths"):
         return h, []
     dx = float(T["dx"])
     ny, nx = h.shape
     x0, z0 = float(T["x0"]), float(T["z0"])
+    recv = T["recv"].ravel()
     rep = []
+    h0 = h.copy()
     h = h.copy()
     for mx, my in ec["mouths"]:
         r0, c0 = int((my * 1000 - z0) // dx), int((mx * 1000 - x0) // dx)
@@ -637,51 +766,43 @@ def estuary(T, h, Q, W, sea, hw, cfg, log=print):
             continue
         rr, cc = np.unravel_index(int(np.argmax(cand)), cand.shape)
         start = (rr + win[0].start) * nx + (cc + win[1].start)
-        path = main_stem(Q, T["recv"], start, nx, q_min=0.2 * float(Q.ravel()[start]))
+        Qm = float(Q.ravel()[start])
+        path = main_stem(Q, T["recv"], start, nx, q_min=0.2 * Qm)
         pr, pc = np.divmod(path, nx)
         sd = np.r_[0, np.cumsum(np.hypot(np.diff(pr), np.diff(pc)) * dx)]
         Wr = float(W.ravel()[start])
-        Wx = ec["mouth_width_m"] * np.exp(-sd / (ec["converge_km"] * 1000))
-        # the drowned reach ends where the valley floor stands more than max_lower_m over high water: the low stand's
-        # cutting reached only so far up a small river (the knickpoint of the last low sea)
-        hp = h.ravel()[path]
-        hw_p = hw.ravel()[path]
-        over = np.flatnonzero(ndi.uniform_filter1d(hp, 9) - hw_p > ec["max_lower_m"])
-        L = min(float(sd[over[0]]) if len(over) else float(sd[-1]), ec["max_length_km"] * 1000)
-        taper = ec["head_taper_km"] * 1000
-        Wx = Wx * np.clip((L - sd) / taper, 0, 1) ** 0.7               # the head narrows quickly to the river (tidal limit)
-        keep = (sd <= L) & (Wx > ec["end_share"] * Wr)
-        if not keep.any():
+        Wx, n = _reach(h0, path, sd, ec["mouth_width_m"], Wr, hw, ec, dx)
+        if n < 2:
             continue
-        L = float(sd[keep][-1])
-        n = int(keep.sum())
-        axis = np.zeros(h.shape, bool)
-        axis[pr[:n], pc[:n]] = True
-        dist, (ir, ic) = ndi.distance_transform_edt(~axis, return_indices=True)
-        dist *= dx
-        pos = np.full(h.size, -1, np.int64)
-        pos[path[:n]] = np.arange(n)
-        j = pos[(ir * nx + ic).ravel()].reshape(h.shape)
-        B = np.where(j >= 0, Wx[np.clip(j, 0, n - 1)] / 2.0, 0.0)
-        hwl = hw
-        u = np.where(B > 0, dist / np.maximum(B, 1.0), np.inf)        # 0 on the axis, 1 at the high-water line
-        ch = ec["low_channel_share"]
-        depth = ec["channel_depth_m"]
-        # a low-water channel, flats rising to high water, marsh at the top
-        z = np.where(u <= ch, -depth * (1 - (u / ch) ** 2) - 0.3,
-            np.where(u <= ec["marsh_from"], -0.3 + (hwl - ec["marsh_below_hw_m"] + 0.3) * ((u - ch) / (ec["marsh_from"] - ch)) ** 1.5,
-                     hwl - ec["marsh_below_hw_m"] + (ec["marsh_below_hw_m"] + 0.05) * (u - ec["marsh_from"]) / (1 - ec["marsh_from"])))
-        toe = ec["toe_m"]
-        beyond = np.clip((dist - B) / toe, 0, None)
-        z = np.where(u <= 1, z, hwl + 0.05 + beyond ** 2 * toe * 0.4)
-        inside = (j >= 0) & (dist <= B + 3 * toe)
-        new = np.where(inside, np.minimum(h, np.maximum(z, h - ec["max_lower_m"])), h)
-        lowered = h - new
-        h = new
+        h = np.minimum(h, _drown(h0, hw, pr, pc, sd, Wx, n, ec, x0, z0, dx, 0.7 * mx))
+        # side creeks: tributaries joining the drowned reach
+        onpath = np.zeros(h.size, bool)
+        onpath[path[:n]] = True
+        Qf = Q.ravel()
+        arms = 0
+        onstem = np.zeros(h.size, bool)
+        onstem[path] = True
+        donors = np.flatnonzero((recv >= 0) & onpath[np.where(recv >= 0, recv, 0)] & ~onstem)
+        donors = donors[Qf[donors] >= ec["arm_min_share"] * Qm]
+        for d0 in donors[np.argsort(-Qf[donors])][: ec["arms_max"]]:
+            j = int(recv[d0])
+            k_ = int(np.flatnonzero(path[:n] == j)[0])
+            W0a = float(Wx[k_]) * (Qf[d0] / Qm) ** 0.5
+            tp = main_stem(Q, T["recv"], int(d0), nx, q_min=0.2 * float(Qf[d0]))
+            tpr, tpc = np.divmod(tp, nx)
+            tsd = np.r_[0, np.cumsum(np.hypot(np.diff(tpr), np.diff(tpc)) * dx)]
+            Wa, na = _reach(h0, tp, tsd, W0a, float(W.ravel()[d0]), hw, ec, dx)
+            if na < 4:
+                continue
+            h = np.minimum(h, _drown(h0, hw, tpr, tpc, tsd, Wa, na, ec, x0, z0, dx, 1.3 * arms + 0.5))
+            arms += 1
+        lowered = h0 - h
         rep.append(dict(mouth_x_km=round((x0 + (c0 + 0.5) * dx) / 1000, 2), mouth_y_km=round((z0 + (r0 + 0.5) * dx) / 1000, 2),
-                        river_width_m=round(Wr, 1), river_Q_m3s=round(float(Q.ravel()[start]), 2), tidal_length_km=round(L / 1000, 2),
-                        width_at_mouth_m=round(float(Wx[0]), 0), lowered_km2=round(float((lowered > 0.3).sum()) * dx * dx / 1e6, 2),
-                        lowered_max_m=round(float(lowered.max()), 1), lowered_mean_m=round(float(lowered[lowered > 0.3].mean()) if (lowered > 0.3).any() else 0, 1),
+                        river_width_m=round(Wr, 1), river_Q_m3s=round(Qm, 2), drowned_length_km=round(float(sd[n - 1]) / 1000, 2),
+                        width_at_mouth_m=round(float(Wx[0]), 0), side_creeks=arms,
+                        lowered_km2=round(float((lowered > 0.3).sum()) * dx * dx / 1e6, 2),
+                        lowered_max_m=round(float(lowered.max()), 1),
+                        lowered_mean_m=round(float(lowered[lowered > 0.3].mean()) if (lowered > 0.3).any() else 0, 1),
                         high_water_m=round(float(np.median(hw[pr[:n], pc[:n]])), 2)))
     log(f"estuary: {rep}")
     return h, rep
