@@ -21,6 +21,7 @@ blast:
   lahars:                     # mudflows down the main valleys and new fans at the shore (Redoubt's Drift River)
     count: 3                  # the largest valleys that start within reach_km of the summit
     reach_km: 1.2
+    start_share: 0.55         # they start high on the cone: above this share of the summit's height
     fill_m: 3.0               # mud left along the valley floors
     fan_km: 0.35              # fans at the shore
     fan_m: 5.0

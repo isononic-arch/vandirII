@@ -96,7 +96,7 @@ def carve(d: dict, c: dict) -> dict:
     lh = c["lahars"]
     recv = d["recv"].ravel()
     q = d["q"].ravel()
-    near = (np.hypot(ex, ny_) <= lh["reach_km"]) & isl & ~crater & ~ocean
+    near = (np.hypot(ex, ny_) <= lh["reach_km"]) & isl & ~crater & ~ocean & (h > lh.get("start_share", 0.55) * summit)   # valley heads high on the cone
     starts = np.flatnonzero(near.ravel())
     paths, used = [], set()
     order = starts[np.argsort(-q[starts])]

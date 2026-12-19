@@ -435,7 +435,15 @@ What it would leave on this island (all PROPOSAL; real sizes divided by 4.2 acro
   - a horseshoe crater opening north: 72 cells at 64 m (0.29 km2), floor 598 to 736 m;
   - 0.058 km3 removed (about 1 km3 at real scale; St Helens 2.5 km3);
   - 0.032 km3 laid as hummocks at the north foot, making 0.34 km2 of new land in the north bay;
-  - three mudflow valleys, with fresh fans at the shore.
+  - three mudflow valleys. Each starts high on the cone (570 to 650 m) and runs 1.0 to 1.7 km of map (4 to 7 km real) to a
+    fresh fan in the sea. The valley fill is one 64 m cell wide (about 270 m at real scale) and 3 m deep; the fans are about
+    0.7 km of map across (about 3 km real).
+    - Against the Toutle (St Helens, 1980): its mudflows ran far further, tens of km down the Toutle to the Cowlitz,
+      because St Helens' valleys are that long.
+    - Its deposits along much of the river averaged under 1 m thick. Its debris avalanche filled the upper North Fork
+      valley about 45 m deep.
+    - Ours is thicker (3 m) because one 64 m cell must carry what a real deposit spreads thinner. I found no width
+      figure for the Toutle's mudflows in the USGS summaries.
 - **The crater glacier does not work at our heights.** North's snow model gives the crater 6 cells (0.025 km2) of
   lasting snow and no glacier. The shaded crater's local snowline is 864 m (10th percentile) and 1,087 m (median), 150
   to 400 m above its floor. A higher floor is worse, because it loses its shade: at 850 m, 1 cell of snow; at 900 m,
@@ -446,7 +454,17 @@ What it would leave on this island (all PROPOSAL; real sizes divided by 4.2 acro
   - At 64 m the crater reads as a grey chute, 8 cells wide, not a horseshoe amphitheatre.
   - The slide fan is small and sits in a sheltered bay, so it builds little new land.
   - Both need the 8 m pass (the crater is 60 x 100 cells there).
+- **The crater beside its real twins** (`pictures/blast_crater_twins.jpg`):
+  - St Helens and Bezymianny from Copernicus GLO-30 (30 m), shrunk across by 4.2 as every land on the map is, with
+    heights kept, on 64 m cells and 3 km windows, seen from the north.
+  - At this scale even St Helens' real crater barely reads at 64 m: craters are a feature for the 8 m pass.
+  - The shrunk St Helens stands far steeper and taller than our cone: 1,810 m of relief in view against about 900 m.
+    That is the squeeze that caps our cone.
+- **The lead's ruling (19 December): no crater glacier.** The crater carries snow patches only, which is what North's
+  snow model gives it. The summit is not raised to make one.
 - It goes into the whole map only after Nick has seen it.
+
+![crater twins](pictures/blast_crater_twins.jpg)
 
 ## Proof that the switch off changes nothing
 

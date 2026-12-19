@@ -233,6 +233,9 @@ def main(argv):
     if argv and argv[0] == "blast":                  # blast PLAIN.npz BLASTED.npz (each with its _snow files)
         fig_blast(Path(argv[1]), Path(argv[2]))
         return
+    if argv and argv[0] == "twins":                  # twins BLASTED.npz DEM_DIR
+        fig_crater_twins(Path(argv[1]), Path(argv[2]))
+        return
     if argv and argv[0] == "crop":                   # crop COLD_L0 OUT.npz
         print(crop_island(Path(argv[1]), Path(argv[2])))
         return
@@ -426,6 +429,75 @@ def fig_blast(plain: Path, blasted: Path):
         out.paste(r, (0, y)); y += r.size[1]
     out.thumbnail((1800, 1800))
     out.save(PICS / "blast_isometric.jpg", quality=78)
+
+
+
+# ------------------------------------------------------------------ the crater beside its real twins (Copernicus GLO-30)
+TWINS = {   # name: (DEM tile, centre lat, centre lon, what it shows)
+    "Mount St Helens": ("Copernicus_DSM_COG_10_N46_00_W123_00_DEM.tif", 46.200, -122.189, "1980 blast, crater open to the north"),
+    "Bezymianny": ("Copernicus_DSM_COG_10_N55_00_E160_00_DEM.tif", 55.972, 160.595, "1956 blast, crater open to the east"),
+}
+
+
+def real_patch(dem_dir: Path, name, win_km_map, cell_m_map=64.0, squeeze=4.2):
+    """A real place as this map would draw it: widths divided by `squeeze`, heights kept, on cells of cell_m_map."""
+    import tifffile
+    f, lat0, lon0, _ = TWINS[name]
+    a = tifffile.imread(dem_dir / f).astype(np.float32)
+    ny, nx = a.shape
+    la_top, lo_left = np.floor(lat0) + 1, np.floor(lon0)
+    n = int(round(win_km_map * 1000 / cell_m_map))
+    real_cell = cell_m_map * squeeze
+    off = (np.arange(n) - (n - 1) / 2) * real_cell                      # metres from the centre
+    yy, xx = np.meshgrid(-off, off, indexing="ij")                        # rows run south
+    lat = lat0 + yy / 111320.0
+    lon = lon0 + xx / (111320.0 * np.cos(np.radians(lat0)))
+    r = (la_top - lat) * (ny - 1)
+    c = (lon - lo_left) * (nx - 1)
+    src = ndi.gaussian_filter(a, real_cell / 30.0 / 2.5)                 # smooth to the coarse cell before sampling
+    return ndi.map_coordinates(src, [r, c], order=1, mode="nearest")
+
+
+def fig_crater_twins(blasted: Path, dem_dir: Path, win_km=3.0):
+    from studies.tile.iso import iso
+    from PIL import ImageDraw
+    d, s, _ = load_file(blasted)
+    rep = json.loads(blasted.with_suffix(".json").read_text())
+    dx = float(d["dx"])
+    k = d["blast_kind"] == 1
+    rr, cc = np.nonzero(k)
+    rc, ccen = int(round(rr.mean())), int(round(cc.mean()))
+    n = int(round(win_km * 1000 / dx))
+    sl = (slice(rc - n // 2, rc - n // 2 + n), slice(ccen - n // 2, ccen - n // 2 + n))
+    panels = []
+    rgb = blast_rgb(d, s, sl, units_list()) * 255
+    h = np.where(d["ocean"][sl], 0.0, d["h"][sl])
+    panels.append((h, rgb, d["ocean"][sl], f"cold_isle after the blast (PROPOSAL)\nrim {h.max():.0f} m, crater floor {rep['crater_floor_m'][0]} to {rep['crater_floor_m'][1]} m"))
+    for name in TWINS:
+        hr = real_patch(dem_dir, name, win_km, dx)
+        shade = maps.hillshade(hr, dx, 1.0)
+        base = np.where(hr[..., None] > 1600, np.array([0.62, 0.60, 0.57]), np.array([0.45, 0.50, 0.38]))
+        rgbr = base * (0.6 + 0.4 * shade[..., None]) * 255
+        panels.append((hr - hr.min(), rgbr, np.zeros(hr.shape, bool), f"{name}, {TWINS[name][3]}\nhighest {hr.max():.0f} m, "
+                       f"relief {hr.max() - hr.min():.0f} m in view"))
+    imgs = []
+    for h, rgb, wet, txt in panels:
+        img = iso(h / dx, rgb.astype(np.float32), wet, px=8, elev_deg=35, exag=1.0, angle=180)
+        imgs.append((img, txt))
+    W = sum(i.shape[1] for i, _ in imgs) + 20 * (len(imgs) - 1)
+    H = max(i.shape[0] for i, _ in imgs) + 90
+    out = Image.new("RGB", (W, H + 40), (240, 238, 232))
+    dr = ImageDraw.Draw(out)
+    dr.text((8, 6), f"PROPOSAL: the blast crater beside two real ones, {win_km:g} km windows as this map draws them "
+                    "(widths / 4.2, heights true, 64 m)", fill=(20, 20, 20), font=OB.font(17))
+    dr.text((8, 28), "Real ground: Copernicus GLO-30 (30 m), shrunk across by 4.2 as every land on the map is", fill=(60, 60, 60), font=OB.font(14))
+    x = 0
+    for img, txt in imgs:
+        out.paste(Image.fromarray(img), (x, 92))
+        dr.text((x + 4, 52), txt, fill=(20, 20, 20), font=OB.font(14))
+        x += img.shape[1] + 20
+    out.thumbnail((1800, 1800))
+    out.save(PICS / "blast_crater_twins.jpg", quality=80)
 
 
 if __name__ == "__main__":
