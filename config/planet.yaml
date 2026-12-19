@@ -1915,8 +1915,9 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   clean_up: true                  # last drainage clean-up instead of the graded fill: hollows under clean_depth_m deep or
   clean_depth_m: 3.0              # ... clean_area_m2 filled (priority-flood + epsilon); deeper, larger ones and lakes with a
   clean_area_m2: 5000             # ... cause (64 m lakes, ice) stay
-  clean_nocause_depth_m: 15       # iteration 1 (PROPOSAL): on any ground, a hollow with no cause (no 64 m lake, not dug by ice) holds
-                                  # ... water only if deeper than this (west_1: a 6 m deep pond 100 m long stood under a ridge crest at 294 m)
+  clean_nocause_depth_m: 1000     # iteration 1 (PROPOSAL): off gentle ground a hollow with no cause (no 64 m lake, not dug by ice) holds
+                                  # ... water only if deeper than this, so never: west_1 had a 6 m pond under a crest at 294 m, west_2 ponds
+                                  # ... 16 and 19 m deep at 312 and 328 m, none with a cause (a filled hollow is a bog or a flat, not a lake)
   clean_gentle_depth_m: 15        # PROPOSAL (fourth cut): on ground the 64 m map holds gentle, hollows with no cause are filled up to
                                   # ... this deep (a valley fill or floodplain is not a lake); a hollow with a cause keeps water on the
                                   # ... cause's own cells only (a held 64 m lake keeps its outline)
