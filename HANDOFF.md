@@ -252,6 +252,11 @@ on 19 December).
 
 ## Known flaws
 
+- A diagonal ripple on the 64 m map, 4 cells (256 m) long, found by the East session on 19 December and seen by
+  the lead on East's, West's and North's slopes: most likely the 256 m build stage's diagonal facets carried through
+  the refinements. It is in the presea checkpoint. It is the cause of the "rows of bumps" at 8 m. The 64 m map is
+  not changed for it (a fix belongs in Nick's 64 m batch: smooth the 256 m stage's result before refining); the
+  8 m pass should notch it out of its starting ground (North and East are trying that).
 - West's harbour: main channel fairly straight, side arms filled with river flats, narrows 0.8 km, the sheltering
   island came out as two islands.
 - West's lee side is very dry in the climate model (runoff near 0.1 m a year), so its eastern rivers are tiny.
