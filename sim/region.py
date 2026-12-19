@@ -216,7 +216,17 @@ def strata_band(w, h, rl):
         w._bed_off = (float(st.get("wander_m", 30.0)) * w.dip_wander
                       + 6.0 * fbm(w.X * 1000.0, w.Y * 1000.0, 400.0, 50.0, 3.0, seed_of("relief", "bed_wave") & 0x7FFFFFFF)).astype(np.float32)
     s = (h + w._bed_off) / w._bed_p
-    hard = (s - np.floor(s)) < float(st.get("share_hard", 0.25))
+    share = float(st.get("share_hard", 0.25))
+    tw = float(st.get("thickness_wander", 0.0))
+    if tw > 0:                                          # each bed its own thickness of hard rock, and hard beds that thin
+        k = np.floor(s)                                 # ... out sideways into lenses: no evenly ruled stripes on a face
+        r = np.sin(k * 12.9898 + 78.233) * 43758.5453   # a fixed draw per bed (beds are keyed on height, so on world position)
+        r = r - np.floor(r)
+        if not hasattr(w, "_bed_lens"):
+            w._bed_lens = fbm(w.X * 1000.0, w.Y * 1000.0, float(st.get("lens_m", 600.0)), 60.0, 3.0,
+                              seed_of("relief", "bed_lens") & 0x7FFFFFFF).astype(np.float32)
+        share = share * np.clip(1.0 + tw * (2.0 * r - 1.0) + tw * w._bed_lens, 0.0, 2.0)
+    hard = (s - np.floor(s)) < share
     return np.where(hard, float(st.get("hard", 1.6)), float(st.get("soft", 0.8))).astype(np.float32)
 
 
@@ -287,7 +297,7 @@ def summit_cap(targets, dx, share=0.008, sep_m=2000.0, dome_m=60.0):
     b = 4 if t.shape[0] % 4 == 0 and t.shape[1] % 4 == 0 else 1
     tb = t.reshape(t.shape[0] // b, b, t.shape[1] // b, b).max(axis=(1, 3)) if b > 1 else t
     zmax = up(ndi.maximum_filter(tb, max(3, k // b | 1)), b, 0) if b > 1 else ndi.maximum_filter(t, k)
-    dome = (t > zmax - dome_m) & (zmax > 0)
+    dome = (zmax > 0) if dome_m is None else (t > zmax - dome_m) & (zmax > 0)     # dome_m None: everywhere
     return np.where(dome, zmax * (1 + share), np.inf).astype(np.float64)
 
 
@@ -359,7 +369,26 @@ class Whole:
         into = inside.ravel()[rc]
         qn = self.natural_q().ravel()
         out = np.zeros((r1 - r0, c1 - c0))
-        rr, cc = rc[into] // nx - r0, rc[into] % nx - c0
+        tgt = rc[into]
+        # Iteration 1 (the West water session's find): the 8 m inflow goes on the lowest fine cell of its 64 m cell, and
+        # in the first 64 m cell inside the edge that cell may drain to another valley (on the dry side it sent a river
+        # 12 km south to another mouth). So each inflow follows the 64 m receivers `inflow_steps` cells into the box,
+        # staying a cell clear of the edge and out of the sea, where the river runs in its own valley.
+        n_in = int((self.cfg.get("region") or {}).get("inflow_steps", 0))
+        if n_in > 0:
+            sea_f = sea.ravel()
+            for k in range(tgt.size):
+                t = tgt[k]
+                for _ in range(n_in):
+                    j = recv.ravel()[t]
+                    if j < 0 or sea_f[j]:
+                        break
+                    jr, jc = divmod(int(j), nx)
+                    if not (r0 + 1 <= jr < r1 - 1 and c0 + 1 <= jc < c1 - 1):
+                        break
+                    t = j
+                tgt[k] = t
+        rr, cc = tgt // nx - r0, tgt % nx - c0
         np.add.at(out, (rr, cc), qn[cells[into]])
         return out
 
@@ -748,6 +777,16 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
         ocean = sea_mask(h, ocean | (h < 0) & (W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5))
         mark("final_steer", t2, mean_abs_m=round(float(np.abs(dh).mean()), 2), max_abs_m=round(float(np.abs(dh).max()), 1))
         del dh
+    if rg.get("summit_clip") and rg.get("summit_guard"):         # iteration 1 (PROPOSAL): no 8 m ground above (1 + guard) x the
+        t2 = time.time()                                         # ... highest 64 m ground within a kilometre, dome or not: on
+        tgt = W.fine(W.l0["h"], box, dx).astype(np.float64)      # ... west_1 a hard-bed spire 140 m off a summit, beside its
+        cap = summit_cap([tgt], dx, float(rg["summit_guard"]), dome_m=None)   # ... dome, was lifted 2.2 % above it
+        over = np.maximum(h - cap, 0.0)
+        h -= over
+        np.maximum(sed - over.astype(np.float32), 0.0, out=sed)
+        surf = np.where((over > 0) & ~ocean, h, surf)           # a spire's top holds no water
+        mark("summit_clip", t2, cells=int((over > 0).sum()), max_m=round(float(over.max()), 1))
+        del tgt, cap, over
     if rg.get("hold_flats_m"):                                   # PROPOSAL: low coastal flats keep their 64 m height
         t2 = time.time()
         tgt = W.fine(W.l0["h"], box, dx).astype(np.float64)
@@ -1011,28 +1050,34 @@ def ice_stage(W, h, sed, box, dx, cfg, rg):
     di = int(rg.get("ice_dx", 32))
     f, fi = di // dx, W.dx // di
     ctx = 16 * int(round(float(rg.get("ice_context_km", 12.0)) / 1.024))     # whole 1024 m steps, as World snaps boxes
-    H = up(W.cut(W.l0["h"], box, ctx), fi, 3).astype(np.float64)
-    S = np.clip(up(W.cut(W.l0["sed"], box, ctx), fi, 1), 0, None).astype(np.float32)
+    g0 = W.grid                                                   # the context stops at the map's edge on every side (the
+    pw = int(max(0, min(ctx, (box[0] - max(g0.x0, W.x0)) // W.dx)))   # ... box itself lies on the map's 1024 m lines, so
+    pe = int(max(0, min(ctx, (min(g0.x1, W.x0 + W.l0["h"].shape[1] * W.dx) - box[1]) // W.dx)))   # ... a clipped side is
+    pn = int(max(0, min(ctx, (box[2] - max(g0.z0, W.z0)) // W.dx)))   # ... still whole 1024 m steps)
+    ps = int(max(0, min(ctx, (min(g0.z1, W.z0 + W.l0["h"].shape[0] * W.dx) - box[3]) // W.dx)))
+    big = (box[0] - pw * W.dx, box[1] + pe * W.dx, box[2] - pn * W.dx, box[3] + ps * W.dx)
+    cut = lambda a: W.cut(a, big, 0)
+    H = up(cut(W.l0["h"]), fi, 3).astype(np.float64)
+    S = np.clip(up(cut(W.l0["sed"]), fi, 1), 0, None).astype(np.float32)
     ny, nx = h.shape[0] // f, h.shape[1] // f
     blk = lambda a: a.reshape(ny, f, nx, f).mean(axis=(1, 3))
-    o = ctx * fi
+    o, oc = pn * fi, pw * fi                                      # the box's first row and column on the ice grid
     hb = blk(h)
-    H[o: o + ny, o: o + nx] = hb
-    S[o: o + ny, o: o + nx] = blk(sed)
-    big = (box[0] - ctx * W.dx, box[1] + ctx * W.dx, box[2] - ctx * W.dx, box[3] + ctx * W.dx)
+    H[o: o + ny, oc: oc + nx] = hb
+    S[o: o + ny, oc: oc + nx] = blk(sed)
     wb = World(di, W.grid, cfg, tuple(v / 1000.0 for v in big))
     assert wb.X.shape == H.shape, (wb.X.shape, H.shape)
-    rain = up(W.cut(W.l0["rain"], box, ctx), fi, 1).astype(np.float32)
+    rain = up(cut(W.l0["rain"]), fi, 1).astype(np.float32)
     temp = (sea_level_temperature(wb.lat) - 6.0 * np.maximum(H, 0.0) / 1000.0).astype(np.float32)
     ci = {**cfg["ice"], **(rg.get("ice_overrides") or {})}       # sizes the ice step sets for 64 m cells, re-set for the ice grid
     g = ice.carve_planet(dict(h=H, sed=S, rain=rain, temp=temp, lat=wb.lat, units=wb.rock(H - S), dx=di, x0=wb.x0, z0=wb.z0), {**cfg, "ice": ci})
     del wb, rain, temp
-    dH = g["h"][o: o + ny, o: o + nx] - hb
-    dS = g["sed"][o: o + ny, o: o + nx] - blk(sed)
-    ice_max = up(g["ice_max"][o: o + ny, o: o + nx], f, 1)
-    ll = g["lake_level"][o: o + ny, o: o + nx]
-    till = up(g["till"][o: o + ny, o: o + nx], f, 1)
-    fjord = up(g["fjords"][o: o + ny, o: o + nx].astype(np.float32), f, 1) > 0.5
+    dH = g["h"][o: o + ny, oc: oc + nx] - hb
+    dS = g["sed"][o: o + ny, oc: oc + nx] - blk(sed)
+    ice_max = up(g["ice_max"][o: o + ny, oc: oc + nx], f, 1)
+    ll = g["lake_level"][o: o + ny, oc: oc + nx]
+    till = up(g["till"][o: o + ny, oc: oc + nx], f, 1)
+    fjord = up(g["fjords"][o: o + ny, oc: oc + nx].astype(np.float32), f, 1) > 0.5
     del g, H, S
     thick = np.clip((ice_max - 50.0) / 150.0, 0, 1)              # under 50 m of ice nothing is planed; over 200 m all of it
     fine = h - up(hb, f, 1)
@@ -1425,6 +1470,118 @@ def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box
     return save(out_name, w, W, h, sed, q, surf, ocean, recv, kept, {**icerec, **riv}, None, stats, out_dir, cfg, coral=True)
 
 
+def layer_weight(shape, x0, z0, dx, core, feather_m):
+    """Weight of a mosaic layer on its own grid: 1 well inside its core box (metres), 0 well outside, a straight ramp
+    `feather_m` wide centred on the core's edge."""
+    ny, nx = shape
+    xc = x0 + (np.arange(nx) + 0.5) * dx
+    zc = z0 + (np.arange(ny) + 0.5) * dx
+    dxe = np.minimum(xc - core[0], core[1] - xc)
+    dze = np.minimum(zc - core[2], core[3] - zc)
+    f = max(float(feather_m), dx)
+    return np.clip(0.5 + np.minimum(dze[:, None], dxe[None, :]) / f, 0.0, 1.0).astype(np.float32)
+
+
+def mosaic(names, out_name, box_km, feather_m=400.0, out_dir=None, log=print, cores=None):
+    """PROPOSAL (iteration 1): put finished tiles and joins together into one raster, cell by cell, without routing the
+    whole again. `names` are run files in rising priority (tiles first, then the strip joins along their overlaps, then
+    corner joins); each later layer is painted over the earlier ones with a `feather_m` ramp on the edge of its core box
+    (a tile's inner box; a join's box shrunk by half the ramp, as the join has no ground beyond its box). Inside the
+    ramps the ground was made by the same tile in both layers (the cut join hands each catchment to the tile it lies
+    deeper inside), so the ramps hand over between two copies of one ground. Grids (2-D arrays) are blended where they
+    are continuous and taken from the stronger layer where they are classes; the receiver links (`recv`) are left out (they
+    point into one tile's grid); river centreline points are kept from the layer that holds their cell. One key at a time,
+    so the memory is about two whole-raster arrays plus one layer."""
+    import zipfile
+    out = Path(out_dir or OUT)
+    t0 = time.time()
+    lay = []
+    for i, n in enumerate(names):
+        d = np.load(out / f"L1_{n}.npz")
+        st = json.loads((out / f"L1_{n}.json").read_text())
+        dx = int(d["dx"])
+        core = [v * 1000.0 for v in st["box_km"]]
+        if "joined" in st:                                        # a join: no ground beyond its box
+            hf = 0.5 * feather_m
+            core = [core[0] + hf, core[1] - hf, core[2] + hf, core[3] - hf]
+        if cores and n in cores:
+            core = [v * 1000.0 for v in cores[n]]
+        lay.append(dict(name=n, d=d, x0=int(d["x0"]), z0=int(d["z0"]), shape=d["h"].shape, core=core, dx=dx))
+    dx = lay[0]["dx"]
+    assert all(L["dx"] == dx for L in lay), "all layers on one grid"
+    X0, X1, Z0, Z1 = (int(np.floor(box_km[0] * 1000 / dx)) * dx, int(np.ceil(box_km[1] * 1000 / dx)) * dx,
+                      int(np.floor(box_km[2] * 1000 / dx)) * dx, int(np.ceil(box_km[3] * 1000 / dx)) * dx)
+    shape = ((Z1 - Z0) // dx, (X1 - X0) // dx)
+    for L in lay:                                                 # each layer's window in the mosaic and its weight there
+        r0, c0 = (L["z0"] - Z0) // dx, (L["x0"] - X0) // dx
+        ny, nx = L["shape"]
+        a0, a1, b0, b1 = max(r0, 0), min(r0 + ny, shape[0]), max(c0, 0), min(c0 + nx, shape[1])
+        L["sl"] = (slice(a0, a1), slice(b0, b1)) if a1 > a0 and b1 > b0 else None
+        L["tl"] = (slice(a0 - r0, a1 - r0), slice(b0 - c0, b1 - c0)) if L["sl"] else None
+    keys = [k for k in lay[0]["d"].files if k != "recv" and lay[0]["d"][k].ndim == 2 and lay[0]["d"][k].shape == lay[0]["shape"]]
+    cover = np.zeros(shape, np.float32)
+    best = np.full(shape, -1, np.int16)                           # the layer that holds each cell (its weight 0.5 and up)
+    for i, L in enumerate(lay):
+        if L["sl"] is None:
+            continue
+        wt = layer_weight(L["shape"], L["x0"], L["z0"], dx, L["core"], feather_m)[L["tl"]]
+        cover[L["sl"]] = cover[L["sl"]] * (1 - wt) + wt
+        best[L["sl"]] = np.where(wt >= 0.5, i, best[L["sl"]])
+    stats = dict(name=out_name, layers=names, feather_m=feather_m, box_km=list(box_km), work_box_m=[X0, X1, Z0, Z1],
+                 cells=int(cover.size), uncovered_share=round(float((cover < 0.01).mean()), 6),
+                 held_by={L["name"]: round(float((best == i).mean()), 4) for i, L in enumerate(lay)})
+    path = out / f"L1_{out_name}.npz"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+        def put(k, a):
+            with zf.open(k + ".npy", "w", force_zip64=True) as f:
+                np.lib.format.write_array(f, np.asanyarray(a), allow_pickle=False)
+        for k in keys:
+            dt = lay[0]["d"][k].dtype
+            cont = dt.kind == "f" and k not in ("riv_class",)
+            acc = np.zeros(shape, np.float32 if cont else dt)
+            for i, L in enumerate(lay):
+                if L["sl"] is None or k not in L["d"].files:
+                    continue
+                v = L["d"][k][L["tl"]]
+                if cont:
+                    wt = layer_weight(L["shape"], L["x0"], L["z0"], dx, L["core"], feather_m)[L["tl"]]
+                    acc[L["sl"]] = acc[L["sl"]] * (1 - wt) + wt * v
+                else:
+                    acc[L["sl"]] = np.where(best[L["sl"]] == i, v, acc[L["sl"]])
+                del v
+            if cont:
+                acc /= np.maximum(cover, 1e-6)
+            put(k, acc)
+            del acc
+        put("mosaic_layer", best)
+        for k in ("dx", "lands", "riv_class_names", "riv_kinds"):
+            if k in lay[0]["d"].files:
+                put(k, lay[0]["d"][k])
+        put("x0", np.int64(X0))
+        put("z0", np.int64(Z0))
+        if "riv_x" in lay[0]["d"].files:                          # river centreline points from the layer holding their cell
+            parts = {k: [] for k in ("riv_line", "riv_x", "riv_y", "riv_width", "riv_outer", "riv_depth", "riv_bank",
+                                     "riv_level", "riv_kind", "riv_q")}
+            for i, L in enumerate(lay):
+                d = L["d"]
+                if "riv_x" not in d.files:
+                    continue
+                c = ((d["riv_x"] - X0) // dx).astype(np.int64)
+                r = ((d["riv_y"] - Z0) // dx).astype(np.int64)
+                ok = (c >= 0) & (c < shape[1]) & (r >= 0) & (r < shape[0])
+                ok[ok] = best[r[ok], c[ok]] == i
+                for k in parts:
+                    v = d[k][ok]
+                    parts[k].append(v + i * 1_000_000 if k == "riv_line" else v)
+            for k, v in parts.items():
+                put(k, np.concatenate(v) if v else np.zeros(0, np.float32))
+    stats["seconds"] = round(time.time() - t0, 1)
+    stats["peak_mb"] = round(peak_mb())
+    path.with_suffix(".json").write_text(json.dumps(stats, indent=1))
+    log(f"[mosaic] {stats['seconds']} s, {stats['cells']} cells, peak {stats['peak_mb']} MB, uncovered {stats['uncovered_share']}")
+    return path
+
+
 def tile_box(cfg, spec):
     tiles = cfg["region"]["tiles"]
     if spec in tiles:
@@ -1461,9 +1618,26 @@ if __name__ == "__main__":
             args.remove("--cut")
         print(join(args[2:], args[1], fk, box_km=bk, mode=md))
         sys.exit(0)
+    if args and args[0] == "mosaic":                             # python3 -m sim.region mosaic OUT --box x0,x1,y0,y1 [--feather m] L1 L2 ...
+        i = args.index("--box")
+        bk = tuple(float(v) for v in args[i + 1].split(","))
+        del args[i: i + 2]
+        fm = 400.0
+        if "--feather" in args:
+            i = args.index("--feather")
+            fm = float(args[i + 1])
+            del args[i: i + 2]
+        print(mosaic(args[2:], args[1], bk, fm))
+        sys.exit(0)
     if not args or args[0] != "west":
         sys.exit(__doc__)
     cfg = load_config()
+    for key, val in json.loads(os.environ.get("VANDIR_REGION_SET", "{}")).items():   # trials: {"relief.strata.hard": 1.4}
+        d = cfg["region"]
+        *path, last = key.split(".")
+        for k in path:
+            d = d[k]
+        d[last] = val
     spec = args[1]
     name = args[2] if len(args) > 2 else spec
     print(run(name, tile_box(cfg, spec), cfg, stop=stop, resume=resume))

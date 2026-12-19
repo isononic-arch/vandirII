@@ -1887,7 +1887,8 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
                                   # (real lowlands: 80 to 99 % of 8 m ground under 5 degrees, studies/region/lowland.py)
     gentle_rough_share: 0.15
     ach_by_slope:                 # channel heads move with slope (Montgomery and Dietrich 1988, A tan^2 = const): a_ch_m2 at
-      ref_deg: 25                 # ... this 64 m slope, larger on gentler ground,
+      ref_deg: 18                 # ... this 64 m slope, larger on gentler ground (iteration 1: was 25; small tiles: 15 gave drainage
+                                  # ... density +11 %, 20 gave +5 %, the share of gentle ground under 5 degrees -1.7 and -0.7 points),
       max_m2: 500000              # ... at most this (lowland channel heads: 0.1 to 1 km2)
     sc_noise: 0.15                # spread of the 8 m failure slope from place to place (the study's 0.25 put whole faces at 52 degrees)
     strata:                       # hard and soft beds step the failure slope: cliff bands over gentler soft beds, not whole faces
@@ -1897,10 +1898,17 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
                                   # ... stands at about 0.96 x the rock's angle on average
       period_m: [50, 150]         # ... bed thickness (hard plus soft), varying from place to place
       wander_m: 30                # ... beds follow the design's dip wander
+      thickness_wander: 0.6       # iteration 1: each bed's hard share x (1 +- this) and hard beds pinch out sideways into lenses
+      lens_m: 600                 # ... this long, so faces show uneven ledges, not evenly ruled stripes
+  inflow_steps: 4                 # iteration 1 (PROPOSAL): a river entering the box puts its water on the 8 m ground 4 64 m cells
+                                  # ... down its 64 m course, where it runs in its own valley (the first cell's lowest point can drain
+                                  # ... to another valley: on West's dry side a river lost 91 to 96 % of its flow that way)
   pin_as_uplift: true             # the long-wavelength pin applied as slow uplift or sinking over each chunk of steps, not at once
   pin_memory: 0.5                 # ... with memory: the uplift also keeps up with the erosion it met in earlier chunks (0 = plain relaxation)
   pin_years: 5000                 # ... recomputed this often in the sea-level cycle (the relief stage: every relief.nudge_every steps)
   summit_guard: 0.008             # on the dome round each 64 m summit the pin lifts the ground to at most 1.008 x the summit
+  summit_clip: true              # iteration 1 (PROPOSAL): after the last pin, no 8 m ground above the guard's height anywhere within
+                                  # ... a kilometre of a 64 m summit, not only on its dome (west_1: a spire stood 2.2 % above its summit)
   nudge_sigma_m: 250              # ... wavelengths over about 1.3 km (a 250 m Gaussian) are pinned in the relief stage and the cycle
   open_rim: true                  # the box's outer cells follow the cell inside them (no fixed edge damming rivers)
   clean_up: true                  # last drainage clean-up instead of the graded fill: hollows under clean_depth_m deep or
