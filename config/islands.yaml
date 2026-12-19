@@ -117,3 +117,24 @@ bottle8:
   neck_width_m: 200
   neck_depth_m: 14
   neck_wander_m: 70               # the gorge winds this far side to side
+
+# Limestone islands at 8 m (sim/lime8.py; PROPOSAL): tabular plateaus, barrancs, calas and cliffs (Menorca's south,
+# Malta, Mallorca's Migjorn). Runs on the 8 m tile before the reef step, on islands mostly of these rocks.
+lime8:
+  rocks: [limestone, chalk]
+  plateau_window_m: 400           # the plateau is the island's own heights' envelope over this window ...
+  plateau_smooth_m: 250           # ... smoothed at this scale ...
+  plateau_share: 0.0              # ... and the ground pulled this far towards it (interfluves flatten; 1 = a perfect table)
+  bench_m: 12                     # beds in benches this high: near-flat treads, short risers
+  edge_m: 60                      # the plateau reaches to within this of the shore
+  barranc_area_km2: 0.15          # a barranc starts where this much drains (Menorca's barrancs drain 1 to 30 km2)
+  barranc_depth_m: [12, 40]       # its depth from its head to where it drains 100 times as much (Algendar 70 m; ours is a 110 m island)
+  max_cut_share: 0.8              # never deeper than this share of the ground's height above the sea
+  floor_width_m: [16, 70]         # flat floor, head .. mouth
+  wall_run_m: 14                  # horizontal run of each wall: about 70 degrees for 40 m of depth
+  cala_length_m: 350              # a cala runs this far into the land and out to sea (Cala Galdana about 400 m, Macarella 300)
+  cala_depth_m: 6                 # ... and is this deep at its mouth
+  exposure_window_m: 600          # a coast stretch with this much water round it ...
+  cliff_exposure: 0.55            # ... sea share above this is cliffed
+  cliff_edge_m: 40                # the plateau is carried to within one cell of the shore over this band
+  cliff_foot_m: 4                 # the water at a cliff's foot is at least this deep

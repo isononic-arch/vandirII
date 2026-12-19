@@ -134,3 +134,24 @@ def reefs(h, sea, reef, dx=8.0, depth_known=True, lagoon_mask=None):
         out["lagoon_depth_med_m"] = float(np.median(d))
         out["lagoon_depth_max_m"] = float(np.percentile(d, 99))
     return out
+
+
+def limestone(h, sea, dx=8.0, min_km2=1.0):
+    """Barranc walls and cliffs: the 90th-percentile slope of ground within 40 m of channels draining min_km2 or more
+    (walls of the barrancs, from min_km2 up), and the share of the coastline whose ground within 24 m inland is steeper than 40 degrees."""
+    from studies.relief.common import pflood
+    mt.DX = float(dx)
+    h = np.where(sea, np.minimum(h, 0.0), h).astype(np.float64)
+    out_ = sea.copy()
+    out_[0], out_[-1], out_[:, 0], out_[:, -1] = True, True, True, True
+    F = mt.fields(np.where(sea, h, pflood(h, out_, dx)), sea)
+    gy, gx = np.gradient(h, dx)
+    slope = np.degrees(np.arctan(np.hypot(gx, gy)))
+    land = ~sea
+    ch = land & (F["area"] >= min_km2)
+    near = land & ~ch & (ndi.distance_transform_edt(~ch) * dx <= 40) & (ndi.distance_transform_edt(land) * dx > 60)
+    coast = land & ~ndi.binary_erosion(land)
+    steep_in = ndi.maximum_filter(np.where(land & (ndi.distance_transform_edt(land) * dx <= 24), slope, 0), size=7)
+    return dict(wall_slope_p90=float(np.percentile(slope[near], 90)) if near.sum() > 50 else np.nan,
+                wall_slope_med=float(np.median(slope[near])) if near.sum() > 50 else np.nan,
+                cliff_share=float((steep_in[coast] > 40).mean()) if coast.any() else np.nan)
