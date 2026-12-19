@@ -10,7 +10,9 @@ On, it writes four things, each marked "# >>> cold island" / "# <<< cold island"
   1. `cold_isle` appended to `lands`;
   2. the island itself: a chain of named stations (variant "volcano") or a province (variants "fragment", "tundra");
   3. a tongue of cold polar water round it, `climate_proposal.climate.cold_seas` (sim/climate.py, cold_sea_cooling);
-  4. nothing else: the run box `cold_island` under `run.boxes` is always there and harmless (a box is read only when named).
+  4. an `overlays` entry (unless CI_OVERLAY=0): the island is built in its own box and laid into the agreed map, so every
+     other land keeps the agreed map bit for bit (sim/planet.py, run_with_overlays).
+The run box `cold_island` under `run.boxes` is always there and harmless (a box is read only when named).
 
 CI_VARIANT picks the design (README.md has the realism case and the numbers):
   volcano   (default, recommended) an ice-capped young volcano on a leaky fracture zone of the ocean floor, with an older low
@@ -38,6 +40,7 @@ LAND_TAG = f"   # + cold_isle: {TAG}"
 ON = os.environ.get("CI_PROPOSAL", "0") not in ("0", "false", "False", "")
 VARIANT = os.environ.get("CI_VARIANT", "volcano")
 COOL_C = float(os.environ.get("CI_COOL_C", "3.5"))
+OVERLAY = os.environ.get("CI_OVERLAY", "1") not in ("0", "false", "False", "")   # built in its own box and laid into the agreed map
 
 # Where. The far north-west corner (x -121..-92, y -96..-70) is open ocean floor 930 to 1,340 m deep at 60 to 63.6 N.
 # North's nearest shore is at about (-89, -77). The cone sits as far out as the frame allows while every part of the
@@ -121,6 +124,16 @@ COLD = f"""    {A}
 """
 
 
+# 4. the overlay (on by default with the switch; CI_OVERLAY=0 builds the island into the whole map's own run instead, which
+# re-draws every land's rivers: README, "Whole-map trial"). sim/planet.py builds the agreed map from strip(config), then the
+# island's run box with the island, and lays the box in, feathered over its outer 2.5 km of deep open sea.
+OVERLAYS = f"""{A}
+overlays:                         # pieces built in their own box and laid into the agreed map (sim/planet.py, run_with_overlays)
+  - {{name: cold_island, builder: studies.layout.cold_island.build, feather_km: 2.5}}
+{Z}
+"""
+
+
 def strip(text: str) -> str:
     text = re.sub(r"\n[ ]*" + re.escape(A) + r".*?" + re.escape(Z) + r"\n", "\n", text, flags=re.S)
     return text.replace(", cold_isle]" + LAND_TAG, "]")
@@ -134,6 +147,8 @@ def write(text: str) -> str:
         text = text.replace("\n# Rock. k is erodibility", "\n" + TUNDRA.rstrip("\n") + "\n# Rock. k is erodibility", 1)
     else:
         text = text.replace("\nbelts:\n", "\n" + FRAGMENT.rstrip("\n") + "\nbelts:\n", 1)
+    if OVERLAY:
+        text = text.replace("\nlatitude:", "\n" + OVERLAYS + "latitude:", 1)
     if COOL_C > 0:
         text = re.sub(r"(\nclimate_proposal:\n(?:.*\n)*?  climate:\n)", lambda m: m.group(1) + COLD, text, count=1)
     return text

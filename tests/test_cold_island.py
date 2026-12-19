@@ -81,3 +81,58 @@ def test_land_rule_no_trees_only_on_its_land():
     S2 = np.ones((3, 4), np.float32)
     VG.land_rules(S2, names, flat, {"land_id": f["land_id"], "lands": np.array(["north", "west"])}, cfg, log=lambda *a: None)
     assert (S2 == 1).all()                           # the island absent: nothing changes
+
+
+def _kernel_inputs(seed=3):
+    rng = np.random.default_rng(seed)
+    ny, nx = 48, 56
+    yy, xx = np.mgrid[:ny, :nx]
+    h = 400 * np.exp(-((xx - 28) ** 2 + (yy - 24) ** 2) / 300.0) + rng.normal(0, 3, (ny, nx)) - 30
+    f = lambda v: np.full((ny, nx), v, np.float32)
+    return h.astype(np.float64), f(0), f(0), f(1e-4), f(2e-5), f(1.5), f(0.8), f(0)
+
+
+def test_salt_replay_reproduces_the_kernel_exactly():
+    """Proof 3: the kernel with no salt given, and with its own recorded salt fed back, gives the same output bit for bit."""
+    from sim import lem
+    a = _kernel_inputs()
+    b = _kernel_inputs()
+    qa, sa, oa, ra = lem.step(a[0], a[1], a[2], *a[3:], 64.0, 4, 5000.0, 0.0)
+    salt = lem.LAST_SALT
+    qb, sb, ob, rb = lem.step(b[0], b[1], b[2], *b[3:], 64.0, 4, 5000.0, 0.0, salt_fix=salt)
+    assert lem.LAST_SALT == salt
+    for x, y in ((a[0], b[0]), (a[1], b[1]), (a[2], b[2]), (qa, qb), (sa, sb), (oa, ob), (ra, rb)):
+        assert np.array_equal(x, y)
+    c = _kernel_inputs()                                  # a different salt draws different numbers
+    lem.step(c[0], c[1], c[2], *c[3:], 64.0, 4, 5000.0, 0.0, salt_fix=(salt + 12345) % 2 ** 32)
+    assert not np.array_equal(a[0], c[0])
+
+
+def test_salt_replay_refuses_a_misaligned_list(tmp_path, monkeypatch):
+    import json as js
+    import pytest
+    from sim import planet
+    rec = tmp_path / "salts.json"
+    rec.write_text(js.dumps({"calls": [["256 m", 5], ["256 m", 6]]}))
+    monkeypatch.setenv("VANDIR_SALT_REPLAY", str(rec))
+    s = planet.SaltLog(log=lambda *a: None)
+    assert s.fix("256 m") == 5
+    s.i = 1
+    with pytest.raises(RuntimeError):
+        s.fix("128 m")                                    # the recording is at "256 m"
+    s.i = 2
+    with pytest.raises(RuntimeError):
+        s.fix("256 m")                                    # past the end of the recording
+    s.i = 1
+    with pytest.raises(RuntimeError):
+        s.finish()                                        # fewer calls than recorded
+
+
+def test_overlay_weight_is_zero_outside_the_box():
+    from sim import planet
+    w = planet.overlay_weight((40, 40), 1000.0, -121000.0, -96000.0, (-115.0, -100.0, -90.0, -72.0), 2.5)
+    xk = -121 + np.arange(40) + 0.5
+    zk = -96 + np.arange(40) + 0.5
+    outside = ~((xk[None, :] >= -115) & (xk[None, :] <= -100) & (zk[:, None] >= -90) & (zk[:, None] <= -72))
+    assert (w[outside] == 0).all()
+    assert w.max() == 1.0 and ((w > 0) & (w < 1)).any()

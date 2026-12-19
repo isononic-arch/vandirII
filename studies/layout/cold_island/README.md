@@ -3,26 +3,40 @@
 Nick, asked whether to make North colder: "Yes keep Scotland. Make small island up northwest real distant that is cold
 maybe." This folder is the answer as a proposal for him to say yes or no to.
 
-- **Nothing here is applied to the whole map.** The switch `CI_PROPOSAL` is off, and the committed config holds no island.
-- Everything was run as a 64 m region run in a scratch copy of the repository (ice ages included), then today's
-  snow and ice, then vegetation.
-- Names are Nick's to give. `cold_isle` is a working label only.
+- **Nothing here is the agreed map yet.** The switch `CI_PROPOSAL` is off in the committed config. The lead merges
+  and makes it the agreed map after the proofs.
+- `cold_isle` is a working label. No names are asked for, and there are no people (Nick, 19 December).
+
+## Nick's rulings (19 December 2026)
+
+- "Yes" to design A, the volcano, inside the present frame, with the 3.5 C cold tongue.
+- "Volcano is old and quiet." No steam, no hot ground, no melt pits in the ice. Design A draws none: its cone has no
+  fresh lava or ash, and only an old, ice-worn summit crater.
+- Asked whether a cold volcano with snow patches and one small glacier, instead of an ice cap, is fine: "Yes that's fine."
+  North's calibrated snow model stands. There is to be no colder tongue, no taller cone and no bigger frame; those are dropped.
+- "We don't need names yet. And no human influence. Use your placeholder names." Nature only.
+- "Maybe a rainier exploded a decade or two ago situation" is a thought, not a ruling. It is drawn on paper below
+  ("A blast a decade or two ago"), not built into the map.
 
 ![where](pictures/where_on_the_map.jpg)
 
 ## The verdict in five lines
 
-1. An island at 62 to 63 N in this world's warm sea (7 C air at sea level, like Torshavn) holds an ice cap only above
-   about 1,200 m, and no glacier reaches the sea. The Faroes (880 m, no ice) and Folgefonna (snowline about 1,300 m) show the same.
-2. With a tongue of polar-front water round it, 3.5 C colder (the size of the real Iceland-Faroe front), the air at sea
-   level is 3.5 C, the snowline falls to about 600 to 800 m, and a 1,200 m volcano carries an ice cap with a tidewater front.
-3. That is honest only as a front, and fronts are this sharp in the real ocean: 3 to 4 C across 50 to 100 km of real sea.
-   Jan Mayen's true cold (-1.2 C air) would need the island 6 to 8 C colder than North's sea, which is what lies between
-   Torshavn and Jan Mayen, about 1,000 km apart. That cannot sit 100 km off a 10 C coast.
-4. North is not touched. The cold tongue fades to nothing about 26 km of map from North's nearest shore, and North,
-   West and New Vincentia get 0.0 C of cooling. The whole map with the switch off is unchanged (fingerprint SAME).
-5. Inside the present frame the island stands 24 km of map from North (about 100 km real). That is "distant" in the
-   game: well past the 16 km view distance. It is not as far as Jan Mayen is from anywhere.
+1. An island at 62 to 63 N in this world's warm sea (7 C air at sea level, like Torshavn) holds ice only high up: the
+   Faroes (880 m) have none, and Folgefonna's snowline is about 1,300 m.
+2. A tongue of polar-front water round it, 3.5 C colder (the size of the real Iceland-Faroe front), brings the air at sea
+   level to 3.5 C. The honest snowline then is about 1,000 to 1,200 m: Iceland's south coast, at 5 C, has 1,000 to 1,200 m;
+   Jan Mayen, at -1.2 C, has 600 to 950 m. North's calibrated snow model gives 1,180 m on the island.
+3. The cone stands about 1,013 m (see "What caps the cone"). So the island carries snow patches and one small glacier,
+   0.5 to 0.8 km2, not an ice cap, and no glacier reaches the sea. Nick: "Yes that's fine."
+4. The cold tongue is honest only as a front, and fronts are this sharp in the real ocean: 3 to 4 C across 50 to 100 km of
+   real sea. Jan Mayen's cold would need 6 to 8 C, which cannot sit 100 km off a 10 C coast.
+5. North and every other land keep the agreed map bit for bit: the island is built in its own box and laid in
+   ("The overlay"). Its true effect on North's rain (skerries about 4.6% drier) is left out on purpose and recorded.
+   The island stands 22 km of map from North (about 92 km real), past the 16 km view distance.
+
+(The first proposal, earlier on 19 December, said "snowline 600 to 800 m, an ice cap with a tidewater front". That came from North's
+earlier, uncalibrated snow model, which ran about 500 m low here. It is corrected above.)
 
 ## What an ice cap needs at 60 to 63 N: real numbers
 
@@ -75,16 +89,15 @@ one source (South Georgia, Bouvet, Kerguelen's present snowline, the fronts).
 - **Flaw: the island's north tip is 1.1 km from the frame's north edge.** Before it goes on the whole map, either move
   it 2 to 3 km south (the gap to North falls to about 22 km), or grow the frame (below).
 
-### Growing the frame north-west (an option, not done)
+### Growing the frame north-west (not pursued; Nick, 19 December)
 
-- Adding 24 regions (12.3 km) on the west and north would let the island stand about 35 km from North (about 150 km real),
-  with a full ring of sea round it. The cold tongue could then honestly be 4 to 5 C at its core.
-- It costs: about 11% more cells on the whole map, so about 2 more minutes per whole-map run and about 0.8 GB more
-  memory. No storage in the game, because open sea is generated and not stored. Only the island's own tiles are written.
-- It buys distance and a clean sea floor all round. It changes no land that exists now.
-- On 18 December the frame was not grown north because nothing there needed it. This island would be the first thing that does.
+- Adding 24 regions (12.3 km) on the west and north would have let the island stand about 35 km from North (about 150 km
+  real), at about 11% more cells per whole-map run. Nick settled on the present frame.
 
 ## The three designs (each a collage, never one real place)
+
+These are the first proposal's region runs, with North's earlier snow model: their ice areas are about ten times too
+large (see the verdict). They stay as the record of the choice Nick made.
 
 ![variants](pictures/variants.jpg)
 
@@ -142,31 +155,17 @@ the Ohmura snowline), with the 3.5 C cold tongue. The fourth panel is design A w
 
 ## What it adds to the checklist (`studies/layout/world_checklist.md`)
 
-- **1.17 an icefield:** the only home for ice today in the world, since North stays Scotland-like.
-- A tidewater glacier: none exists anywhere else.
-- Tundra and fell-field on a coast: the coldest ground in the world.
-- A cold sea and a real ocean front, the only one; South-west's cold current is the warm-latitude kind.
-- Black-sand outwash plains under a glacier (Iceland's sandur), which come at 8 m.
-- A young volcano under ice. It needs no eruption story, but it allows one.
+- The coldest ground in the world: tundra and fell-field on a coast, snow patches and one small glacier. It is not
+  item 1.17's icefield. The world has no icefield today: North is Scotland-like, and this island is too low for one.
+- A cold sea and a real ocean front, the only one. South-west's cold current is the warm-latitude kind.
+- An old, quiet volcano with an ice-worn crater, black beaches and sea cliffs, at 8 m.
 
 ## What it costs
 
-- **A whole-map rebuild** (about 17 minutes here, 7 GB) when Nick says yes, then the chain (soil, coast, vegetation) and
-  the 8 m pass for the island's tiles.
-- **Effect on North and the sea crossings:** none on North's climate (0.0 C on all land). No crossing changes. The island
-  is a new, optional 50-minute crossing from North's skerries.
-- **The frame:** the north tip sits 1.1 km from the frame edge (see above). Either move the island or grow the frame.
-- **Region run cost:** 49 to 65 s and 0.9 to 1.2 GB for the 21 x 24 km box. Today's snow 0.2 s. Vegetation 4.7 s, 0.15 GB.
-
-## Lore questions for Nick (names are yours)
-
-1. What is it called, and what is its sea called? Working label only: `cold_isle`.
-2. Who goes there? Real islands like it hold a weather station, whalers' and sealers' huts (Jan Mayen, South Georgia),
-   hunters for its bird cliffs, or nobody at all (Heard, Bouvet).
-3. Is the volcano alive? Beerenberg last erupted in 1985 and Big Ben on Heard still smokes. A steaming crater under the
-   ice, or a quiet one?
-4. How far: inside the present frame (about 100 km real), or grow the frame for about 150 km?
-5. Which design: A (recommended), B or C?
+- **A whole-map rebuild** (about 17 minutes, 7 GB) when the lead adopts it, then the chain and the 8 m pass for the
+  island's own tiles. With the overlay, no other land's tiles go stale.
+- **Effect on North and the sea crossings:** none in the map (other lands are kept bit for bit). No crossing changes.
+- **Region run cost:** 49 to 65 s and 0.9 to 1.2 GB for the 21 x 24 km box. Today's snow 0.3 s. Vegetation 4.7 s, 0.15 GB.
 
 ## Whole-map trial of design A (19 December, after Nick's "Yes")
 
@@ -279,6 +278,153 @@ in and the cold tongue on. No erosion, so no re-roll:
 - What was tried: designed summits of 2,700, 3,400 and 3,600 m all came out at 1,020 to 1,071 m. Basalt's failure
   slope and erosion on ground squeezed 4.2 times cap it. Design B (hard gneiss) reaches 1,727 m but still holds under
   1 km2, because too little of a narrow ridge stands above 1,200 m.
+
+## The overlay: every other land stays the agreed map, bit for bit (19 December, the lead's rule)
+
+Eight sessions build 8 m tiles on the agreed 64 m map, so a 47 km2 island must not move one metre of any other land.
+Three things in the whole-map build reach across the map: the kernel's salt, the rain model's whole-grid solve, and the
+chain's whole-grid solves (tides, waves). Two mechanisms deal with them:
+
+- **Salt replay** (`sim/lem.c`, one marked block; `sim/planet.py`, `SaltLog`; off by default).
+  - `VANDIR_SALT_RECORD=1` writes the agreed run's kernel salts, one per call in call order, to
+    `studies/planet/agreed_salts.json`: 103 calls, 2.9 kB (256 m: 55, 128 m: 15, 64 m: 9, sea at -110 m: 7, sea at 0 m: 17).
+  - `VANDIR_SALT_REPLAY=1` feeds them back. A run whose calls do not line up stops with an error. It protects any later
+    64 m change from re-drawing every river.
+- **The overlay** (`sim/planet.py`, `run_with_overlays`; written by this builder with the switch on).
+  - One command, `VANDIR_CHECKPOINT=1 python3 -m sim.planet full`, builds the agreed map from the config without the
+    island (the builder's `strip`), then the island's run box with the island, by the same code.
+  - It lays the box in: every array inside, ground, sediment and waves feathered over the box's outer 2.5 km, which
+    must be open sea deeper than 100 m.
+  - Outside the box nothing is recomputed, so rain, temperature and runoff there are the agreed map's: the stated
+    simplification below.
+  - The pre-sea-cycle checkpoint is laid in the same way, so 8 m tiles starting from it are untouched too.
+  - The chain is laid in the same way afterwards (`compose_chain.py`): agreed outputs outside the box, the island map's
+    inside.
+
+Proofs (Intel Xeon 2.10 GHz, 4 cores):
+
+| | Run | Result |
+|---|---|---|
+| 1 | agreed layout, replay off (and recording) | fingerprint SAME; checkpoint identical to the earlier agreed one; 897 s, 7.0 GB |
+| 2 | agreed layout, replay on | fingerprint SAME; every array and the checkpoint bit for bit the same as 1 |
+| 3 | `tests/test_cold_island.py` | the kernel on a small raster gives identical output with no salt and with its own recorded salt fed back; a misaligned list is refused |
+| 4 | island on: overlay, replay on (one command) | `fingerprint_outside`: SAME outside the cold island. Every map array is identical outside the box; only `lands` gains `cold_isle`. Checkpoint identical outside the box. 919 s, 7.0 GB |
+
+- The island inside its box: 47.1 km2 and 1,030 m (the trial: 46.5 km2 and 1,013 m, within 1.3% and 1.7%).
+- **8 m tiles touched: none.** No cell outside the box (x -121 to -100, y -96 to -72) changes. West's tiles (x -94 to -34)
+  and North's tiles lie east of it.
+- The trial without the overlay is kept as the record of the artefact: h differed on 4,322,798 of 12,779,025 cells
+  outside the box (34%), by up to 379 m.
+
+## What caps the cone, and real twins for an island without an ice cap
+
+**What caps it.**
+- Designed summits of 2,700, 3,400 and 3,600 m all come out at 1,020 to 1,071 m. Heights on this map are real, but
+  widths are drawn 4.2 times smaller, so every slope is 4.2 times steeper than on a real island of the same height.
+- The island is about 3.5 km of map from summit to shore. A real 1,000 m cone that wide would have 15 to 20 degree flanks;
+  here they would be about 40 degrees. That is basalt's failure slope in the model (0.80 rise over run, 39 degrees).
+  Rivers and the ice ages then wear the top down to the same height whatever is drawn.
+- **Would andesite be more honest and taller?** More honest in kind, yes: a cone that blows out sideways is a
+  stratovolcano of andesite or dacite (St Helens, Augustine, Bezymianny), not a basalt shield. Taller, no. Real cones
+  stand at 30 to 35 degrees near the top because loose ash and lava rubble rest at that angle, which is gentler than
+  the model's basalt. An andesite cone in the model would come out the same height or a little lower.
+- The cap comes from the map's squeeze, not from the rock. The honest reading: a 1,000 m peak on an island that stands
+  for about 820 km2 of real ground.
+
+**Twins for an island like this** (cold, volcanic or high, little or no ice; nature only):
+- **Augustine Volcano**, Cook Inlet: an andesite-dacite cone 1,254 to 1,260 m high on an island of 84 to 90 km2, about
+  8 x 11 km. It has snow patches and no ice cap. Its summit fell in the 1883 collapse and has since been rebuilt by domes.
+- **The Faroes**: at 7 C, 880 m and no ice. Our island at 3.5 C and 1,013 m carries a little.
+- **Snaefellsjokull**: a 1,446 m cone in about 3.5 C air, with a small, shrinking cap of 10 km2 (2008). Our cone is 400 m
+  lower, so it carries much less.
+- **Jan Mayen's low southern end (Sor-Jan)**: low craters and lava ridges, treeless tundra, black beaches, with no
+  glaciers south of Beerenberg.
+
+## Rain on the other lands: a stated simplification
+
+- The island does change other lands' rain in the model. Solved twice on the agreed ground, with and without only the
+  island and its tongue:
+  - North's outer skerries, within 30 km of the cone, are 4.6% drier;
+  - North at 30 to 40 km is 2.7% drier, locally down to -18%;
+  - North at 40 to 60 km has a ripple of -5% to +9%;
+  - North over all: 0.8% either way;
+  - West: 1.1% wetter;
+  - New Vincentia: 0.5% drier;
+  - every other land: under 0.2%.
+- That reach is about 4.2 times too long (next section). North's nearest shore is about 92 km of real sea from the cone,
+  beyond any real lee of a 1,000 m island.
+- **So every other land keeps the agreed rain, temperature and runoff exactly.** The island's own box is solved with the
+  island in it. This is a stated simplification, and the numbers above are the part left out.
+
+## For Nick's 64 m list: the rain model works in map distances
+
+1. The rain model (Smith and Barstad) carries rain downwind over set distances: a few minutes for drops to form and fall,
+   in a 15 m/s wind, and a rain shadow 40 km long. It measures them on the map, but the map is drawn 4.2 times smaller
+   than the real ground its heights belong to.
+2. So rain lands about 4.2 times too far downwind of each crest in real terms: crests are too dry, lee slopes are wetter
+   than they should be near the crest, and shadows reach too far.
+3. Measured on the agreed map, by solving it again with every length read as real distance: the highest fifth of the
+   ground gets 20 to 45% more rain. North 1.23 to 1.59 m, West 0.95 to 1.19 m, East 0.77 to 1.13 m. Mean rain on each land
+   barely changes, and South-west's top fifth gets less (0.96 to 0.82 m).
+4. It may be part of why West's lee is so dry (a known flaw) and why summits carry little snow. It also gives a high
+   island a lee 4.2 times too long (above).
+5. Nothing is changed. It is a candidate for the 64 m list, to be weighed against the rain calibration (windward ranges
+   2 to 4 m a year), which was made with the model as it is.
+
+## A blast a decade or two ago (on paper, PROPOSAL; Nick's thought, not a ruling, not built)
+
+Nick: "Volcano is old and quiet. Maybe a rainier exploded a decade or two ago situation." Drawn here so he can see what
+it would leave, with real numbers from several places, copying none. No people.
+
+What real sideways blasts and collapses left:
+- **St Helens, 1980.** The summit fell from 2,950 to 2,549 m (401 m, 14% of the height). It left a horseshoe crater about
+  2 x 3.5 km, open to the north, and a 2.5 km3 debris avalanche that filled 60 km2 of valley with hummocks, up to 23 km away.
+  Its Crater Glacier, in the shaded crater, grew to about 1 km2 and up to 200 m thick by 2001, 21 years on. Its surface is
+  near 2,070 m, fed by avalanches off the crater walls.
+- **Bezymianny, 1956.** About 0.5 to 0.7 km3 of the cone slid and blew out sideways. The cone (3,113 m in 1949) has since
+  regrown to within about 90 m of its old height.
+- **Augustine, 1883.** The summit slid north-north-east into Cook Inlet. It built a new point of land of hummocky debris
+  (Burr Point), with tens of metres of relief, and raised a tsunami.
+- **Ritter Island, 1888.** 2.4 to 5 km3 of a cone went into the sea. Most of the island vanished, leaving a thin crescent.
+- **Redoubt, 1989-90 and 2009.** Hot rock beheaded the Drift glacier, taking 113 to 121 million m3 of snow and ice. Ice-rich
+  mudflows of 10 to 100 million m3 ran 35 km down the Drift River valley to new fans at the coast.
+- **Kasatochi, 2008.** One year on, it took an hour's search to find the first plants. Seabirds came back fast: none, then
+  tens, hundreds and low thousands of auklets by the fourth year. The kelp bed was buried, and the shore life was back
+  in places by years four and five. Land birds need plants first, and had not returned after about nine years.
+
+What it would leave on this island (all PROPOSAL; real sizes divided by 4.2 across, heights as they are):
+- **A horseshoe crater open to the north**, the shaded side, facing the cold sea. St Helens' 2 x 3.5 km becomes about
+  0.5 x 0.8 km of map: **8 x 13 cells at 64 m** (barely carried), 60 x 100 cells at 8 m (well carried). It is a feature
+  for the 8 m pass. At 64 m it reads only as a notch.
+- **A lower summit.** On paper, the cone stood about 1,200 m before. The blast took the top and the north side, leaving
+  today's highest point, about 1,000 m, on the crater's south rim. The crater floor is about 700 to 750 m, with walls
+  250 to 300 m high.
+- **Hummocky slide ground** at the north foot and out under the sea: a new lumpy point of land of about 0.5 to 1 km2
+  of map, with hummocks 10 to 30 m high, and a debris apron on the sea floor 3 to 5 km out (Augustine's Burr Point, Ritter).
+- **Mudflow plains** down the two or three main valleys from the summit, with fresh grey fans at the shore, 0.2 to 0.5 km
+  of map across (Redoubt's Drift River at our scale). The rivers are already cutting new channels through them.
+- **Ice.** Today's design A carries 0.8 km2 of glacier on its upper south-west slopes (whole map, North's model). The
+  blast, on the north, need not remove it. It would add a young crater glacier.
+- **The crater glacier, checked.** The regional snowline here is about 1,180 m (10 to 90%: 1,028 to 1,314 m). The crater
+  floor at about 750 m is about 430 m below it. In North's snow model, full shade lowers the local snowline by up to
+  about 370 m. Snow avalanched and drifted into a hollow (up to 2.5 times the snowfall) lowers it by several hundred metres
+  more. St Helens' crater glacier lives the same way, on shade and avalanche feed from walls hundreds of metres high.
+  - **So it works only in a deep, north-facing crater whose floor is 700 m or higher, with walls of 250 m or more.** A
+    floor below about 650 m holds lasting snow patches, not ice.
+  - Fifteen years on, at St Helens' rate (1 km2 real in about 20 years), it would cover about 0.05 to 0.1 km2 of map:
+    one to two 64 m cells, a tongue at 8 m.
+  - This is to be proved on the region run, not assumed.
+- **The sea front.** No glacier reaches the sea before or after. The north coast gains the slide's new hummocky point,
+  with black-sand beaches either side.
+- **What lives there after 15 years** (Kasatochi, St Helens):
+  - in the blast and slide zone: bare grey ground, with mosses, lichens and a few grasses in sheltered hollows;
+  - seabird colonies back on the new cliffs in their thousands;
+  - kelp regrown on rock;
+  - outside the blast zone: the old tundra and fell-field as before.
+
+Next, if the lead orders it: the blast version as a region run only (run box `cold_island`), with pictures labelled
+PROPOSAL beside the plain cone at the same scale, isometric views included. It goes into the whole map only after Nick
+has seen it.
 
 ## Proof that the switch off changes nothing
 

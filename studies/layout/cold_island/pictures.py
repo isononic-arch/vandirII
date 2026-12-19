@@ -30,10 +30,12 @@ BOX = (-121.0, -104.0, -96.0, -76.0)                 # the island and its sea, w
 from studies.layout.cold_island.build import MOVE   # noqa: E402  (the island's place: every position follows the builder)
 TONGUE = [{"path_km": [[x + MOVE[0], y + MOVE[1]] for x, y in [[-128, -104], [-116.5, -90.5], [-118.5, -78]]],
            "core_km": 6, "fade_km": 18, "cool_c": 3.5}]
-ICE = np.array([0.80, 0.90, 0.98])
+ICE = np.array([0.62, 0.78, 0.92])          # glacier ice: a clear blue, so it does not read as bare rock or a big snowfield
 FIRN = np.array([0.97, 0.98, 1.0])
 LATE = np.array([0.86, 0.87, 0.88])
 
+OBLIQUE_NOTES = None             # set by the trial pictures: design A as Nick ruled it (old and quiet, little ice)
+RELIEF_WHAT = "the ice-capped volcano today"
 VARIANTS = [
     ("volcano", "A. Ice-capped volcano (recommended)", "Beerenberg on Jan Mayen, Big Ben on Heard,\nEyjafjallajokull, Kerguelen's Cook ice cap"),
     ("fragment", "B. Alpine fragment of old gneiss", "South Georgia, Lyngen's alps,\nthe Jan Mayen microcontinent"),
@@ -172,7 +174,7 @@ def fig_relief(runs: Path, src="64 m region run, ice age included"):
     ax.plot([BOX[0] + 1, BOX[0] + 3.38], [BOX[3] - 1, BOX[3] - 1], "k", lw=3)
     ax.text(BOX[0] + 2.2, BOX[3] - 1.4, "2.38 km here = 10 km real", fontsize=8, ha="center")
     ax.set_xlabel("world km east"); ax.set_ylabel("world km south")
-    ax.set_title(f"PROPOSAL, variant A: the ice-capped volcano today ({src})\n"
+    ax.set_title(f"PROPOSAL, variant A: {RELIEF_WHAT} ({src})\n"
                  f"land {st['land']:.0f} km2, summit {st['top']:.0f} m, ice {st['ice']:.1f} km2, snowline about {st['ela']} m (dashed), "
                  f"sea-level air {st['t0']:.1f} C\nice blue: glacier and ice cap; white: lasting snow; grey: snow into August", fontsize=9)
     fig.tight_layout()
@@ -192,11 +194,11 @@ def fig_oblique(runs: Path):
     h2, top2 = ndi.zoom(h, z, order=1), ndi.zoom(top, z, order=1)
     rgb2 = np.stack([ndi.zoom(rgb[..., k], z, order=1) for k in range(3)], -1)
     im, at = OB.oblique(h2, top2, np.clip(rgb2, 0, 1), px, from_deg=150.0, pitch_deg=32.0, vert=1.0, base_m=-400.0)
+    notes = OBLIQUE_NOTES or ["Variant A: a young volcano under an ice cap. Its main glacier runs down the lee (south-east)",
+                              "side into an ice-cut bay; the older, low lava tail runs south. Black beaches, sea cliffs.",
+                              "Collage: Beerenberg (Jan Mayen), Big Ben (Heard), Eyjafjallajokull, Cook ice cap (Kerguelen)."]
     im = OB.titled(im, "PROPOSAL: the cold island from the south-south-east, true scale",
-                   ["Variant A: a young volcano under an ice cap. Its main glacier runs down the lee (south-east)",
-                    "side into an ice-cut bay; the older, low lava tail runs south. Black beaches, sea cliffs.",
-                    "Collage: Beerenberg (Jan Mayen), Big Ben (Heard), Eyjafjallajokull, Cook ice cap (Kerguelen).",
-                    f"Summit {h.max():.0f} m (y {OB.y_of(h.max())}). View 11 x 14 km of map (about 46 x 57 km real)."])
+                   notes + [f"Summit {h.max():.0f} m (y {OB.y_of(h.max())}). View 11 x 14 km of map (about 46 x 57 km real)."])
     im.thumbnail((1500, 1500))
     im.save(PICS / "island_oblique.jpg", quality=82)
 
@@ -270,7 +272,12 @@ def trial_pictures(cold_l0: Path, agreed_l0: Path, crop: Path):
     fig_where(tmp, cold_l0, title="The cold island (design A) on its first whole-map build\n"
               "dashed: the cold tongue's cooling of the air (3.5 C at its core); on North, West and New Vincentia: 0.0 C")
     (PICS / "where_on_the_map.jpg").rename(PICS / "trial_where_on_the_map.jpg")
-    fig_relief(tmp, src="whole-map build at 64 m; ice from North's snow model of f9f7bea")
+    global OBLIQUE_NOTES, RELIEF_WHAT
+    RELIEF_WHAT = "an old, quiet volcano with snow patches and one small glacier"
+    OBLIQUE_NOTES = ["Design A as Nick ruled it: an old, quiet volcano (no steam, no hot ground). Snow patches and one",
+                     f"small glacier ({rep['glacier_km2']:.1f} km2, blue) on its shaded upper slopes; no ice cap. The older low lava tail runs",
+                     "south. Real twins: Augustine (Cook Inlet), the Faroes, Snaefellsjokull, Jan Mayen's low south end."]
+    fig_relief(tmp, src="whole map at 64 m; today's ice from North's snow model")
     (PICS / "island_relief_ice.jpg").rename(PICS / "trial_island_relief_ice.jpg")
     fig_oblique(tmp)
     (PICS / "island_oblique.jpg").rename(PICS / "trial_island_oblique.jpg")
