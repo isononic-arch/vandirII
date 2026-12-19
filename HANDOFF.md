@@ -329,6 +329,10 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
 - East (dada941): recipe C (our network kept whole, real hillside texture under 250 m faded near channels, 52 s)
   is East's working recipe, 10 of 11 measures. Not passed by eye: patchwork, two straight slots, a yardstick range
   too wide to mean much. All of East waits for the grid-grain work below.
+- ROCK FABRIC (bf6c6c1): walls PASS as a proposal for steep rock only (`fabric.walls_only`, over 28 degrees);
+  North merges that with its rerun. Gentle ice-scoured ground failed three times (dashed grain, washboard,
+  outlined blocks) and is parked. A fresh side session takes it: `session_01Ejhtbwyzzq4WMKv6A5wDep`, branch
+  `claude/m3-scoured-ground` (started from the fabric branch), brief `studies/sessions/scoured_ground.md`.
 - GRID GRAIN, a new side session (`session_01Ejhtby5AacWW68r22KpPPo`, branch `claude/m3-grid-grain`, brief
   `studies/sessions/grid_grain.md`). Two things found by East: (A) the 8 m kernel favours the grid axes at 16 to
   160 m (diagonal over axis power 0.29 to 0.55 on a round cone); (B) valleys run in straight 45 and 90 degree
