@@ -14,7 +14,8 @@
 - knob shapes: knobs are connected patches standing above their 150 m surroundings (ground minus its Gaussian of sigma
   75 m above 1.5 m) of 0.3 to 12 ha on gentle land off lakes. For each: the long axis over the short axis from its
   second moments, its equal-area width, and the bearing of its long axis (compass, 0 to 180). Reported: median
-  elongation, median width, and the axial mean bearing with its strength (0 = no preferred bearing, 1 = all alike).
+  elongation, median width, and the axial mean bearing with its strength (0 = no preferred bearing, 1 = all alike);
+  knob spacing is the square root of dry gentle land per knob.
 """
 
 from __future__ import annotations
@@ -148,6 +149,9 @@ def all_measures(h, sea, lake, dx=DX, flow_deg=None, mask=None):
     r["lake_share_gentle"] = round(float(lake[g].mean()), 3)
     r.update({f"shore_{k}" if not k.startswith("shore") else k: v for k, v in shores(lake & ~sea, sea, dx).items()})
     r.update({f"knob_{k}": v for k, v in knob_shapes(h, sea, lake, dx, flow_deg=flow_deg).items()})
+    ga = float((g & ~lake).sum() * dx * dx)
+    if r.get("knob_n"):
+        r["knob_spacing_m"] = round(float(np.sqrt(ga / r["knob_n"])), 0)     # mean spacing: sqrt(dry gentle area per knob)
     return r
 
 

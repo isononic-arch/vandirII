@@ -8,6 +8,8 @@ iceforms_scour_amp_m: 7           # with this step on, North's scour keeps this 
                                   # ... smooth oval lakes stay whole)
 iceforms_basins_depth_m: 0         # with this step on, North's joint-guided basins are off (they drew pointed lens lakes on fixed
                                   # ... bearings: lead's review, 19 December)
+# iceforms_scour_by_slope: {deg: [2, 4], amp_m: [15, 7]}   # trial (lead, 19:05): North's scour depth by the 64 m slope;
+                                  # ... with iceforms_scour_amp_m 15. Lost to the flat settings (lakes 12.5 %, knob spacing 400 m): off
 method: process                   # process (strength patches and an ice-erosion run) or texture (real short-wave band)
 
 where:                            # where it acts (weights fade smoothly between the pairs)

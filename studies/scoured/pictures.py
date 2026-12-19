@@ -187,7 +187,7 @@ def iso_panel(out, cx, cy, km, tiles, reals=("vidda", "lewis"), exag=3.0, angle=
     for k, im in enumerate(ims):
         sheet.paste(im, ((k % cols) * w, 40 + (k // cols) * hh))
     dr = ImageDraw.Draw(sheet)
-    dr.text((10, 12), f"Isometric, {km:g} km squares seen from the south-east, heights x{exag:g}" + (", lakes drained" if drained else ", with water")
+    dr.text((10, 12), f"Isometric, {km:g} km squares seen from the south-east, " + ("true height" if exag == 1 else f"heights x{exag:g}") + (", lakes drained" if drained else ", with water")
             + "; colour = height against each square's median", fill=(20, 20, 20))
     dr.text((sheet.width - 110, sheet.height - 30), "PROPOSAL", fill=(176, 0, 32))
     if sheet.width > 1900:

@@ -391,9 +391,19 @@ def adjust_iceforms(icecfg, cfg=None):
 
 def on_tile(t, h, sed, keep, cfg=None, log=print):
     """For sim/iceforms.py: on the tile's haloed ground (t is iceforms' cut), just before its water step."""
-    from sim.iceforms import ice_flow
+    from sim.iceforms import ice_flow, slope_deg as _sd
+    c = cfg or load_cfg()
+    bs = c.get("iceforms_scour_by_slope")
+    if bs and "scour_dz" in keep:
+        # North's scour depth set by the slope of the 64 m ground (ice slows and scours hollows on the flat): North's
+        # scour ran at its full depth (amp_m); here its relief is scaled to amp_m[0] on ground under deg[0] and to
+        # amp_m[1] over deg[1] (PROPOSAL trial)
+        s64 = _sd(ndi.gaussian_filter(t["h64"], 64 / float(t["dx"])), float(t["dx"]))
+        full = float(c["iceforms_scour_amp_m"])
+        a = bs["amp_m"][0] + (bs["amp_m"][1] - bs["amp_m"][0]) * smooth01((s64 - bs["deg"][0]) / (bs["deg"][1] - bs["deg"][0]))
+        h = h + keep["scour_dz"] * (a / full - 1.0)
     fx, fy = ice_flow(t)
-    h2, sed2, f, stats = apply(h, sed, t["ocean"], t["lake64"], t["ice_max"], fx, fy, t["XX"], t["YY"], float(t["dx"]), cfg, log,
+    h2, sed2, f, stats = apply(h, sed, t["ocean"], t["lake64"], t["ice_max"], fx, fy, t["XX"], t["YY"], float(t["dx"]), c, log,
                                upland=t.get("upland"))
     keep = dict(keep, h_before_scoured=np.asarray(h, np.float32), **f)
     return h2, sed2, keep, stats

@@ -198,3 +198,37 @@ Still open:
 - Lakes per km2 on gentle ground 5.6 (aim about 3): too many lochans.
 - Our plateau is tilted (3.3 degrees over 250 m against 0.5 to 1.5 on Lewis and the Shield), a 64 m matter.
 - The water step's 0.05 % seam difference is North's.
+
+## Fourth round: the lead's review of 19:05 (ribs, scour depth, pictures at 1.5 km and 500 m)
+
+The review was of round 2 and crossed round 3; numbers here use round 3's settings.
+
+**Ribs.** Measured on the lidar before building anything (`python3 -m studies.scoured.bands TILE cx,cy km` and
+`... bands ledges`):
+
+| 2 km square | 16-32 m | 32-64 m | 64-128 m | 128-256 m | Ledges: spacing, height |
+|---|---|---|---|---|---|
+| Lewis, 2 m data | 0.24 m x1.8 | 0.50 m x2.0 | 1.05 m x2.0 | 2.02 m x2.6 | 32 m, 1.18 m |
+| Lewis, at 8 m | 0.20 m x1.9 | 0.48 m x2.0 | 1.04 m x2.0 | 2.01 m x2.6 | 60 m, 1.23 m |
+| south-east Lewis, at 8 m | 0.15 m x2.1 | 0.33 m x2.7 | 0.71 m x2.1 | 1.31 m x2.6 | 72 m, 1.31 m |
+| Hardangervidda edge, at 8 m | 0.13 m x2.2 | 0.24 m x1.8 | 0.45 m x2.5 | 0.88 m x2.6 | 132 m, 1.03 m |
+| ours before (North's ice forms) | 0.00 | 0.02 | 0.16 | 0.90 | 168 m, 1.17 m |
+| ours after (round 3, scour 7 m) | 0.15 m x2.5 | 0.36 m x2.4 | 0.87 m x2.5 | 1.62 m x1.9 | 60 to 68 m, 1.56 m |
+
+(rms relief in each band of wavelength, under 300 m; "x" is the grain: power in the strongest 15-degree sector over
+the mean.) Lewis's ribs 10 to 30 m apart are real in the 2 m data (ledges 32 m apart), but they carry only about 0.2 m
+rms: low, sharp steps, not 1 to 4 m ridges. On an 8 m grid they cannot be drawn (two to four cells), and averaged to
+8 m Lewis itself shows ledges 60 m apart, as ours now does. Ribs of 1 to 4 m would be five to ten times Lewis's relief
+in that band. So no rib layer is added at 8 m: the finer ribs belong to the 1 m block stage (a proposal for later).
+
+**North's scour depth**, with round 3's settings, 3 km square (lake share on gentle land, knob spacing; real spacing
+260 to 376 m):
+- 7 m (default): 8.0 %, 5.6 lakes per km2, spacing 364 m, width 115 m, shore 1.29
+- 11 m: 10.9 %, 6.6 per km2, spacing 395 m, width 133 m, shore 1.26
+- by slope, 15 m under 2 degrees to 7 m over 4 degrees (the lead's trial; `iceforms_scour_by_slope`, off): 12.5 %,
+  7.7 per km2, spacing 400 m, width 145 m, shore 1.24. It loses to both flat settings: off.
+- 7 m stays the default: with the weak zones of round 3 it is the only one inside 5 to 8 % and inside the real spacing.
+
+Pictures: `iso_1500m_x1.jpg`, `iso_1500m_x3.jpg`, `iso_500m_x1.jpg`, `iso_500m_x3.jpg` (before, scour 7 m, scour 11 m,
+Lewis; true height and x3). At 500 m the square round (-65.4, -61.0) reads as one
+smooth dome beside Lewis's ledged slope. It is the 64 m ground's own dome there: with no extra polish on sound rock the numbers barely move (knob relief 2.27 against 2.25 m).
