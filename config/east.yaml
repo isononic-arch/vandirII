@@ -29,7 +29,10 @@ recipe:
     gneiss: 0.25
     north_gneiss: 0.0
     reef: 0.0
-  smooth_m: 400               # Gaussian blur of the weight, so a rock contact makes a band about 1.5 km wide
+  smooth_m: 400               # Gaussian blur of the weight's climate part (and of all of it on the 64 m blend map)
+  rock_smooth_8m_m: 60        # in the 8 m pass the rock part comes from the 8 m rock, blurred this much: the texture changes
+                              # at the outcrop's edge, following the beds, not in 1 to 2 km blobs (the 64 m rock blurred 400 m
+                              # made the patchwork the lead saw on tile 1)
 
 # ---------------------------------------------------------------- B: real detail
 transfer:
@@ -54,6 +57,21 @@ transfer:
   slot_m: 1000                # real windows on a grid this far apart in each source
   slope_classes: 2            # windows split by regional slope; a node takes one of its own class
   amp_clip: [0.4, 2.5]        # limits of the amplitude rescale
+  amp_by_cause: true          # texture size from our slope and rock, never from the patch's own roughness (no clumps)
+  amp_clip_cause: [0.2, 5.0]  # ... with these limits on the rescale (the narrower amp_clip left clumps where it clipped)
+  rock_rough:                 # how rough each rock's hillsides are, against the real pool's average at the same slope:
+    default: 1.0              # soft shale, clay and marl gully most (Tabernas, the Mancos), sandstone and limestone stand in
+    shale: 1.25               # benches and smooth slopes (pediments, the Causses' slopes), lava caps are smoothest
+    clay: 1.3
+    young_beds: 1.2
+    tuff: 1.15
+    ash: 1.15
+    sandstone: 0.85
+    limestone: 0.7
+    chalk: 0.85
+    basalt: 0.6
+    granite: 0.8
+    gneiss: 0.8
   coast_taper_m: 60           # detail fades to nothing over this distance from the sea
   turn_jitter_deg: 25         # position-keyed turn added to the downslope match, so lattice rows do not all face one way
   valley_km2: 0.25            # detail damped on 64 m valley floors from this drainage area (km2) ...
@@ -93,8 +111,8 @@ karst:
   rain_none_m: 0.15
   slope_max_deg: 12           # dolines on ground gentler than this (fading from 8)
   diam_m: [40, 250]           # log-uniform diameters (Causses 20 to 300 m; Murge 30 to 250 m)
-  depth_ratio: [0.04, 0.12]   # depth / diameter: fresh solution dolines in wet karst 0.1 to 0.3, but East's are relict and
-                              # soil-floored in a dry climate: shallow bowls (0.10 to 0.30 made 250 m dolines 25 to 75 m deep)
+  depth_ratio: [0.03, 0.08]   # depth / diameter, from 1 m lidar averaged to 8 m: Kaibab Plateau median 0.062, the Gypsum Plain
+                              # 0.024 (studies/east/lidar.py); relict, soil-floored, shallow bowls
   min_spacing_m: 60
   ponor_min_km2: 1.0          # ... and drain at least this much (a blind valley worth the name)
   ponor_max_m3s: 0.5          # streams smaller than this sink where they cross onto limestone (a ponor at a blind valley's head)

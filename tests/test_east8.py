@@ -130,3 +130,12 @@ def test_notch_takes_out_the_diagonal_ripple_locally():
     assert np.abs(out - base)[inner].max() < 0.5 * np.abs(rip).max()
     a = notch_ripple((base + rip)[:, :80])
     assert np.allclose(a[20:100, 20:60], out[20:100, 20:60])               # local: overlapping windows agree inside
+
+
+def test_dolines_and_crater_are_hollows_with_a_cause():
+    """east8.causes lists them in the lake-level record at their own ground height: a cause for the last clean-up, no water."""
+    h = np.arange(100, dtype=float).reshape(10, 10)
+    m = np.zeros((10, 10), bool)
+    m[3:5, 3:5] = True
+    ll = east8.causes(h, {"east_doline": m}, None)
+    assert np.isfinite(ll[m]).all() and np.array_equal(ll[m], h[m]) and np.isnan(ll[~m]).all()

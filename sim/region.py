@@ -863,6 +863,9 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     if rg.get("east_karst", False):                              # dolines, sinking streams and dry valleys on limestone
         from sim import east8
         h, sed, icerec = east8.karst(h, sed, ocean, w, W, box, dx, icerec, stats, log)
+    if rg.get("east_karst", False) or rg.get("east_crater", False):   # dolines and the crater are hollows with a cause
+        from sim import east8
+        lake_level = east8.causes(h, icerec, lake_level)
     # <<< m3-east
     if rg.get("guide_rivers", False):                            # keep the 64 m rivers' courses across flats, then route again
         t1 = time.time()

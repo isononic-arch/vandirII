@@ -112,6 +112,17 @@ def measure(h8, sea8, dx, h64=None, sea64=None):
                 order_counts=[counts[k] for k in range(1, 6)])
 
 
+def kept_vs(h_new, h_ref, sea, dx=8.0, min_km2=0.1, near_m=75.0):
+    """Share of the reference ground's own channels (drainage over min_km2) that are still valley bottoms (an 8 m cell
+    draining at least min_km2 within near_m) in the new ground: does C keep A's network down to small valleys?"""
+    Fr, Fn = _fields(h_ref, sea, dx), _fields(h_new, sea, dx)
+    near = int(round(near_m / dx))
+    yy, xx = np.mgrid[-near:near + 1, -near:near + 1]
+    vb = ndi.binary_dilation(Fn["area"] >= min_km2, structure=(xx * xx + yy * yy) <= near * near)
+    ch = Fr["land"] & (Fr["area"] >= min_km2)
+    return float(vb[ch].mean())
+
+
 def main(tile):
     from studies.east.report import load_tile
     from studies.east.real import load as load_real

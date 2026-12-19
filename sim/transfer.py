@@ -87,7 +87,7 @@ def unit_names(l0, world=None):
 
 
 # ---------------------------------------------------------------- which recipe where
-def recipe_weight(runoff, units, names, land_ok, dx, cfg=None):
+def recipe_weight(runoff, units, names, land_ok, dx, cfg=None, rock_smooth_m=None):
     """Weight of B (real detail) against A (our kernel), 0 to 1: dry(runoff) x rock(unit), blurred into a band.
     `runoff` in m/yr as the kernel's rivers get it (map runoff x province share); `land_ok` the cells of the lands
     named in config/east.yaml. Works on any raster (64 m for the whole-East picture, 8 m in the pass)."""
@@ -95,8 +95,13 @@ def recipe_weight(runoff, units, names, land_ok, dx, cfg=None):
     dry = smoothstep((rc["runoff_wet"] - runoff) / (rc["runoff_wet"] - rc["runoff_dry"]))
     table = np.array([rc["rock"].get(n, rc["rock"]["default"]) for n in names], np.float64)
     rock = table[np.clip(units, 0, len(table) - 1)]
-    s = rc["smooth_m"] / dx
     landf = land_ok.astype(np.float64)
+    if rock_smooth_m is not None:                       # 8 m rock: the rock part follows the outcrops (a soft edge of about
+        sr = float(rock_smooth_m) / dx                  # rock_smooth_m), the climate part stays a wide band
+        rock = ndi.gaussian_filter(rock * landf, sr, mode="nearest") / np.maximum(ndi.gaussian_filter(landf, sr, mode="nearest"), 1e-6)
+        dry = ndi.gaussian_filter(dry * landf, rc["smooth_m"] / dx, mode="nearest") / np.maximum(ndi.gaussian_filter(landf, rc["smooth_m"] / dx, mode="nearest"), 1e-6)
+        return np.where(land_ok, dry * rock, 0.0)
+    s = rc["smooth_m"] / dx
     num = ndi.gaussian_filter(dry * rock * landf, s, mode="nearest")
     den = ndi.gaussian_filter(landf, s, mode="nearest")
     return np.where(land_ok, num / np.maximum(den, 1e-6), 0.0)
@@ -217,7 +222,7 @@ def pool(kind):
 
 
 # ---------------------------------------------------------------- the transferred detail
-def detail(co, shape, land8, h64, units64, names, area64, ocean64, log=print):
+def detail(co, shape, land8, h64, units64, names, area64, ocean64, log=print, units8=None):
     """The transferred fine band on the box (m), before weighting. Returns (detail, record of patches).
     Everything that decides a patch is read from 64 m fields (h64, units64, area64, ocean64 on the 8 m box)."""
     tc = CFG["transfer"]
@@ -226,6 +231,8 @@ def detail(co, shape, land8, h64, units64, names, area64, ocean64, log=print):
     theta_t, slope_t = downslope(h64, land64, tc["aspect_sigma_m"], dx)
     kinds = tc["kinds"]
     kind_of_unit = [kinds.get(n, kinds["default"]) for n in names]
+    rr_tab = tc.get("rock_rough", {"default": 1.0})
+    rock_rough = np.array([float(rr_tab.get(n, rr_tab["default"])) for n in names])
     S, T = float(tc["lattice_m"]), float(tc["ramp_m"])
     half = (S + T) / 2
     ny, nx = shape
@@ -269,8 +276,18 @@ def detail(co, shape, land8, h64, units64, names, area64, ocean64, log=print):
                 sx, sy = ca * sx + sa * sy, sa * sx - ca * sy
             coords = [rs + sy / dx, cs + sx / dx]
             f = ndi.map_coordinates(src.fine, coords, order=1, mode="nearest")
-            ss = ndi.map_coordinates(src.slope, coords, order=1, mode="nearest")
-            amp = np.clip(P.g(slope_t[r0:r1, c0:c1]) / np.maximum(P.g(ss), 1e-3), *tc["amp_clip"])
+            if tc.get("amp_by_cause", False):
+                # the texture's strength follows causes a walker can name, never the patch it came from: the real band is
+                # divided by its own local size (about 100 m round) and set to the size real dry ground has at our slope
+                # (the pool's size-against-slope curve) times a factor for our rock. Taking each patch's own roughness
+                # made rounded 1 to 2 km clumps of ravines beside smooth ground (the lead's review of tile 1)
+                rsz = ndi.map_coordinates(src.rms, coords, order=1, mode="nearest")
+                ur = (units8 if units8 is not None else units64)[r0:r1, c0:c1]          # the 8 m rock: thin beds count
+                rf = rock_rough[np.clip(ur, 0, len(rock_rough) - 1)]
+                amp = np.clip(P.g(slope_t[r0:r1, c0:c1]) / np.maximum(rsz, 0.25 * float(np.median(P.gv))), *tc["amp_clip_cause"]) * rf
+            else:
+                ss = ndi.map_coordinates(src.slope, coords, order=1, mode="nearest")
+                amp = np.clip(P.g(slope_t[r0:r1, c0:c1]) / np.maximum(P.g(ss), 1e-3), *tc["amp_clip"])
             w = smoothstep((half - np.abs(ox)) / T) * smoothstep((half - np.abs(oy)) / T)
             acc[r0:r1, c0:c1] += w * f * amp
             acc2[r0:r1, c0:c1] += w * w
@@ -396,7 +413,8 @@ def apply(h, sed, ocean, w, l0, box, dx, origin, log=print, stats=None, years=No
         return h, sed, {}
     runoff = co.fine(l0["runoff"].astype(np.float64), 1) * w.runoff_share
     units64 = co.fine("units", 0).astype(np.int64)
-    wgt = recipe_weight(runoff, units64, names, land_ok, dx)
+    rsm = CFG["recipe"].get("rock_smooth_8m_m")
+    wgt = recipe_weight(runoff, w.rock(h - sed).astype(np.int64) if rsm else units64, names, land_ok, dx, rock_smooth_m=rsm)
     if wgt.max() <= 0.01:
         return h, sed, dict(east_weight=wgt.astype(np.float32))
     h64 = co.fine("h")
@@ -404,7 +422,7 @@ def apply(h, sed, ocean, w, l0, box, dx, origin, log=print, stats=None, years=No
     Pk = np.maximum(runoff, 0.05)
     area64 = np.clip(co.fine(l0["q"].astype(np.float64), 1), 0, None) / Pk / 1e6
     land8 = ~ocean
-    d, rec = detail(co, h.shape, land8, h64, units64, names, area64, ocean64, log=log)
+    d, rec = detail(co, h.shape, land8, h64, units64, names, area64, ocean64, log=log, units8=w.rock(h - sed).astype(np.int64))
     tc = CFG["transfer"]
     recipe = str(tc.get("recipe", "B")).upper()
     if recipe == "C":

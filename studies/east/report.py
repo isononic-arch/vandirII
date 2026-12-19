@@ -81,14 +81,18 @@ def numbers(tile, tags=(("", "ours: C"), ("_B", "ours: B"), ("_A", "ours: A"))):
         h, sea = d["h"][s], d["ocean"][s]
         rows[label] = measure_one(h, sea)
     real = real_numbers()
+    import os
     fine0 = {p["name"] for p in places("east_dry", "yard") if p.get("fine")}
+    if os.environ.get("YARD"):                                     # score against named places only: YARD=john_day,diablo
+        fine0 = set(os.environ["YARD"].split(","))
     rows.update({f"real: {k}": v for k, v in real.items() if k in fine0})
-    fine = {p["name"] for p in places("east_dry", "yard") if p.get("fine")}
+    fine = fine0
     pick = lambda k: [v[k] for n, v in real.items() if n in fine]          # sharp (10 m) dry places only (the lead's review)
     lo = {k: min(pick(k)) for k in KEYS}
     hi = {k: max(pick(k)) for k in KEYS}
     inside = {name: sum(lo[k] <= v[k] <= hi[k] for k in KEYS) for name, v in rows.items() if not name.startswith("real")}
-    (OUT / f"numbers_{tile}.json").write_text(json.dumps(dict(rows=rows, inside=inside, n=len(KEYS)), indent=1, default=float))
+    tag_y = ("_" + os.environ["YARD"].replace(",", "_")) if os.environ.get("YARD") else ""
+    (OUT / f"numbers_{tile}{tag_y}.json").write_text(json.dumps(dict(rows=rows, inside=inside, n=len(KEYS)), indent=1, default=float))
     names = list(rows)
     lines = ["| | " + " | ".join(names) + " | real range |", "|---" * (len(names) + 2) + "|"]
     for k in KEYS:
@@ -96,7 +100,7 @@ def numbers(tile, tags=(("", "ours: C"), ("_B", "ours: B"), ("_A", "ours: A"))):
     lines.append("| (range: the sharp 10 m dry places only: " + ", ".join(sorted(fine)) + ") | " + " | ".join("" for _ in names) + " | |")
     lines.append("| Inside the real range | " + " | ".join(f"{inside.get(n, '')}" + (f" of {len(KEYS)}" if n in inside else "") for n in names) + " | |")
     txt = "\n".join(lines)
-    (OUT / f"numbers_{tile}.md").write_text(txt + "\n")
+    (OUT / f"numbers_{tile}{tag_y}.md").write_text(txt + "\n")
     print(txt)
     return rows
 

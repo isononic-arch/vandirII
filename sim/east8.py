@@ -95,6 +95,22 @@ def karst(h, sed, ocean, w, W, box, dx, icerec, stats=None, log=print):
     return h, sed, {**icerec, **rec}
 
 
+def causes(h, icerec, lake_level):
+    """Dolines, swallow holes and the crater are closed hollows WITH a cause: listed in the pass's lake-level record at
+    the height of their own ground (so they hold no water), which keeps the pass's last clean-up (sim/region.clean_up,
+    which fills hollows without a cause) from filling them. The dry-lake step then keeps them dry."""
+    m = np.zeros(h.shape, bool)
+    for k in ("east_doline", "east_crater"):
+        if k in icerec:
+            m |= np.asarray(icerec[k], bool)
+    if "east_ponor" in icerec:
+        m |= ndi.binary_dilation(np.asarray(icerec["east_ponor"], bool), iterations=6)
+    if not m.any():
+        return lake_level
+    ll = np.full(h.shape, np.nan) if lake_level is None else np.array(lake_level, np.float64)
+    return np.where(m & ~np.isfinite(ll), h, ll)
+
+
 def crater(h, sed, ocean, w, W, box, dx, icerec, stats=None, log=print):
     t0 = time.time()
     hn, sn, rec = cr.stamp(h, sed, ocean, float(box[0]), float(box[2]), dx)
