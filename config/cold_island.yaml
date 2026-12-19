@@ -18,6 +18,23 @@ blast:
   talus_km: 0.12              # ... thinning to nothing this far out across the floor
   floor_rough_m: 6            # a rough floor of fallen blocks and old dome rubble
   seed: 5
+  crater_forms:               # finer than 32 m only: what a blast crater holds twenty years on (St Helens, Bezymianny)
+    apron_share: 0.3          # the even apron is cut to this share; the talus gathers in cones below the chutes
+    gully_width_m: 40         # a gully down the floor and out through the breach
+    gully_depth_m: 18
+    dome_share: 0.25          # a lava dome about a quarter of the crater's width across ...
+    dome_at: 0.38             # ... set back from the breach (0 the back wall, 1 the opening) ...
+    dome_m: 80                # ... 60 to 100 m high, bare blocky rock (St Helens' 1980-86 dome: 267 m high in a 2 x 3.5 km crater)
+    dome_rough_m: 7
+    chute_spacing_m: [60, 120]   # chutes cut into the walls this far apart along the rim ...
+    chute_width_m: 25
+    chute_depth_m: 25
+    cone_radius_m: [40, 80]   # ... each feeding a talus cone at its foot
+    cone_m: 18
+    slumps: 4                 # rotated slump blocks stepping down below the rim
+    slump_drop_m: 30
+    slump_tilt_m: 12
+    seed: 17
   avalanche:                  # the slid mass: hummocks at the north foot and out under the sea (Augustine 1883, Ritter 1888)
     share_on_land: 0.55       # share of the removed volume laid down within the fan (the rest went into deep water or as the blast)
     fan_deg: 70               # full spread of the fan about the bearing
@@ -36,6 +53,8 @@ blast:
     levee: 0.5                # finer than 64 m: levees at the deposit's edges stand this share above its middle ...
     front_m: 3.0              # ... the fan is 3 to 5 overlapping lobes, each with a bouldery front this high ...
     blocks_m: 1.5             # ... and boulders up to this high on the lobes (St Helens' and Redoubt's lahar fronts)
+    braid_width_m: 10         # ... and 2 or 3 braided channels across each lobe
+    braid_depth_m: 1.5
 
 ponds:                        # lakes on the island at 8 m (studies/layout/cold_island/tile8.py, drain_ponds). Young volcanic rock is
                               # porous: Augustine holds no lakes, Jan Mayen two coastal lagoons. The first three keys are the islands

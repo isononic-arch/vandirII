@@ -109,6 +109,21 @@ def real_rgb(h, cell_m):
     return np.clip(col, 0, 1), h <= 0.5
 
 
+def bare(h, cell_m):
+    """Plain grey relief, lit and shaded only: the eye compares shape, not paint. Sea stays blue."""
+    sh = maps.hillshade(h, cell_m, 1.0)
+    col = np.array([0.62, 0.61, 0.59])[None, None] * (0.45 + 0.55 * sh[..., None])
+    sea = h <= 0.5
+    return np.where(sea[..., None], np.array([0.16, 0.36, 0.55]), col), sea
+
+
+def ours_bare(d, s, sl, cell_m):
+    """Our ground as plain grey relief, as the real windows beside it."""
+    h, _, wet = ours(d, s, sl, cell_m)
+    rgb, _ = bare(np.where(wet, 0.0, h), cell_m)
+    return h, rgb, wet
+
+
 def ours(d, s, sl, cell_m):
     """Our 8 m ground and colours for a slice, resampled to cell_m."""
     dx = float(d["dx"])
@@ -201,12 +216,12 @@ def main(argv):
     k = B["blast_kind"] == 1
     br, bc = np.nonzero(k)
     bx, by = (float(B["x0"]) + bc.mean() * dx) / 1000, (float(B["z0"]) + br.mean() * dx) / 1000
-    P = [panel(*ours(B, Bs, window(B, bx, by, 1.5), 8.0), 8.0, 2, "cold_isle after the blast: the crater (8 m)")]
+    P = [panel(*ours_bare(B, Bs, window(B, bx, by, 1.5), 8.0), 8.0, 2, "cold_isle after the blast: the crater (8 m)")]
     for kk in ("st_helens", "bezymianny"):
         hr = real_window(dem, REAL[kk][0], REAL[kk][1], 1.5, 8.0)
-        P.append(panel(hr - hr.min(), *real_rgb(hr, 8.0), 8.0, 2, REAL[kk][2] + " (inner 1.5 km)"))
+        P.append(panel(hr - hr.min(), *bare(hr - hr.min() + 1, 8.0), 8.0, 2, REAL[kk][2] + " (inner 1.5 km)"))
     out.append(sheet(P, "the blast crater at 8 m beside two real blast craters, 1.5 km windows at real size, true height, from the north",
-                     "blast_8m_crater_twins.jpg", "At 1.5 km only the inner part of each real crater shows: ours is 0.5 x 0.85 km, St Helens' 2 x 3.5 km."))
+                     "blast_8m_crater_twins.jpg", "All three as plain grey relief, so shape is compared, not paint. Only the inner part of each real crater shows."))
     # 3. a mudflow fan, 2 km windows, beside the Drift River fan
     m = B["blast_kind"] == 4
     lab, n = ndi.label(m, structure=np.ones((3, 3)))
@@ -218,10 +233,10 @@ def main(argv):
         near = sea[fr, fc]
         fr, fc = (fr[near], fc[near]) if near.any() else (fr, fc)
         fx, fy = (float(B["x0"]) + fc.mean() * dx) / 1000, (float(B["z0"]) + fr.mean() * dx) / 1000
-        P = [panel(*ours(B, Bs, window(B, fx, fy, 2.0), 8.0), 8.0, 2, "cold_isle after the blast: a mudflow fan at the sea (8 m)")]
+        P = [panel(*ours_bare(B, Bs, window(B, fx, fy, 2.0), 8.0), 8.0, 2, "cold_isle after the blast: a mudflow fan at the sea (8 m)")]
         la, lo = coast_point(dem, REAL["aug_north"][0], REAL["aug_north"][1], 4.0, want="flat")
         hr = real_window(dem, la, lo, 2.0, 8.0)
-        P.append(panel(hr, *real_rgb(hr, 8.0), 8.0, 2, REAL["aug_north"][2]))
+        P.append(panel(hr, *bare(hr, 8.0), 8.0, 2, REAL["aug_north"][2]))
         out.append(sheet(P, "a mudflow fan at 8 m beside Augustine's north shore, 2 km windows, true height", "blast_8m_mudflow_fan.jpg",
                          "Real ground at real size; Redoubt's mudflows ran 35 km to the Drift River fan, ours run 4 to 7 km of real ground."))
     # 4. the old summit crater and its glacier (today), 2 km windows, beside Augustine's and Kanaga's summits
@@ -241,11 +256,11 @@ def main(argv):
     score = np.where(nw, rel[cr, ccl], -1e9)
     i = int(np.argmax(score))
     kx, ky = (float(Q["x0"]) + ccl[i] * dx) / 1000, (float(Q["z0"]) + cr[i] * dx) / 1000
-    P = [panel(*ours(Q, Qs, window(Q, kx, ky, 2.0), 8.0), 8.0, 2, "cold_isle: sea cliffs on the north-west (8 m)", angle=135)]
+    P = [panel(*ours_bare(Q, Qs, window(Q, kx, ky, 2.0), 8.0), 8.0, 2, "cold_isle: sea cliffs on the north-west (8 m)", angle=135)]
     for kk in ("jm_cliffs", "kanaga_coast"):
         la, lo = coast_point(dem, REAL[kk][0], REAL[kk][1], 10.0, want="steep")
         hr = real_window(dem, la, lo, 2.0, 8.0)
-        P.append(panel(hr, *real_rgb(hr, 8.0), 8.0, 2, REAL[kk][2], angle=135))
+        P.append(panel(hr, *bare(hr, 8.0), 8.0, 2, REAL[kk][2], angle=135))
     out.append(sheet(P, "a sea-cliff stretch at 8 m beside two real ones, 2 km windows, true height, from the north-west",
                      "island_8m_cliffs.jpg", ""))
     # 6. the steepest face: the island's biggest wall over 50 degrees (an ice-cut trough wall) beside the steepest real faces
@@ -255,12 +270,12 @@ def main(argv):
     share = ndi.uniform_filter(st.astype(float), size=k)
     r_, c_ = np.unravel_index(np.argmax(share), share.shape)
     fx, fy = (float(Q["x0"]) + c_ * dx) / 1000, (float(Q["z0"]) + r_ * dx) / 1000
-    P = [panel(*ours(Q, Qs, window(Q, fx, fy, 2.0), 8.0), 8.0, 2, f"cold_isle: its steepest 2 km ({share.max() * 100:.0f}% over 50 degrees), an ice-cut trough wall")]
+    P = [panel(*ours_bare(Q, Qs, window(Q, fx, fy, 2.0), 8.0), 8.0, 2, f"cold_isle: its steepest 2 km ({share.max() * 100:.0f}% over 50 degrees), an ice-cut trough wall")]
     for kk, lat, lon, srch, lab_ in (("jm_beerenberg", 71.08, -8.17, 14.0, "Jan Mayen, Beerenberg's steepest 2 km"),
                                      ("kanaga_steep", 51.92, -177.16, 10.0, "Kanaga's steepest 2 km")):
         la, lo, sh_ = steep_point(dem, lat, lon, srch)
         hr = real_window(dem, la, lo, 2.0, 8.0)
-        P.append(panel(hr, *real_rgb(hr, 8.0), 8.0, 2, f"{lab_} ({sh_ * 100:.0f}% over 40 degrees at 30 m)"))
+        P.append(panel(hr, *bare(hr, 8.0), 8.0, 2, f"{lab_} ({sh_ * 100:.0f}% over 40 degrees at 30 m)"))
     out.append(sheet(P, "the steepest face at 8 m beside the steepest real faces, 2 km windows, true height, from the north",
                      "island_8m_steep_face.jpg", "Real ground: 30 m data, so its steepest faces read gentler than 8 m ground would show them."))
     print("written:", [p.name for p in out])

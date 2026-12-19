@@ -600,3 +600,10 @@ cd /home/user/vandirII && python3 -m studies.layout.cold_island.pictures /tmp/ci
 - `sim/snow.py`, `sim/iceforms.py` and `config/iceforms.yaml` are copied unchanged from North's branch
   `claude/m3-north` (commit 4313f14), so they merge cleanly.
 - Run box: `cold_island: [-121, -100, -96, -72]` under `run.boxes` (a box is read only when named).
+
+### Crater rework after the 20:25 review (PROPOSAL, two tries, then stopped as asked)
+
+- Added at 8 m only (`crater_forms` in `config/cold_island.yaml`): a lobed lava dome set back from the breach (about a quarter of the crater width, top 766 m, about 80 m over the floor, blocky top with a crease), four rotated slump blocks on the rim, wall chutes every 60–120 m feeding talus cones (the even apron cut to 30%), a breach gully, and braided channels on the mudflow lobes.
+- Real windows and ours are now shown as plain grey relief, so only shape is compared.
+- Numbers: summit 993 → 933 m, crater floor 591–876 m, 0.048 km³ removed, lasting snow in the crater 0.037 km², no glacier.
+- Still weak: the floor reads flatter and smoother than St Helens' hummocky floor; chutes show as stripes more than as fans of talus; the Augustine window for the mudflow fan is mostly sea and a poor match. Two tries spent; these are left for the lead's call.
