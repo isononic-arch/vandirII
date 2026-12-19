@@ -375,3 +375,12 @@ ponds the 64 m map has as sea. The -1 to -2 m reef flats keep their 8 m coast, a
 
   Saba is a 887 m cone, ours 408 m, so lower cliffs are expected; Statia is the nearer match. Guts draining 0.2 km2 keep
   low mouths through the cliffs. Picture: `vincentia_iso_cliffs.jpg` (6 km, true height, beside Saba and Statia).
+
+**Isometric views beside real places** (`isoview.py`, one scale, one colour ramp; real heights despiked of terrarium
+no-data columns): `high_iso.jpg` (the high island beside Moorea, 14 km, true height), `atoll_iso.jpg` (the big atoll
+beside Mopelia, 12 km, x3), `ring_iso.jpg` (the outer ring beside Palau's Rock Islands, 12 km, x3),
+`middle_iso_wide.jpg`, `middle_iso_cala.jpg`, `vincentia_iso_cliffs.jpg`. Read by eye: the high island's valleys and
+barrier reef read as Moorea's kind at a smaller scale; the atoll reads as an atoll (its motu are fewer and its lagoon
+floor shows patch reefs Mopelia's source cannot show); Palau's Rock Islands are dissected karst towers and are the
+wrong yardstick for the ring's low limestone islands on their bank. Low raised-limestone islands (Aldabra, Mangaia's
+makatea) would be the fair comparison; open.

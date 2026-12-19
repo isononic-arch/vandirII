@@ -58,6 +58,8 @@ def panel(spec):
     n = int(size * 1000 / dx)
     if "cell_m" in d:                                     # real place: centre by fractions
         r, c = int(b * h.shape[0]), int(a * h.shape[1])
+        med = ndi.median_filter(h, size=7)                # terrarium no-data spikes (single columns tens of metres
+        h = np.where(np.abs(h - med) > 15.0, med, h)      # off their neighbours) taken out
     else:
         r, c = int((b * 1000 - float(d["z0"])) / dx), int((a * 1000 - float(d["x0"])) / dx)
     sl = (slice(max(r - n // 2, 0), r + n // 2), slice(max(c - n // 2, 0), c + n // 2))
