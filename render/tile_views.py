@@ -13,7 +13,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 from . import anvil, chunks
-from .tile import WATER_TOP, Blocks, box_blocks, regions
+from .tile import WATER_TOP, Blocks, box_blocks, detached_water, regions
 
 # Approximate top-down colours of the blocks (Minecraft's map colours, lightened where they read too dark)
 COLOUR = {
@@ -23,7 +23,7 @@ COLOUR = {
     "diorite": (188, 188, 188), "granite": (149, 103, 85), "tuff": (108, 109, 102), "deepslate": (80, 80, 82),
     "cobblestone": (120, 120, 120), "cobbled_deepslate": (77, 77, 80), "calcite": (223, 224, 220),
     "sandstone": (216, 203, 155), "smooth_sandstone": (223, 214, 170), "smooth_basalt": (72, 72, 78),
-    "basalt": (80, 81, 86), "snow_block": (249, 254, 254), "bedrock": (60, 60, 60),
+    "basalt": (80, 81, 86),  "snow_block": (249, 254, 254), "bedrock": (60, 60, 60),
 }
 PLANT = {"leaf_litter": (139, 100, 50), "fern": (70, 120, 45), "large_fern": (70, 120, 45), "short_grass": (110, 160, 70),
          "tall_grass": (110, 160, 70), "bush": (60, 105, 40), "wildflowers": (230, 210, 80), "moss_carpet": (88, 120, 50),
@@ -323,6 +323,13 @@ def verify(out_dir, out_json, cfg, tile_path, chunks_per_region=24, seed=3):
     res["seam_step_p99"] = float(np.percentile(dzs[:, cols_seam], 99))
     res["inside_step_p99"] = float(np.percentile(dzs, 99))
     res["seam_step_max"] = int(dzs[:, cols_seam].max())
+    ob = a["style_names"].index("oxbow_bed") if "oxbow_bed" in a["style_names"] else -1
+    det = detached_water(wtop, tp, allowed=a["style"] == ob)
+    res["oxbow_bodies_allowed"] = len(detached_water(wtop, tp)) - len(det)
+    res["detached_water_bodies"] = len(det)
+    res["detached_water_over_50"] = sum(d[0] > 50 for d in det)
+    res["detached_water_blocks"] = int(sum(d[0] for d in det))
+    res["detached_water_largest"] = [[d[0], X0 + d[1][2], Z0 + d[1][0], d[2], d[3]] for d in det[:12]]
     res["grass_under_water"] = int(((a["surf"] == B["grass_block"]) & wet).sum())
     styles, cnt = np.unique(a["style"], return_counts=True)
     res["style_share"] = {a["style_names"][int(s)]: round(float(c) / a["style"].size, 4) for s, c in zip(styles, cnt)}
@@ -336,4 +343,7 @@ def verify(out_dir, out_json, cfg, tile_path, chunks_per_region=24, seed=3):
     if out_json:
         Path(out_json).write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k not in ("names_used",)}, indent=1))
+    if res["detached_water_over_50"]:
+        raise SystemExit(f"FAIL: {res['detached_water_over_50']} water bodies over 50 blocks are not joined to the sea, "
+                         f"the rivers or a lake (only old cut-off loops may stand alone): {res['detached_water_largest']}")
     return res
