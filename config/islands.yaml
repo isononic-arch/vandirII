@@ -46,8 +46,10 @@ reef8:
   bank_keep_m: 45                 # ... and keeps the regional pass's own floor where it is shallower than this (the 64 m design
                                   # holds a 30 to 40 m lagoon behind the outer ring's barrier reef: kept)
   apron_m: 350                    # sand aprons shoal the lagoon floor in from the reef flat over about this (x0.5 lee .. x2 windward)
+  floor_smooth_m: 150             # the lagoon floor's distances are smoothed at this scale (no straight-edged wedges)
   shore_slope_m: 90               # ... and from the island's shore over this, so the deepest channel runs along the island
   design_depth_share: 1.3         # a lagoon is never deeper than 1.3 x the 64 m map's sea floor there, plus 2 m
+  design_smooth_m: 400            # ... that floor smoothed at this scale first, so only bank-sized shallows count, not 64 m reef strips
   class_blend_m: 600              # lagoon depths of neighbouring islands' classes blend over this
   bay_reach_m: 1500               # within this of a high island the regional pass's drowned valleys are kept as deeper bays
   pool_max_m2: 80000             # a hollow inside the reef flat smaller than this is a moat or pool on the flat, not lagoon
@@ -67,15 +69,22 @@ reef8:
   pass_depth_m: [10, 28]
   pass_min_spacing_km: 1.8       # no two river passes closer than this (the larger stream keeps its pass; Moorea's 12 passes are 3 to 6 km apart)
   pass_max_gap_km: 6.0            # a reef longer than this with no pass gets one in its most sheltered stretch
+  lee_pass_width_m: 90            # a lee pass that drains the lagoon (Maupihaa's about 60 m; Tiputa, Rangiroa, about 200 m)
+  lee_pass_depth_m: 15            # ... and its depth on the reef (Tiputa 14 m on the lagoon side)
+  drown_attached_flats: false     # off: 8 m land on the 64 m map's reef flats is kept where it joins an island (ring tile: 8 m land
+                                  # 18 % over 64 m). On: it goes back to reef flat when more than attached_flat_m out and low
+  attached_flat_m: 150
+  attached_flat_top_m: 6.0
   sea64_margin_m: 100             # ... and land the 64 m map holds as reef-flat sea more than this from its shore is lagoon too
   # motu: sand and rubble islets on the windward reef flat (kept where the regional pass made them, reshaped)
   motu_top_m: [1.0, 3.5]
   motu_reshape_max_m: 6.0         # only islets lower than this are reshaped as motu; higher ones keep their ground
   motu_min_m: 1.0                 # no motu cell lower than this: above high water (the south's tide is 0.8 m) with soil and plants
   motu_windward: 0.55             # new motu only where the reef faces the trade wind this squarely (0 lee .. 1 windward)
-  motu_half_width_m: 170         # motu are at most about twice this wide (Tuamotu motu 100 to 500 m)
+  motu_half_width_m: 110         # motu are at most about twice this wide (Maupihaa's and Tetiaroa's strips 100 to 300 m)
   motu_length_m: 900              # motu are drawn out along the reef about this long ...
-  motu_gate: -0.1                 # ... and stand on this share of the windward rim (higher = fewer)
+  motu_gate: 0.0                  # ... and stand on about this share of the windward rim (higher = fewer)
+  motu_line: 0.4                  # ... along a line this far in across the flat (0 crest .. 1 lagoon edge): the outer side
   # shore materials (codes in sim/reef8.py SHORE)
   beach_width_m: 24
   windward_rubble: 0.35           # exposure above which a shore is boulders and rubble, below it coral sand
@@ -85,6 +94,9 @@ reef8:
   mangrove_flat_m: 1.5            # ... or on tidal flats lower than this with no stream (low limestone shores)
   mangrove_width_m: 120           # ... in a fringe up to this wide
   seagrass_max_m: 12              # seagrass on sheltered lagoon sand from 1 m down to this
+  porous_rocks: [basalt, tuff, ash]   # ponds on these, higher than porous_dry_above_m, drain (no lake without a cause) ...
+  porous_dry_above_m: 20
+  crater_lakes: []                # ... except real crater lakes, listed here as [x, y] world km (none on the tiles so far)
   karst_dry_rain_m: 1.5           # on limestone under this much rain a year, closed hollows are dry dolines, not lakes
   # island age classes: the nearest point within 3 km names each island's class (x, y world km). Others: a high island
   # (over 150 m) is young, a low one over 0.5 km2 a barrier-reef remnant, the rest motu. Lagoons far from any island are atolls

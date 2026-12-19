@@ -252,3 +252,28 @@ straight edge from the 64 m map. Pictures: `vincentia_vs_real.jpg` (8 km), `vinc
 
 **Bottle harbour** (still off): crest tied to the headland it joins (18 m), falling to 0.3 of that towards the breach,
 inner wall about 35 to 40 degrees in section, a gentle apron outside. `bottle_before_after.jpg`, `bottle_section.jpg`.
+
+## Lead's notes on the atoll (pass) and ring (accepted), 19 December evening
+
+- Grey wedge in the atoll lagoon: two causes, both fixed. Reef flat cut deep by a pass kept its reef-flat label (now
+  labelled pass), and a small shallow patch of the 64 m map (an old reef strip) capped the lagoon depth with its 64 m
+  pixel edges (the cap now uses the 64 m floor smoothed at 400 m, so only bank-sized shallows count). The lagoon floor's
+  distances are also smoothed at 150 m.
+- Motu: long thin strips along the outer side of the windward flat (a line 0.4 of the way in), at most about 220 m wide,
+  thinner towards their ends, broken by short gaps; green inside a sand or rubble edge (`strand_forest` code 15).
+  The 8 m soil and plant chain (`python3 -m sim.tile_chain TILE --box 69,83,76,100`) gives the motu interiors beach
+  sand (62 %) and the dunes-and-beach community (65 %; its tropical list is sea grape, seaside mahoe, coconut: a strand
+  scrub and forest). It also puts pine rockland and riparian woodland on the atoll's older islets, "young lava" soil
+  under coral rubble, and 1.5 km2 of "prime arable": for the chain's owners (`config/fine.yaml`), not changed here.
+- Passes: each pass is recorded in the step's .json (kind, place, width, depth) and arrowed on the pictures
+  (`--passes`). Lee passes on atolls are 90 m wide and 15 m deep (Maupihaa's about 60 m; Tiputa 14 m on its lagoon
+  side). The big atoll has three on its lee (west) side.
+- Ring: the 64 m map's islands hold 32.2 km2 and the same islands at 8 m 37.8 km2 (within 150 m of each 64 m island).
+  The difference is the 8 m coast lying slightly outward over the 64 m map's reef flats (median 64 m depth under the
+  extra land -1.2 m): the 64 m reef flat at -1 to -2 m is at sea level within the 8 m pass's fine relief. The same
+  holds on the atoll tile (6.1 to 7.9 km2) and the high island (27.4 to 33.7 km2 over the whole tile), so expect it
+  on every reef land. A switch (`drown_attached_flats`, off) returns such ground more than 150 m out to reef flat.
+- High island on the latest lead code (squashed summit clip): top 633.6 m (64 m 629), 68 cells within 1 m of the
+  top (0.44 ha; the hard clip left 133). The five ponds on its central ridge (300 to 530 m, 0.055 km2) count as caused
+  because the 64 m map has lakes there; the island step now drains ponds on porous basalt, tuff and ash higher than
+  20 m unless listed as crater lakes (`crater_lakes`, none so far). For Nick's 64 m batch: those 64 m ridge lakes.
