@@ -5,6 +5,10 @@
     python3 -m sim.region west harbour --stop refine    ->  stop after a stage (refine, sea, ice), for trials
     python3 -m sim.region west harbour --resume sea     ->  start again after the sea-level cycle (saved on every run as
                                                             out/region/_state_harbour_sea.npz), to try the later stages
+    python3 -m sim.region west harbour --resume auto    ->  after a crash: start again after the last stage saved (refine,
+                                                            relief, each part of the sea-level cycle, sea)
+    python3 -m sim.region join OUT A B [--feather 3] [--box x0,x1,y0,y1]  ->  tiles run with --stop ice, feathered over their
+                                                            overlaps, then rivers, reefs and climate on the joined raster
 
 Tile names are under `region.tiles` in config/planet.yaml. The output holds the same keys as the whole-map file
 (out/planet/L0_64.npz) with dx = 8, so studies/planet/closeup.py, atlas, metrics and oblique work on it unchanged.
@@ -382,7 +386,7 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
         return st
 
     # --------------------------------------------------------------- refine 64 -> 32 -> 16 -> 8 at the long-term sea level
-    qin64 = None
+    qin64 = pin_ui0 = None
     if resume in (None, ""):
         t0 = time.time()
         w = World(W.dx, grid, cfg, work_km)
@@ -440,6 +444,7 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
         origin, salt = tuple(int(v) for v in st["origin"]), int(st["salt"])
         h, sed, wave = st["h"].astype(np.float64), st["sed"].astype(np.float32), st["wave"].astype(np.float32)
         rim_ref = st["rim_ref"].astype(np.float64) if "rim_ref" in st.files else None
+        pin_ui0 = (st["pin_ui"], float(st["pin_last"])) if "pin_ui" in st.files else None
         del st
     box = (w.x0, w.x1, w.z0, w.z1)
     dx = w.dx
@@ -505,6 +510,8 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
     q = None
     pin = Pin(dx, sig, float(rg.get("pin_memory", 0.0)))
     cap = summit_cap([ck8, l08], dx, float(rg["summit_guard"])) if (uplift_pin and rg.get("summit_guard")) else None
+    if pin_ui0 is not None and resume.startswith("seg"):             # the pin's memory, as the run left it
+        pin.ui, pin._last = pin_ui0[0].astype(np.float32), pin_ui0[1]
     for k, (sea, dt, nsteps, waves, keep) in enumerate(rc["sea_cycle"]):
         if k < first:
             continue
@@ -551,7 +558,8 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
         log(f"sea at {sea} m: {n8} steps of {dt8:.0f} yr, land {(~ocean).sum() * dx * dx / 1e6:.1f} km2, {time.time() - t2:.0f} s")
         stats["stages"][f"sea_seg{k}"] = dict(seconds=round(time.time() - t2, 1), peak_mb=round(peak_mb()), steps=n8)
         if k < len(rc["sea_cycle"]) - 1:
-            save_state(f"seg{k}", h=h, sed=sed, wave=wave, rim_ref=rim_ref)
+            extra_state = dict(pin_ui=pin.ui, pin_last=pin._last) if (uplift_pin and pin.ui is not None) else {}
+            save_state(f"seg{k}", h=h, sed=sed, wave=wave, rim_ref=rim_ref, **extra_state)
     mark("sea_cycle", t1, steps=sea_total, land_km2=round(float((~ocean).sum() * dx * dx / 1e6), 2))
     if uplift_pin:
         gap = lowpass_long(l08 - h, dx, sig)
@@ -954,12 +962,15 @@ def feather_weight(shape, x0, z0, dx, inner_m, feather_m):
     return (t * t * (3 - 2 * t)).astype(np.float32)
 
 
-def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print):
+def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box_km=None):
     """Join tiles run with `--stop ice` (everything but the river step, reefs and climate) into one raster, feathering
     the ground across their overlaps, then finish the joined raster as one: the drainage clean-up, routing, the river
     step, reefs and climate. Process-made relief differs by metres between two tiles even kilometres inside their edges
     (the fine-relief study: about 1 m at 3 km), so neither tile is right in the overlap; a smooth hand-over leaves no
-    step. River channels are cut once, on the joined ground, so no channel is doubled in the hand-over band."""
+    step. River channels are cut once, on the joined ground, so no channel is doubled in the hand-over band.
+
+    box_km (x0, x1, y0, y1, world km; snapped to the grid's 1024 m lines) limits the join to part of the tiles' ground;
+    by default the union of the tiles. Ground no tile covers is the 64 m map, blended in where the tiles' weights fade."""
     cfg = cfg or load_config()
     rg = cfg["region"]
     grid = Grid.load()
@@ -972,42 +983,51 @@ def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print):
         d = np.load(out / f"L1_{n}.npz")
         tiles.append((d, [v * 1000 for v in json.loads((out / f"L1_{n}.json").read_text())["box_km"]]))
     dx = int(tiles[0][0]["dx"])
-    X0 = min(int(d["x0"]) for d, _ in tiles)
-    Z0 = min(int(d["z0"]) for d, _ in tiles)
-    X1 = max(int(d["x0"]) + d["h"].shape[1] * dx for d, _ in tiles)
-    Z1 = max(int(d["z0"]) + d["h"].shape[0] * dx for d, _ in tiles)
-    w = World(dx, grid, cfg, (X0 / 1000, X1 / 1000, Z0 / 1000, Z1 / 1000))
-    assert (w.x0, w.x1, w.z0, w.z1) == (X0, X1, Z0, Z1), "tiles must sit on the grid's 1024 m lines"
+    if box_km is None:
+        box_km = (min(int(d["x0"]) for d, _ in tiles) / 1000, max(int(d["x0"]) + d["h"].shape[1] * dx for d, _ in tiles) / 1000,
+                  min(int(d["z0"]) for d, _ in tiles) / 1000, max(int(d["z0"]) + d["h"].shape[0] * dx for d, _ in tiles) / 1000)
+    w = World(dx, grid, cfg, tuple(box_km))
+    X0, X1, Z0, Z1 = w.x0, w.x1, w.z0, w.z1
     box = (X0, X1, Z0, Z1)
-    inner = [min(b[0] for _, b in tiles), max(b[1] for _, b in tiles), min(b[2] for _, b in tiles), max(b[3] for _, b in tiles)]
+    inner = [max(min(b[0] for _, b in tiles), X0), min(max(b[1] for _, b in tiles), X1),
+             max(min(b[2] for _, b in tiles), Z0), min(max(b[3] for _, b in tiles), Z1)]
     stats["box_km"] = [v / 1000 for v in inner]
+    stats["work_box_m"] = list(map(int, box))
     shape = w.X.shape
     wsum = np.zeros(shape, np.float32)
     wbest = np.zeros(shape, np.float32)
     acc = {k: np.zeros(shape) for k in ("h", "sed", "ice_max", "ice_till")}
-    disc = {k: None for k in ("ocean", "ice_limit", "ice_fjord")}
+    disc = {k: np.zeros(shape, bool) for k in ("ocean", "ice_limit", "ice_fjord")}
     for d, b in tiles:
+        ny, nx = d["h"].shape
         r0, c0 = (int(d["z0"]) - Z0) // dx, (int(d["x0"]) - X0) // dx
-        sl = (slice(r0, r0 + d["h"].shape[0]), slice(c0, c0 + d["h"].shape[1]))
-        wt = feather_weight(d["h"].shape, int(d["x0"]), int(d["z0"]), dx, b, feather_km * 1000.0)
+        a0, a1, b0, b1 = max(r0, 0), min(r0 + ny, shape[0]), max(c0, 0), min(c0 + nx, shape[1])
+        if a1 <= a0 or b1 <= b0:
+            continue
+        sl, tl = (slice(a0, a1), slice(b0, b1)), (slice(a0 - r0, a1 - r0), slice(b0 - c0, b1 - c0))
+        wt = feather_weight((ny, nx), int(d["x0"]), int(d["z0"]), dx, b, feather_km * 1000.0)[tl]
         wsum[sl] += wt
         for k in acc:
             if k in d.files:
-                acc[k][sl] += wt * d[k]
+                acc[k][sl] += wt * d[k][tl]
         best = wt > wbest[sl]
         for k in disc:
             if k in d.files:
-                if disc[k] is None:
-                    disc[k] = np.zeros(shape, bool)
-                disc[k][sl] = np.where(best, d[k], disc[k][sl])
+                disc[k][sl] = np.where(best, d[k][tl], disc[k][sl])
         wbest[sl] = np.maximum(wbest[sl], wt)
-    assert (wsum > 0).all(), "the tiles' boxes must cover the joined box"
+    bg = np.clip(1.0 - wsum, 0.0, 1.0)                            # the 64 m map where the tiles fade out
+    if bg.any():
+        acc["h"] += bg * W.fine(W.l0["h"], box, dx)
+        acc["sed"] += bg * np.clip(W.fine(W.l0["sed"], box, dx, 1), 0, None)
+        disc["ocean"] = np.where(bg > wbest, W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5, disc["ocean"])
+    wsum += bg
+    stats["share_from_64m"] = round(float((bg > 0.5).mean()), 3)
     h = acc["h"] / wsum
     sed = (acc["sed"] / wsum).astype(np.float32)
     ocean = sea_mask(h, disc["ocean"] & (h < 0))
     icerec = dict(ice_max=(acc["ice_max"] / wsum).astype(np.float32), ice_till=(acc["ice_till"] / wsum).astype(np.float32),
                   ice_limit=disc["ice_limit"], ice_fjord=disc["ice_fjord"] & (h < 0))
-    del acc, disc, wbest
+    del acc, disc, wbest, bg
     stats["stages"]["blend"] = dict(seconds=round(time.time() - t0, 1), peak_mb=round(peak_mb()), cells=int(h.size))
     log(f"[blend] {time.time() - t0:.0f} s, {h.size} cells, peak {peak_mb():.0f} MB")
 
@@ -1061,12 +1081,16 @@ if __name__ == "__main__":
         stop = args[i + 1]
         del args[i: i + 2]
     if args and args[0] == "join":                               # python3 -m sim.region join OUT name1 name2 ... [--feather km]
-        fk = 3.0
+        fk, bk = 3.0, None
         if "--feather" in args:
             i = args.index("--feather")
             fk = float(args[i + 1])
             del args[i: i + 2]
-        print(join(args[2:], args[1], fk))
+        if "--box" in args:
+            i = args.index("--box")
+            bk = tuple(float(v) for v in args[i + 1].split(","))
+            del args[i: i + 2]
+        print(join(args[2:], args[1], fk, box_km=bk))
         sys.exit(0)
     if not args or args[0] != "west":
         sys.exit(__doc__)
