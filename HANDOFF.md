@@ -185,6 +185,12 @@ East's state on 19 December, 11:30 UTC (`claude/m3-east` at 771ba4a, on the agre
   `pad_km` and `origin` that `sim/planet.py` uses, so the 8 m pass erodes with the old climate's runoff. The
   fourth-cut worker is fixing and measuring it; the fourth-cut tiles finished before the fix do not have it.
 
+North's fjord tile, reworked on the agreed map (45a352a, reviewed 12:00 UTC, NOT merged): passes on craters gone,
+ragged lakes, trough numbers and the seam (99.94 %); does not pass on soft walls and high ground (gullies wander,
+no cliff bands), diagonal streaks south of the long lake, 64 m staircases on one lake shore, too many deltas (51).
+Ordered: gullies along true fall lines (rule against a short kernel run), a sharpness number against real 10 m
+ground, the notch, then the plateau tile; a draft of all of North is allowed after that (3 minutes a tile).
+
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
@@ -254,7 +260,9 @@ on 19 December).
 
 - A diagonal ripple on the 64 m map, 4 cells (256 m) long, found by the East session on 19 December and seen by
   the lead on East's, West's and North's slopes: most likely the 256 m build stage's diagonal facets carried through
-  the refinements. It is in the presea checkpoint. It is the cause of the "rows of bumps" at 8 m. The 64 m map is
+  the refinements. It is in the presea checkpoint. It shows at 8 m as diagonal streaks on smooth slopes. (North's east-west "rows of
+  bumps" were a different thing: mostly the kernel fault fixed in 7539d33, down to 1.2 to 1.5 times the neutral
+  power on the agreed map; on North's east lowland they are real strike ridges on dipping beds, and stay.) The 64 m map is
   not changed for it (a fix belongs in Nick's 64 m batch: smooth the 256 m stage's result before refining); the
   8 m pass should notch it out of its starting ground (North and East are trying that).
 - West's harbour: main channel fairly straight, side arms filled with river flats, narrows 0.8 km, the sheltering
