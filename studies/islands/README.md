@@ -384,3 +384,9 @@ barrier reef read as Moorea's kind at a smaller scale; the atoll reads as an ato
 floor shows patch reefs Mopelia's source cannot show); Palau's Rock Islands are dissected karst towers and are the
 wrong yardstick for the ring's low limestone islands on their bank. Low raised-limestone islands (Aldabra, Mangaia's
 makatea) would be the fair comparison; open.
+
+**Crumpled near-shore floor (middle island).** Measured: the 8 m tile's sea floor within 1.5 km of the shore has the
+same short-wave relief as the 64 m map read bilinearly at 8 m (sd 26 to 31 m against 26 to 29 m), so the crumple is the
+64 m floor's facets and low-stand gullies carried through, not made at 8 m. The reef step now smooths the open shelf
+outside the reef (shallower than about 80 m) at 250 m, keeping its mean depth (`shelf_smooth_m`), on every island tile:
+a shelf of sand, as off Menorca. `middle_iso_wide.jpg` redrawn.

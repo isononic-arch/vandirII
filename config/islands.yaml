@@ -100,6 +100,8 @@ reef8:
   mangrove_slope: 0.04
   mangrove_flat_m: 1.5            # ... or on tidal flats lower than this with no stream (low limestone shores)
   mangrove_width_m: 120           # ... in a fringe up to this wide
+  shelf_smooth_m: 250             # the open shelf outside the reef is smoothed at this (smooth sand) ...
+  shelf_smooth_max_m: 80          # ... down to about this depth
   cala_reef_gap_m: 150           # no reef flat this close to a cala the limestone step cut (fresh water, sand)
   cliff_reach_m: 40               # shore character from the highest ground within this inland of the shore:
   cliff_rise_m: 12                # ... more than this: a cliff (bare foot, no beach, no reef flat for cliff_gap_m out)

@@ -579,6 +579,18 @@ def build(d, c=None, log=print, h64=None):
         h = np.where(gapc, np.minimum(h, -2.0 - 4.0 * smoothstep(1 - dc / c["cala_reef_gap_m"])), h)
         code[gapc] = SHORE["lagoon_sand"]
 
+    # the open shelf outside the reef is smooth sand, not the 64 m map's facets and low-stand gullies resampled (the lead's
+    # "crumpled floor"; off Menorca the shelf is smooth sand and seagrass to 30 m): smoothed at shelf_smooth_m, fading out
+    # below shelf_smooth_max_m, its mean depth kept
+    if c["shelf_smooth_m"] > 0:
+        shelf = sea & ~P & np.isin(code, [SHORE["none"], SHORE["fore_reef_sand"]]) & (h < -3)
+        ws = shelf * (1 - smoothstep((-h - 0.7 * c["shelf_smooth_max_m"]) / (0.3 * c["shelf_smooth_max_m"])))
+        sg = c["shelf_smooth_m"] / dx
+        num = ndi.gaussian_filter(np.where(shelf, h, 0.0), sg)
+        den = ndi.gaussian_filter(shelf.astype(np.float32), sg)
+        hs = np.where(den > 0.2, num / np.maximum(den, 1e-6), h)
+        h = np.where(shelf, np.minimum(h + (hs - h) * ws, -3.0), h)
+
     # seagrass on sheltered lagoon sand 1 to 12 m down (turtle grass of the Bahamas, Posidonia's tropical cousins)
     grass = (code == SHORE["lagoon_sand"]) & (h < -1) & (h > -c["seagrass_max_m"]) & (expo < 0.45) & \
             (noise(X, Y, 900.0, 41) + 0.3 * noise(X, Y, 150.0, 42) > -0.2)   # meadows, not speckle
