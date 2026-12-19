@@ -202,7 +202,8 @@ def paint_cones(plan, forms, age, fid, cone, dx, c, ok):
                 along = np.maximum(along, hm_ * np.clip(1 - ((u - cm_) / lm_) ** 2, 0, 1))
             ww = w * (0.6 + 0.4 * along)
             prof = k_["H"] * along * np.clip(1 - ((v - wob) / ww) ** 2, 0, 1) * (np.abs(u) < half)
-            m = (prof > 0.3) & ok[sl]
+            prof = ndi.gaussian_filter(prof, 1.5)                    # spatter mounds slump: soft feet, no hard block edges
+            m = (prof > 0.15) & ok[sl]
         else:
             prof, mm = cone_shape(k_["W"], k_["H"], k_["az"], k_["el"], rng, dx, c["cone_crater"], c["cone_crater_depth"], k_["breach"])
             R = prof.shape[0] // 2
