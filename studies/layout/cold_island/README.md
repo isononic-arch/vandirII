@@ -168,6 +168,14 @@ the Ohmura snowline), with the 3.5 C cold tongue. The fourth panel is design A w
 4. How far: inside the present frame (about 100 km real), or grow the frame for about 150 km?
 5. Which design: A (recommended), B or C?
 
+## Proof that the switch off changes nothing
+
+- Base check at the start: `VANDIR_CHECKPOINT=1 python3 -m sim.planet full`, then `studies.planet.fingerprint`, printed
+  SAME. It took 1,040 s with a 7.0 GB peak, on an Intel Xeon at 2.10 GHz with 4 cores and 15 GB.
+- After this work, the whole map was rebuilt with the final code, the switch off and the `cold_island` run box present
+  (`VANDIR_TAG=_switchoff`). The fingerprint printed SAME. Every array in the file is identical to the base run's.
+  It took 983 s with a 7.0 GB peak.
+
 ## How to rebuild
 
 ```bash
