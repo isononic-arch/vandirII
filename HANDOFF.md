@@ -146,6 +146,26 @@ went from 3.1 to 13.3 degrees; the farmland fall reported from the 8 m soil maps
 faces stand at the failure angle (90th-percentile slope 44 degrees against 36 to 40), and tiles do not match in
 their overlap (75 % within 1 m), so a plain blend would ghost valleys. The fourth cut is on these.
 
+Merged on 19 December (9e1bb18): the 8 m FOURTH cut (`studies/region/README.md` "Fourth cut"; tiles
+`out/region/L1_harbour_v4.npz`, `L1_B_v4.npz`; 207 tests; fingerprint SAME).
+- Gentle ground stays gentle: on ground under 5 degrees at 64 m, the harbour tile is 72 % under 5 degrees with a
+  median of 3.3 (third cut 32 % and 9.0; Saanich 79 % and 3.0, Willamette 80 % and 2.6).
+- Range coast: median slope 20.5 (real 20.7 to 27.2), 90th percentile 42.9 (real 36 to 40), drainage density 4.68
+  per km (real 5.6 to 7.0, worse than the third cut's 5.25), valleys still V-shaped.
+- The catchment-cut join (`python3 -m sim.region join OUT A B --box ... --cut`): 99.4 % of joined land within 1 m
+  of its source tile, no ramp on the cut, 1 of 32 channels broken, 44 s.
+- The runoff fault is fixed (`Whole.runoff` calls the climate as `sim/planet.py` does; the last routing uses runoff
+  from the finished 64 m ground). Flows against 64 m: 1.11 to 1.19 (were 1.16 to 1.25). The two v4 tiles above
+  were eroded before the fix; every new run has it throughout.
+- Harbour: narrows 748 m, basin 16.77 km2, no strait (`studies/region/strait_check.py`: lowest pass 222.9 m).
+- Cost: harbour 95 minutes and 7.3 GB, range coast 51 minutes and 4.7 GB.
+- Open: drainage density, the steep tail, V valleys, straight creeks on flats (20 % straight against 10 % at 64 m),
+  regular stripes from hard beds on some faces, the 0.68 km2 lake's outline (0.91 km2), the trunk confluence 300 to
+  700 m off its 64 m place.
+- For Nick's 64 m batch: the granite knob at (-81.8, -28.4) is already 35.5 degrees at 64 m (Mount Finlayson would
+  be 20 to 25), and the 64 m map's own 90th-percentile slope on the range is 34 degrees; the 8 m pass cannot undo
+  either.
+
 Merged on 19 December: the West test tile as blocks (`python3 -m render.tile write|verify|pictures`, settings in
 `config/tile.yaml`, notes in `studies/tile/README.md`; 4 x 4 km on the harbour's south shore, 100 region files,
 540 MiB, written in 396 s; read back correct in our decoder and in Paper 26.3-277). The hand-over sent to Nick
@@ -158,7 +178,7 @@ Still running when this was written (check before starting any of them again):
 
 | Work | Where | Branch |
 |---|---|---|
-| 8 m pass, FOURTH cut: gentle ground kept gentle, fewer faces at the failure angle, a join along divides and trunk rivers; started 19 December | worker clone `/tmp/work_region4` | local `m3/region4` |
+| ALL OF WEST'S GROUND at 8 m with the fourth cut (iteration 1): six tiles `west_1` to `west_6` one at a time, about 11 hours from 13:00 UTC on 19 December, then seven strip joins and a mosaic script | worker clone `/tmp/work_region4` (its `out/region` is the lead's) | local `m3/region4` |
 | North at 8 m: ice forms, today's snow and ice (iteration 6), started 19 December | cloud session `session_01EjhtbwYAEusEzzfe1TJJWb` | `claude/m3-north` |
 | East at 8 m: real-detail collage for dry country, desert floods in our engine, karst, the crater (iteration 7), started 19 December | cloud session `session_01EjhtbwcLFwtJ3Mv63yc1XD` | `claude/m3-east` |
 | West's water at 8 m (iteration 2), started 19 December | cloud session `session_01Ejhtbv83t63BMYGyPrSbPi` | `claude/m3-west-water` |
