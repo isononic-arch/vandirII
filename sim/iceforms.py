@@ -1136,6 +1136,11 @@ def apply(t, h, sed, cfg, mark=lambda *a, **k: None):
         t0 = time.time()
         h, sed, keep["delta"] = deltas(t, h, sed, cfg["deltas"], rep)
         mark("deltas", t0, n=rep.get("deltas", 0))
+    if cfg.get("fabric", {}).get("enabled"):        # rock fabric (sim/fabric.py; PROPOSAL): on the haloed ground, before the water
+        from sim import fabric                       # ... step, so the rock basins it digs hold lakes only where they close
+        t0 = time.time()
+        h, sed, keep, rep["fabric"] = fabric.on_tile(t, h, sed, None, sw, keep)
+        mark("fabric", t0)
     t0 = time.time()
     h, surf, lake = water(t, h, cfg["water"], rep)
     mark("water", t0, lakes_km2=rep["lakes_km2"])
@@ -1158,12 +1163,6 @@ def run(name, box_km, cfg=None, log=print, l0=None):
     t["seed"] = int(cfg["seed"])
     mark("base", t0, shape=list(t["h64"].shape))
     h, sed, surf, lake, bare, keep, rep = apply(t, t["h64"].astype(np.float64).copy(), t["sed"].astype(np.float64).copy(), cfg, mark)
-    if cfg.get("fabric", {}).get("enabled"):        # rock fabric on the haloed ground, before the cut (sim/fabric.py; PROPOSAL)
-        from sim import fabric
-        t0 = time.time()
-        h, sed, keep, rep["fabric"] = fabric.on_tile(t, h, sed, lake, bare, keep)
-        surf = np.maximum(surf, h)
-        mark("fabric", t0)
     sl = inner(t)
     land = ~t["ocean"][sl]
     rep["bare_share"] = round(float(bare[sl][land].mean()), 4)

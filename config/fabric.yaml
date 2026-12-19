@@ -21,6 +21,11 @@ exposure:                       # how much of the fabric shows
   water_m: 16                   # none within this of the sea or a lake (the coast and lake shores stay where they are)
   bare_floor: 0.3               # where the tile marks bare rock (iceforms' `bare`), at least this share even on gentler ground
 
+scour:                          # gentle rock under thick ice at the glacial maximum: the same blocks give knock-and-lochan
+  enabled: true                 # ... (Sugden 1978; Lewisian of Assynt, Hardangervidda edge): strong blocks stand as knobs, smooth
+  max_deg: 22                   # ... up-ice and plucked down-ice, weak ones quarried into rock basins; read where sim/iceforms.py
+                                # ... scoured (its `scour` share), fading out by this slope
+
 ice:                            # plucked lee faces are blocky, scoured stoss faces smooth (Sugden 1978; Glasser and Bennett 2004)
   min_ice_m: 80                 # where the ice record holds at least this much ice at the glacial maximum
   flow_smooth_m: 1500           # ice flow read down the ice surface smoothed over this
@@ -52,14 +57,18 @@ incise:                         # gullies cut by a short run of channel cutting 
   a_head_m2: 8000               # cutting starts at this drainage area (rock walls: channel heads 10^3 to 10^4 m2)
   a_full_m2: 60000              # cutting rate grows as area^0.5 up to here
   a_valley_m2: 300000           # and fades out above this: a valley's stream is the erosion kernel's, not the wall's
-  weak_ref_m: 15                # quarry depth that counts as fully weak rock
-  weak_log: 2.0                 # erodibility x e^(weak_log) on fully weak rock, / on fully strong
+  weak_ref_m: 15                # erodibility rises from k_base to k_base + 1 between weak_thr_m and weak_thr_m + weak_ref_m of
+  weak_thr_m: 6                 # ... quarry depth: gullies follow crush zones and weak joints, not every fall line
+  k_base: 0.1
+  min_deg: 28                   # no gully cutting on ground gentler than this (smoothed over 24 m): no slots across plateau lips
   max_share: 1.3                # no cell cut more than this x the unit's gully_m
   recentre: true
   recentre_m: 300
 
-quarry_share: 1.0               # block quarry amplitude after the gullies are cut
+quarry_share: 1.0
+quarry_recentre_m: 300          # the block step's mean change over this is taken back out (the wall keeps its place)               # block quarry amplitude after the gullies are cut
 despeckle: true                 # 3 x 3 median on the exposed cells after the block step
+summit_guard_m: 1000            # no ground raised above the highest point of the ground before within this
 search_m: 1.0                   # vertical step of the block search (m)
 failure_trim: true              # trim faces steeper than the rock holds at 8 m
 talus:
@@ -77,15 +86,24 @@ talus:
 # slot_m deep and slot_w_m wide.
 units:
   gneiss: &gneiss                # Naeroyfjord, Aurland, Romsdal: foliation bands, two steep joint sets, couloirs on crush zones
-    amp_m: 10                    # half-range of the block-by-block quarry depth (m); zones and couloirs scale with it
+    amp_m: 8                     # half-range of the block-by-block quarry depth (m); zones and couloirs scale with it
+    max_raise_m: 40              # the block step raises no buttress more than this and cuts no cell deeper than max_cut_m
+    max_cut_m: 60                # ... (real buttress-to-couloir relief at 8 m: 95th percentile 25 to 60 m)
+    scour_amp_m: 5               # on ice-scoured gentle rock (knob relief at 8 m: Hardangervidda's edge 5.4 m, Lewis 7.2 m rms)
+    scour_ramp: 1.2              # each block rises down-ice by this x amplitude, then breaks off (roches moutonnees)
+    scour_quiet: 0.9             # on scoured ground the block-by-block chance term is cut by this share (knobs and basins come from
+                                 # ... beds, weak joints and the ramps, not from every block)
+    scour_slot_cut: 0.95         # weak-joint trenches nearly gone on scoured ground (they closed into strings of tiny lakes)
+    scour_bed_cut: 0.9           # beds nearly silent on scoured ground (folded beds crossing near-flat rock drew bull's-eye rings)
     gully_m: 80                  # depth of a full gully on bare wall (real fjord-wall couloirs: 20 to 80 m)
     hard_gain: 0.6               # how much the map's hard and soft units (by erodibility) add to the strength contrast
     trim_deg: 74                 # steepest face held at 8 m (real p95 over 48 m: 59 to 71)
     families:
-      - {kind: bedding, bed_m: [15, 45], share_hard: 0.4, contrast: 1.1, stagger: 0.0, warp_m: 70, warp_wl_m: 700, fade_wl_m: 400}   # foliation, folded at outcrop scale (PROPOSAL: the map's folds are 3.6 km)
+      - {kind: bedding, bed_m: [10, 32], share_hard: 0.4, contrast: 1.1, stagger: 0.0, warp_m: 70, warp_wl_m: 700, fade_wl_m: 400}   # foliation, folded at outcrop scale (PROPOSAL: the map's folds are 3.6 km)
       - {kind: joint, turn_deg: 0, dip_deg: 82, spacing_m: [40, 120], stagger: 0.2, warp_m: 8, warp_wl_m: 400, weak: 0.2, slot_m: 12, slot_w_m: 12}
       - {kind: joint, turn_deg: 0, map_set: 1, dip_deg: 78, spacing_m: [60, 160], stagger: 0.25, warp_m: 10, warp_wl_m: 500, weak: 0.15, slot_m: 10, slot_w_m: 10}
-      - {kind: zone, map_set: 1, wl_m: 300, octaves: 2, stretch: 1.0, edge: 2.0, contrast: 5.0, rough: 0.6}   # buttresses and broad hollows
+      - {kind: zone, map_set: 1, wl_m: 300, octaves: 2, stretch: 1.0, edge: 3.0, contrast: 5.0, rough: 0.6}   # buttresses and broad hollows
+      - {kind: zone, map_set: 0, wl_m: 200, octaves: 1, stretch: 2.0, edge: 3.0, contrast: 10.0, rough: 0.3}   # big slabs and spurs (128 to 256 m)
       - {kind: joint, role: couloir, turn_deg: 8, dip_deg: 85, spacing_m: [150, 350], stagger: 0.0, warp_m: 25, warp_wl_m: 800, weak: 0.55, slot_m: 40, slot_w_m: 50, contrast: 0.0}
   north_gneiss: *gneiss
   granite:                       # Yosemite, Lofoten, Lysefjord, Squamish: sheeting and widely spaced vertical joints

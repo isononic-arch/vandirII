@@ -136,11 +136,73 @@ def oblique(path, out, box, bearing=215.0, title="", px=8.0):
     _save(fig, out)
 
 
+def couloir_hist(out, path, reals=("naeroy", "aurland", "eidfjord", "romsdal", "lysefjord", "lofoten")):
+    """Couloir spacing and depth (studies.fabric.measure.couloirs), ours before and after against the real walls."""
+    from studies.fabric.measure import couloirs
+    from studies.fabric.real import load
+    d = np.load(path)
+    sea = d["ocean"].astype(bool) | (d["lake"].astype(bool) if "lake" in d else False)
+    sets = []
+    rs, rd = [], []
+    for n in reals:
+        h, s = load(n)
+        a, b = couloirs(h, s)
+        rs.append(a)
+        rd.append(b)
+    sets.append(("real walls (Kartverket 1 m, at 8 m)", np.concatenate(rs), np.concatenate(rd), "#333333"))
+    for key, t, col in (("h_before_fabric", "ours before", "#999999"), ("h", "ours with fabric", "#c0392b")):
+        a, b = couloirs(d[key].astype(float), sea)
+        sets.append((t, a, b, col))
+    fig, ax = plt.subplots(1, 2, figsize=(13, 5), dpi=80)
+    for t, a, b, col in sets:
+        ax[0].hist(a, bins=np.arange(0, 400, 16), density=True, histtype="step", lw=2, color=col, label=f"{t}: median {np.median(a):.0f} m")
+        ax[1].hist(b, bins=np.logspace(np.log10(5), np.log10(150), 25), density=True, histtype="step", lw=2, color=col,
+                   label=f"{t}: median {np.median(b):.1f}, 95% {np.percentile(b, 95):.0f} m")
+    ax[1].set_xscale("log")
+    ax[0].set_xlabel("spacing between couloirs along the contour, m")
+    ax[1].set_xlabel("couloir depth below the lower buttress beside it, m")
+    for a in ax:
+        a.legend(fontsize=9)
+    fig.suptitle("Couloirs on rock walls at 8 m (5 m deep or more)")
+    fig.tight_layout()
+    _save(fig, out)
+
+
+def plateau_panel(out, path, cx, cy, km=3.0, reals=("lewis", "vidda")):
+    """Ice-scoured gentle ground: ours before and after beside real knock-and-lochan ground, same scale and light."""
+    from studies.fabric.real import load
+    from studies.iceforms.measure import flat_lakes
+    d = np.load(path)
+    sl = crop(d, cx, cy, km)
+    hb = d["h_before_fabric"][sl].astype(float)
+    tiles = [("ours before", paint(hb, d["ocean"][sl], d["lake64"][sl] if "lake64" in d else None, 8.0, top=TOP)),
+             ("ours with fabric", paint(d["h"][sl].astype(float), d["ocean"][sl], d["lake"][sl], 8.0, top=TOP))]
+    n = int(km * 1000 / 8)
+    for r in reals:
+        h, s = load(r)
+        h, s = h[:n, :n], s[:n, :n]
+        lk = flat_lakes(h, s)
+        top = TOP if np.nanmax(h) > 600 else 300.0
+        tiles.append((f"{r} (lidar, at 8 m)", paint(h, s, lk, 8.0, top=top)))
+    fig, ax = plt.subplots(1, len(tiles), figsize=(4.6 * len(tiles), 5), dpi=80)
+    for a, (t, img) in zip(ax, tiles):
+        a.imshow(img)
+        a.set_title(t, fontsize=10)
+        a.axis("off")
+    fig.suptitle(f"Ice-scoured gentle rock, {km:g} km squares, north up (Lewis coloured for its own height range)")
+    fig.tight_layout()
+    _save(fig, out)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "sheet":
         sheet(a[1], a[2], a[3:])
     elif a[0] == "closeup":
         closeup(a[1], a[2:])
+    elif a[0] == "couloirs":
+        couloir_hist(a[1], a[2])
+    elif a[0] == "plateau":
+        plateau_panel(a[1], a[2], float(a[3]), float(a[4]))
     elif a[0] == "oblique":
         oblique(a[1], a[2], [float(v) for v in a[3].split(",")], float(a[4]) if len(a) > 4 else 215.0, a[5] if len(a) > 5 else "")

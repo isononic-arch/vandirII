@@ -16,7 +16,8 @@ def moves(d, dx=8.0):
     h0 = d["h_before_fabric"].astype(float)
     h = d["h"].astype(float)
     sea = d["ocean"].astype(bool)
-    lake = d["lake"].astype(bool) if "lake" in d else np.zeros(h.shape, bool)
+    # the water that was there before: the 64 m lakes where the tile has them (new rock-basin lakes are not a moved shore)
+    lake = d["lake64"].astype(bool) if "lake64" in d else (d["lake"].astype(bool) if "lake" in d else np.zeros(h.shape, bool))
     dd = h - h0
     land = ~sea & ~lake
     out = {}

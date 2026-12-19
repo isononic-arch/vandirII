@@ -211,3 +211,71 @@ def main(args):
 
 if __name__ == "__main__":
     main(sys.argv[1:])
+
+
+BANDS = [(16, 32), (32, 64), (64, 128), (128, 256)]
+
+
+def band_power(h, sea, dx=DX, mask=None):
+    """Mean wall power in four octave bands of wavelength (m), from the same windows as wall_spectrum."""
+    k, P, n = wall_spectrum(h, sea, dx, mask=mask)
+    out = {}
+    for a, b in BANDS:
+        m = (1 / k >= a) & (1 / k < b)
+        out[f"{a}-{b}"] = float(np.mean(P[m])) if n else float("nan")
+    return out
+
+
+def couloirs(h, sea, dx=DX, n_lines=300, length_m=2000.0, smooth_m=150.0, min_depth=5.0, wall_deg=35.0, seed=1):
+    """Traverses along the contour of the wall smoothed over smooth_m, starting at random steep cells: couloirs are the
+    low points between two buttresses, deeper than min_depth below the lower buttress. Returns the spacings (m) and
+    depths (m, below the lower of the two buttresses beside) of all couloirs found."""
+    hs = ndi.gaussian_filter(np.where(sea, 0, h), smooth_m / dx / 2)
+    gy, gx = np.gradient(hs, dx)
+    g = np.hypot(gx, gy) + 1e-9
+    tx, ty = -gy / g, gx / g                      # along the contour (cols, rows)
+    s = np.degrees(np.arctan(g))
+    rng = np.random.default_rng(seed)
+    inner = np.zeros(h.shape, bool)
+    b = int(400 / dx)
+    inner[b:-b, b:-b] = True
+    cand = np.argwhere((s > wall_deg) & ~sea & inner)
+    sp, dp = [], []
+    if not len(cand):
+        return np.array(sp), np.array(dp)
+    step = dx / 2
+    for (i, j) in cand[rng.choice(len(cand), min(n_lines, len(cand)), replace=False)]:
+        y, x = float(i), float(j)
+        prof, z0 = [], hs[i, j]
+        for _ in range(int(length_m / step)):
+            iy, ix = int(round(y)), int(round(x))
+            if not (0 <= iy < h.shape[0] and 0 <= ix < h.shape[1]) or sea[iy, ix] or s[iy, ix] < 25:
+                break
+            # stay on the smoothed contour: step along it, then pull back to height z0 down the gradient
+            y += ty[iy, ix] * step / dx
+            x += tx[iy, ix] * step / dx
+            iy, ix = int(round(y)), int(round(x))
+            if not (0 <= iy < h.shape[0] and 0 <= ix < h.shape[1]):
+                break
+            dz = hs[iy, ix] - z0
+            y -= gy[iy, ix] / g[iy, ix] ** 2 * dz / dx
+            x -= gx[iy, ix] / g[iy, ix] ** 2 * dz / dx
+            prof.append(ndi.map_coordinates(h, [[y], [x]], order=1)[0])
+        prof = np.array(prof)
+        if len(prof) * step < 400:
+            continue
+        # buttresses: maxima over 24 m; couloirs: minima between two buttresses
+        r = max(1, int(12 / step))
+        mx = np.where(prof == ndi.maximum_filter1d(prof, 2 * r + 1))[0]
+        last = None
+        for a_, b_ in zip(mx[:-1], mx[1:]):
+            if b_ - a_ < 2:
+                continue
+            k = a_ + int(np.argmin(prof[a_:b_ + 1]))
+            d = min(prof[a_], prof[b_]) - prof[k]
+            if d >= min_depth:
+                dp.append(d)
+                if last is not None:
+                    sp.append((k - last) * step)
+                last = k
+    return np.array(sp), np.array(dp)

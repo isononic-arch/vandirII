@@ -3,6 +3,7 @@
 Each place is a square box centred on a wall; `src` says which national model serves it:
   kv     Kartverket's national 1 m terrain model (NHM DTM, WCS at wcs.geonorge.no, EPSG:25833), fetched at 2 m
   hrdem  NRCan HRDEM 1 m lidar (cloud GeoTIFF mosaic, found through the STAC catalogue), read at 2 m
+  srsp   Scottish Remote Sensing Portal lidar (Outer Hebrides 2019, 50 cm), read at 2 m
   usgs   USGS 3DEP (1 m lidar where flown, else 1/3 arc-second), ImageServer exportImage, fetched at 2 m in UTM
   tz     Mapzen/Tilezen terrarium tiles (New Zealand: LINZ 8 m DEM; Scotland: EU-DEM 25 m) at 8 m
 """
@@ -28,6 +29,11 @@ PLACES = [
          note="Stawamus Chief, Squamish: sheeted granite dome and walls, NRCan HRDEM 1 m lidar"),
     dict(name="finlayson", src="hrdem", lat=48.468, lon=-123.552, km=4, rock="granite", kind="granite knob",
          note="Mount Finlayson above Goldstream, Vancouver Island: a granodiorite knob (the brief's analogue for West's knob)"),
+    # ice-scoured gentle ground: knock-and-lochan
+    dict(name="lewis", src="srsp", os="NB32SW", os_xy=(132500, 922500), lat=58.16, lon=-6.55, km=4, rock="gneiss",
+         kind="knock-and-lochan", note="Central Lewis moor west of Stornoway: Lewisian gneiss scoured by the ice sheet, Scottish lidar 2019 at 50 cm"),
+    dict(name="vidda", src="kv", lat=60.33, lon=7.42, km=4, rock="gneiss", kind="knock-and-lochan",
+         note="Hardangervidda's western edge: scoured gneiss knobs and rock-basin lakes, Kartverket 1 m"),
     # New Zealand fjords (LINZ 8 m via terrarium)
     dict(name="milford", src="tz", lat=-44.615, lon=167.880, km=4, rock="granite", kind="fjord wall",
          note="Milford Sound under Mitre Peak: diorite and gneiss"),

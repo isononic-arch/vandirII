@@ -93,14 +93,33 @@ def fetch_hrdem(p, cell=2.0):
     raise RuntimeError(f"HRDEM: no tile covers {p['name']}")
 
 
+SRSP = "https://srsp-open-data.s3.eu-west-2.amazonaws.com/lidar/outer-hebrides/2019/dtm/50cm/27700/gridded/{t}_50CM_DTM_OUTERHEBRIDES2019.tif"
+
+
+def fetch_srsp(p, cell=2.0):
+    """Scotland's Outer Hebrides lidar (2019, 50 cm terrain model, Scottish Remote Sensing Portal, Open Government
+    Licence), one 5 km Ordnance Survey quarter-square named in p['os'], a box of p['km'] round p['os_xy'] (EPSG:27700)."""
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.windows import from_bounds
+    cx, cy = p["os_xy"]
+    L = p["km"] * 1000.0
+    n = int(L / cell)
+    with rasterio.open(SRSP.format(t=p["os"])) as src:
+        win = from_bounds(cx - L / 2, cy - L / 2, cx + L / 2, cy + L / 2, src.transform)
+        a = src.read(1, window=win, out_shape=(n, n), resampling=Resampling.average, boundless=True, fill_value=-9999).astype(np.float32)
+    a[a < -100] = np.nan
+    return a, 27700
+
+
 def block_mean(a, f):
     ny, nx = (a.shape[0] // f) * f, (a.shape[1] // f) * f
     return np.nanmean(a[:ny, :nx].reshape(ny // f, f, nx // f, f), axis=(1, 3))
 
 
 def fetch(p):
-    if p["src"] in ("kv", "usgs", "hrdem"):
-        h2, epsg = fetch_hrdem(p) if p["src"] == "hrdem" else fetch_metric(p)
+    if p["src"] in ("kv", "usgs", "hrdem", "srsp"):
+        h2, epsg = {"hrdem": fetch_hrdem, "srsp": fetch_srsp}.get(p["src"], fetch_metric)(p)
         h = block_mean(h2, 4)
         sea = ~np.isfinite(h) | (h <= 0.5)
         h = np.where(np.isfinite(h), h, 0.0)

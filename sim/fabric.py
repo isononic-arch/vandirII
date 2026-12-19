@@ -170,19 +170,27 @@ def cached_beds(world, x0, z0, dx, shape, c):
 
 # ---------------------------------------------------------------- exposure and ice
 
-def exposure(h, sed, water, dx, c, bare=None):
+def exposure(h, sed, water, dx, c, bare=None, scour=None, ice_on=None):
+    """Wall exposure (steep bare rock) and scour exposure (gentle rock under thick ice at the glacial maximum, where the
+    same blocks give knock-and-lochan relief instead of cliffs). Returns (w, w_wall, w_scour, smoothed slope)."""
     e = c["exposure"]
     hs = ndi.gaussian_filter(h, e["smooth_m"] / (2 * dx))
     s = slope_deg(hs, dx)
     a, b = e["slope_deg"]
-    w = smooth01((s - a) / (b - a))
+    ww = smooth01((s - a) / (b - a))
     if bare is not None:
-        w = np.maximum(w, e["bare_floor"] * bare.astype(float) * smooth01((s - 12) / 10))
-    w = w * np.exp(-np.maximum(sed, 0) / e["sed_m"])
+        ww = np.maximum(ww, e["bare_floor"] * bare.astype(float) * smooth01((s - 12) / 10))
+    cover = np.exp(-np.maximum(sed, 0) / e["sed_m"])
+    ww = ww * cover
+    ws = np.zeros(h.shape)
+    sc = c.get("scour", {})
+    if sc.get("enabled") and scour is not None and ice_on is not None:
+        ws = np.clip(scour, 0, 1) * ice_on * (1 - smooth01((s - sc["max_deg"] + 4) / 8)) * cover
     if water.any():
         d = ndi.distance_transform_edt(~water) * dx
-        w = w * smooth01(d / e["water_m"] - 0.5)
-    return w
+        f = smooth01(d / e["water_m"] - 0.5)
+        ww, ws = ww * f, ws * f
+    return np.maximum(ww, ws), ww, ws, s
 
 
 def ice_factor(h, ice_max, h64, dx, c):
@@ -201,7 +209,7 @@ def ice_factor(h, ice_max, h64, dx, c):
     cosang = fx * vx + fy * vy
     f = ic["side"] + (ic["lee"] - ic["side"]) * np.clip(cosang, 0, 1) + (ic["stoss"] - ic["side"]) * np.clip(-cosang, 0, 1)
     on = smooth01(ice_max / ic["min_ice_m"] - 0.5)
-    return 1 + (f - 1) * on
+    return 1 + (f - 1) * on, vx, vy, on
 
 
 # ---------------------------------------------------------------- the block search
@@ -225,7 +233,8 @@ class Family:
         sp = spec.get("spacing_m", spec.get("bed_m"))
         # spacing varies from place to place through a phase that wanders (a ratio of absolute coordinates would draw rings)
         self.sp = np.full(len(X), 0.5 * (sp[0] + sp[1]))
-        self.phase = 0.5 * (sp[1] - sp[0]) / self.sp[0] * 4.0 * value_noise(X, Y, 1800.0, self.salt + np.uint64(7), 2)
+        # the wander stays well under the planes' own gradient, so no trace closes on itself into a loop
+        self.phase = 0.5 * (sp[1] - sp[0]) / self.sp[0] * value_noise(X, Y, 1800.0, self.salt + np.uint64(7), 2)
         if self.kind == "bedding":                      # bed partings wander and die out: no ruled lines across a face
             self.base = P["s0"] + spec.get("warp_m", 0.0) * value_noise(X, Y, spec.get("warp_wl_m", 300.0), self.salt + np.uint64(5), 2)
             self.fade = np.clip(0.5 + 1.2 * value_noise(X, Y, spec.get("fade_wl_m", 500.0), self.salt + np.uint64(6), 2), 0, 1)
@@ -233,9 +242,11 @@ class Family:
             self.base = -P["hs"]
         else:                                           # steep joint: strike from the map's joint set plus a turn
             a = np.deg2rad(joint_az[spec.get("map_set", 0)] + spec.get("turn_deg", 0.0))
-            a = a + np.deg2rad(12.0) * value_noise(X, Y, 3000.0, self.salt + np.uint64(3), 2)     # joints bend gently
             dip = np.deg2rad(spec["dip_deg"])
-            acr = X * np.cos(a) + Y * np.sin(a)
+            # joints bend gently: a sideways wander of bend_m over 3 km (a rotation of absolute world coordinates, tried
+            # first, swung traces through kilometres and drew whorls)
+            acr = X * np.cos(a) + Y * np.sin(a) + spec.get("bend_m", 120.0) * value_noise(X, Y, 3000.0, self.salt + np.uint64(3), 2)
+            self.nx, self.ny = np.full(len(X), np.cos(a)), np.full(len(X), np.sin(a))
             self.along = X * np.sin(a) - Y * np.cos(a)
             self.zc = np.cos(dip)
             warp = spec.get("warp_m", 0.0) * value_noise(X, Y, spec.get("warp_wl_m", 300.0), self.salt + np.uint64(5), 2)
@@ -262,16 +273,22 @@ def block_r(P, fams, contr, slots, spec, cells, zl, ampl, salt, tables, recs):
     for f, cf, (weak, slot_m, slot_w) in zip(fams, contr, slots):
         if f.kind == "zone":
             zv = f.v[cells]
-            r += cf * zv
+            wallw = 1 - P["sc"][cells] if P.get("sc") is not None else 1.0     # buttresses are wall forms
+            r += cf * zv * wallw
             rough *= 1 + f.spec.get("rough", 0.0) * np.clip(zv, -1, 1)
             continue
         u = f.coord(zl, cells, other)
         j = np.floor(u).astype(np.int64)
-        idx_all.append(j)
+        if f.kind == "bedding" and P.get("sc") is not None:   # on scoured ground beds do not split blocks (no rings where
+            jb = np.where(P["sc"][cells] > 0.5, 0, j)          # ... folded beds cross near-flat rock)
+        else:
+            jb = j
+        idx_all.append(jb)
         if f.kind == "bedding":                         # hard beds thin out and pinch along strike: contrast fades in and out
             hard = hash01(f.salt, j) < f.spec["share_hard"]
             sh = f.spec["share_hard"]
-            r += cf * f.fade[cells] * np.where(hard, -1.0, sh / (1 - sh))
+            bcut = 1 - spec.get("scour_bed_cut", 0.0) * P["sc"][cells] if P.get("sc") is not None else 1.0
+            r += cf * bcut * f.fade[cells] * np.where(hard, -1.0, sh / (1 - sh))
         elif cf:
             r += cf * (2 * hash01(f.salt + np.uint64(1), j, *(idx_all[:-1])) - 1)
         if weak > 0:
@@ -282,10 +299,28 @@ def block_r(P, fams, contr, slots, spec, cells, zl, ampl, salt, tables, recs):
             if f.kind == "joint":       # a weak zone runs some hundreds of metres, then dies out
                 seg = np.floor(f.along[cells] / 400.0)
                 gate &= hash01(f.salt + np.uint64(4), near, seg) < 0.8
-            r += np.where(gate, slot_m * np.clip(1 - d / slot_w, 0, 1), 0.0) / np.maximum(ampl, 1e-6)
-        other = j
+            sw_ = 1 - spec.get("scour_slot_cut", 0.75) * P["sc"][cells] if P.get("sc") is not None else 1.0  # shallow troughs on scoured ground
+            r += sw_ * np.where(gate, slot_m * np.clip(1 - d / slot_w, 0, 1), 0.0) / np.maximum(ampl, 1e-6)
+        other = jb
     if idx_all:
-        r += rough * (2 * hash01(salt + np.uint64(17), *idx_all) - 1)
+        quiet = 1 - spec.get("scour_quiet", 0.0) * P["sc"][cells] if P.get("sc") is not None else 1.0
+        r += quiet * rough * (2 * hash01(salt + np.uint64(17), *idx_all) - 1)
+    if P.get("sc") is not None and spec.get("scour_ramp", 0):    # roches moutonnees: each block rises gently down-ice and
+        best, q = np.zeros(len(cells)), np.zeros(len(cells))     # ... breaks off at its down-ice joint (plucked lee face)
+        js = []
+        for f in fams:
+            if f.kind != "joint":
+                continue
+            u = f.coord(zl, cells, None)
+            js.append(np.floor(u).astype(np.int64))
+            fr = u - js[-1]
+            dot = f.nx[cells] * P["vx"][cells] + f.ny[cells] * P["vy"][cells]
+            take = np.abs(dot) > best
+            q = np.where(take, np.where(dot > 0, fr, 1 - fr), q)
+            best = np.where(take, np.abs(dot), best)
+        # each joint block its own knob: most low, a few prominent (no washboard of equal ramps)
+        size = hash01(salt + np.uint64(29), *js) ** 2 if js else 1.0
+        r += spec["scour_ramp"] * P["sc"][cells] * size * (0.5 - q)
     if tables:                                          # the map's own hard and soft units at this height
         hk = np.zeros(len(cells))
         rs = recs
@@ -323,7 +358,7 @@ def quarry(P, fams, spec, sel, w, zstep, salt, tables, rec):
         L = np.where(live)[0]
         zl = z[L]
         r = block_r(P, fams, contr, slots, spec, sel[L], zl, amp[L], salt, tables, rec_s[L])
-        R = wv[L] * amp[L] * r
+        R = np.clip(wv[L] * amp[L] * r, -spec.get("max_raise_m", 40.0), spec.get("max_cut_m", 60.0))
         ok = (h0[L] - zl) >= R
         if ok.any():
             Lk = L[ok]
@@ -537,7 +572,7 @@ def scree(h, debris, water, dx, c):
 # ---------------------------------------------------------------- the whole step
 
 def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice_max=None, h64=None, bare=None,
-          world=None, joint_az=None, log=print):
+          world=None, joint_az=None, scour=None, log=print):
     """Return (new h, new sed, fields) for an 8 m tile. h is ground height (m), sed loose cover (m), x0/z0 the tile's
     world origin (m). `world` (sim.tectonics.World) is built here when not given."""
     t0 = time.time()
@@ -550,8 +585,12 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
     X = x0 + (np.arange(nx) + 0.5) * dx
     Y = z0 + (np.arange(ny) + 0.5) * dx
     XX, YY = np.meshgrid(X, Y)
-    w = exposure(h, sed, water, dx, c, bare)
-    ice = ice_factor(h, ice_max, h64, dx, c) if ice_max is not None else np.ones(h.shape)
+    if ice_max is not None:
+        ice, vx, vy, ice_on = ice_factor(h, ice_max, h64, dx, c)
+    else:
+        ice, vx, vy, ice_on = np.ones(h.shape), np.zeros(h.shape), np.zeros(h.shape), np.zeros(h.shape)
+    w, w_wall, w_scour, slope_s = exposure(h, sed, water, dx, c, bare, scour, ice_on)
+    scour_share = np.where(w > 1e-6, w_scour / np.maximum(w_wall + w_scour, 1e-6), 0.0)
     # the map's beds and joint azimuths
     if joint_az is None:
         from sim.tectonics import load_config
@@ -581,8 +620,11 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
             if fmv not in hs_by:
                 hs_by[fmv] = ndi.gaussian_filter(h.astype(np.float64), fmv / dx / 2)
         idx = np.flatnonzero(cells)
+        sc_ = scour_share.ravel()[idx]
+        ampmul = 1 + (spec.get("scour_amp_m", spec["amp_m"]) / spec["amp_m"] - 1) * sc_
         P = dict(X=XX.ravel()[idx], Y=YY.ravel()[idx], h0=h.ravel()[idx].astype(np.float64), s0=s0.ravel()[idx].astype(np.float64),
-                 ice=ice.ravel()[idx], hs=hs_by[fm[0]].ravel()[idx] if fm else None)
+                 ice=ice.ravel()[idx] * ampmul, hs=hs_by[fm[0]].ravel()[idx] if fm else None,
+                 sc=sc_, vx=vx.ravel()[idx], vy=vy.ravel()[idx])
         usalt = salt + np.uint64(1000 * (ui + 1))
         fams = [Family(f, k, usalt, P, joint_az) for k, f in enumerate(spec["families"])]
         recs = rec.ravel()[idx]
@@ -594,7 +636,7 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
             cc = np.arange(s_, min(s_ + CH, len(idx)))
             R0[cc] = amp[cc] * block_r(P, fams, contr, slots, spec, cc, P["h0"][cc], amp[cc], usalt, tables, recs[cc])
         weak_m.ravel()[idx] = R0 * wr[idx]
-        depth.ravel()[idx] = spec.get("gully_m", 0.0) * P["ice"]
+        depth.ravel()[idx] = spec.get("gully_m", 0.0) * ice.ravel()[idx] * (1 - sc_)
         groups.append((ui, name, n, idx, P, fams, spec, usalt, recs))
     lower = np.zeros(h.shape)
     if c.get("carve", {}).get("enabled") and depth.any():
@@ -614,12 +656,21 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
         stats["units"][name] = dict(cells=n, mean_change_m=round(float((znew - h.ravel()[idx]).mean()), 2),
                                     quarry_change_m=round(float((znew - h_c).mean()), 2))
         log(f"  fabric {name}: {n} cells, mean change {stats['units'][name]['mean_change_m']} m", flush=True)
+    if c.get("quarry_recentre_m"):                     # the top kept block favours the proudest one: take the local mean change
+        dq = np.where(on, out - h, 0.0)                  # ... back out so the wall keeps its place (300 m)
+        sig = c["quarry_recentre_m"] / dx / 2
+        wsum = ndi.gaussian_filter(on.astype(float), sig)
+        out = out - np.where(on, ndi.gaussian_filter(dq, sig) / np.maximum(wsum, 1e-3), 0.0) * w
     if c.get("incise", {}).get("enabled") and depth.any():
         tan_i = np.full(h.shape, np.tan(np.deg2rad(c["units"]["default"]["trim_deg"])))
         for ui, name in enumerate(unit_names):
             if c["units"].get(name):
                 tan_i[units == ui] = np.tan(np.deg2rad(c["units"][name]["trim_deg"]))
-        K = np.exp(np.clip(weak_m / c["incise"]["weak_ref_m"], -2, 2) * c["incise"]["weak_log"])
+        gi = c["incise"]
+        # gullies only on crush zones and weak lines (rock breaking along them, not running water rilling a smooth wall),
+        # and only on walls: none under min_deg
+        K = gi["k_base"] + smooth01((weak_m - gi["weak_thr_m"]) / gi["weak_ref_m"])
+        K = K * smooth01((slope_s - gi["min_deg"]) / 6)
         before = out.copy()
         out = incise(out, K, w, depth, water, tan_i, dx, c)
         cutm = before - out
@@ -648,6 +699,10 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
     dep = scree(out, debris, water, dx, c)
     out = out + dep
     sed2 = np.maximum(sed, 0) + dep
+    # no ground above the highest point of the ground before within summit_guard_m (summits keep their height; the
+    # regional pass clips 8 m ground to 1.008 x the 64 m summit within 1 km)
+    gm = int(c.get("summit_guard_m", 1000) / dx) | 1
+    out = np.minimum(out, ndi.maximum_filter(h, gm))
     # nothing on the sea or lakes changes, and no land is lowered into the sea
     out = np.where(water, h, out)
     out = np.where(~water & (h > 0), np.maximum(out, np.minimum(h, 1.0)), out)
@@ -657,12 +712,13 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
     return out.astype(np.float32), sed2.astype(np.float32), dict(w=w.astype(np.float32), dep=dep.astype(np.float32), ice=ice.astype(np.float32), carve=lower.astype(np.float32)), stats
 
 
-def on_tile(t, h, sed, lake, bare, keep, cfg=None, log=print):
+def on_tile(t, h, sed, lake, scour, keep, cfg=None, log=print):
     """For sim/iceforms.py: the fabric on a tile's haloed 8 m ground (t is iceforms' cut). Returns h, sed, keep (with the
     ground before the fabric and the fabric's fields added) and a short report."""
     names = list(t["world"].cfg["rock"]["units"])
     h2, sed2, f, stats = apply(h, sed, t["ocean"], t["units"], names, float(t["x0"]), float(t["z0"]), float(t["dx"]), cfg=cfg,
-                               lake=lake, ice_max=t.get("ice_max"), h64=t.get("h64"), bare=bare, world=t["world"], log=log)
+                               lake=lake if lake is not None else t.get("lake64"), ice_max=t.get("ice_max"), h64=t.get("h64"),
+                               world=t["world"], scour=scour, log=log)
     keep = dict(keep, h_before_fabric=np.asarray(h, np.float32), fabric_w=f["w"], fabric_scree=f["dep"], fabric_carve=f["carve"])
     return h2.astype(np.float64), sed2.astype(np.float64), keep, dict(seconds=stats["seconds"], exposed_share=stats["exposed_share"])
 
@@ -673,7 +729,7 @@ def run_file(src, dst=None, log=print):
     names = list(load_config()["rock"]["units"])
     h, sed, f, stats = apply(d["h"].astype(np.float64), d.get("sed", np.zeros(d["h"].shape)), d["ocean"].astype(bool), d["units"], names,
                              float(d["x0"]), float(d["z0"]), float(d["dx"]), lake=d.get("lake"), ice_max=d.get("ice_max"),
-                             h64=d.get("h64"), bare=d.get("bare"), log=log)
+                             h64=d.get("h64"), bare=d.get("bare"), scour=d.get("scour"), log=log)
     d["h_before_fabric"] = d["h"]
     d["h"], d["sed"] = h, sed
     if "surf" in d:
