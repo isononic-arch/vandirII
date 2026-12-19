@@ -82,6 +82,19 @@ def coast_point(dem: Path, lat0, lon0, search_km, want="steep", cell_m=30.0):
     return lat0 + dy / 111320.0, lon0 + dxm / (111320.0 * np.cos(np.radians(lat0)))
 
 
+def steep_point(dem: Path, lat0, lon0, search_km, win_km=2.0, cell_m=30.0):
+    """The centre of the steepest win_km window within search_km of (lat0, lon0): the share of ground over 40 degrees."""
+    h = real_window(dem, lat0, lon0, search_km, cell_m)
+    gy, gx = np.gradient(h, cell_m)
+    st = (np.degrees(np.arctan(np.hypot(gx, gy))) > 40) & (h > 2)
+    k = int(round(win_km * 1000 / cell_m))
+    share = ndi.uniform_filter(st.astype(float), size=k)
+    r, c = np.unravel_index(np.argmax(share), h.shape)
+    n = h.shape[0]
+    dy, dxm = ((n - 1) / 2 - r) * cell_m, (c - (n - 1) / 2) * cell_m
+    return lat0 + dy / 111320.0, lon0 + dxm / (111320.0 * np.cos(np.radians(lat0))), float(share.max())
+
+
 def real_rgb(h, cell_m):
     sh = maps.hillshade(h, cell_m, 1.0)
     gy, gx = np.gradient(h, cell_m)
@@ -235,6 +248,21 @@ def main(argv):
         P.append(panel(hr, *real_rgb(hr, 8.0), 8.0, 2, REAL[kk][2], angle=135))
     out.append(sheet(P, "a sea-cliff stretch at 8 m beside two real ones, 2 km windows, true height, from the north-west",
                      "island_8m_cliffs.jpg", ""))
+    # 6. the steepest face: the island's biggest wall over 50 degrees (an ice-cut trough wall) beside the steepest real faces
+    gy, gx = np.gradient(Q["h"].astype(float), dx)
+    st = isl & (np.degrees(np.arctan(np.hypot(gx, gy))) > 50)
+    k = int(round(2000 / dx))
+    share = ndi.uniform_filter(st.astype(float), size=k)
+    r_, c_ = np.unravel_index(np.argmax(share), share.shape)
+    fx, fy = (float(Q["x0"]) + c_ * dx) / 1000, (float(Q["z0"]) + r_ * dx) / 1000
+    P = [panel(*ours(Q, Qs, window(Q, fx, fy, 2.0), 8.0), 8.0, 2, f"cold_isle: its steepest 2 km ({share.max() * 100:.0f}% over 50 degrees), an ice-cut trough wall")]
+    for kk, lat, lon, srch, lab_ in (("jm_beerenberg", 71.08, -8.17, 14.0, "Jan Mayen, Beerenberg's steepest 2 km"),
+                                     ("kanaga_steep", 51.92, -177.16, 10.0, "Kanaga's steepest 2 km")):
+        la, lo, sh_ = steep_point(dem, lat, lon, srch)
+        hr = real_window(dem, la, lo, 2.0, 8.0)
+        P.append(panel(hr, *real_rgb(hr, 8.0), 8.0, 2, f"{lab_} ({sh_ * 100:.0f}% over 40 degrees at 30 m)"))
+    out.append(sheet(P, "the steepest face at 8 m beside the steepest real faces, 2 km windows, true height, from the north",
+                     "island_8m_steep_face.jpg", "Real ground: 30 m data, so its steepest faces read gentler than 8 m ground would show them."))
     print("written:", [p.name for p in out])
 
 

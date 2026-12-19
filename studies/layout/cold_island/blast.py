@@ -146,9 +146,34 @@ def carve(d: dict, c: dict) -> dict:
             dd, (pr, pc) = ndi.distance_transform_edt(~pm, return_indices=True)
             tt = pos[pr, pc]
             hw = half * (0.4 + 0.6 * tt)
-            th = lh["fill_m"] * (0.5 + 0.5 * tt) * np.clip(1 - (dd * dx / hw) ** 2, 0, 1) * ~ocean
+            q_ = dd * dx / hw                                          # 0 on the path's line, 1 at the deposit's edge
+            lev = lh.get("levee", 0.5) * np.exp(-((q_ - 0.8) / 0.12) ** 2)   # levees: the flow's edges stop first and stand higher
+            th = lh["fill_m"] * (0.5 + 0.5 * tt) * np.clip(1 - q_ ** 2 + lev, 0, None) * (q_ < 1) * ~ocean
             new += th
             kind[(th > 0.3) & (kind == 0)] = 4
+            # lobes at the mouth: overlapping tongues spreading out from the valley, each with a steep bouldery front
+            r_m, c_m = divmod(int(idx[-1]), nx)
+            vdir = np.array([r_m - divmod(int(idx[max(0, idx.size - 12)]), nx)[0], c_m - divmod(int(idx[max(0, idx.size - 12)]), nx)[1]], float)
+            vdir /= max(np.hypot(*vdir), 1e-9)
+            rng_l = np.random.default_rng(int(idx[-1]) % 100000)
+            fan_r = lh["fan_km"] * 1000 / dx
+            for _ in range(int(rng_l.integers(3, 6))):
+                ang = rng_l.normal(0, 0.6)
+                ca, sa = np.cos(ang), np.sin(ang)
+                d_ = np.array([vdir[0] * ca - vdir[1] * sa, vdir[0] * sa + vdir[1] * ca])
+                L_ = fan_r * rng_l.uniform(0.6, 1.1)
+                W_ = L_ * rng_l.uniform(0.35, 0.6)
+                ry, rx = yy - (r_m + d_[0] * L_ * 0.45), xx - (c_m + d_[1] * L_ * 0.45)
+                along = (ry * d_[0] + rx * d_[1]) / (L_ / 2)
+                across = (-ry * d_[1] + rx * d_[0]) / (W_ / 2)
+                rr_ = np.hypot(along, across)
+                body = lh["fan_m"] * np.sqrt(np.clip(1 - rr_ ** 2, 0, 1))
+                front = lh.get("front_m", 3.0) * np.exp(-((rr_ - 0.92) / 0.07) ** 2) * (along > 0)
+                lobe = (body + front) * (h > -15)
+                new += lobe
+                kind[(lobe > 0.5) & (kind == 0)] = 4
+            blocks = rng_l.uniform(0, lh.get("blocks_m", 1.5), h.shape)     # boulders on the lobes
+            new += np.where((kind == 4) & (new > h + 1), blocks, 0)
             continue
         flat[idx] += lh["fill_m"]
         kflat[idx[kflat[idx] == 0]] = 4

@@ -18,10 +18,53 @@
   ]
  },
  "lakes_km2": {
-  "at_8m": 1.392,
+  "at_8m": 0.419,
   "at_64m": 0.184
  },
  "inflow": "none: the box holds only the island and open sea; no 64 m river crosses its edge",
+ "ponds": {
+  "before": 635,
+  "after": 7,
+  "km2_before": 1.582,
+  "km2_after": 0.419,
+  "kept": [
+   {
+    "km2": 0.118,
+    "level_m": 89.3,
+    "kind": "tarn"
+   },
+   {
+    "km2": 0.049,
+    "level_m": 15.3,
+    "kind": "lagoon"
+   },
+   {
+    "km2": 0.009,
+    "level_m": 850.1,
+    "kind": "64 m lake"
+   },
+   {
+    "km2": 0.017,
+    "level_m": 922.6,
+    "kind": "64 m lake"
+   },
+   {
+    "km2": 0.005,
+    "level_m": 849.9,
+    "kind": "64 m lake"
+   },
+   {
+    "km2": 0.062,
+    "level_m": 16.3,
+    "kind": "lagoon"
+   },
+   {
+    "km2": 0.16,
+    "level_m": 107.8,
+    "kind": "tarn"
+   }
+  ]
+ },
  "temperature_fix_c": {
   "sea_level_before": 4.56,
   "sea_level_after": 3.61
@@ -44,8 +87,8 @@
    1377
   ],
   "glacier_km2": 0.29,
-  "perennial_km2": 1.299,
-  "late_snow_km2": 0.85,
+  "perennial_km2": 1.275,
+  "late_snow_km2": 0.87,
   "glacier_n": 1
  },
  "blast": {
@@ -58,15 +101,15 @@
   ],
   "removed_km3": 0.0459,
   "slide_on_land_km3": 0.0253,
-  "new_land_km2": 0.123,
+  "new_land_km2": 0.153,
   "land_km2_before": 48.56,
-  "land_km2_after": 48.69,
+  "land_km2_after": 48.72,
   "lahar_valleys": 3
  },
  "crater_snow": {
-  "perennial_km2": 0.0262,
+  "perennial_cells": 409,
   "glacier_cells": 0,
-  "note": "after the crater rework (walls at 42 degrees, talus, rough floor)"
+  "perennial_km2": 0.0262
  },
  "crater_wall_slope_deg_p50_p90_p99": [
   18.4,
@@ -123,12 +166,22 @@
    54.3
   ]
  },
- "lakes_flaw": "1.50 km2 in 645 bodies (largest 0.16 km2): every hollow counts as ice-dug on an island the ice covered; real cold volcanic islands hold almost none",
  "cost": {
   "region_run_s": 1249,
   "peak_gb": 7.0,
   "finish_s": 82,
   "tile_mb": 125,
   "resume_states_gb": 1.2
+ },
+ "steep_over_50_deg": {
+  "share_of_land_pct": 22.1,
+  "valley_and_trough_walls_pct": 88,
+  "upper_slopes_and_cirque_walls_pct": 10,
+  "sea_cliffs_pct": 3,
+  "rock": {
+   "basalt": 66,
+   "tuff": 34
+  },
+  "steepest_2km": "41% over 50 deg; Beerenberg's steepest 2 km 33% over 40 deg and Kanaga's 17% (30 m data)"
  }
 }

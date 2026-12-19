@@ -33,3 +33,18 @@ blast:
     fill_width_m: 64          # ... over this width of map (one 64 m cell; about 270 m of real valley floor), at any cell size
     fan_km: 0.35              # fans at the shore
     fan_m: 5.0
+    levee: 0.5                # finer than 64 m: levees at the deposit's edges stand this share above its middle ...
+    front_m: 3.0              # ... the fan is 3 to 5 overlapping lobes, each with a bouldery front this high ...
+    blocks_m: 1.5             # ... and boulders up to this high on the lobes (St Helens' and Redoubt's lahar fronts)
+
+ponds:                        # lakes on the island at 8 m (studies/layout/cold_island/tile8.py, drain_ponds). Young volcanic rock is
+                              # porous: Augustine holds no lakes, Jan Mayen two coastal lagoons. The first three keys are the islands
+                              # session's rule as accepted for the ring and New Vincentia (config/islands.yaml, claude/m3-islands)
+  porous_rocks: [basalt, tuff, ash]   # ponds on these, higher than porous_dry_above_m, drain (no lake without a cause) ...
+  porous_dry_above_m: 20
+  crater_lakes: []            # ... except real crater lakes, as [x, y] world km
+  min_pond_m2: 2000           # added here: smaller pools drain at any height (shore rock pools, puddles in cracked lava)
+  keep_lagoons: 2             # ... at most this many coastal lagoons stay (Jan Mayen's Nordlaguna and Sorlaguna) ...
+  lagoon_min_m2: 20000        # ... each at least this big
+  keep_tarns: 2               # and at most this many of the largest tarns the ice dug above porous_dry_above_m
+  keep_64m_lakes: true        # a lake the finished 64 m map holds is kept

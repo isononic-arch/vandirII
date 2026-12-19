@@ -351,6 +351,7 @@ composed outputs keep the agreed values). One line per stage:
 ![cliffs](pictures/island_8m_cliffs.jpg)
 ![crater](pictures/blast_8m_crater_twins.jpg)
 ![fan](pictures/blast_8m_mudflow_fan.jpg)
+![steep face](pictures/island_8m_steep_face.jpg)
 
 **How it was made.**
 - One 8 m tile holds the whole island and a sea margin: x -119.5 to -107, y -94 to -79.
@@ -370,14 +371,27 @@ composed outputs keep the agreed values). One line per stage:
 | Summit | 993 m | 1,030 m | |
 | Slope median and 90th percentile | 33.3 and 57.3 degrees | 27.8 and 42.3 | at real size (30 m data): Augustine 6.9 and 18.7, Jan Mayen's south end 15.3 and 32.2, Kanaga 10.2 and 32.7. Steepened 4.2 times, as the map draws them, their medians become about 27, 49 and 37 |
 | Height within 150 m of the shore (median, 75th, 90th percentile) | 48, 74, 104 m; 48% of the shore over 50 m | | Augustine 13, 23, 42 (6%); Jan Mayen's south end 28, 103, 184 (40%); Kanaga 98, 143, 172 (67%) |
-| Lakes | 1.50 km2 in 645 bodies | 0.18 km2 | almost none (Augustine none; Jan Mayen two lagoons) |
+| Lakes | 0.42 km2 in 7 bodies (was 1.58 km2 in 635) | 0.18 km2 | almost none (Augustine none; Jan Mayen two lagoons) |
 | Flow entering the box | none | | |
 | Snowline (median) | 1,226 m | 1,219 m | |
 | Ice today | one 0.29 km2 glacier, 1.34 km2 of lasting snow | 0.5 km2 and 0.5 km2 | |
 
-- **Flaw: lakes.** The ice ages covered the whole island, so the clean-up counts every hollow as ice-dug and keeps it,
-  eight cirque tarns among them. Porous young volcanic ground drains most hollows. The candidate fix is to fill
-  hollows on young volcanic rock; it is not made.
+- **Lakes, fixed** (the lead, 19 December). Young volcanic rock is porous. `tile8.py` (`drain_ponds`, config
+  `ponds` in `config/cold_island.yaml`) applies the islands session's rule as accepted for the ring and New Vincentia:
+  ponds on basalt, tuff or ash higher than 20 m drain unless they are named crater lakes. Added for this island:
+  - pools under 2,000 m2 drain at any height (shore rock pools);
+  - at most two coastal lagoons of 0.02 km2 or more stay;
+  - at most two of the largest ice-dug tarns stay;
+  - a lake the 64 m map holds stays.
+
+  635 bodies become 7: two tarns (0.16 and 0.12 km2, at 108 and 89 m), two lagoons (0.06 and 0.05 km2, as Jan Mayen's
+  two), and three small ponds in the old summit crater (850 to 923 m), which the 64 m map also holds.
+- **Where the steep ground is.** 22% of the land is steeper than 50 degrees: 88% of that is valley and trough walls the
+  ice ages cut, below 600 m and more than 150 m inland; 10% is upper slopes and cirque walls; 3% is sea cliffs. The 8 m
+  pass's steeper failure slope (x 1.5) and the walls-only fabric sharpen them.
+  - The steepest 2 km has 41% of its ground over 50 degrees. Beerenberg's steepest 2 km has 33% over 40 degrees, and
+    Kanaga's 17% (30 m data, which reads real faces gentler).
+  - So the walls are steeper than their real kin: a known flaw, shown in `pictures/island_8m_steep_face.jpg`.
 - **Cliffs and scree:** 40% on the 64 m vegetation map, against bare and sparse ground of 34% on Augustine, 31% on
   Jan Mayen's south end and 25% on all of Jan Mayen (ESA WorldCover, 10 m; Kanaga reads 1.5% because WorldCover counts
   sparse Aleutian tundra as grass). That is 6 to 9 points high, which fits slopes made steeper by the map's squeeze.
@@ -388,12 +402,14 @@ composed outputs keep the agreed values). One line per stage:
   walls run out. Wall slopes: median 18, 90th percentile 43, 99th percentile 54 degrees;
 - talus aprons at the wall feet, a rough floor (609 to 876 m with its talus), and a ragged outline;
 - the slide's hummocks (0.025 km3, 0.12 km2 of new land);
-- three mudflow fills that widen downstream and thin to their edges, ending in fans at the sea;
+- three mudflow fills that widen downstream, with levees at their edges, ending at the sea in fans of three to five
+  overlapping lobes, each with a bouldery front about 3 m high and boulders up to 1.5 m on its surface (the lahar fronts
+  of St Helens and Redoubt);
 - in the crater: 0.026 km2 of lasting snow, no glacier.
 
 **What still looks wrong.**
 - The crater floor is smoother than St Helens' or Bezymianny's, which hold domes, slump blocks and gullied walls.
-- The mudflow fills still read as even grey strips in steep valleys.
+- The mudflow fills, now lobed with levees, still read as grey strips higher up the valleys.
 - The real windows are coloured by a simple slope rule, not by real cover.
 ## What caps the cone, and real twins for an island without an ice cap
 
