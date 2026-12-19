@@ -1164,6 +1164,11 @@ def apply(t, h, sed, cfg, mark=lambda *a, **k: None):
         t0 = time.time()
         h, sed, keep, rep["fabric"] = fabric.on_tile(t, h, sed, None, sw, keep, walls_only=cfg["fabric"].get("walls_only"))
         mark("fabric", t0)
+    if cfg.get("scoured", {}).get("enabled"):       # ice-scoured gentle ground (sim/scoured.py; PROPOSAL), just before the water step
+        from sim import scoured
+        t0 = time.time()
+        h, sed, keep, rep["scoured"] = scoured.on_tile(t, h, sed, keep, cfg=scoured.load_cfg())
+        mark("scoured", t0)
     t0 = time.time()
     h, surf, lake = water(t, h, cfg["water"], rep)
     mark("water", t0, lakes_km2=rep["lakes_km2"])

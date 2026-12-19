@@ -1,0 +1,51 @@
+# Ice-scoured gentle ground at 8 m: knock-and-lochan (PROPOSAL, scoured-ground study). Read by sim/scoured.py.
+# Acts only on 8 m tiles, through the hook in sim/iceforms.py (scoured.enabled in config/iceforms.yaml, off by default).
+# Real places it is judged against: Lewis, south-east Lewis (for Assynt), Hardangervidda's western edge, the Canadian
+# Shield inland of Parry Sound and south of Sudbury (studies/scoured/places.py, lidar at 8 m).
+
+seed: 20261219
+method: process                   # process (strength patches and an ice-erosion run) or texture (real short-wave band)
+
+where:                            # where it acts (weights fade smoothly between the pairs)
+  slope_smooth_m: 64              # slope read on the ground smoothed over this
+  slope_deg: [11, 15]             # full below the first, none above the second (brief: gentler than about 15 degrees)
+  ice_min_m: 80                   # under at least this much ice at the glacial maximum (ice_max of the whole map)
+  ice_ramp_m: 80
+  till_m: [1.0, 3.0]              # full on till thinner than the first, none on fill thicker than the second (valley floors stay smooth)
+  water_m: 24                     # none within this of the sea or a 64 m lake (their shores are North's)
+  edge_smooth_m: 40
+  till_after_m: 0.5               # where it acts fully, loose cover is thinned to this (scoured rock is bare or nearly)
+  long_m: 600                     # the change keeps no part longer than this (the 64 m ground's shape stays)
+  summit_window_m: 1000           # summits: highest ground within this window ...
+  summit_reach_m: 150             # ... are left alone, the change fading in over this distance
+
+process:
+  strength:                       # rock strength in patches, not planes
+    patch_m: [100, 400]           # from the largest patch down to the smallest (fBm of gradient noise)
+    gain: 0.6                     # share of each smaller patch size
+    grain_deg: 40                 # regional grain (compass bearing) the patches stretch along a little: North's gneiss
+                                  # ... joints run at 28 and -58 deg from the x axis (config/planet.yaml), foliation unknown;
+                                  # ... real knobs line up along a regional bearing (strength 0.5 to 0.8) that need not be the ice flow
+    stretch: 1.6                  # patches this much longer along the grain (real knobs: long axis about 2 x the short)
+    warp_m: 60                    # the patch frame warped by this (no lattice, no straight lines)
+  erosion:                        # a short run of ice erosion (Boulton 1979; Sugden 1978; rates in m per thousand years)
+    years: 20000                  # the length of erosion that made the relief (several glaciations' worth, compressed)
+    steps: 200
+    abrasion_m_kyr: 0.3           # mean abrasion
+    weak_log: 1.2                 # abrasion is exp(-weak_log x strength): weak patches wear about 3 x faster than strong
+    stoss_gain: 1.5               # faces turned up-ice wear this much faster ...
+    stoss_slope: 0.15             # ... at this gradient and above
+    pluck_m_kyr: 1.0              # plucking of lee faces ...
+    lee_slope: [0.10, 0.30]       # ... from this gradient (6 deg) to full at this one (17 deg)
+    pluck_weak_log: 0.5           # jointed weaker rock plucks a little faster
+    polish_m2_kyr: 60             # polishing (diffusion): rounds the knobs
+
+texture:
+  sources: [lewis, seaforth, vidda, parry, french]
+  band_m: 150                     # the band taken from each place: ground minus its Gaussian of sigma band_m/2
+  cell_m: 1200                    # lattice cell: each lattice point draws one place, offset, turn and mirror
+  turn_jitter_deg: 20             # extra turn either way
+  amp_m: 2.0                      # rms of the laid band (unit spread x this)
+  lake_bowl_m: 6                  # real lakes are flat water in lidar: a bowl this deep at most ...
+  lake_floor_slope: 0.06          # ... deepening this much per metre from the shore ...
+  lake_step_m: 1.0                # ... plus this step at the shore
