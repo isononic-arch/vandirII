@@ -99,12 +99,13 @@ def l0_on_tile(d, l0_path=None):
 def build(d, c=None, log=print, h64=None):
     c = c or load_cfg()
     t0 = time.time()
-    h0 = d["h"].astype(np.float64)
+    h0 = d["h"].astype(np.float32)
     dx = float(d["dx"])
     sea = d["ocean"].astype(bool)
     land = ~sea
     ny, nx = h0.shape
-    X, Y = np.meshgrid(float(d["x0"]) + (np.arange(nx) + 0.5) * dx, float(d["z0"]) + (np.arange(ny) + 0.5) * dx)
+    X, Y = np.meshgrid(np.float32(d["x0"]) + (np.arange(nx, dtype=np.float32) + 0.5) * np.float32(dx),
+                       np.float32(d["z0"]) + (np.arange(ny, dtype=np.float32) + 0.5) * np.float32(dx))
     names = list(yaml.safe_load(open(ROOT / "config" / "planet.yaml"))["rock"]["units"].keys())
     reef_id = names.index("reef")
     units = d["units"].copy()
@@ -127,12 +128,22 @@ def build(d, c=None, log=print, h64=None):
     pad = np.zeros((ny4 * f4, nx4 * f4), bool)
     pad[:ny, :nx] = P | land
     coarse = pad.reshape(ny4, f4, nx4, f4).any(axis=(1, 3))
-    rad = max(1, int(c["lagoon_close_m"] / (dx * f4)))
-    yy, xx = np.mgrid[-rad:rad + 1, -rad:rad + 1]
-    closed = ndi.binary_closing(np.pad(coarse, rad), xx * xx + yy * yy <= rad * rad)[rad:-rad, rad:-rad]
-    closed = ndi.binary_fill_holes(closed)
-    closed = np.repeat(np.repeat(closed, f4, 0), f4, 1)[:ny, :nx]
-    P = (ndi.binary_fill_holes(P | land) | (closed & (h0 > -c["lagoon_max_m"]))) & sea
+    def close_at(metres):
+        rad = max(1, int(metres / (dx * f4)))
+        yy, xx = np.mgrid[-rad:rad + 1, -rad:rad + 1]
+        cl = ndi.binary_closing(np.pad(coarse, rad), xx * xx + yy * yy <= rad * rad)[rad:-rad, rad:-rad]
+        return np.repeat(np.repeat(ndi.binary_fill_holes(cl), f4, 0), f4, 1)[:ny, :nx]
+
+    closed = close_at(c["lagoon_close_m"])
+    # an atoll (no high island within reach) is a ring whatever the 64 m map left of its lee rim: close it wider
+    high_land = land & (h0 > c["high_island_m"])
+    far_high = ndi.distance_transform_edt(~high_land) * dx > c["atoll_far_km"] * 1000 if high_land.any() else np.ones(h0.shape, bool)
+    # the 8 m pass digs atoll lagoons far below the 64 m map's (to 300 to 490 m at the ice-age low stand), so a lagoon is
+    # told from the deep channel between two atolls by the 64 m depth
+    atoll_closed = close_at(c["atoll_close_m"])
+    deep_ref = h64 if h64 is not None else h0
+    atoll_closed &= far_high & (deep_ref > -c["atoll_lagoon_max_m"])
+    P = (ndi.binary_fill_holes(P | land) | (closed & (h0 > -c["lagoon_max_m"])) | atoll_closed) & sea
     P = ndi.binary_opening(P, np.ones((3, 3))) | (P & ndi.binary_dilation(land, np.ones((3, 3))))
     # the reef's outline is ragged at every scale (buttresses, embayments, scalloped fronts): move the edge in and out
     Pl = P | land
@@ -203,6 +214,7 @@ def build(d, c=None, log=print, h64=None):
     code = np.zeros(h0.shape, np.uint8)
     jit = noise(X, Y, 600.0, 11)
     wf = (c["flat_width_m"][0] + (c["flat_width_m"][1] - c["flat_width_m"][0]) * wwd) * (1 + c["flat_width_jitter"] * np.clip(jit, -1.5, 1.5))
+    wf = wf * np.where(sb > c["atoll_far_km"] * 1000, c["atoll_flat_factor"], 1.0)   # atoll rims are wider reef flats
     wf = np.minimum(wf, 0.5 * width_b + 20)
     # lagoon floor: deep only where wide, with sand waves and hollows
     full = smoothstep(width_b / c["lagoon_full_width_m"])
@@ -262,7 +274,7 @@ def build(d, c=None, log=print, h64=None):
 
     # ------------------------------------------------------------- passes
     passes = []
-    mouths_lab, nm = ndi.label(land & ndi.binary_dilation(P, np.ones((3, 3))) & (q > c["pass_river_m3_s"]))
+    mouths_lab, nm = ndi.label(bigland & ndi.binary_dilation(P, np.ones((3, 3))) & (q > c["pass_river_m3_s"]))   # streams of high islands only
     cand = []
     for k, sl in enumerate(ndi.find_objects(mouths_lab), start=1):
         m = mouths_lab[sl] == k
@@ -387,7 +399,7 @@ def build(d, c=None, log=print, h64=None):
     mid = zone & (np.abs(e - 0.6 * wf) < 0.75 * dx)                 # the middle line of the windward flat
     seg = mid & (noise(X, Y, c["motu_length_m"], 33) > c["motu_gate"])
     dseg = ndi.distance_transform_edt(~seg) * dx
-    half = (0.22 + 0.12 * unit(noise(X, Y, 300.0, 34))) * wf
+    half = np.minimum((0.22 + 0.12 * unit(noise(X, Y, 300.0, 34))) * wf, c["motu_half_width_m"])
     new_motu = zone & (dseg < half) & (e > 0.15 * wf) & (e < 0.95 * wf)
     log(f"motu: windward flat {int(zone.sum())}, middle line {int(mid.sum())}, kept {int(seg.sum())}, islets {int(new_motu.sum())}")
     new_motu = ndi.binary_opening(new_motu, np.ones((3, 3)))

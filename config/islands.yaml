@@ -6,12 +6,18 @@ reef8:
   platform_depth_m: 22            # a reef platform is warm shallow sea joined to the reef the regional pass built, shallower than this
   platform_min_km2: 0.05
   lagoon_close_m: 600             # a reef ring with gaps up to about twice this still closes round its lagoon
+  atoll_close_m: 2000             # an atoll's ring is closed at this scale (the 64 m map leaves lee rims under water)
+  atoll_far_km: 4.0               # ... an atoll being a platform with no high island within this
+  high_island_m: 60               # ... a high island standing higher than this (the trail's last rock, 44 m, is a remnant in its lagoon)
+  atoll_lagoon_max_m: 150         # ... and its lagoon is what the closed ring holds over water the 64 m map has shallower than this
+                                  # (the 8 m pass digs the 64 m map's 30 to 100 m lagoons to 300 m and more at the low stand)
   lagoon_max_m: 150               # ... over water no deeper than this (deeper is open sea between reefs; the 64 m atoll lagoons are about 100 m)
   water_top_m: 0.0                # the sea surface (top water block y 62 is ground 0 m)
   # the reef flat: the crest and the flat behind it, at low-tide level (the south's tide is about 0.8 m)
   flat_m: -1.0                    # one block of water over the flat
   crest_m: -0.5                   # the algal ridge on the crest: awash at low tide (rounds to the flat or 0 in blocks)
   flat_width_m: [210, 500]        # lee .. windward (Moorea's measured median 280 m, Bora Bora 510, Palau 240)
+  atoll_flat_factor: 2.0          # an atoll's rim flat is this much wider (Fakarava's rim 570 m on OSM; atoll rims 300 to 1,000 m)
   flat_width_jitter: 0.35         # share of the width that wanders along the reef (position-keyed noise)
   emergent_share: 0.04            # share of the windward flat thrown up as rubble just above the water (0 m)
   front_rag_m: 90                 # the reef's outline wanders in and out by about this much, at 50 m to 1.2 km
@@ -49,6 +55,7 @@ reef8:
   # motu: sand and rubble islets on the windward reef flat (kept where the regional pass made them, reshaped)
   motu_top_m: [1.0, 3.5]
   motu_windward: 0.55             # new motu only where the reef faces the trade wind this squarely (0 lee .. 1 windward)
+  motu_half_width_m: 170         # motu are at most about twice this wide (Tuamotu motu 100 to 500 m)
   motu_length_m: 900              # motu are drawn out along the reef about this long ...
   motu_gate: -0.1                 # ... and stand on this share of the windward rim (higher = fewer)
   # shore materials (codes in sim/reef8.py SHORE)
