@@ -155,13 +155,11 @@ early warning.
 - The batch of changes that need the 64 m whole map (held for Nick with pictures; nothing applied):
   1. East's missing puy cones.
   2. 16 km2 of South-west's land still labelled `sea_floor`.
-  3. North has no icefield on today's climate (found by the North session, 19 December): North lies at 54 to 58 N
-     with a coast near 9.9 C and its 1,200 to 1,400 m plateau near +2.4 C (Ben Nevis at 1,345 m: -0.3 C; Finse at
-     1,222 m: -2.1 C), so the snowline is 1,900 to 2,400 m and only 0.9 km2 of glacier stands on the 1,643 m summit.
-     That is what Scotland has at the same latitude and warmth (no glaciers). The checklist's icefield (item 1.17)
-     needs uplands 3 to 4 C colder: Nick's choice between a realistic Scotland-like North without an icefield and a
-     colder North (a cold current, or North set further north).
-- Where to stop (question 5 of the iteration plan) was not answered: the default stands (maps, views, drop reports; no blocks).
+  3. North has no icefield on today's climate and Nick ruled on 19 December that it stays so ("Yes keep Scotland."):
+     North is as warm as Scotland, with late snow and one small summit glacier. His idea for ice today, "Make small
+     island up northwest real distant that is cold maybe", is being prepared as a proposal on a region run (the
+     far north-west corner is open sea 930 to 1,340 m deep at 60 to 63.6 N, about 7.5 C at sea level).
+- Nick asked for one West test tile as blocks ("Write test tile !", 19 December); no blocks at scale.
 - Storage: Nick ruled "proceed without space as a concern" for now. Facts for later: the whole map as measured is
   about 420 GiB of region files; his server already uses about 187 GB (his panel, 18 December), which is the current
   world; the new world replaces it, nearly fresh apart from plugins. He put the hosting choice on the backlog; Bloom's Performance
