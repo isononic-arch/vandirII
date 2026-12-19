@@ -67,7 +67,7 @@ def main():
     lines.append("")
     lines.append("WHERE COMMUNITIES LEAD (share over 0.5): rain (m, with fog drip) 10th / 50th / 90th percentile, and warmest month")
     for n in ["temperate_rainforest", "laurel_cloud_forest", "colchic_forest", "tropical_rainforest", "beech_forest", "douglas_fir_oak",
-              "forest_steppe", "juniper_woodland", "meadow_prairie", "shrub_steppe", "semi_desert_scrub", "maquis_garrigue",
+              "forest_steppe", "juniper_woodland", "meadow_prairie", "shrub_steppe", "cool_coast_steppe", "semi_desert_scrub", "maquis_garrigue",
               "med_woodland", "cactus_scrub", "tropical_dry_forest"]:
         if n not in names:
             continue

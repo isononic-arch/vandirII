@@ -337,7 +337,7 @@ communities:
     species: [sugar maple, red maple, yellow birch, American beech, eastern hemlock, paper birch]
   douglas_fir_oak:
     label: Rain-shadow Douglas fir, pine and oak woodland
-    when: {tw: [15.5, 17.5, 22, 24], tc: [-1, 1.5, null, null], alpha: [0.42, 0.55, 0.78, 0.9], sshare: [0.3, 0.35, 0.44, 0.5], lat: [40, 43, null, null]}
+    when: {tw: [15.5, 17.5, 22, 24], tc: [-1, 1.5, null, null], alpha: [0.48, 0.58, 0.78, 0.9], sshare: [0.3, 0.35, 0.44, 0.5], lat: [40, 43, null, null]}   # dry edge was alpha 0.42 (about 0.34 m of rain); now about 0.40 m, as at Sequim and the San Juans (0.4 to 0.7 m)
     weight: 1.0
     canopy: 0.55
     height_m: 30
@@ -385,6 +385,20 @@ communities:
     colour: "#c9bb87"
     analogues: the Columbia Basin, Castile's paramos, Monegros
     species: {temperate: [big sagebrush, bluebunch wheatgrass, feather grass, needle-and-thread grass], dry: [big sagebrush, bluebunch wheatgrass, feather grass, white wormwood (Artemisia herba-alba)], warm: [Teide broom (Spartocytisus), codeso (Adenocarpus), white wormwood, esparto], cold: [big sagebrush, feather grass, sheep's fescue]}
+  cool_coast_steppe:
+    label: Cool coast steppe and tussock grassland (PROPOSAL, 18 December)
+    # Fills the gap on cool-summer, mild-winter dry ground: every other steppe stops at a 4 to 8 C coldest month and
+    # rain-shadow Douglas fir needs about 0.4 m of rain. Comodoro Rivadavia: warmest month about 19 C, coldest about 6 C,
+    # about 0.23 m of rain (memory); Central Otago's lowlands: about 0.35 m, tussock and matagouri (memory).
+    # Not on summer-dry ground: there maquis and garrigue hold (California's coastal sage, Madeira's south side).
+    when: {alpha: [0.2, 0.28, 0.5, 0.58], tw: [null, null, 19, 21], tc: [2.5, 4.5, 11, 13], sshare: [0.25, 0.32, null, null]}
+    boost: {expo: 0.5}
+    weight: 1.0
+    canopy: 0.03
+    height_m: 0.6
+    colour: "#bdb27c"
+    analogues: Patagonia's coastal steppe at Comodoro Rivadavia and Puerto Deseado, Central Otago's tussock lowlands
+    species: [coiron tussock grasses (Festuca, Stipa), mata negra (Junellia), quilembai (Chuquiraga), silver tussock (Poa cita), matagouri, sheep's fescue]
   semi_desert_scrub:
     label: Semi-desert scrub
     when: {alpha: [null, null, 0.28, 0.36], tc: [null, null, 14, 16.5]}

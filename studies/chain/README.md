@@ -75,9 +75,31 @@ Full per-land tables: `out/veg/before_after_v2.md`.
 - **Arable prime 297 to 371.** Capability from the water balance. North's new 31 km2 prime is a 0.5 m rain, 9 C
   lowland; real East Lothian and Lincolnshire (about 0.6 m, 9 to 10 C) are top grade (memory). More real.
 
+## Fixes on the new map (v3, `m3/soil2`, PROPOSAL)
+
+Full tables: `out/veg/before_after_v3.md`. Checks: `python3 -m studies.chain.bare_rock DIR`, `python3 -m
+studies.chain.dry_edge DIR`, `python3 -m studies.chain.climate_edges DIR`.
+
+- **Bare rock** is now the largest of three causes, in `sim.soil.bare_share`:
+  - Wall share: slopes inside a 64 m pixel spread round 1.15 times its mean, and ground steeper than 42 degrees on hard
+    rock (48 on soft) is bare. A 30 degree pixel comes out about 30% wall.
+  - Thin soil: at most 30% of a gentle pixel and 50% of a steep one.
+  - Ice scour: 0.18 (was 0.45), only under ice 60 to 200 m thick in the ice-age record.
+  - Soil is no longer zeroed on 64 m slopes over 45 degrees.
+  - Results: North's bare rock and scree went from 41.7% to 22.1%, East's from 11.0% to 5.9%. Vestland is 15% (SSB).
+- **Plants between outcrops** read the soil depth of the ground that is not rock. A `thin` driver favours pine heath,
+  heath, juniper, garrigue and treeline scrub. In North, boreal conifer went from 14 to 22 km2, birch from 26 to 45 and
+  treeline scrub from 12 to 33. Blanket bog stays at 53.
+- **Cool coast steppe** is a new community, and Douglas fir's dry edge moved from alpha 0.42 to 0.48. Douglas fir on
+  ground under 0.40 m of rain went from 47 to 15 km2.
+- The East dry limestone drop (32.8, 8.29) is now thin stony soil 66%, terra rossa 32%, bare rock 2%. A steep fjord
+  wall (-80.29, -63.46, 56 degrees) is bare rock 74%, scree 10%, ledges 16%; its vegetation is 84% crag and 10% scrub.
+  On the new map the old fjord-wall point (-77.2, -62.7) is a 12 degree slope.
+- Time and memory, whole chain on the new map: 243 s, 4.1 GB peak (soil step). The machine was shared.
+
 ## Weak points the wiring exposed
 
-- Soil bare rock is too high (above). Not retuned here.
+- Soil bare rock was too high (above). Retuned in v3 (section above).
 - The coast stage's `exposure` (mean wave power) is near zero on most shores, because 64 m near-shore cells are
   shallow. Vegetation uses storm wave height instead.
 - Limestone in East's dry basin comes out 92% bare rock on a 9 degree slope (drop report below). Dry karst is rocky

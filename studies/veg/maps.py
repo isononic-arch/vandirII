@@ -31,7 +31,7 @@ GROUPS = [
     ("Boreal and mountain conifer", ["boreal_conifer", "pine_heath", "subalpine_conifer_oceanic", "subalpine_conifer_continental"]),
     ("Temperate forest", ["temperate_rainforest", "atlantic_oakwood", "atlantic_laurel_oak", "beech_forest", "beech_fir_montane",
                           "oak_hornbeam", "northern_hardwoods", "douglas_fir_oak"]),
-    ("Dry temperate", ["juniper_woodland", "forest_steppe", "meadow_prairie", "shrub_steppe", "semi_desert_scrub", "salt_flat", "fan_scrub"]),
+    ("Dry temperate", ["juniper_woodland", "forest_steppe", "meadow_prairie", "shrub_steppe", "cool_coast_steppe", "semi_desert_scrub", "salt_flat", "fan_scrub"]),
     ("Mediterranean", ["med_woodland", "maquis_garrigue", "dehesa", "sub_med_oak", "med_montane_conifer"]),
     ("Subtropical", ["laurel_cloud_forest", "tree_heath", "canary_pine", "colchic_forest", "subtropical_evergreen"]),
     ("Tropical", ["tropical_rainforest", "tropical_cloud_forest", "tropical_seasonal_forest", "tropical_dry_forest", "cactus_scrub",
