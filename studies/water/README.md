@@ -203,3 +203,36 @@ cut's seam). So the water stage should run once on joined tiles (`python3 -m sim
 A lake guard came out of the range-coast tile: a 0.016 km2 lake near (-72.2, -1.9) whose 8 m ground lies 21 m under
 its 64 m level would have needed a 25 m rock lip and 48 m of fill. A lake that needs more than `lakes.max_fill_m`
 (15 m) is not held; it keeps the tile's own level and the report says so.
+
+## Fourth cut (merged 4436efe), with the lead's review and rulings (evening of 19 December)
+
+The tiles were rebuilt on the fourth cut: `L1_dry_mouth_v4` (28 min, 3.1 GB), `L1_harbour_v4` (about 95 min, 6.5 GB),
+`L1_range_coast_v4` (about 55 min, 4.1 GB). The fourth cut routes with the climate proposal and places inflow itself, so
+`flow.reroute` is off: the dry-side river carries 1.02 to 1.04 of its 64 m flow before the water stage. The water stage
+takes 1.5 to 3 minutes and up to 6.2 GB (most of it recomputing the fourth cut's hard beds).
+
+- Lakes (the lead's ruling: the level wins). The water stands at the 64 m level on the ground the 8 m tile gives; a
+  rock lip of at most 2 m; no other fill; lakes joined at one level are one lake. Harbour tile: the main lake 0.681 km2
+  at 34.0 m (64 m: 0.68 km2), four of six held (area ratios 1.0 to 1.35), the two smallest keep their 8 m level.
+  Range coast: the lake near (-72.16, -1.86) lies at 19.2 m on the 8 m ground against 33.7 m on the 64 m map (a 34 m
+  lip would be needed): not held, reported to the ground worker.
+- River falls on the fourth cut's hard beds (a river 4 m or wider crossing a hard bed standing more than 3 m proud of
+  its graded profile): 4 on the harbour tile, 5.7 m on a 20 m river at (-75.47, -28.28) just above the harbour's head,
+  2.8 to 3.2 m on 4 to 6 m streams.
+- Rapids are measured over at least two river widths (no false rapids on the lowland trunk).
+- Meander belt for rivers 15 m and wider: a floor 8 widths wide (at most 400 m), levees 0.7 m, bends where the floor has
+  room, oxbow lakes of varied size and silting (3 on the harbour tile). Sinuosity over 20-width windows: ours median 1.21
+  (p10 1.05, p90 1.38); real, measured the same way: lower Cowichan 1.17 (p90 1.47), Nanaimo 1.16 (1.29), Siuslaw 1.05
+  (1.20), Chemainus 1.06 (1.33). Streams under 15 m also wander up to 20 m over about 300 m where the floor has room.
+- Tidal reaches: never narrower than the river, widening seaward (Lb 2.5 km); over the flats the river's line is carved
+  as the main low-water channel and the tile's own narrower channel stays as a side creek.
+- The dry-side estuary from causes (`estuary.method: drowned`): the buried valley is the 8 m pass's own deepest ground
+  before today's high stand (fine-relief stage and low stands); drowned where it lies under high water (2.1 km, 3.3 km2
+  with side valleys, cut up to 18.9 m at the mouth); filled from the head with 32 t/km2/yr over 198 km2 for 7,000 years
+  (half trapped): head marsh 1.0 km2 with the river's channel through it, open flats and a channel sized by the tidal
+  prism (Jarrett 1976) below. The fill turns on the yield: at 30 no marsh, at 35 all marsh. Yardsticks added: Salmon
+  River and Nestucca (tide 2.3 m), Erme and Avon rias (4.7 m).
+
+Seam, fourth-cut harbour and range-coast tiles, 81.6 km2 overlap 3 km inside both: river flows agree within 0.3 %
+(p10 to p90 0.997 to 1.002), 92 % of channel cells within 16 m, water levels median 0.12 m apart (p90 1.7 m); the raw
+tiles' ground agrees on 65 % of land within 1 m, so the stage runs once on joined tiles (`sim.region join`).
