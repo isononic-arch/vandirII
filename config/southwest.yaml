@@ -228,6 +228,13 @@ gullies:                   # sim/gullies.py, round 5: the gully grain by drainag
   router: mfd              # round 5b: multiple-flow routing (Freeman 1991); d8 left straight runs with right-angle jogs
   mfd_p: 4.0               # flow split by slope^p: high p concentrates flow into hollows
   mfd_iters: 400           # paths followed up to this many cells (3.2 km)
+  single_path: true        # round 6 (lead's review): carve one path per gully from its head down the fall line, joining
+  head_gap_m: 60           # ... only downslope (no braids); heads at least this far apart
+  head_band: 1.6           # heads: where the split-flow area first reaches head_km2 (up to this many times it)
+  inertia: 0.5
+  wobble_deg: 3.0
+  max_len_m: 20000
+  existing_share: 1.0      # where the 8 m pass already cut a ravine, only the depth beyond that cut is added
 
 fans:                      # sim/fans.py: alluvial fans where dry ravines leave the steep ground (checklist 2.80)
   min_area_km2: 0.3        # ravines draining at least this build a fan

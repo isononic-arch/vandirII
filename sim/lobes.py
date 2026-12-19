@@ -31,7 +31,7 @@ CFG = ROOT / "config" / "southwest.yaml"
 OUT = ROOT / "out" / "southwest"
 
 
-def walk(surf, r, c, n_max, rng, inertia=0.6, wobble_deg=6.0):
+def walk(surf, r, c, n_max, rng, inertia=0.6, wobble_deg=6.0, stop=None):
     """A lobe's path: continuous steps of one cell down the steepest slope of `surf` (read from its four neighbours by
     bilinear interpolation), turning gradually (inertia) and wobbling a little; stops on flat ground or at the edge.
     No grid directions: the path follows the true fall line. Returns integer cells, consecutive repeats removed."""
@@ -66,6 +66,8 @@ def walk(surf, r, c, n_max, rng, inertia=0.6, wobble_deg=6.0):
         cell = (int(round(y)), int(round(x)))
         if not out or out[-1] != cell:
             out.append(cell)
+            if stop is not None and len(out) > 1 and stop[cell]:        # reached a gully already laid, the sea or a lake
+                break
     return np.array(out, np.int64).reshape(-1, 2)
 
 

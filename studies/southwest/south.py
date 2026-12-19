@@ -122,7 +122,7 @@ def stamp_picture(name="s_spine"):
     ax[1].set_title("the same square from the south-south-west, true scale")
     for a in ax:
         a.set_xticks([]); a.set_yticks([])
-    fig.suptitle("PROPOSAL - South: one 200 m square of the pinnacle field at 1 m (the block writer's stamp, round 5): bending joints that die out, blades and points, no flat tops; Bemaraha and Mulu as the look")
+    fig.suptitle("PROPOSAL - South: one 200 m square of the pinnacle field at 1 m (the block writer's stamp, round 6): bending joints that die out, blades and points, no flat tops; Bemaraha and Mulu as the look")
     fig.tight_layout()
     p = PI.PIC / f"{name}_pinnacles_1m.jpg"
     fig.savefig(p, pil_kwargs=dict(quality=82))

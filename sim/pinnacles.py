@@ -137,6 +137,12 @@ def stamp_1m(x0, z0, size_m, depth_m, spacing_m, cfg, salt=11):
     # knife edges across the main set: the crest runs midway between two main joints (each blade's own half-width)
     # round 5: no flat tops. Each block rises from its walls (main and cross joints) to a ridge or a point at its middle
     wc = ndi.distance_transform_edt(wall > 0)                    # m to the nearest open corridor, any direction
+    big = ndi.maximum_filter(wc, size=21) > sc.get("split_over_m", 10.0)
+    if big.any():                                                 # round 6: a block too broad (joints sparse there) is split
+        d3, _, _ = joint_set(X, Y, a1 + 40.0, spacing_m * 1.2, 0.8, 501 + salt, (0.6, 0.5, 0.4, 2.0),   # by a finer set,
+                             seg_m=spacing_m * 4, seg_keep=0.7, bend_m=sc.get("bend_m", 14.0) * 0.5)    # no lone pyramid
+        wall = np.where(big, np.minimum(wall, d3), wall)
+        wc = ndi.distance_transform_edt(wall > 0)
     crest = np.maximum(ndi.maximum_filter(wc, size=int(sc.get("crest_window_m", 41))), 1.0)
     fall = sc.get("fall_share", 0.6) * depth_m * np.clip((crest - wc) / crest, 0, 1) ** 0.7   # ridge or point at the middle,
     z = top - fall - 3 * tan_side * np.clip(notch - 0.5 * sp_len + 1.5, 0, None)          # ... then a cliff at the wall

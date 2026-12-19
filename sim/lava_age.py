@@ -173,11 +173,17 @@ def plan_cones(vols, hs, dx, c, ok, rng_for=None):
                 t = rng.uniform(-0.5, 0.5)
                 W = float(rng.uniform(*cc["spatter_width_m"]))
                 r0, c0 = int(cr0 + t * seg * np.sin(azs)), int(cc0 + t * seg * np.cos(azs))
-                if 0 <= r0 < ny and 0 <= c0 < nx and ok[r0, c0]:
+                Rr = int(0.6 * W / dx) + 1                            # round 6: spatter cones too stay off lake and playa edges
+                if 0 <= r0 < ny and 0 <= c0 < nx and ok[r0, c0] and \
+                        ok[max(r0 - Rr, 0):r0 + Rr + 1, max(c0 - Rr, 0):c0 + Rr + 1].mean() >= 0.97:
                     out.append(dict(r=r0, c=c0, W=W, H=0.25 * W, az=azs, el=1.2, age=a_seg, breach=None, kind="spatter",
                                     seed=int(rng.integers(1 << 30))))
-            out.append(dict(r=int(cr0), c=int(cc0), W=seg * dx, H=rng.uniform(*cc["rampart_m"]), az=azs, el=None, age=a_seg,
-                            breach=None, kind="rampart", seed=int(rng.integers(1 << 30))))
+            ramp_ = dict(r=int(cr0), c=int(cc0), W=seg * dx, H=rng.uniform(*cc["rampart_m"]), az=azs, el=None, age=a_seg,
+                         breach=None, kind="rampart", seed=int(rng.integers(1 << 30)))
+            Rr = int(0.3 * seg) + 1                                    # ... and ramparts (round 6)
+            if 0 <= int(cr0) < ny and 0 <= int(cc0) < nx and \
+                    ok[max(int(cr0) - Rr, 0):int(cr0) + Rr + 1, max(int(cc0) - Rr, 0):int(cc0) + Rr + 1].mean() >= 0.97:
+                out.append(ramp_)
             pos += seg * rng.uniform(1.0, 1.3)
     return out
 

@@ -261,6 +261,18 @@ community fits (hot, 0.95 m of rain, steep karst) and near-circular patches 3 to
   Kohala 1.9: ours a little too elongated). Drainage lines cut at least 1 m: 81 % (Haleakala 48, Kohala 69); cut all
   the way to the sea: 7 % (3, 8: real lines are broken too). Picture: sw_dryflank_iso_flank_lobes.jpg.
 
+- Round 6 (lead's review of round 5): gullies are carved along ONE path each (`gullies.single_path`): split-flow
+  routing still finds where water goes and where heads are, then each gully walks from its head down the fall line
+  until it meets one already laid, the sea or a lake, so they run side by side and join only downslope (no braids).
+  Where the 8 m pass already cut a ravine only the depth beyond it is added. On old ground with the lobe grain, blurred
+  to 31 m: gullies 164 m apart (Haleakala 152), median 3.8 m (3.7), p90 12.0 m (12.6), 4.5 per km (4.9); relief
+  across the grain 2.4 m (2.7). 5 min for the tile. Spatter cones and ramparts keep off lake and playa edges too; the
+  pinnacle stamp splits blocks too broad for their joints with a finer set (no lone pyramid).
+- ON BY DEFAULT, outside this study: `sim/tile_chain.py` computes the cold current's reach (`pre_cold`, read by
+  sim/veg.py's fog) once over the whole work area instead of per crop, so the fog belt has no seams between crops.
+  It changes the 8 m plant maps of any tile near a cold current: on the 64 m map the field is non-zero only on
+  South-west (156,534 cells) and a corner of the arc (1,054 cells), so only tiles there change.
+
 ## Open flaws (honest)
 
 See the latest report to the lead in this README's history; kept current at the end of the session.
