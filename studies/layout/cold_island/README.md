@@ -422,9 +422,31 @@ What it would leave on this island (all PROPOSAL; real sizes divided by 4.2 acro
   - kelp regrown on rock;
   - outside the blast zone: the old tundra and fell-field as before.
 
-Next, if the lead orders it: the blast version as a region run only (run box `cold_island`), with pictures labelled
-PROPOSAL beside the plain cone at the same scale, isometric views included. It goes into the whole map only after Nick
-has seen it.
+### The blast as a region run (drawn by rule; not in the map)
+
+![blast plan](pictures/blast_plan_and_twins.jpg)
+![blast isometric](pictures/blast_isometric.jpg)
+
+- **How it is made.** `blast.py` carves the island's own 64 m box run (the one laid into the map), with settings in
+  `config/cold_island.yaml`. Fifteen years is too young for any of the map's simulated processes, so the crater,
+  breach, slide and mudflows are drawn by rule, as the brief's spits and bars are.
+- **What it gives:**
+  - summit 1,030 to 945 m (8%; St Helens lost 14%);
+  - a horseshoe crater opening north: 72 cells at 64 m (0.29 km2), floor 598 to 736 m;
+  - 0.058 km3 removed (about 1 km3 at real scale; St Helens 2.5 km3);
+  - 0.032 km3 laid as hummocks at the north foot, making 0.34 km2 of new land in the north bay;
+  - three mudflow valleys, with fresh fans at the shore.
+- **The crater glacier does not work at our heights.** North's snow model gives the crater 6 cells (0.025 km2) of
+  lasting snow and no glacier. The shaded crater's local snowline is 864 m (10th percentile) and 1,087 m (median), 150
+  to 400 m above its floor. A higher floor is worse, because it loses its shade: at 850 m, 1 cell of snow; at 900 m,
+  none. A crater glacier here would need a rim near 1,400 m or more, so that a shaded floor could stand near 1,000 m.
+  The honest picture is snow patches in the crater, as on the plain cone.
+- **Ice elsewhere:** unchanged. The 0.5 km2 glacier on the upper south-west slopes lies outside the blast.
+- **What a geologist would not believe yet:**
+  - At 64 m the crater reads as a grey chute, 8 cells wide, not a horseshoe amphitheatre.
+  - The slide fan is small and sits in a sheltered bay, so it builds little new land.
+  - Both need the 8 m pass (the crater is 60 x 100 cells there).
+- It goes into the whole map only after Nick has seen it.
 
 ## Proof that the switch off changes nothing
 

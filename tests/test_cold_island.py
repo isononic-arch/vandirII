@@ -136,3 +136,21 @@ def test_overlay_weight_is_zero_outside_the_box():
     outside = ~((xk[None, :] >= -115) & (xk[None, :] <= -100) & (zk[:, None] >= -90) & (zk[:, None] <= -72))
     assert (w[outside] == 0).all()
     assert w.max() == 1.0 and ((w > 0) & (w < 1)).any()
+
+
+def test_blast_carves_a_crater_open_to_the_north_and_keeps_far_ground():
+    from studies.layout.cold_island import blast as B
+    n, dx = 160, 64.0
+    yy, xx = np.mgrid[:n, :n]
+    r = np.hypot(xx - 80, yy - 80) * dx
+    h = (1100 * np.clip(1 - r / 4500, 0, None) ** 1.3 - 300).astype(np.float32)
+    ocean = h < 0
+    recv = (np.arange(n * n).reshape(n, n) + n).clip(max=n * n - 1).astype(np.int32)   # everything drains south
+    d = dict(h=h, surf=np.maximum(h, 0), ocean=ocean, dx=dx, land_id=np.where(ocean, 255, 1).astype(np.uint8),
+             lands=np.array(["north", "cold_isle"]), recv=recv, q=np.ones((n, n), np.float32))
+    out, rep = B.carve(d, B.load_cfg())
+    assert rep["new_summit_m"] < rep["old_summit_m"]
+    k = out["blast_kind"]
+    rr, cc = np.nonzero(k == 1)
+    assert rr.size and rr.mean() < 80                       # the crater lies on the north side (rows run south)
+    assert np.array_equal(out["h"][150:, :], h[150:, :])    # far south: untouched by crater, breach and slide

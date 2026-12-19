@@ -230,6 +230,9 @@ def main(argv):
         trial_pictures(Path(argv[1]), Path(argv[2]), Path(argv[3]))
         print("written:", sorted(p.name for p in PICS.glob("trial_*.jpg")))
         return
+    if argv and argv[0] == "blast":                  # blast PLAIN.npz BLASTED.npz (each with its _snow files)
+        fig_blast(Path(argv[1]), Path(argv[2]))
+        return
     if argv and argv[0] == "crop":                   # crop COLD_L0 OUT.npz
         print(crop_island(Path(argv[1]), Path(argv[2])))
         return
@@ -325,6 +328,104 @@ def _stamp(path: Path):
     out = Image.new("RGB", (w, h + 30))
     out.paste(band, (0, 0)); out.paste(im, (0, 30))
     out.save(path, quality=82)
+
+
+
+# ------------------------------------------------------------------ the blast (PROPOSAL, on paper; a region run, not the map)
+KIND_COL = {1: (0.55, 0.50, 0.47), 2: (0.60, 0.55, 0.50), 3: (0.66, 0.62, 0.55), 4: (0.70, 0.68, 0.62)}   # bare grey ground
+
+
+def blast_rgb(d, s, sl, units):
+    rgb = colours(d, s, sl, units)
+    if "blast_kind" in d:
+        k = d["blast_kind"][sl]
+        sh = maps.hillshade(d["h"][sl], float(d["dx"]), 1.0)[..., None]
+        for v, col in KIND_COL.items():
+            m = (k == v)[..., None] & ~d["ocean"][sl][..., None]
+            rgb = np.where(m, np.array(col) * (0.6 + 0.4 * sh), rgb)
+        for key, col, a in (("perennial", FIRN, 0.9), ("glacier", ICE, 0.92)):   # snow stays on top of the bare ground
+            m = s[key][sl][..., None]
+            rgb = np.where(m, (1 - a) * rgb + a * col * (0.62 + 0.38 * sh), rgb)
+    return np.clip(rgb, 0, 1)
+
+
+def fig_blast(plain: Path, blasted: Path):
+    from studies.tile.iso import iso
+    units = units_list()
+    P, Ps, Pr = load_file(plain)
+    Bd, Bs, Br = load_file(blasted)
+    brep = json.loads(blasted.with_suffix(".json").read_text())
+    box = (-118.6, -108.4, -93.2, -80.0)
+    # 1. plan views and the real twins at the same scale
+    fig, axs = plt.subplots(1, 3, figsize=(17, 7.2), dpi=90)
+    for ax, (d, s, title) in zip(axs[:2], ((P, Ps, "Design A today: old and quiet"), (Bd, Bs, "PROPOSAL: after a blast 15 years ago"))):
+        sl = crop_sl(d, box)
+        rgb = blast_rgb(d, s, sl, units)
+        ext = [box[0], box[0] + rgb.shape[1] * float(d["dx"]) / 1000, box[2] + rgb.shape[0] * float(d["dx"]) / 1000, box[2]]
+        ax.imshow(rgb, extent=ext)
+        h = d["h"][sl]
+        xx = np.linspace(ext[0], ext[1], h.shape[1]); yy = np.linspace(ext[3], ext[2], h.shape[0])
+        ax.contour(xx, yy, h, levels=[200, 400, 600, 800], colors="0.25", linewidths=0.4)
+        ax.set_title(title, fontsize=11); ax.set_xlabel("world km east")
+    axs[0].set_ylabel("world km south")
+    axs[1].text(0.02, 0.02, f"summit {brep['old_summit_m']} -> {brep['new_summit_m']} m; crater {brep['crater_cells']} cells (64 m), floor "
+                f"{brep['crater_floor_m'][0]}-{brep['crater_floor_m'][1]} m\nslide {brep['slide_on_land_km3']:.3f} km3 laid at the north foot, "
+                f"{brep['new_land_km2']:.2f} km2 new land; {brep['lahar_valleys']} mudflow valleys\n"
+                "grey: blast crater, breach, slide hummocks, mudflows; white: lasting snow; blue: glacier",
+                transform=axs[1].transAxes, fontsize=8, va="bottom", bbox=dict(fc="white", alpha=0.85, lw=0))
+    ax = axs[2]
+    ax.set_aspect("equal")
+    sq = 1 / 4.2                                                        # real km to map km
+    from matplotlib.patches import Ellipse, Rectangle
+    ax.add_patch(Ellipse((0, 0), 8 * sq, 11 * sq, fill=False, ec="#444", lw=1.5))
+    ax.text(0, 11 * sq / 2 + 0.15, "Augustine island\n8 x 11 km real (1,260 m)", ha="center", fontsize=8)
+    ax.add_patch(Ellipse((2.6, 0), 2 * sq, 3.5 * sq, fill=False, ec="#a33", lw=1.5))
+    ax.text(2.6, 3.5 * sq / 2 + 0.12, "St Helens' 1980 crater\n2 x 3.5 km real", ha="center", fontsize=8, color="#a33")
+    k = Bd["blast_kind"] == 1
+    rr, cc = np.nonzero(k)
+    dxk = float(Bd["dx"]) / 1000
+    ax.scatter(4.6 + (cc - cc.mean()) * dxk, -(rr - rr.mean()) * dxk, s=10, marker="s", c="#777")
+    ax.text(4.6, 0.75, "our crater\n(64 m cells)", ha="center", fontsize=8)
+    ax.add_patch(Rectangle((-1.4, -2.3), 2.38, 0.06, color="k"))
+    ax.text(-0.2, -2.15, "10 km real = 2.38 km of map", fontsize=8, ha="center")
+    ax.set_xlim(-1.8, 5.6); ax.set_ylim(-2.6, 2.3); ax.set_xticks([]); ax.set_yticks([])
+    ax.set_title("Real twins at the map's scale (outlines from their sizes)", fontsize=11)
+    fig.suptitle("PROPOSAL (Nick's thought, not a ruling): the cold island after a sideways blast a decade or two ago. "
+                 "Region run at 64 m, drawn by rule; not in the map", fontsize=11)
+    fig.tight_layout()
+    fig.savefig(PICS / "blast_plan_and_twins.jpg", dpi=90, pil_kwargs={"quality": 80})
+    plt.close(fig)
+    # 2. isometric views, wide and close, true height (heights in 64 m cells), from the north-east and the north
+    tiles = []
+    for d, s, label in ((P, Ps, "today"), (Bd, Bs, "after the blast (PROPOSAL)")):
+        dx = float(d["dx"])
+        for bx, ang, px, what in ((box, 180, 3, "wide"), ((-114.2, -109.8, -91.0, -86.2), 180, 8, "close, the crater")):
+            sl = crop_sl(d, bx)
+            rgb = blast_rgb(d, s, sl, units) * 255
+            h = np.where(d["ocean"][sl], 0.0, d["h"][sl]) / dx
+            img = iso(h, rgb.astype(np.float32), d["ocean"][sl], px=px, elev_deg=35, exag=1.0, angle=ang)
+            tiles.append((img, f"{label}, {what}"))
+    W = max(t[0].shape[1] for t in tiles)
+    from PIL import ImageDraw
+    rows = []
+    for i in range(0, 4, 2):
+        a, b = tiles[i], tiles[i + 1]
+        hgt = max(a[0].shape[0], b[0].shape[0]) + 26
+        canvas = Image.new("RGB", (a[0].shape[1] + b[0].shape[1] + 20, hgt), (214, 222, 232))
+        for j, (img, txt) in enumerate((a, b)):
+            x = 0 if j == 0 else a[0].shape[1] + 20
+            canvas.paste(Image.fromarray(img), (x, 26))
+            ImageDraw.Draw(canvas).text((x + 6, 4), txt, fill=(20, 20, 20), font=OB.font(16))
+        rows.append(canvas)
+    w = max(r.size[0] for r in rows)
+    out = Image.new("RGB", (w, sum(r.size[1] for r in rows) + 40), (240, 238, 232))
+    ImageDraw.Draw(out).text((8, 8), "PROPOSAL, from the north, true height, 64 m cells. Top: today. "
+                             "Bottom: after a blast (drawn by rule)", fill=(20, 20, 20), font=OB.font(18))
+    y = 40
+    for r in rows:
+        out.paste(r, (0, y)); y += r.size[1]
+    out.thumbnail((1800, 1800))
+    out.save(PICS / "blast_isometric.jpg", quality=78)
 
 
 if __name__ == "__main__":

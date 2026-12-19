@@ -1,0 +1,26 @@
+# The cold north-west island: a blast a decade or two ago (PROPOSAL, 19 December 2026; Nick's thought "Maybe a rainier
+# exploded a decade or two ago situation", not a ruling). Drawn by rule on the island's 64 m region run by
+# studies/layout/cold_island/blast.py; nothing here touches the whole map. Real sizes are divided by 4.2 across
+# (the map's squeeze); heights are real.
+blast:
+  bearing_deg: 0              # the crater opens to the north: the shaded side, facing the cold sea (St Helens opens north too)
+  crater_km: [0.5, 0.85]      # width (across the opening) and length of the horseshoe: St Helens' 2 x 3.5 km / 4.2
+  back_km: 0.15               # the crater's back wall stands this far south of the old summit (the south rim keeps the height)
+  floor_m: 740                # crater floor at the back; it falls toward the breach (needs 700 m or more for a crater glacier)
+  floor_fall: 0.18            # the floor's fall per km toward the breach (rise over run)
+  breach_km: 0.45             # width of the breach channel cut down the north flank
+  breach_depth_m: 60          # how deep the breach channel is cut below the old flank, fading to nothing at the coast
+  wall_cells: 1               # the crater's walls are left as steep as one 64 m cell allows
+  avalanche:                  # the slid mass: hummocks at the north foot and out under the sea (Augustine 1883, Ritter 1888)
+    share_on_land: 0.55       # share of the removed volume laid down within the fan (the rest went into deep water or as the blast)
+    fan_deg: 70               # full spread of the fan about the bearing
+    fan_km: [0.6, 3.2]        # from the breach foot out this far (into the sea)
+    hummock_m: [10, 30]       # hummock heights (St Helens and Augustine: up to tens of metres)
+    hummock_km: 0.25          # hummock spacing
+    seed: 11
+  lahars:                     # mudflows down the main valleys and new fans at the shore (Redoubt's Drift River)
+    count: 3                  # the largest valleys that start within reach_km of the summit
+    reach_km: 1.2
+    fill_m: 3.0               # mud left along the valley floors
+    fan_km: 0.35              # fans at the shore
+    fan_m: 5.0
