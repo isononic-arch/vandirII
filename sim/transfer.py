@@ -188,7 +188,11 @@ class Pool:
             raise ValueError(f"no sources for {kind}")
         tc = CFG["transfer"]
         n_class = int(n_class or (tc["slope_classes"] if kind == "east_dry" else 1))
-        slots = [(k, int(r), int(c), float(s.slope[r, c])) for k, s in enumerate(self.sources) for r, c in s.centres]
+        scr = tc.get("straight_screen")
+        far = [straight_distance(s.name, scr) if scr else None for s in self.sources]
+        reach = float(scr["reach_m"]) if scr else 0.0
+        slots = [(k, int(r), int(c), float(s.slope[r, c])) for k, s in enumerate(self.sources) for r, c in s.centres
+                 if far[k] is None or far[k][r, c] >= reach]
         sl = np.array([a[3] for a in slots])
         order = np.argsort(sl, kind="stable")
         self.edges = np.quantile(sl, np.linspace(0, 1, n_class + 1))[1:-1]
@@ -210,6 +214,36 @@ class Pool:
 
     def describe(self, lattice_m):
         return ", ".join(f"{len(c[0])} windows (same window at least {c[2] * lattice_m / 1000:.0f} km apart)" for c in self.classes)
+
+
+def straight_distance(name, scr, dx=8.0):
+    """PROPOSAL. Distance (m) on a real place's raster to the nearest long straight line of strong curvature: a mesa's
+    cliff rim, a strike ridge, a river's cut bank, a road cut. Laid on our hills as texture, a turned copy of one reads as
+    a ruler-drawn line (Caineville's mesa rim made the lines at tile 1's spot 2), so windows near one are not used.
+    Curvature is the Laplacian of the ground over sigma cells; its strongest pct per cent are searched for straight runs
+    (probabilistic Hough) at least min_len_m long. Cached in out/east/sources."""
+    cache = CACHE / f"{name}_straight.npz"
+    key = np.array([float(scr["lap_sigma_cells"]), float(scr["pct"]), float(scr["min_len_m"]), float(scr["gap_cells"])])
+    if cache.exists():
+        d = np.load(cache)
+        if np.array_equal(d["key"], key):
+            return d["dist"]
+    from skimage.draw import line as dline
+    from skimage.transform import probabilistic_hough_line
+    from studies.east.real import load
+    h, sea = load(name)
+    lap = ndi.gaussian_laplace(np.asarray(h, np.float64), float(scr["lap_sigma_cells"]))
+    edge = (np.abs(lap) > np.percentile(np.abs(lap), float(scr["pct"]))) & ~sea
+    segs = probabilistic_hough_line(edge, threshold=40, line_length=int(round(float(scr["min_len_m"]) / dx)),
+                                    line_gap=int(scr["gap_cells"]), rng=1)
+    m = np.zeros(h.shape, bool)
+    for (c0, r0), (c1, r1) in segs:
+        rr, cc = dline(r0, c0, r1, c1)
+        m[rr, cc] = True
+    dist = (ndi.distance_transform_edt(~m) * dx).astype(np.float32) if m.any() else np.full(h.shape, 1e9, np.float32)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    np.savez(cache, dist=dist, key=key)
+    return dist
 
 
 _POOLS = {}
@@ -462,6 +496,8 @@ def apply(h, sed, ocean, w, l0, box, dx, origin, log=print, stats=None, years=No
     if stats is not None:
         stats.setdefault("east", {})["transfer"] = dict(recipe=recipe, seconds=round(time.time() - t0, 1), patches=int(len(rec)),
                                                         weight_mean=round(float(wgt[land_ok].mean()), 3),
-                                                        floors_km2=round(float(floors.sum()) * dx * dx / 1e6, 2))
+                                                        floors_km2=round(float(floors.sum()) * dx * dx / 1e6, 2),
+                                                        # every patch: lattice i, j, limestone?, source, row, col, mirrored, turn deg, slope class
+                                                        patch_list=[[round(float(v), 1) for v in r] for r in rec])
     log(f"  transfer done in {time.time() - t0:.0f} s; mean weight on East's land {wgt[land_ok].mean():.2f}")
     return hn, sn, dict(east_weight=wgt.astype(np.float32), east_detail=(wgt * d).astype(np.float32), east_floor=floors)

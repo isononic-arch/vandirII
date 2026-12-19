@@ -73,6 +73,12 @@ transfer:
     granite: 0.8
     gneiss: 0.8
   coast_taper_m: 60           # detail fades to nothing over this distance from the sea
+  straight_screen:            # PROPOSAL: no window within reach_m of a long straight cliff rim, strike ridge or cut bank
+    lap_sigma_cells: 1.5      #   (a turned copy reads as a ruler line: Caineville's mesa rim at tile 1's spot 2)
+    pct: 97                   #   strongest 3 % of curvature searched for straight runs
+    min_len_m: 600
+    gap_cells: 3
+    reach_m: 800              #   a patch reaches about 650 to 900 m from its window's centre
   turn_jitter_deg: 25         # position-keyed turn added to the downslope match, so lattice rows do not all face one way
   valley_km2: 0.25            # detail damped on 64 m valley floors from this drainage area (km2) ...
   valley_keep: 0.28           # ... to this share at ten times it, so the 64 m valleys stay valleys (with the 120 m split this
