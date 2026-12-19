@@ -541,6 +541,10 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
             wave = np.zeros(h.shape, np.float32)                 # the waves' undercutting is per cell; it restarts
             w = World(dx, grid, cfg, work_km)
             assert h.shape == w.X.shape, (h.shape, w.X.shape)
+            # ==== grid grain (PROPOSAL, sim/grain8.py): a small sideways jiggle of the ground at the first refinement step,
+            if dx == rg["levels"][0][0]:                         # ... so the 64 m map's straight small channels wander;
+                h, sed = grain8.jiggle(h, sed, W, box, dx, cfg)   # ... nothing changes unless region.grain.jiggle.enabled
+            # ==== end grid grain
             w.U = w.U * float(rg.get("uplift_share", 1.0))
             rough = 1.5 * w.noise("refine", 4 * dx / 1000.0, 2) * (h > base)   # as sim/planet.py does at every refinement
             if rl.get("gentle_deg"):                             # fourth cut: gentle 64 m ground keeps only a little of it

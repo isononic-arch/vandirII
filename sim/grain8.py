@@ -29,6 +29,36 @@ def _smooth(t):
     return t * t * (3 - 2 * t)
 
 
+def fade64(W, c, box, pad, X, Y):
+    """The warp's weight on the 64 m cells of box (+pad): 0 at the coast, round the 64 m lakes, round the main summits
+    and in the work box's edge band, 1 elsewhere, smooth between. X, Y: the cells' world positions (m)."""
+    d = W.dx
+    # the fades, on a window wide enough that every distance inside it is the whole map's own
+    E = int(np.ceil(max(float(c.get("coast_m", (0, 600))[1]), float(c.get("lake_m", (100, 600))[1]),
+                        float(c.get("summit_m", (200, 800))[1]) + float(c.get("summit_sep_m", 2000))) / d)) + 2
+    sea = W.cut(W.l0["ocean"], box, pad + E).astype(bool)
+    lake = W.cut(W.l0["riv_lake"], box, pad + E).astype(bool) & ~sea
+    h = W.cut(W.l0["h"], box, pad + E).astype(np.float64)
+    f = np.ones(sea.shape)
+    a, b = (float(t) for t in c.get("coast_m", (0, 600)))
+    f *= _smooth((ndi.distance_transform_edt(~sea) * d - a) / max(b - a, 1.0))
+    if lake.any():
+        a, b = (float(t) for t in c.get("lake_m", (100, 600)))
+        f *= _smooth((ndi.distance_transform_edt(~lake) * d - a) / max(b - a, 1.0))
+    k = int(float(c.get("summit_sep_m", 2000)) / d) | 1
+    top = (h >= ndi.maximum_filter(h, k)) & ~sea & (h > float(c.get("summit_min_m", 100)))
+    if top.any():
+        a, b = (float(t) for t in c.get("summit_m", (200, 800)))
+        f *= _smooth((ndi.distance_transform_edt(~top) * d - a) / max(b - a, 1.0))
+    f = f[E:-E, E:-E]
+    # the work box's edge band (inside the box: the margin), so inflows and the edge pin stay put
+    a, b = (float(t) * 1000.0 for t in c.get("edge_km", (0.5, 2.0)))
+    ex = np.minimum(X - box[0], box[1] - X)
+    ey = np.minimum(Y - box[2], box[3] - Y)
+    f *= _smooth((np.minimum(ex, ey) - a) / max(b - a, 1.0))
+    return f
+
+
 class WarpedWhole:
     """A sim.region.Whole read through the warp. Everything not overridden is the wrapped object's."""
 
@@ -56,29 +86,7 @@ class WarpedWhole:
         beta, amp = float(c.get("beta", 3.0)), float(c.get("amp_m", 60.0))
         u = amp * fbm(X, Y, hi, lo, beta, seed_of("grain", "warp_u") & 0x7FFFFFFF)
         v = amp * fbm(X, Y, hi, lo, beta, seed_of("grain", "warp_v") & 0x7FFFFFFF)
-        # the fades, on a window wide enough that every distance inside it is the whole map's own
-        E = int(np.ceil(max(float(c.get("coast_m", (0, 600))[1]), float(c.get("lake_m", (100, 600))[1]),
-                            float(c.get("summit_m", (200, 800))[1]) + float(c.get("summit_sep_m", 2000))) / d)) + 2
-        sea = W.cut(W.l0["ocean"], box, pad + E).astype(bool)
-        lake = W.cut(W.l0["riv_lake"], box, pad + E).astype(bool) & ~sea
-        h = W.cut(W.l0["h"], box, pad + E).astype(np.float64)
-        f = np.ones(sea.shape)
-        a, b = (float(t) for t in c.get("coast_m", (0, 600)))
-        f *= _smooth((ndi.distance_transform_edt(~sea) * d - a) / max(b - a, 1.0))
-        if lake.any():
-            a, b = (float(t) for t in c.get("lake_m", (100, 600)))
-            f *= _smooth((ndi.distance_transform_edt(~lake) * d - a) / max(b - a, 1.0))
-        k = int(float(c.get("summit_sep_m", 2000)) / d) | 1
-        top = (h >= ndi.maximum_filter(h, k)) & ~sea & (h > float(c.get("summit_min_m", 100)))
-        if top.any():
-            a, b = (float(t) for t in c.get("summit_m", (200, 800)))
-            f *= _smooth((ndi.distance_transform_edt(~top) * d - a) / max(b - a, 1.0))
-        f = f[E:-E, E:-E]
-        # the work box's edge band (inside the box: the margin), so inflows and the edge pin stay put
-        a, b = (float(t) * 1000.0 for t in c.get("edge_km", (0.5, 2.0)))
-        ex = np.minimum(X - box[0], box[1] - X)
-        ey = np.minimum(Y - box[2], box[3] - Y)
-        f *= _smooth((np.minimum(ex, ey) - a) / max(b - a, 1.0))
+        f = fade64(W, c, box, pad, X, Y)
         cap = float(c.get("max_m", 250.0))
         out = (np.clip(u * f, -cap, cap), np.clip(v * f, -cap, cap))
         self._cache[key] = out
@@ -149,6 +157,39 @@ class CorridorWhole(WarpedWhole):
         big = W.cut(a, box, pad + P).astype(np.float64)
         sm = ndi.gaussian_filter(big, float(self.c.get("sigma_m", 60.0)) / d, mode="nearest")[P:-P, P:-P]
         return (src * (1 - f) + sm * f).astype(src.dtype)
+
+
+def jiggle(h, sed, W, box, dx, cfg, seed_name="jiggle"):
+    """The third option (PROPOSAL): a small sideways shift of the refined ground itself, at the first refinement step
+    (32 m cells), over wavelengths the 64 m map cannot carry (0.15 to 0.6 km). The 64 m map's small diagonal channels
+    are perfectly straight chains of 64 m cells, and the 8 m kernel cuts a one-cell slot exactly along each; real
+    gullies wander at this scale. A function of world position only, with the warp's fades (coast, 64 m lakes, main
+    summits, work-box edge). Returns new (h, sed); `h` is not changed in place. Off unless region.grain.jiggle.enabled."""
+    c = ((cfg.get("region") or {}).get("grain") or {}).get("jiggle") or {}
+    if not c.get("enabled"):
+        return h, sed
+    from studies.relief.common import fbm, seed_of
+    from sim.region import up
+    while hasattr(W, "_w"):                                       # the plain whole map underneath any wrapper
+        W = W._w
+    d = W.dx
+    r0, c0 = (box[2] - W.z0) // d, (box[0] - W.x0) // d
+    ny64, nx64 = (box[3] - box[2]) // d, (box[1] - box[0]) // d
+    X64 = (W.x0 + (np.arange(c0, c0 + nx64) + 0.5) * d)[None, :] * np.ones((ny64, 1))
+    Y64 = (W.z0 + (np.arange(r0, r0 + ny64) + 0.5) * d)[:, None] * np.ones((1, nx64))
+    f = up(fade64(W, c, box, 0, X64, Y64), d // dx, 1)
+    ny, nx = h.shape
+    X = box[0] + (np.arange(nx) + 0.5)[None, :] * dx * np.ones((ny, 1))
+    Y = box[2] + (np.arange(ny) + 0.5)[:, None] * dx * np.ones((1, nx))
+    lo, hi = (float(v) * 1000.0 for v in c.get("wl_km", (0.15, 0.6)))
+    beta, amp = float(c.get("beta", 4.0)), float(c.get("amp_m", 20.0))
+    u = amp * fbm(X, Y, hi, lo, beta, seed_of("grain", seed_name + "_u") & 0x7FFFFFFF) * f
+    v = amp * fbm(X, Y, hi, lo, beta, seed_of("grain", seed_name + "_v") & 0x7FFFFFFF) * f
+    rr = np.arange(ny)[:, None] + v / dx
+    cc = np.arange(nx)[None, :] + u / dx
+    h2 = ndi.map_coordinates(np.asarray(h, np.float64), [rr, cc], order=3, mode="nearest")
+    s2 = np.clip(ndi.map_coordinates(np.asarray(sed, np.float64), [rr, cc], order=1, mode="nearest"), 0, None)
+    return h2.astype(h.dtype), s2.astype(sed.dtype)
 
 
 def wrap(whole, cfg):

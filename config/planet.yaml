@@ -1946,6 +1946,11 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
       summit_sep_m: 2000
       summit_min_m: 100
       edge_km: [0.5, 2.0]         # ... none in the outer 0.5 km of the work box (its margin), in full 2 km in
+    jiggle:                       # a small sideways shift of the ground itself at the first refinement step (32 m), over waves the
+      enabled: false              # ... 64 m map cannot carry, so its perfectly straight small channels wander (sim/grain8.py jiggle)
+      amp_m: 20                   # ... spread, m (strain: the ground stretched or squeezed by under 50 % on 98 % of it)
+      wl_km: [0.15, 0.6]
+      beta: 4.0
     corridor:                     # the other candidate: the whole map's surfaces smoothed across a corridor along each 64 m
       enabled: false              # ... channel (sim/grain8.py), so the 8 m river picks its own line in a broad trough
       a_min_km2: 0.3              # ... channels draining this much (64 m natural flow over runoff)

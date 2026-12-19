@@ -136,3 +136,12 @@ def test_warp_still_at_coast_and_agrees_across_boxes():
     hw = WarpedWhole(W, c).cut(W.l0["h"], a, 0)
     h = W.cut(W.l0["h"], a, 0)
     assert np.array_equal(hw < 0, h < 0) or (np.sum((hw < 0) != (h < 0)) <= 2)
+
+
+def test_jiggle_off_is_identity():
+    from sim import grain8
+    h, sed = np.zeros((8, 8)), np.zeros((8, 8), np.float32)
+    a, b = grain8.jiggle(h, sed, None, (0, 512, 0, 512), 32, {"region": {"grain": {"jiggle": {"enabled": False}}}})
+    assert a is h and b is sed
+    a, b = grain8.jiggle(h, sed, None, (0, 512, 0, 512), 32, {"region": {}})
+    assert a is h and b is sed
