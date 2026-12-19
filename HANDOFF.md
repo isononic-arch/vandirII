@@ -382,6 +382,20 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   shore 59 % against Olympic north 50, Lost Coast 65). Not passed by eye: a shore band of one width on every
   shore (the fault Nick named on the block tile), spits as blunt 430 to 620 m lozenges, finger spikes on the
   outer cliffs. It builds the lead's `west_4` box for the exposed coast. The river mouth scene is still owed.
+- ROCK FABRIC MERGED (e232011) and COLD ISLAND CODE MERGED (72a8e04), 18:55 UTC, both off by default; 245
+  passed, 2 skipped. Fabric: walls only, on in `config/iceforms.yaml` `fabric.enabled`; North's fjord wall
+  passes by eye (steepest 48 m 60.6 degrees against Aurland 64.7, Naeroy 68.5; couloir spacing 48 m against 48);
+  North is told to turn it on for the all-North draft. Cold island: `sim/lem.c` has one marked salt-replay block
+  (`VANDIR_SALT_RECORD`, `VANDIR_SALT_REPLAY`, off; `studies/planet/agreed_salts.json`, 103 salts); the island
+  is an overlay box (`run.boxes.cold_island`, switch `CI_PROPOSAL` in `studies/layout/cold_island/build.py`)
+  laid into the agreed build over sea deeper than 100 m. The side session's four proofs pass (off: SAME, every
+  array; on: SAME outside the box; island 47.1 km2, 1,030 m). OWED BY THE LEAD before the island becomes the
+  agreed map: the same two whole-map runs on this machine (7 GB each, so in a gap between West tiles), the
+  chain table, and pictures to Nick. The map file here still prints SAME.
+  For Nick's 64 m list from this work: the rain model works in map distances (a lee reaches 4.2 times too far;
+  read in real distances the top fifth of the ground would get 20 to 45 % more rain).
+- TRAP: `python3 -m render.tile verify` without `--tile` checks against `L1_harbour_v3` and reports nonsense
+  (sea at y 62 in 75 %). Always pass `--tile out/region/L1_west_1_v4.npz` (a guard is ordered).
 - BLOCK WRITER MERGED (a023124, 18:38 UTC; 234 passed, 2 skipped) and TEST TILE v5 SENT to Nick (18:50 UTC):
   `out/testtile_v5/` (`west_test_tile_v5_regions.zip` 305 MiB, README, pictures; the write itself was the
   worker's `/tmp/work_writer/out/tt_A`). Same box and same 8 m ground as v4; only the writer changed. Detached
