@@ -196,3 +196,59 @@ and the response:
 | Grey rock over the high island; no forest | The renderer's slope rule, not the ground; vegetation is a later step |
 | Lakes on the limestone | Fixed: dry dolines on limestone under 1.5 m of rain |
 | Motu differ between 64 m and 8 m | The 64 m islets are kept as motu where they lie on the reef rim; new ones are added on windward flats. Open |
+
+## Review round of 19 December (lead's points on 529875e and 78b071a), on the fourth cut
+
+Lead branch merged (fourth cut); the ice-context workaround is dropped (the ice box now stops at the map edge).
+
+**Reef step.**
+- Land: only 8 m land the 64 m map holds as reef-flat sea, in patches holding no 64 m land at all, is lowered;
+  only islets lower than 6 m are reshaped as motu (at least 1 m above the water). Land tables:
+  `atoll_land.csv`, `ring_land.csv` (every 64 m island of 2 ha or more keeps 98 % or more of its 8 m land).
+- Rims: outline smoothed into arcs at 150 m, wobble only at 30 to 60 m; flats 520 m to windward with motu chains,
+  140 m to leeward with hoa and passes (measured medians on the atoll tile 558 and 193 m); sand aprons in from the
+  windward side, lobed.
+- Lagoon floors shoal to the rim (mean about 0.6 of the deepest) and are deepest along the island side; never deeper
+  than 1.3 x the 64 m map's floor plus 2 m, so the design's shallow banks stay shallow; class depths blended over 600 m.
+- Atoll depths, checked: Andrefouet and others (2020), Marine Pollution Bulletin 160, 111580, Table 1 (multibeam):
+  Mopelia 28.9 km2, mean 26.0 m, deepest 41; Takume 41.0 / 20.4 / 58; Manihiki 45.1 / 29.6 / 76; Takapoto 78.6 / 24.8
+  / 43; Takaroa 86.0 / 25.8 / 48; pinnacles 0.50 to 5.42 per km2 of lagoon deeper than 20 m. Ours: big atoll 29.2 km2,
+  mean 28.4, deepest 49.2, 2.2 pinnacles per km2; southern atoll 11.6 km2, 29.3 / 48.7, 1.1.
+- Patch reefs in fields (on ridges of the drowned floor and in clumps), 1.5 % of the lagoon floor.
+- Pictures: `atoll_vs_real.jpg` (beside Maupihaa and Tetiaroa, 16 km), `atoll_8m.jpg`, `atoll_section.jpg`,
+  `ring_8m.jpg`, `ring_64_vs_8.jpg`, `ring_section.jpg`.
+
+**High island on the fourth cut.** Summit clip: 357 cells, at most 33.4 m; top 634 m against 629 (+0.8 %), but a flat
+table of 0.85 ha (133 cells within 1 m of the top). Gully spacing 637 m, now inside the real 347 to 645.
+
+**Middle island: `sim/lime8.py`** (settings `lime8:`). Barrancs along the tile's own drainage, 30 to 40 m deep downstream
+with walls about 70 degrees, drowned into calas; exposed coasts cliffed; dry dolines. Fourth-cut tile:
+
+| | median slope | valley depth m | barranc wall slope p90 | cliffed share of coast |
+|---|---|---|---|---|
+| 8 m pass | 4.1 | 25 | 22 | 0.10 |
+| after the limestone step | 4.4 | 38 | 55 | 0.47 |
+| Malta | 3.3 | 33 | not resolved by the source | 0.30 |
+| Menorca's south | 3.8 | 38 | not resolved by the source (published 60 to 90) | 0.49 |
+
+Menorca's terrarium data (a 25 m-class model with gaps) shows Algendar as a smooth 70 to 98 m surface, so wall slopes are
+taken from published descriptions. Benched plateaus were tried and dropped (they read as contour terraces). The bay in
+the island's middle is the 64 m design's drowned valley basin, like Port de Mao: sheltered, shallow, with seagrass.
+Pictures: `middle_8m.jpg`, `middle_vs_real.jpg`.
+
+**New Vincentia** (fourth cut, three settings; Saba, the Quill and Nevis as yardsticks):
+
+| cone | median slope | p90 | ridge angle | gully spacing m | top m (64 m 408) | cells within 1 m of top |
+|---|---|---|---|---|---|---|
+| x4, creep 0.01 | 21.4 | 31.0 | 16.1 | 568 | 401 | 26 |
+| **x6, creep 0.007 (adopted)** | **22.9** | **34.2** | **18.3** | **370** | **408** | **16** |
+| West's x10 | 30.7 | 44.9 | 36.0 | 554 | 411 | 484 (a 3 ha table under the clip) |
+| Saba | 28.6 | 43.6 | 21.8 | 446 | 888 | |
+| the Quill | 10.5 | 32.1 | 21.6 | 477 | 587 | |
+| Nevis | 7.0 | 22.6 | 20.6 | 318 | 969 | |
+
+Adopted as New Vincentia's own settings (`region8_lands:`, `--land vincentia`). Open: the shelf east of the cone has a
+straight edge from the 64 m map. Pictures: `vincentia_vs_real.jpg` (8 km), `vincentia_settings.jpg`, `vincentia_64_vs_8.jpg`.
+
+**Bottle harbour** (still off): crest tied to the headland it joins (18 m), falling to 0.3 of that towards the breach,
+inner wall about 35 to 40 degrees in section, a gentle apron outside. `bottle_before_after.jpg`, `bottle_section.jpg`.

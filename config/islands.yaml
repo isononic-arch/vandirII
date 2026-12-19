@@ -140,6 +140,12 @@ lime8:
   cala_length_m: 350              # a cala runs this far into the land and out to sea (Cala Galdana about 400 m, Macarella 300)
   cala_depth_m: 6                 # ... and is this deep at its mouth
   exposure_window_m: 600          # a coast stretch with this much water round it ...
-  cliff_exposure: 0.55            # ... sea share above this is cliffed
+  cliff_exposure: 0.45            # ... sea share above this is cliffed
   cliff_edge_m: 40                # the plateau is carried to within one cell of the shore over this band
   cliff_foot_m: 4                 # the water at a cliff's foot is at least this deep
+
+# Per-land 8 m settings laid over `region8` (python3 -m sim.islands_region BOX NAME --land LAND). PROPOSAL.
+region8_lands:
+  vincentia:                      # a young cool cone pair: x6 and 0.007 give ridges of 18 deg (Saba 22, the Quill 22, Nevis 21),
+    region.relief.k_factor: 6     # gullies 370 m apart (318 to 477), the summit held without a flat top; x4 left ridges at 9 to 16,
+    region.relief.kd: 0.007       # West's x10 left a 3 ha table under the summit clip and ridges at 36
