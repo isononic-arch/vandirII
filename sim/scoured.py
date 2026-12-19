@@ -265,7 +265,10 @@ def process(h, w, X, Y, fx, fy, dx, c, salt, log=print):
         sl = slope_deg(ndi.gaussian_filter(h, 250 / dx), dx)
         weak = weak * smooth01((zf[1] - sl) / (zf[1] - zf[0]))
     dz = erode(h, w, S, fx, fy, dx, c["erosion"], log, norms=_norms(c["strength"], c["erosion"], salt), sound=sound, weak=weak)
-    f = dict(S=S.astype(np.float32), scoured_sound=sound.astype(np.float32), scoured_weak=weak.astype(np.float32))
+    b0, b1 = c["strength"]["grain"]["bearings_deg"]
+    grain = b0 + (b1 - b0) * grain_share(X, c["strength"])          # compass bearing of the grain (crests), for the 1 m stage
+    f = dict(S=S.astype(np.float32), scoured_sound=sound.astype(np.float32), scoured_weak=weak.astype(np.float32),
+             scoured_grain_deg=grain.astype(np.float32))
     rc = c.get("ribs") or {}
     if rc.get("height_m", 0) > 0:
         r = ribs(X, Y, fx, fy, sound, weak, w, dx, rc, c["strength"], salt)
@@ -403,7 +406,7 @@ def apply(h, sed, ocean, lake64, ice_max, fx, fy, X, Y, dx, cfg=None, log=print,
     dz = np.where(land, np.maximum(dz, 0.5 - h), dz)        # no new sea: land is never taken below half a metre
     pm = c["where"].get("peat_fill_m2", 0)
     if pm > 0:                                       # the smallest closed hollows hold peat, not water (blanket bog)
-        dz = dz + peat_fill(h + dz, ocean, w, dx, pm)
+        dz = dz + peat_fill(h + dz, ocean, w, dx, pm, c["where"].get("peat_narrow_m", 0.0))
     h2 = h + dz
     sed2 = np.where(w > 0.5, np.minimum(sed, c["where"]["till_after_m"]), sed)
     fields["scoured_dz"] = dz.astype(np.float32)
@@ -414,9 +417,10 @@ def apply(h, sed, ocean, lake64, ice_max, fx, fy, X, Y, dx, cfg=None, log=print,
     return h2, sed2, fields, stats
 
 
-def peat_fill(h, ocean, w, dx, max_m2):
-    """Fill closed hollows smaller than max_m2 (where the step acts) to their spill level: they hold peat, as most small
-    hollows on Lewis's moor do, and only the larger ones are left to North's lake step. Returns the added thickness."""
+def peat_fill(h, ocean, w, dx, max_m2, min_width_m=0.0):
+    """Fill closed hollows smaller than max_m2, or narrower than min_width_m (where the step acts), to their spill level:
+    they hold peat, as most small hollows on Lewis's moor do, and only the larger ones are left to North's lake step.
+    Returns the added thickness."""
     from skimage.morphology import reconstruction
     out = ocean.copy()
     out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
@@ -430,7 +434,11 @@ def peat_fill(h, ocean, w, dx, max_m2):
     idx = np.arange(1, n + 1)
     area = ndi.sum(np.ones(h.shape), lab, idx) * dx * dx
     wm = ndi.mean(w, lab, idx)
-    small = idx[(area < max_m2) & (wm > 0.5)]
+    narrow = np.zeros(n, bool)
+    if min_width_m > 0:                              # thin slivers and crescents round a knob hold bog, not open water
+        half = ndi.maximum(ndi.distance_transform_edt(dep > 0.01), lab, idx) * dx
+        narrow = 2 * half < min_width_m
+    small = idx[((area < max_m2) | narrow) & (wm > 0.5)]
     m = np.isin(lab, small)
     return np.where(m, dep, 0.0)
 

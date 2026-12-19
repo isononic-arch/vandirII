@@ -15,6 +15,11 @@ south_region_over:         # South's overrides (TRIAL, 8 m only). The spine came
                            # 46 m cell): median 28.4, p90 45.5 against Mulu's uplands 27.2, 47.2 (before: 31.9, 47.7).
                            # Kept as South's own 8 m setting, a PROPOSAL for the lead.
 tiles:                     # x0, x1, y0, y1 in world km (x east, y south)
+  sw_a: [-76, -60, 24, 40]          # round 6: whole 16 km tiles; sw_a and sw_b overlap by 3 km for the seam test
+  sw_b: [-63, -47, 24, 40]
+  s_16: [-71, -55, 90, 106]         # South's spine, 16 km, with South's own k_factor 4
+  s_spine_sc: [-70, -56, 91, 105]   # (trial 2's box, same as s_spine)
+  s_spine_base: [-70, -56, 91, 105] # (only for the checks driver: s_spine under its own name)
   sw_dryflank: [-76, -60, 26, 40]   # fog coast, both salt lakes, the shield foot and its fans, the young field's vent
   s_spine: [-70, -56, 91, 105]      # South: the limestone spine's pinnacles down to the lowland and the swamp shore
   s_spine_sc: [-70, -56, 91, 105]   # the same box, run with south_region_over (trial)
@@ -196,6 +201,23 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
       wall_deg: 18
       round_m: 14   # surface classes: fresh, lichen-grey, patchy soil, soiled, deeply weathered
 
+lobes:                     # sim/lobes.py (PROPOSAL, OFF by default; the lead's method of 19 Dec 19:12): the old flank's top few
+  enabled: false           # metres as lava lobes side by side, steered by the ones before; then sim/gullies.py cuts the lows.
+  min_age_ka: 150          # on old shield ground only (a young field keeps its own flows)
+  width_m: [70, 0.5, 30, 150]    # lobe width: lognormal median, log-sd, min, max (the lead: 30 to 150 m)
+  thick_m: [3.5, 0.35, 2, 6]     # thickness (2 to 6 m)
+  length_m: [1200, 0.5]    # length until the volume runs out
+  coverage: 2.0            # lobes enough to cover the old ground this many times over
+  start_bias: 1.0          # starts weighted to high ground (rift and upper flank)
+  route_smooth_m: 16
+  front_deg: 20
+  edge_share: 0.3          # the body reaches full thickness this share of the half-width in from the edge
+  levee: 0.25              # raised edges, share of the thickness
+  channel: 0.25            # channel down the upper 70 % of the axis, share of the thickness
+  detrend_m: 300           # the stack's long-wave part (over this) is taken off: the shield keeps its shape
+  soften_m: [4, 10]        # old lobes are softened (150 ka -> 1 Ma)
+  amp: 1.0
+
 gullies:                   # sim/gullies.py, round 5: the gully grain by drainage on the lava ground (heads to the sea, none
   enabled: true            # ending mid-slope). Targets on 1 km transects (terrarium 31 to 56 m): Haleakala 152 m apart, median
   head_km2: 0.007          # 3.7 m, p90 12.6, 4.9 per km; Kohala 148 m, 3.5, 16.5, 4.9; Mauna Kea 224 m, 3.4, 9.7, 2.7.
@@ -211,6 +233,13 @@ gullies:                   # sim/gullies.py, round 5: the gully grain by drainag
   router: mfd              # round 5b: multiple-flow routing (Freeman 1991); d8 left straight runs with right-angle jogs
   mfd_p: 4.0               # flow split by slope^p: high p concentrates flow into hollows
   mfd_iters: 400           # paths followed up to this many cells (3.2 km)
+  single_path: true        # round 6 (lead's review): carve one path per gully from its head down the fall line, joining
+  head_gap_m: 60           # ... only downslope (no braids); heads at least this far apart
+  head_band: 1.6           # heads: where the split-flow area first reaches head_km2 (up to this many times it)
+  inertia: 0.5
+  wobble_deg: 3.0
+  max_len_m: 20000
+  existing_share: 1.0      # where the 8 m pass already cut a ravine, only the depth beyond that cut is added
 
 fans:                      # sim/fans.py: alluvial fans where dry ravines leave the steep ground (checklist 2.80)
   min_area_km2: 0.3        # ravines draining at least this build a fan

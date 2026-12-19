@@ -272,3 +272,68 @@ By eye (`iso_1500m_x3.jpg`, `iso_500m_x3.jpg`, beside Lewis and Parry Sound): wa
 in one cluster; but our ground still reads smoother than Lewis and Parry Sound in the isometric views. The 1.2 m ribs
 barely show at 8 m. The 30 to 50 m ribs and their sharp steps belong to the 1 m stage. One thin crescent-shaped lake
 round a knob shows near (-66.3, -60.7).
+
+## PROPOSAL for the 1 m block stage: rock ribs on scoured ground
+
+The 8 m step cannot hold the low ribs that make Lewis, Parry Sound and Sudbury look ribbed close up (two to six cells
+apart). They are a rule for the block writer to apply at 1 m, on top of the 8 m ground. Not built; `render/tile.py` is
+not edited.
+
+**What the real ground shows** (2 m lidar, profiles across each place's grain):
+
+| Place | Ledges (any step of 0.8 m or more within 6 m) | Crests (rock-fabric session's `rib_crests`, at least 0.5 m proud) |
+|---|---|---|
+| Lewis, central moor | 32 m apart, 1.18 m high | 66 to 76 m apart, 1.0 to 1.2 m (the three places together) |
+| South-east Lewis | 48 m, 1.33 m | |
+| Parry Sound | 33 m, 1.27 m | as above |
+| Sudbury | 30 m, 1.52 m | |
+| Hardangervidda edge | 72 m, 1.02 m | as above |
+
+So: small steps 30 to 50 m apart and 1.2 to 1.5 m high, grouped into ribs 65 to 75 m apart; a mild grain (crests 1.3 to
+1.4 times more frequent across it than along it).
+
+**Arrays in each tile file** (`out/iceforms/L1_<name>.npz`, 8 m, written when the step is on):
+- `scoured_w`: 0..1, where the step acted (ice-scoured gentle rock under thin till).
+- `scoured_sound`: 0..1, sound rock (the whalebacks): full ribs.
+- `scoured_weak`: 0..1, the weak zones (loch basins): no ribs.
+- `scoured_grain_deg`: compass bearing of the grain (the rib crests), 76 to 99 degrees across North.
+- `flow_x`, `flow_y`: unit ice flow (east, south): the steep face of each rib faces down-ice.
+- `lake`, `surf`: no ribs under water; the shore is drawn where `surf` meets the ground.
+- `bare`: share of bare rock; ribs show on bare rock and under thin peat, not on deep peat or till.
+
+**The rule, per 1 m column** (all keyed to world position, so 512-block tiles agree):
+1. Strength A = `scoured_w` x (`scoured_sound` + 0.5 (1 - `scoured_sound`)) x (1 - `scoured_weak`), bilinear from 8 m.
+2. Across-grain coordinate q = position along the bearing `scoured_grain_deg` + 90, plus a wander of up to 6 m
+   (position-keyed noise of 60 to 120 m wavelength), so no crest is a ruled line.
+3. Spacing 30 to 50 m (median 38), varying slowly along the crest; ribs pinch out over 50 to 200 m (a position-keyed
+   patch field), so no single rib runs much further than 200 m.
+4. Profile: a steep face 1.2 to 1.5 m high over 2 to 4 m (35 to 60 degrees: bare rock steps of one or two blocks),
+   facing down-ice, then a gentle back slope over the rest of the spacing. Mean zero over each spacing, so the 8 m
+   ground averaged over 300 m does not change.
+5. Height = A x 1.35 m. No ribs within 4 m of water or where the ground is steeper than 15 degrees (walls belong to the
+   rock fabric).
+
+**Checks to run when it is built**: ledge spacing and height at 1 m against the table above; the 1 m ground averaged back
+to 8 m within 0.2 m rms of the 8 m tile; a 500 m isometric beside Lewis's 50 cm lidar shown at 1 m; tiles agree exactly
+at their edges.
+
+## Final settings (lead's review of 20:22): the hand-over to North
+
+Changes after round 5: `erosion.weak_log` 0.8 to 1.1 (band relief closer to Lewis without more lochans);
+`where.peat_fill_m2` 8,000 to 16,000 and `where.peat_narrow_m` 24 (lochans on gentle ground 5.1 to 3.5 per km2); the
+grain bearing is saved as `scoured_grain_deg` for the 1 m stage. Ribs at 8 m stay at 1.2 m: on or off they change the
+band relief by under 0.01 m.
+
+The 3 km square round (-65.4, -61.0), 16 km tile, final: knob relief 2.46 m, tops 5.6 per km2, lakes 2.8 per km2 on
+the plateau and 3.5 on gentle ground, lake share 9.3 % on gentle ground, shore ratio 1.31, knob width 121 m, knob
+spacing 387 m (real 260 to 376), bearing 103 at strength 0.59; band relief 0.12 / 0.35 / 0.88 / 1.57 m (Lewis at 8 m
+0.20 / 0.48 / 1.04 / 2.01, south-east Lewis 0.15 / 0.33 / 0.71 / 1.31); ledges 72 m apart, 1.56 m high (Lewis at 8 m
+60 m, 1.23 m); diagonal streaks 0.84 (unchanged). Summits 0.0 m, trough floors 0.01 m, walls 0.08 m (99th percentile),
+no new sea from the step. Cost: the step 217 s, the whole ice-forms run 452 s, peak 6.3 GB.
+
+To run with the step on: `scoured.enabled: true` in `config/iceforms.yaml`; everything else is in `config/scoured.yaml`
+as committed (`method: process`, `iceforms_scour_amp_m: 7`, `iceforms_basins_depth_m: 0`). The step needs nothing
+outside the repository.
+
+Left with North: thin sliver lakes 16 to 22 m wide next to bigger lakes (for example near (-66.65, -60.99)) come from
+the water step's ragged-shore band, not from closed hollows (the step's peat fill does not see them).

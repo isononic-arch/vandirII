@@ -163,3 +163,73 @@ def texture(h, sea, dx, mask=None, smooth_m=10.0, bump_m=2.0):
     spread = float(np.degrees(np.sqrt(np.average(d[sel] ** 2, weights=w + 1e-9)))) if sel.sum() > 100 else np.nan
     return dict(bumps_km2=round(float(pk.sum()) / (m.sum() * dx * dx / 1e6), 2), grain_spread_deg=round(spread, 1),
                 coherence=round(float(np.median(coh[m])), 2))
+
+
+def grain_lengths(h, sea, dx, mask=None, n=300, length_m=1200.0, seed=1, min_slope_deg=3.0):
+    """How long the grain runs down the slope against how wide it is across (round 5, for the lava-lobe grain). The
+    ground less its 150 m smooth is sampled on transects length_m long, along the dip and across it; for each, the
+    lag (m) where its autocorrelation first falls below 1/e. Returns the median lag along and across, their ratio
+    (above 3: a grain running down the slope; about 1: blobs), and the sd of the residual across the grain (m)."""
+    h = np.where(np.isfinite(h), h, 0.0).astype(np.float64)
+    res = h - ndi.gaussian_filter(h, 150.0 / dx / 2)
+    big = ndi.gaussian_filter(h, 400.0 / dx)
+    gy, gx = np.gradient(big, dx)
+    S = np.degrees(np.arctan(np.hypot(gx, gy)))
+    land = ~sea & ndi.binary_erosion(~sea, iterations=int(length_m / dx / 2) + 2)
+    ok = land & (S > min_slope_deg)
+    if mask is not None:
+        ok &= mask
+    idx = np.flatnonzero(ok.ravel())
+    if idx.size < 50:
+        return {}
+    rng = np.random.default_rng(seed)
+    idx = rng.choice(idx, min(n, idx.size), replace=False)
+    ny, nx = h.shape
+    t = np.arange(-length_m / 2, length_m / 2, dx / 2)
+
+    def efold(p):
+        p = p - p.mean()
+        v = (p * p).mean()
+        if v <= 0:
+            return np.nan
+        for k in range(1, len(p) // 2):
+            if (p[:-k] * p[k:]).mean() / v < np.exp(-1):
+                return k * dx / 2
+        return len(p) // 2 * dx / 2
+
+    al, ac, sd = [], [], []
+    for i in idx:
+        r, c = divmod(i, nx)
+        g = np.hypot(gx[r, c], gy[r, c])
+        ux, uy = gx[r, c] / g, gy[r, c] / g                          # down/up the dip
+        for (vx, vy), out in (((ux, uy), al), ((-uy, ux), ac)):
+            rr, cc = r + t * vy / dx, c + t * vx / dx
+            if rr.min() < 0 or cc.min() < 0 or rr.max() > ny - 1 or cc.max() > nx - 1:
+                continue
+            p = ndi.map_coordinates(res, [rr, cc], order=1)
+            out.append(efold(p))
+            if out is ac:
+                sd.append(p.std())
+    a, b = np.nanmedian(al), np.nanmedian(ac)
+    return dict(along_m=round(float(a)), across_m=round(float(b)), ratio=round(float(a / b), 2), relief_sd_m=round(float(np.median(sd)), 2))
+
+
+def channel_continuity(h, sea, dx, mask=None, head_km2=0.02, cut_m=1.0):
+    """Share of the drainage lines (D8, area over head_km2) that are cut at least cut_m into the ground (closed over
+    120 m), and the share of drainage-line length whose whole way on to the sea or the edge stays cut: how much of the
+    visible gully grain runs on unbroken (round 5, the lead's 'share of length continuous to the coast')."""
+    h = np.where(np.isfinite(h), h, 0.0).astype(np.float64)
+    area, rec = d8_area(h, sea, dx)
+    cut = incision(h, dx) >= cut_m
+    ch = (area >= head_km2) & ~sea
+    r = rec.ravel()
+    good = (cut & ch).ravel().copy()
+    order = np.argsort(np.where(ch, area, np.inf), axis=None)[::-1]      # downstream first (largest area first)
+    cont = np.zeros(h.size, bool)
+    for i in order:
+        if not ch.ravel()[i]:
+            continue
+        j = r[i]
+        cont[i] = good[i] and (j < 0 or not ch.ravel()[j] or cont[j])
+    m = ch if mask is None else ch & mask
+    return dict(cut_share=round(float(good.reshape(h.shape)[m].mean()), 2), continuous_share=round(float(cont.reshape(h.shape)[m].mean()), 2))

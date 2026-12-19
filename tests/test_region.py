@@ -694,3 +694,11 @@ def test_no_state_gives_the_same_tile_and_join_copy(tmp_path, monkeypatch):
         assert sorted(x.files) == sorted(y.files), f
         for k in x.files:
             assert np.array_equal(x[k], y[k]), (f, k)
+
+
+def test_drainage_area_from_receivers():
+    """Iteration 1: the check rivers are matched by drainage area. A line of four cells into a fifth, with a side donor."""
+    from studies.region.measure import drainage_km2
+    r = np.array([1, 2, 3, 4, -1, 1, -1, -1, -1, 9]).reshape(2, 5)     # the last cell is its own receiver (a pit)
+    a = drainage_km2(r, 1000.0)
+    assert a.tolist() == [[1, 3, 4, 5, 6], [1, 1, 1, 1, 1]]
