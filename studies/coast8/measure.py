@@ -126,3 +126,45 @@ def summary(T, sel=None):
         if len(v) >= 3:
             out[key] = [round(float(x), 1) for x in np.percentile(v, [25, 50, 75, 90])]
     return out
+
+
+# ------------------------------------------------------------------------------------------- shoreline roughness
+def _divider(P, r):
+    """Length of polyline P (n, 2 metres, densely sampled) walked with a ruler of r metres (Richardson's divider)."""
+    i, n, steps = 0, len(P), 0
+    while True:
+        d = np.hypot(P[i + 1:, 0] - P[i, 0], P[i + 1:, 1] - P[i, 1])
+        j = np.flatnonzero(d >= r)
+        if len(j) == 0:
+            return steps * r + (float(d[-1]) if len(d) else 0.0)
+        i = i + 1 + int(j[0])
+        steps += 1
+
+
+def roughness(sea, dx, label=None, chunk_m=1000.0, rulers=(16.0, 128.0), min_line_m=2000.0):
+    """Shoreline roughness: for each stretch of `chunk_m` along the waterline, the length walked with the short ruler
+    over the length walked with the long one (1.0 for a straight shore; a crinkled one more). `label`: an integer
+    raster (exposure class, say) read at each stretch's middle. Only waterlines at least `min_line_m` long are measured
+    (the mainland and big islands; islets and lidar specks on the flats are left out). Returns arrays ratio, label."""
+    from skimage import measure as skm
+    out_r, out_l = [], []
+    cs = skm.find_contours(sea.astype(np.float32), 0.5)
+    for C in cs:
+        P = C * dx                                                  # (row, col) metres
+        seg = np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1]))
+        if seg.sum() < max(chunk_m, min_line_m):
+            continue
+        s = np.r_[0, np.cumsum(seg)]
+        t = np.arange(0, s[-1], 2.0)
+        D = np.c_[np.interp(t, s, P[:, 0]), np.interp(t, s, P[:, 1])]
+        n_per = int(chunk_m / 2.0)
+        for a in range(0, len(D) - n_per + 1, n_per):
+            Q = D[a:a + n_per]
+            l1, l2 = _divider(Q, rulers[0]), _divider(Q, rulers[1])
+            if l2 <= 0:
+                continue
+            out_r.append(l1 / l2)
+            if label is not None:
+                m = Q[len(Q) // 2] / dx
+                out_l.append(int(label[min(int(m[0]), label.shape[0] - 1), min(int(m[1]), label.shape[1] - 1)]))
+    return np.array(out_r), np.array(out_l, int)

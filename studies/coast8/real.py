@@ -34,6 +34,13 @@ PLACES = [
     dict(name="acadia", lat=44.315, lon=-68.190, km=6, expo="exposed", msl=0.1, note="Maine: Mount Desert Island's Otter Cliffs and Sand Beach, granite, drowned coast, spring range about 3.8 m"),
     dict(name="schoodic", lat=44.345, lon=-68.055, km=6, expo="exposed", msl=0.1, note="Maine: Schoodic Point, granite ledges, coves"),
     dict(name="big_sur", lat=36.230, lon=-121.800, km=6, expo="exposed", msl=0.9, note="California: Big Sur near Pfeiffer, mountains straight into the sea"),
+    # range coasts: mountains meeting an open ocean (asked for by the lead, 19 December)
+    dict(name="olympic_north", lat=48.235, lon=-124.690, km=6, expo="exposed", note="Olympic coast north: Point of Arches and Shi Shi, stacks"),
+    dict(name="lost_coast", lat=40.100, lon=-124.080, km=6, expo="exposed", msl=0.9, note="California: Lost Coast under the King Range"),
+    dict(name="vancouver_island", lat=48.700, lon=-124.830, km=8, expo="exposed", src="terrarium", msl=0.0,
+         note="Vancouver Island's west coast: Carmanah to Pachena, under the coast range (CDEM, about 20 m)"),
+    dict(name="paparoa", lat=-42.110, lon=171.335, km=8, expo="exposed", src="terrarium", msl=0.0,
+         note="New Zealand: Paparoa coast at Punakaiki, limestone and granite under a range (LINZ, about 8 to 15 m)"),
     # partly sheltered (strait of Juan de Fuca: swell much reduced, local wind sea)
     dict(name="dungeness", lat=48.160, lon=-123.140, km=10, expo="partly", note="Dungeness Spit, 8 km, under till bluffs 30 to 60 m"),
     # sheltered, with tide flats and marsh
@@ -47,7 +54,22 @@ URL3DEP = ("https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation
            "&interpolation=RSP_BilinearInterpolation&f=image")
 
 
+def fetch_terrarium(p, cell_m=8.0):
+    """Outside the United States: the raw high-zoom terrarium tiles (studies/reference/fetch.py), 2 x 2 supersampled,
+    with no sea-floor fill (the fill smears the shore). Coarser than lidar: CDEM about 20 m, LINZ about 8 to 15 m."""
+    from studies.reference import fetch
+    z = fetch.choose_zoom(abs(p["lat"]), cell_m)
+    q = dict(name=p["name"], lat=p["lat"], lon=p["lon"], width_km=p["km"], height_km=p["km"], cell_m=cell_m)
+    nx, ny, lon, lat = fetch.grid_lonlat(q, 2)
+    LON, LAT = np.meshgrid(lon, lat)
+    v, _, _ = fetch.sample_zoom(lambda zz: fetch.merc_px(LON, LAT, zz), z, 6, fetch.Stats())
+    h = v.reshape(ny, 2, nx, 2).mean(axis=(1, 3)).astype(np.float32)
+    return h, dict(native_res_m=fetch.native_res(abs(p["lat"]), z))
+
+
 def fetch_place(p, cell_m=8.0, sub_m=2.0):
+    if p.get("src") == "terrarium":
+        return fetch_terrarium(p, cell_m)
     """USGS 3DEP (lidar where flown, 1 to 3 m; 1/3 arc-second, about 10 m, elsewhere), read at `sub_m` in the place's UTM zone
     and block-averaged to `cell_m`. The source holds the sea at 0 m, so the sea is ground at or below `SEA_M` joined
     to a large water body; the sea floor is not measured. Pieces of 1,000 px are fetched and cached."""

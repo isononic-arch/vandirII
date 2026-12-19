@@ -17,7 +17,8 @@ def _coast(n=240, dx=8.0):
     names, _, _ = CO.unit_table()
     units = np.where(north, names.index("basalt"), names.index("shale")).astype(np.uint8)
     T = dict(h=h, ocean=h < 0, units=units, sed=np.where(north, 0.1, 3.0).astype(np.float32),
-             q=np.zeros_like(h), lat=np.full_like(h, 49.0), rain=np.full_like(h, 2.0), dx=dx, x0=-80000.0, z0=-30000.0)
+             q=np.zeros_like(h), lat=np.full_like(h, 49.0), rain=np.full_like(h, 2.0), dx=dx, x0=-80000.0, z0=-30000.0,
+             ocean64=h < 0)
     return T
 
 
@@ -71,3 +72,20 @@ def test_majority_removes_speckle_and_keeps_no_class():
     m = CF.majority(c, 5)
     assert m[10, 10] == 3
     assert (m[:, :5] == 255).all()
+
+
+def test_open_shore_is_smoothed_and_a_bay_islet_drowns():
+    """A notch 40 m wide in an exposed shore fills; a lone islet in open water with no land on the 64 m map drowns."""
+    T = _coast()
+    n = T["h"].shape[0]
+    shore = n // 3
+    T["h"][3 * n // 4: 3 * n // 4 + 5, shore: shore + 12] = -2.0             # a narrow inlet into the beach plain
+    T["h"][20:23, 20:23] = 3.0                                                 # an islet offshore
+    T["ocean"] = T["h"] < 0
+    cfg, ccfg = CO.load_cfg(), CF.load_cfg()
+    W = _waves(T)
+    Td = dict(range_spring=np.full(T["h"].shape, 3.5, np.float32), current_spring=np.zeros(T["h"].shape, np.float32))
+    R = CF.classes(T, W, Td, cfg, ccfg, log=lambda s: None)
+    B, info = CF.build(T, W, Td, R, cfg, ccfg, log=lambda s: None)
+    assert not B["ocean"][3 * n // 4 + 2, shore + 6]                          # the inlet is closed by a beach
+    assert B["ocean"][21, 21]                                                  # the islet is a shoal
