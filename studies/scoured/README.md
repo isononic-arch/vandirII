@@ -113,3 +113,34 @@ beside it. Both are off unless `scoured.enabled` is set in `config/iceforms.yaml
 - Thin curved grooves in North's ice forms (before the step) survive in both.
 - Our knobs line up with the ice flow (bearing 123 against flow 121); on Lewis the knobs lie about 55 degrees off
   the flow, along the gneiss's grain. Which is right for North is a rock question.
+
+## Second round: on the lead's code with North merged (cf31d97), isometric pictures
+
+The lead's target (19 December, 17:58): no thin curved outline strokes; ground between lakes knobby everywhere, not a
+smooth swell; lakes ragged with islands and narrows, not pointed lenses on one bearing; judged by eye, isometric at
+true height x3, beside Hardangervidda and Lewis. North's numbers already match.
+
+- With the step on, North's joint-guided basins are now off (`iceforms_basins_depth_m: 0`): they drew the lens lakes.
+- `process.strength.zones` (broad weak zones 300 m to 1.2 km) was tried to hold more water: it did not (lakes fell),
+  and stays off.
+- Why the water is short: our plateau is tilted. Median slope over 250 m on the 3 km square is 3.3 degrees (whole
+  tile 5.6); Lewis 1.5, south-east Lewis 0.8, Parry Sound 0.5, Sudbury 0.7; only Hardangervidda's edge (4.5) is as
+  steep, and it has as little water (1.9 to 3.5 %). On tilted ground a short knob holds no lake; only North's broad
+  scour hollows do. The tilt comes from the 64 m map.
+
+The trade-off, on the 3 km square round (-65.4, -61.0) (lake share on all gentle land):
+
+| North's scour, with the step on | Knob relief m | Tops per km2 | Lakes per km2 | Lake share | Shore ratio | Knob width m |
+|---|---|---|---|---|---|---|
+| before (step off, scour 15 m, joint basins on) | 2.56 | 4.6 | 3.9 | 8.7 % | 1.18 | 158 |
+| 15 m, joint basins off | 2.83 | 5.3 | 5.1 | 9.9 % | 1.23 | 149 |
+| 11 m, joint basins off | 2.30 | 4.1 | 3.7 | 7.2 % | 1.21 | 137 |
+| 7 m, joint basins off | 1.84 | 3.4 | 2.7 | 3.7 % | 1.29 | 134 |
+| 7 m, joint basins on | 2.04 | 3.7 | 5.7 | 5.1 % | 1.33 | 137 |
+
+By eye (`pictures/iso_1500m_scour_7_vs_15.jpg`): at 15 m the smooth swells between lakes still rule; at 7 m the ground
+is knobby everywhere, as on Lewis, but dry. Isometric pictures: `iso_3km_water.jpg`, `iso_3km_drained.jpg`,
+`iso_600m_water.jpg` (the step with scour 7 m and joint basins off, beside the Vidda, Lewis and Parry Sound).
+
+Moves with scour 7 m and joint basins off: summits 0.0 m, trough floors 0.0 m, walls 0.03 m at the 99th percentile,
+no new sea, mean change over 600 m at most 1.7 m.

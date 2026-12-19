@@ -6,6 +6,8 @@
 seed: 20261219
 iceforms_scour_amp_m: 7           # with this step on, North's scour keeps this much of its knob relief (15 m alone; at 15 m its
                                   # ... smooth oval lakes stay whole)
+iceforms_basins_depth_m: 0         # with this step on, North's joint-guided basins are off (they drew pointed lens lakes on fixed
+                                  # ... bearings: lead's review, 19 December)
 method: process                   # process (strength patches and an ice-erosion run) or texture (real short-wave band)
 
 where:                            # where it acts (weights fade smoothly between the pairs)

@@ -147,6 +147,11 @@ def strength(X, Y, c, salt):
     a = Xw * ex + Yw * ey                                    # along the grain
     q = -Xw * ey + Yw * ex                                   # across it
     s = fbm(a / c["stretch"], q, c["patch_m"][1], c["patch_m"][0], c["gain"], salt + 3)
+    z = c.get("zones")
+    if z and z.get("amp", 0) > 0:
+        # broad weak zones (crushed or deeply weathered rock): the ice digs shallow basins there, and the sound knobs
+        # inside them stand out as islands and narrows
+        s = s + z["amp"] * fbm(Xw, Yw, z["m"][1], z["m"][0], 0.6, salt + 4)
     return s
 
 
@@ -334,6 +339,8 @@ def adjust_iceforms(icecfg, cfg=None):
         return icecfg
     out = dict(icecfg)
     out["scour"] = dict(icecfg["scour"], amp_m=float(amp))
+    if c.get("iceforms_basins_depth_m") is not None:       # North's joint basins draw lens lakes on fixed bearings
+        out["scour"]["basins"] = dict(icecfg["scour"].get("basins", {}), depth_m=float(c["iceforms_basins_depth_m"]))
     return out
 
 
