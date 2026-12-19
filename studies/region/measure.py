@@ -62,6 +62,8 @@ def summits(h, sea, n=5, sep_km=2.0, dx=8.0):
     z = np.where(sea, -1e9, h)
     k = int(sep_km * 1000 / dx) | 1
     peaks = (z == ndi.maximum_filter(z, k)) & ~sea
+    e = int(300 / dx) + 1                                  # iteration 1: a 'peak' on the box's edge is a hill cut off by
+    peaks[:e], peaks[-e:], peaks[:, :e], peaks[:, -e:] = False, False, False, False   # ... the box, not a summit
     r, c = np.nonzero(peaks)
     o = np.argsort(-z[r, c])[:n]
     return [(int(r[i]), int(c[i]), float(z[r[i], c[i]])) for i in o]

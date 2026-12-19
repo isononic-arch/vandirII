@@ -719,9 +719,25 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
         # and only on walls: none under min_deg
         K = gi["k_base"] + smooth01((weak_m - gi["weak_thr_m"]) / gi["weak_ref_m"])
         K = K * smooth01((slope_s - gi["min_deg"]) / 6)
+        w_inc = w
         before = out.copy()
-        out = incise(out, K, w, depth, water, tan_i, dx, c)
+        out = incise(out, K, w_inc, depth, water, tan_i, dx, c)
         cutm = before - out
+        if gi.get("lip_m"):                            # couloir heads eat back into the gentle lip above a wall, unevenly
+            wall = w > 0.5
+            if wall.any():
+                dist = ndi.distance_transform_edt(~wall) * dx
+                lo, hi = gi["lip_m"]
+                dlim = lo + (hi - lo) * 0.5 * (1 + value_noise(XX, YY, gi.get("lip_wl_m", 150.0), salt + np.uint64(400), 2))
+                lip = (w < 0.5) & ~water & (dist < dlim)
+                L = np.where(wall & (cutm > gi.get("lip_min_cut_m", 8.0)), cutm, 0.0)
+                step = dx * np.tan(np.deg2rad(gi.get("lip_head_deg", 40.0)))
+                for _ in range(int(hi / dx) + 2):     # each head's hollow reaches back with walls at lip_head_deg
+                    L = np.where(lip, np.maximum(L, ndi.maximum_filter(L, 3) - step), L)
+                L = np.where(lip, np.clip(L, 0, gi.get("lip_max_m", 50.0)), 0.0)
+                out = out - L
+                cutm = cutm + L
+                stats["lip"] = dict(km2=round(float((L > 1).sum() * dx * dx / 1e6), 2), max_m=round(float(L.max()), 1))
         if c["incise"].get("recentre", True):
             out = out + ndi.gaussian_filter(cutm, c["incise"]["recentre_m"] / dx / 2) * w
         lower = lower + cutm
@@ -759,6 +775,10 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
     # regional pass clips 8 m ground to 1.008 x the 64 m summit within 1 km)
     gm = int(c.get("summit_guard_m", 1000) / dx) | 1
     out = np.minimum(out, ndi.maximum_filter(h, gm))
+    # no ground raised near lakes (a raised outlet sill would raise the lake: North's seam test, 19 December)
+    if lake is not None and lake.any() and c.get("lake_no_raise_m", 300):
+        near = ndi.distance_transform_edt(~lake) * dx < c.get("lake_no_raise_m", 300)
+        out = np.where(near, np.minimum(out, h), out)
     # nothing on the sea or lakes changes, and no land is lowered into the sea
     out = np.where(water, h, out)
     out = np.where(~water & (h > 0), np.maximum(out, np.minimum(h, 1.0)), out)
