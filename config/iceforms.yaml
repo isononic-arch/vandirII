@@ -39,7 +39,7 @@ fjords:                           # a sill at each ice-cut inlet's mouth, the ba
 
 cirques:
   enabled: true
-  method: rule                    # rule: the parametric armchair (sim.iceforms.cirques); stamp: real cirques laid from a library (sim/cirquestamp.py, PROPOSAL)
+  method: stamp                   # PROPOSAL, chosen 19 December (studies/iceforms/README.md). rule: the parametric armchair (sim.iceforms.cirques); stamp: real cirques laid from a library (sim/cirquestamp.py, PROPOSAL)
   stamp:                          # used when method is stamp. The library is cut once from real ground: python3 -m sim.cirquestamp build
     height_weight: 1.0            # headwall height counts as much as catchment size in choosing windows
     near: 12                      # a site draws its window (by hash of its position) from the 12 whose catchment is nearest its own in size

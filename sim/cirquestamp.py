@@ -238,6 +238,8 @@ _LIBCACHE = {}
 def load_library(path=LIB):
     path = Path(path)
     if path not in _LIBCACHE:
+        if not path.exists():                     # a fresh checkout: cut the library from the real places (about 25 s)
+            build_library()
         d = np.load(path)
         _LIBCACHE[path] = {k: d[k] for k in d.files}
     return _LIBCACHE[path]

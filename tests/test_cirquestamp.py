@@ -109,9 +109,9 @@ def test_different_positions_draw_different_windows():
     assert len({(i["window"], i["mirror"]) for i in rep["cirques"]}) > 1
 
 
-def test_default_method_is_the_rule_and_the_stamp_is_a_switch():
+def test_method_is_a_switch_between_rule_and_stamp():
     c = IF.load_cfg()["cirques"]
-    assert c["method"] == "rule"
+    assert c["method"] in ("rule", "stamp")
     assert {"near", "size_range", "vert_clip", "detect"} <= set(c["stamp"])
 
 

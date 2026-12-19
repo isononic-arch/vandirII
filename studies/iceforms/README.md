@@ -76,7 +76,34 @@ Hardangerfjord 150 of 860, Milford 65 of 290, Doubtful 101 of 421, Lysefjord 13 
 - Hanging valleys by rule: a lip and a step gathered along each tributary cut trenches and dammed lakes; the 64 m
   ground already has the right number and height of steps (above). Off.
 - Cirques by rule: first round pits on plateaus (sites were not valley heads), then horseshoe bowls that read as
-  stamped at 5 km (flat disc floors, radial gullies, circular outlines). A real-ground stamp candidate is being built.
+  stamped at 5 km (flat disc floors, radial gullies, circular outlines). Kept as `cirques.method: rule`.
+
+## Cirques: rule against real ground (the brief's second candidate)
+
+`sim/cirquestamp.py` (a worker's branch, merged): 23 real cirque hollows are cut once from four SOURCES, never used as
+yardsticks: Moskenesoya in Lofoten (14), Jostedalsbreen's ice-free valleys (4), Milford Sound (3) and the Lyngen Alps (2).
+Each is the real hollow's depth below a smooth "membrane" spanning its own catchment (Laplace's equation with the ground
+at the divide as its edge), so the carve is zero at the divide and leaves no outline. At each site a window is chosen by
+world position among the 12 nearest in headwall height and catchment size, turned to the site's down-slope, mirrored by
+a position-keyed coin, stretched 0.85 to 1.3 along and 15 % across, and scaled 0.7 to 1.4 in height to the ground behind.
+
+| Median (10th to 90th), m | n | Length | Width | Headwall | L/H | Floor or lip |
+|---|---|---|---|---|---|---|
+| Real sources (the library) | 23 | 865 (619 to 1,494) | 781 | 480 (354 to 774) | 1.9 (1.3 to 2.4) | 314 |
+| Yardstick: Lake District | 4 | 831 | 700 | 361 | 2.3 | 451 |
+| Yardstick: Aurland | 13 | 982 | 832 | 573 | 1.8 | 561 |
+| Yardstick: Eidfjord | 9 | 1,292 | 802 | 674 | 1.9 | 610 |
+| Yardstick: Doubtful Sound | 15 | 1,129 | 1,013 | 561 | 2.0 | 633 |
+| Ours, stamp | 12 | 982 (575 to 1,636) | 868 | 563 (192 to 800) | 2.1 (1.4 to 6.0) | 366 |
+| Ours, rule | 19 | 1,079 (616 to 1,760) | 1,066 | 311 (156 to 907) | 3.1 (1.5 to 4.6) | 374 |
+
+Published: lengths 400 to 1,800 m, L/H 1.5 to 3.6, floors 400 to 1,400 m. **Chosen (PROPOSAL): the stamp**
+(`cirques.method: stamp`). By eye it is the only one that reads as real ground beside the yardsticks
+(`pictures/cirques_vs_real.jpg`); by number its headwalls and L/H sit with the real ones, the rule's walls are about 60 %
+too low. Remaining: on the smooth 64 m flanks some read as scoops with no arete above them; the two smallest windows make
+pits; the library leans on Lofoten; the real data is 40 to 60 m native in Norway, so its fine texture is soft. Floors sit
+low (366 m) because North's valley heads near the ice-age snowline lie low on this map. The library is cut from
+`out/iceforms/real/` on first use (about 25 s) and is not in git.
 - Two traps found and fixed: rotating world coordinates by a position-varying angle makes enormous frequencies (a
   combed texture); normalising noise by a tile's own spread makes tiles disagree.
 
