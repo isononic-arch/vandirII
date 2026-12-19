@@ -382,6 +382,20 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   shore 59 % against Olympic north 50, Lost Coast 65). Not passed by eye: a shore band of one width on every
   shore (the fault Nick named on the block tile), spits as blunt 430 to 620 m lozenges, finger spikes on the
   outer cliffs. It builds the lead's `west_4` box for the exposed coast. The river mouth scene is still owed.
+- ROCK FABRIC MERGED (e232011) and COLD ISLAND CODE MERGED (72a8e04), 18:55 UTC, both off by default; 245
+  passed, 2 skipped. Fabric: walls only, on in `config/iceforms.yaml` `fabric.enabled`; North's fjord wall
+  passes by eye (steepest 48 m 60.6 degrees against Aurland 64.7, Naeroy 68.5; couloir spacing 48 m against 48);
+  North is told to turn it on for the all-North draft. Cold island: `sim/lem.c` has one marked salt-replay block
+  (`VANDIR_SALT_RECORD`, `VANDIR_SALT_REPLAY`, off; `studies/planet/agreed_salts.json`, 103 salts); the island
+  is an overlay box (`run.boxes.cold_island`, switch `CI_PROPOSAL` in `studies/layout/cold_island/build.py`)
+  laid into the agreed build over sea deeper than 100 m. The side session's four proofs pass (off: SAME, every
+  array; on: SAME outside the box; island 47.1 km2, 1,030 m). OWED BY THE LEAD before the island becomes the
+  agreed map: the same two whole-map runs on this machine (7 GB each, so in a gap between West tiles), the
+  chain table, and pictures to Nick. The map file here still prints SAME.
+  For Nick's 64 m list from this work: the rain model works in map distances (a lee reaches 4.2 times too far;
+  read in real distances the top fifth of the ground would get 20 to 45 % more rain).
+- TRAP: `python3 -m render.tile verify` without `--tile` checks against `L1_harbour_v3` and reports nonsense
+  (sea at y 62 in 75 %). Always pass `--tile out/region/L1_west_1_v4.npz` (a guard is ordered).
 - BLOCK WRITER MERGED (a023124, 18:38 UTC; 234 passed, 2 skipped) and TEST TILE v5 SENT to Nick (18:50 UTC):
   `out/testtile_v5/` (`west_test_tile_v5_regions.zip` 305 MiB, README, pictures; the write itself was the
   worker's `/tmp/work_writer/out/tt_A`). Same box and same 8 m ground as v4; only the writer changed. Detached
@@ -431,6 +445,67 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   that the diagonal grain East saw growing back at 256 to 640 m is B, not A. Fixes are 8 m only and off by
   default; the 64 m cause goes to Nick's batch. West shows B less (the trunk curves, some tributaries run due
   north-south): `out/review/west_grain/`.
+
+- REVIEWS SENT 19:00 UTC, 19 December (none of these branches is merged):
+  - Scoured ground 0d4f528: 11 m scour is the default; trial of scour depth by local slope (deeper under 2 degrees);
+    the plateau tilt (3.3 against Lewis 1.5 degrees) is on Nick's 64 m list. Biggest gap by eye is rock ribs 10 to
+    30 m apart, then ragged lake edges with islands. Told to try the merged rock fabric as low ribs.
+  - Cold island: reuse the agreed tide file for the island's chain (open deep sea). The crater glacier cannot form
+    at our heights (the rim would need about 1,400 m), so the blast version has snow patches only: Nick must be told.
+    The session owes the two exact whole-map command lines and the blast pictures.
+  - South-west 526e3ca: `k_factor 4` accepted as South's own 8 m setting (PROPOSAL). Not passed by eye: flank
+    ravines are ruler-straight segments that stop in mid-slope; cones are lone, not in rows on a fissure; the salt
+    lake's bed is a deep bowl; the 1 m pinnacles read as a street grid of flat-topped blocks; the limestone spine
+    has no cliffs. Told not to edit `render/tile.py`.
+  - West's water 86c86aa: stage runs once on the joined West raster; the lake at (-72.16, -1.86) is South-west's
+    land; one channel at the mouth; its channels reach the block writer as arrays in the tile file (centre line,
+    width, bed, water surface, class), names to be proposed by the session.
+  - West's coast 0f8dcde: derivations accepted; mouth not passed by eye (stair-step creeks on 8 m cells, river a
+    straight trench, polygon patches, one round pan). Its `render/tile.py` change must be redone on top of the lead
+    as one step behind a setting, with the writer's own tide rule as the fallback.
+- WEST SEAMS: worker commit f470fa1 (not in the lead yet) hands a channel that crosses the cut, and the side
+  catchments draining to it, to one tile; W12 and W14 then join with 0 broken channels (99.9 % and 98.9 % of land
+  within 1 m). The old count of 6 of 64 counted channels of the discarded tile.
+- EVENING OF 19 DECEMBER, merged into the lead and pushed (all PROPOSAL, all off by default or 8 m only):
+  - 8d508cf block writer's beach batch (beach strip where the shore faces open water by fetch; `verify` reads its
+    own tile from `write_stats.json`, so the wrong-tile trap is closed).
+  - 7f0cfb5 West's seam fix (`region.join_fix_iterations`), `VANDIR_NO_STATE=1` (a tile run writes no resume
+    files; the finished tile is bit for bit the same), flow rescale table (no rescale needed: the old check read
+    the 64 m flow smeared and 6 to 12 % low), rock fabric's lake rule and scalloped lip.
+  - 554e148 South-west and South (gullies from the drainage, lava ages, salt lake at 2 m, cones in rows,
+    `sim/pinnacles.py` `stamp_1m`). On by default: `sim/tile_chain.py` computes the cold current's reach once
+    per work area (touches South-west's tiles and a corner of the arc only). Later rounds f990f89 and 6e36867
+    (lava lobes `sim/lobes.py`, on as South-west's default; one path per gully) are accepted, NOT yet merged.
+  - 24fd61e scoured ground for North's plateau (`sim/scoured.py`, `config/scoured.yaml`, hook in
+    `sim/iceforms.py`, `scoured.enabled` in `config/iceforms.yaml`) and the fabric's noise fix (straight lattice
+    lines on gentle ground were the fabric's own). Scoured ground's final afddc80 accepted, NOT yet merged.
+  - 262 tests pass.
+- COLD ISLAND PROOFS ON THE LEAD'S MACHINE, 20:05 to 20:36 UTC, 19 December, code at 24fd61e: (1) switch off,
+  whole map: SAME as the agreed map (14 min 25 s); (2) island on with salt replay: all 103 kernel calls drew the
+  agreed salts, SAME outside the cold island (15 min 58 s); switch-off left the config unchanged; agreed map
+  restored and SAME. Logs `out/review/cold_proofs/`. A copy of the agreed map files is in `out/planet_agreed/`.
+  The island stays OFF until Nick chooses the quiet or the blast version. The island at 8 m (session's branch,
+  aa6b94e): quiet tile passed as a draft (ponds 635 to 7 by the porous-rock rule); blast crater not passed yet.
+- FOUND BY THE COLD ISLAND SESSION: `sim/region.py` takes temperature from the old latitude line in two places.
+  The ice step (about line 1105) agrees with the whole map on purpose but leaves out `cold_seas`; the tile's
+  output `temp` and `runoff` (about line 1256) do not use the climate table. The soil and plant chain rebuilds
+  its own climate, so maps are not affected. The West worker fixes both after west_6, with a proof that heights
+  do not move.
+- OTHER RULINGS BY THE LEAD THIS EVENING: grid grain's creep + warp (60 m, 0.35 to 3 km) + jiggle go to every
+  land after a seam test and one full tile each on East and West, corridor dropped, West's six tiles finish on
+  today's kernel; the middle island's limestone canyons handed to the rock fabric session (cut at a low sea,
+  backfill, cliff bands) after three failed tries; plateau ribs dropped at 8 m (0.2 m steps, a 1 m matter;
+  rule written in `studies/scoured/README.md`); West's coast: the delta plain should be set by tide levels
+  (marsh at spring high water) and its two writer hooks merge after the writer worker's batch.
+- FOR NICK'S 64 m LIST, added this evening: straight 1 to 2 km shoreline runs from the layout; the wave model
+  measures in map distances like the rain model (a swell shadow 55 to 140 km long behind the cold island);
+  a closed hollow 36 m deep left dry at 64 m in North's east lowland; Timanfaya-sized cones and a
+  plateau-and-escarpment shape for South's spine; an andesite rock unit for the cold island (one line in its
+  README); short straight diagonal crests on East.
+- DISK at 20:36 UTC: 3.6 GB free. Nothing has been deleted (Nick has been asked several times about the 20 GB of
+  resume files). The writer worker's superseded trial folders in `/tmp/work_writer/out` hold 4 GB.
+- (earlier) DISK at 19:00 UTC: 8.8 GB free; about 5 GB after west_5. Nothing has been deleted. west_3 and west_6 are to run
+  with a new switch that skips writing resume files (ordered from the worker, default unchanged).
 
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.

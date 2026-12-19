@@ -261,3 +261,11 @@ snow:                             # today's snow and ice (sim/snow.py, module J)
   tongue_width_m: 250             # a tongue below the snowline is this wide (small Norwegian outlet and cirque glaciers: 150 to 500 m)
   glacier_min_m2: 40000           # smaller ice bodies are snow patches
   late_b: -1.2                    # balance above this: snow lies into August
+
+fabric:                           # rock fabric at 8 m on the haloed ground before the cut (sim/fabric.py, config/fabric.yaml; PROPOSAL)
+  enabled: false                  # it needs about 1.5 km of halo for tiles to agree (the halo here is halo_km)
+  walls_only: true                # steep rock only (pre-fabric slope over config/fabric.yaml exposure.walls_min_deg, with its fade):
+                                  # ... the walls passed the lead's review on 19 December; gentle ground (knock-and-lochan) is not passed
+
+scoured:                          # ice-scoured gentle ground, knock-and-lochan (sim/scoured.py, config/scoured.yaml; PROPOSAL)
+  enabled: false                  # just before the water step, on the haloed ground

@@ -132,3 +132,32 @@ def test_river_runs_on_to_the_sea_widening_with_its_bed_under_sea_level():
     assert Q[-1, 0] < 700 and h[4, int(Q[-1, 0] // 8)] <= -wc["mouth_depth_m"] + 0.2      # stops once the sea is deep
     assert np.isclose(Q[-1, 2], 10.0 * wc["mouth_flare"]) and np.all(np.diff(Q[:, 2]) >= -1e-9)
     assert Q[-1, 4] == 0.0 and Q[-1, 4] - Q[-1, 3] <= -wc["mouth_depth_m"]
+
+
+def test_fetch_is_high_on_an_open_shore_and_low_in_a_bay_head():
+    oc = np.zeros((200, 200), bool)
+    oc[:100, :] = True                       # open water to the north
+    oc[100:160, 90:110] = True               # a narrow inlet running south
+    f = T.fetch_exposure(oc, 8.0, 2000.0, 16, 200.0)
+    open_shore, bay_head = f[101, 30], f[161, 100]
+    assert open_shore > 0.3 and bay_head < 0.25 and open_shore > 2 * bay_head
+
+
+def test_beach_strip_widens_with_exposure_and_respects_a_mask():
+    cfg = T.load_cfg()
+    sc = cfg["shore"]
+    n = 64
+    seadist = np.tile(np.arange(n, dtype=float), (n, 1))
+    ok = np.ones((n, n), bool)
+    flat, n1 = np.zeros((n, n)), np.zeros((n, n))
+    lo, _, wlo = T.beach_strip(ok, seadist, np.full((n, n), sc["fetch_beach"][0] + 0.02), flat, n1, flat, sc)
+    hi, ghi, whi = T.beach_strip(ok, seadist, np.full((n, n), sc["fetch_beach"][1]), flat, n1, flat, sc)
+    none, _, _ = T.beach_strip(ok, seadist, np.full((n, n), sc["fetch_beach"][0] - 0.05), flat, n1, flat, sc)
+    assert sc["beach_m"][0] <= wlo.max() < whi.min() <= sc["beach_m"][1]
+    assert lo.sum() < hi.sum() and not none.any() and not ghi.any()       # exposed: sand, not gravel
+    steep, _, ws = T.beach_strip(ok, seadist, np.full((n, n), sc["fetch_beach"][1]), flat + 20, n1, flat, sc)
+    assert ws.max() < whi.min()
+    allow = np.zeros((n, n), bool)
+    allow[:, :5] = True
+    m, _, _ = T.beach_strip(ok, seadist, np.full((n, n), sc["fetch_beach"][1]), flat, n1, flat, sc, allow=allow)
+    assert m.any() and not (m & ~allow).any()
