@@ -70,45 +70,59 @@ Tile `out/region/L1_harbour.npz` (third cut, rebuilt on the agreed map: fingerpr
 | Check | Before the pass | After |
 |---|---|---|
 | Harbour narrows | 739 m | 739 m |
-| Water in the basin box | 16.69 km2 | 16.62 km2 (flats and marsh at the margins stand above mean sea level) |
-| West's mainland in one piece | yes | yes (3 rocks of under 0.001 km2 left standing off cut platforms) |
-| Land cut to platform | | 0.52 km2 |
-| New land (spits, tombolos, bars) | | 0.66 km2 in all; largest spit 0.14 km2 |
+| Water in the basin box | 16.69 km2 | 16.69 km2 |
+| West's mainland in one piece | yes | yes (13 rocks of under 0.001 km2 left standing off cut platforms: stacks) |
+| Land cut to platform | | 0.68 km2 |
+| New land (spits and bars) | | 0.33 km2 in all; 5 spits of 0.26 to 1.0 km, none over 0.1 km2; no tombolos |
 
 Shore profiles on the tile against the real places (same measure; exposure by our mean wave power, under 1.5 kW/m
 sheltered, 12 and over exposed; our open coast gets 10 to 20 kW/m from the shared wave model):
 
 | | Cliffed share | Cliff height median (p25 to p75) | Beach width median (p25 to p75) | Ground above low water, seaward, median (p75) |
 |---|---|---|---|---|
-| Ours, exposed and partly (1,035 transects) | 64 % (54 to 63 % before the pass) | 34 to 63 m (21 to 109) | 48 m (16 to 164) | 36 m (60) |
-| Ours, sheltered (10,405) | 16 % | 77 m (43 to 126) | 48 m (16 to 172) | 32 m (276) |
+| Ours, exposed and partly (1,051 transects) | 62 to 70 % (54 to 63 % before the pass) | 34 to 67 m (22 to 114) | 52 m (20 to 188) | 40 m (76) |
+| Ours, sheltered (9,983) | 16 % | 77 m (44 to 126) | 44 m (12 to 156) | 28 m (268) |
 | Real open coasts, Oregon and Olympic | 6 to 34 % | 28 to 62 m | 36 to 212 m | |
 | Real drowned rocky and mountain coasts, Maine and Big Sur | 0 to 91 % | 25 to 116 m | 12 to 84 m | |
 | Real sheltered, Willapa and Padilla | 2 to 13 % | 29 to 70 m | 32 to 40 m | flats a few hundred m to 1 km (Willapa) |
 
-Built: cliffs 0.76 km2, platforms 2.14 km2 (0.52 of it cut into exposed rock), 43 stacks, beaches 2.76 km2 (pocket
-beaches in coves included), tidal flats 2.06 km2, salt marsh 1.59 km2, creeks 0.21 km2, 6 spits (0.2 to 1.4 km),
-24 tombolos and 10 salients.
+Built: cliffs 0.79 km2, platforms 2.22 km2 (0.68 of it cut into exposed rock), 54 stacks, beaches 2.76 km2 (pocket
+beaches in coves included), tidal flats 2.11 km2, salt marsh 3.75 km2, creeks 0.44 km2.
 
-Cost: the coast pass 282 s (waves 4 s, coast types 200 s, landforms 44 s), peak 9.0 GB (the landform step; the coast
-types run in blocks and peak at 4.3 GB). The 8 m tile itself 112 minutes and 7.2 GB, sharing the machine with the tide
-solve (87 minutes).
+Cost: the coast pass about 300 s (waves 4 s, coast types 190 s in blocks at 4.1 GB, landforms 45 s), peak 8.3 GB. The
+8 m tile itself 112 minutes and 7.2 GB, sharing the machine with the tide solve (87 minutes).
 
-Pictures (`pictures/`): `harbour_64_vs_8_*.jpg` (the 64 m coast types beside the 8 m pass), `harbour_oblique_*.jpg`
-(3/4 views at true scale), `harbour_vs_real.jpg` (ours beside Big Sur, Otter Rock, Cape Perpetua and Willapa, 3 km
-squares, same colours), `before_after_*`, `classes_*`, `exposure_*` for the outer coast.
+## Second tile: the range coast (West's south shore)
+
+`python3 -m sim.region west range_coast range_coast` (45 minutes, 4.1 GB), then the pass (172 s, 5.1 GB). Its shore is
+West's south coast on the channel to South-west, sheltered from the north-west swell (no exposed shore; 82 partly
+exposed transects).
+
+| | Cliffed share | Cliff height median | Beach width median (p25 to p75) | Ground above low water, seaward, median (p75) |
+|---|---|---|---|---|
+| Ours, partly exposed (82) | 40 % | 36 m | 28 m (20 to 170) | 20 m (32) |
+| Ours, sheltered (2,556) | 2 % | 36 m | 84 m (20 to 260) | 48 m (437) |
+
+Built: tidal flats 3.55 km2 and salt marsh 2.76 km2 at the estuary on the south coast (the marsh follows the valley
+floor up to spring high water, as on Willapa's rivers), 2 spits (0.55 and 1.3 km), creeks 0.46 km2.
+
+Pictures (`pictures/`): `harbour_64_vs_8_*.jpg` and `range_64_vs_8_estuary.jpg` (the 64 m coast types beside the 8 m
+pass), `harbour_oblique_*.jpg` and `range_oblique_*.jpg` (3/4 views at true scale), `harbour_vs_real.jpg` (ours beside
+Big Sur, Otter Rock, Acadia and Padilla Bay, 3 km squares, same colours), `before_after_*`, `classes_*`, `exposure_*`
+for the outer coast.
 
 What a geologist would not believe yet:
 
-- The open coast is too steep: two thirds of it is a face of 35 degrees or more, against 6 to 34 % in Oregon and on
-  the Olympic coast. Most of this is the 8 m ground itself (54 to 63 % before the pass), whose hillsides plunge into the
-  sea at their failure angle; the cliff step adds the rest. It sits inside the real range only if West is read as a
-  drowned mountain coast (Big Sur 91 %), not as Oregon's terraces.
-- Spits and bars are too even: smooth bands of near-constant width, and some leave a straight shore with no turn in
-  the coast to explain them. The tombolo rule fires 24 times, mostly on islets of under 0.05 km2 within 100 m of shore:
-  too many.
-- The 8 m classes are speckled at their edges, and tidal flats end in blocky outlines.
-- Platforms are narrow where they are not cut (the floor drops fast off most shores); real basalt and granite benches
-  are 100 to 300 m.
+- The open coast is too steep for Oregon: about two thirds of it is a face of 35 degrees or more, against 6 to 34 % in
+  Oregon and on the Olympic coast. Most of this is the 8 m ground itself (54 to 63 % before the pass), whose hillsides
+  plunge into the sea at their failure angle. It sits inside the real range only if West is read as a drowned
+  mountain coast (Big Sur 91 %), not as Oregon's terraces or Maine's ledges.
+- Spits are smooth bands of near-even width; the longest is 1.3 km. Real spits carry ridges and runnels at 1 m that
+  the 8 m grid cannot hold (the block writer's job).
+- Tidal flats still end in smooth outer edges that follow distance from the shore, not channels.
+- Sheltered beaches are wider than Willapa's and Padilla Bay's (44 to 84 m against 32 to 40 m).
 - The wave model is the 64 m chain's, unchanged: our open coast gets 10 to 20 kW/m against 30 to 45 on the real
   Pacific coast, so the 8 m pass uses its own exposure scale (`exposure.power_kw: [1.5, 12]`).
+- Drift volumes on the outer coast reach 0.5 to 1.9 million m3 a year (the CERC formula of the 64 m chain): high
+  against the Pacific Northwest's 0.1 to 0.5 million (memory). Spits are short there because the water is deep,
+  not because sand runs out.

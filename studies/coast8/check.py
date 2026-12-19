@@ -59,8 +59,12 @@ def main(path):
     res = {}
     before = _D({k: d[k] for k in ("dx", "x0", "z0")})
     before["ocean"] = d["ocean_before_coast"]
-    res["harbour_before"] = harbour(before)
-    res["harbour_after"] = harbour(d)
+    x0, z0, dx = float(d["x0"]), float(d["z0"]), float(d["dx"])
+    ny, nx = d["h"].shape
+    inside = lambda b: (b[0] * 1000 >= x0 and b[1] * 1000 <= x0 + nx * dx and b[2] * 1000 >= z0 and b[3] * 1000 <= z0 + ny * dx)
+    if inside(NARROWS) and inside(BASIN):                     # only on tiles that hold New Vanton's harbour
+        res["harbour_before"] = harbour(before)
+        res["harbour_after"] = harbour(d)
     res["mainland"] = mainland(d["ocean_before_coast"], d["ocean"])
     h = d["h"].astype(np.float32)
     sea = d["ocean"]

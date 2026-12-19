@@ -474,15 +474,19 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
         flat = np.isin(lab, keep[keep > 0])
     h = np.where(flat & (fill > 0), fz, h)                   # mud settles in the shallows; nothing is dug out
     # marsh: low land near a flat shore, flattened between mean high water and spring high water
-    marsh_zone = land & flat_here & (d_sea <= fc["marsh_reach_m"]) & (h <= pick(mhws) + fc["marsh_tol_m"]) & ~is_cliff
-    marsh_zone &= ndi.uniform_filter(h, 5) <= pick(mhws) + fc["marsh_tol_m"]
-    lab, nlab = ndi.label(marsh_zone)
+    # salt marsh: low ground joined to a flat shore by ground no higher than spring high water plus a little, however
+    # far up the valley that reaches (within marsh_reach_m): the tide sets its edge, not the distance (Willapa's
+    # river marshes, the Wash)
+    tol = fc["marsh_tol_m"] * (1.0 + 0.4 * vnoise(xi, zi, 200 / dx, 71))
+    lim = pick(mhws) + tol
+    low = land & ~is_cliff & (h <= lim) & (ndi.uniform_filter(h, 5) <= lim) & (d_sea <= fc["marsh_reach_m"])
+    lab, nlab = ndi.label(low)
+    marsh_zone = low
     if nlab:
-        touch = np.unique(lab[marsh_zone & (d_sea <= 1.5 * dx)])
+        touch = np.unique(lab[low & (d_sea <= 1.5 * dx) & flat_here])
         marsh_zone = np.isin(lab, touch[touch > 0])
     m_lo, m_hi = pick(mhw), pick(mhws) + 0.15
-    marsh_h = m_lo + (m_hi - m_lo) * np.clip(d_sea / np.maximum(fc["marsh_reach_m"] * 0.6, dx), 0, 1)
-    h = np.where(marsh_zone, np.clip(0.5 * h + 0.5 * marsh_h, m_lo, m_hi), h)
+    h = np.where(marsh_zone, np.clip(0.5 * h + 0.5 * ndi.uniform_filter(h, 7), m_lo, m_hi), h)
     # creeks
     creek = np.zeros((ny, nx), bool)
     tidal = flat | marsh_zone

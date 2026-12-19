@@ -74,13 +74,13 @@ flats:
   min_range_m: 1.5           # the 64 m recipe's tidal-flat range floor
   slope: [0.0007, 0.004]     # flat gradient: macrotidal Wash and Fundy arms near 1:1000; small bays steeper (memory)
   convex: 0.7                # z = MLW share ... shape exponent of the flat profile (tide-dominated flats are convex up)
-  edge_wobble: 0.35          # the flat's outer edge wanders by this share ...
-  edge_scale_m: 400          # ... over this length
+  edge_wobble: 0.5           # the flat's outer edge wanders by this share ...
+  edge_scale_m: 700          # ... over this length
   max_fill_m: 4              # flats fill shallow water only; deeper water stays (channels)
   max_width_m: 3000
   scour_speed_ms: 1.0        # no mud where the spring current is this fast
   marsh_tol_m: 1.0           # land up to spring high water plus this, near a flat shore, becomes salt marsh
-  marsh_reach_m: 600
+  marsh_reach_m: 3000       # the furthest a marsh reaches inland up a low valley floor
   creek_area_km2: 0.01       # tidal creeks start at this catchment on the flat and marsh
   creek_depth: [0.8, 0.35]   # depth m = a * (area km2 / 0.01)^b, capped at the low-water level
   creek_noise_m: 0.25        # world-keyed roughness on the flat before routing, so creeks wander
