@@ -168,6 +168,118 @@ the Ohmura snowline), with the 3.5 C cold tongue. The fourth panel is design A w
 4. How far: inside the present frame (about 100 km real), or grow the frame for about 150 km?
 5. Which design: A (recommended), B or C?
 
+## Whole-map trial of design A (19 December, after Nick's "Yes")
+
+Nick said yes to design A inside the present frame, with the 3.5 C tongue. The lead asked for one whole-map build with
+the island on, and a table of what it changes on every other land, before anything is merged. Pictures are
+`pictures/trial_*.jpg`, stamped "APPROVED DESIGN A, first whole-map build, not yet the agreed map".
+
+### Set-up
+
+- Base: this branch with the lead branch merged in (8918a3f), and North's current snow model (f9f7bea).
+- The agreed map, rebuilt here, prints SAME (954 s, 7.0 GB). The island map took 929 s and 7.0 GB.
+- **The island moved** (in the builder) 1.2 km east and 3.0 km south.
+  - Cone centre (-113.4, -87.2).
+  - Land spans x -117.3 to -109.2 and y -92.2 to -81.3: 4.0 km from the west edge and 4.1 km from the north edge.
+  - Sea gap: 21.8 km to North (about 92 km real) and 38.1 km to New Vincentia.
+- **Adding a land.** `cold_isle` is appended to `lands`, so it gets id 10; no existing land's id changes.
+  - Random streams and noise are keyed by feature name, not by position, so the island shares none with another land.
+- **No trees.** A no-trees rule for this island is in `config/veg.yaml`, under `land_rules` (the lead's call, on by default).
+
+### The finding: the island re-rolls every land's rivers, an artefact of the kernel
+
+- The erosion kernel salts every random draw from a sum of ground height over the whole raster (`sim/lem.c`, lines 129
+  to 132). In the whole-map build this happens every step. Any change anywhere, even on the sea floor round the
+  island, re-draws each river's random choice of drainage path on every land, and drainage then diverges chaotically.
+- It starts in the 256 m stage, before the island is even built: in a 256 m-only pair of runs, 195,000 of 799,000
+  cells outside the box differ.
+- **Control.** The agreed map rebuilt with only `run.seed=1` changes every land at least as much as the island does.
+  Mean change in ground height:
+
+| Land | Island on | Seed re-roll only |
+|---|---|---|
+| North | 18 m | 32 m |
+| West | 2.2 m | 11 m |
+| East | 1.8 m | 22 m |
+| South-west | 1.8 m | 13 m |
+| South | 4.2 m | 15 m |
+
+So the island's changes to ground, sediment, coastline and flow outside its box are inside the range of a pure re-roll:
+an artefact, not the island's physics.
+
+Cells changed and the largest change outside the island's box, island map against the agreed map (64 m cells; flow in
+m3 a year):
+
+| Land | h | sed | ocean | flow | rain | temp | runoff |
+|---|---|---|---|---|---|---|---|
+| north | 333,934 (379 m) | 166,660 (65 m) | 10,205 | 334,048 | 333,870 (0.40 m) | 334,292 (2.3 C) | 334,337 (0.38 m) |
+| west | 401,631 (372 m) | 133,707 (529 m) | 1,903 | 465,288 | 462,762 (0.12 m) | 464,199 (0.37 C) | 465,326 (0.11 m) |
+| vincentia | 9,138 (36 m) | 2,636 (30 m) | 98 | 13,572 | 13,572 (0.016 m) | 13,571 (0.22 C) | 13,572 (0.016 m) |
+| east | 957,008 (96 m) | 253,294 (75 m) | 8,796 | 988,487 | 979,770 (0.026 m) | 988,320 (0.58 C) | 988,491 (0.032 m) |
+| southwest | 390,217 (137 m) | 84,152 (87 m) | 1,283 | 391,368 | 389,844 (0.030 m) | 390,821 (0.82 C) | 391,336 (0.060 m) |
+| arc | 87,654 (150 m) | 31,492 (124 m) | 798 | 161,183 | 161,180 (0.33 m) | 147,364 (0.90 C) | 161,182 (0.34 m) |
+| kostati | 35,769 (75 m) | 9,012 (66 m) | 497 | 37,008 | 37,007 (0.038 m) | 37,002 (0.45 C) | 37,008 (0.034 m) |
+| south | 209,147 (188 m) | 75,952 (72 m) | 5,229 | 220,792 | 220,814 (0.14 m) | 220,754 (1.1 C) | 220,834 (0.14 m) |
+| outer_ring | 80,114 (113 m) | 37,172 (94 m) | 896 | 129,049 | 128,996 (0.037 m) | 123,216 (0.68 C) | 129,045 (0.038 m) |
+| middle_isles | 10,561 (36 m) | 2,555 (81 m) | 57 | 15,813 | 15,813 (0.002 m) | 15,796 (0.21 C) | 15,813 (0.001 m) |
+| open sea | 1,684,250 (311 m) | 1,387,157 (313 m) | 2,294 | 10,019,494 | 9,955,076 (0.90 m) | 6,672,327 (3.5 C) | 10,017,561 (0.78 m) |
+
+- Temperature outside the cold tongue changes only because the ground's height changed (6 C per km).
+- Per land, area and summit move a little: North 1,129.9 to 1,129.4 km2; East 3,438.8 to 3,441.5 km2 (summit 1,812.5 to
+  1,811.2 m); South's summit 1,265.7 to 1,254.6 m (`studies/planet/cold_island_fingerprint.json`).
+- Picture: `pictures/trial_height_difference.jpg`.
+
+### What is real physics: the island's rain field
+
+Measured cleanly by solving the climate twice on the agreed ground: once as it is, and once with only the island pasted
+in and the cold tongue on. No erosion, so no re-roll:
+
+| Land | Mean rain change | Range | Runoff, mean |
+|---|---|---|---|
+| North | +0.35% (0.83% either way) | -18.5% to +9.2% | +0.54% |
+| West | +1.08% | -1.8% to +4.4% | +2.1% |
+| New Vincentia | -0.54% | -0.7% to -0.4% | -0.8% |
+| East, South-west, Kostati, the arc, South, outer ring, middle island | 0.00% to +0.17% | -2.0% to +3.2% | under 1% |
+
+- On North it is the island's lee in the linear rain model (Smith and Barstad):
+  - the outermost skerries, within 30 km of the cone: 4.6% drier;
+  - at 30 to 40 km: 2.7% drier, locally to -18%;
+  - at 40 to 60 km: a ripple of -5% to +9%, the model's lee waves;
+  - beyond 60 km: nothing.
+- **Real or artefact?** The direction is real: a high island upwind leaves a drier wake. The reach is about 4.2 times too
+  long, because the rain model works in map distances on a map drawn at 1:4.2. A real 1,000 m island 90 km upwind would
+  barely touch North's rain. Padding the map with 100 km of sea changes nothing, so the far field elsewhere is the
+  model's own tail, not wrap-round.
+- Air temperature on every land but the island: unchanged (0.001 C on North).
+- The cold tongue cools only sea and the island.
+
+### The island on the whole map, beside the region run
+
+| | Whole map | Region run (same place) | Region run (first draft, 18 December snow model) |
+|---|---|---|---|
+| Land | 46.5 km2 | 47.1 km2 | 51.6 km2 |
+| Highest | 1,013 m (y 1076) | 1,030 m | 1,212 m |
+| Sea-level air | 3.7 C | 3.5 C | 3.5 C |
+| Rain on the land, 10 to 90% | 2.2 to 3.3 m | 2.1 to 3.6 m | 2.1 to 3.6 m |
+| Ice-age cover | 114 km2 | 110 km2 | 109 km2 |
+| Ice today, North's current model | 0.79 km2, snowline 1,177 m | 0.48 km2, snowline 1,219 m | - |
+| Ice today, the earlier model | 10.1 km2, snowline 635 m | - | 15.4 km2, 614 m |
+| Ice front at the sea | none | none | 0.6 km |
+
+- Whole map and region run agree to within 2%. The summit fell from 1,212 m to 1,013 to 1,030 m when the island moved:
+  the warp and the lie of the ground differ there.
+- **North's snow model changed between the proposal and the trial.** North's current model counts 0.55 of the year's
+  precipitation, calibrated on Norway. Checked against real places with its own formula:
+  - Jan Mayen comes out at about 700 m (real 600 to 950 m).
+  - Iceland's south coast comes out at about 1,190 m (real 1,000 to 1,200 m).
+  - It is the better model, and the proposal's "600 to 800 m at 3.5 C" was too low: about 1,000 to 1,200 m is honest.
+- **The consequence.** Design A, which cannot stand above about 1,000 to 1,100 m in this squeezed world, keeps only:
+  - a small summit glacier, 0.5 to 0.8 km2, with no ice front at the sea;
+  - about 0.5 km2 of lasting snow.
+- What was tried: designed summits of 2,700, 3,400 and 3,600 m all came out at 1,020 to 1,071 m. Basalt's failure
+  slope and erosion on ground squeezed 4.2 times cap it. Design B (hard gneiss) reaches 1,727 m but still holds under
+  1 km2, because too little of a narrow ridge stands above 1,200 m.
+
 ## Proof that the switch off changes nothing
 
 - Base check at the start: `VANDIR_CHECKPOINT=1 python3 -m sim.planet full`, then `studies.planet.fingerprint`, printed
