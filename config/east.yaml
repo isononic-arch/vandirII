@@ -73,8 +73,10 @@ floods:                       # tested in studies/east/floods.py on a kernel cop
 # ---------------------------------------------------------------- karst
 karst:
   units: [limestone, chalk]
-  doline_per_km2: 6.0         # on gentle limestone in a wet karst; scaled by rain (below)
-  rain_full_m: 0.9            # ... full density at this rain (Causses); half at 0.45 m (Murge); dry Gador tops 1 to 3 per km2
+  doline_per_km2: 15.0        # on gentle limestone in a wet karst, dolines over about 40 m: Sierra Gorda (Granada, about 1 m
+                              # of rain) has about 3,100 mapped depressions, about 13 per km2; lidar on Croatian karst plateaus
+                              # 10 to 35 per km2 (Pardo-Iguzquiza and others; doi 10.3390/rs16050737). Scaled by rain:
+  rain_full_m: 0.9            # ... full density at this rain; East's dry limestone (0.33 m) gets about a seventh, about 2 per km2
   rain_none_m: 0.15
   slope_max_deg: 12           # dolines on ground gentler than this (fading from 8)
   diam_m: [40, 250]           # log-uniform diameters (Causses 20 to 300 m; Murge 30 to 250 m)
@@ -93,11 +95,12 @@ crater:
   diameter_m: 1200            # rim crest to rim crest
   depth_ratio_fresh: 0.20     # rim crest to true floor, fresh simple crater (Pike 1977: 0.196 D)
   rim_ratio_fresh: 0.036      # rim crest above the old ground (Pike 1977)
-  breccia_fill: 0.35          # share of the fresh depth filled by fall-back breccia and slope debris at once (Meteor: ~0.3)
+  breccia_fill: 0.45          # share of the fresh depth filled at once by fall-back breccia and slope debris (Meteor: about a
+                              # third; 0.45 puts the aged depth/width at 0.13, between Meteor's 0.15 and Wolfe Creek's 0.05)
   age_kyr: 100                # PROPOSAL: between Meteor Crater (50) and Wolfe Creek (120)
   kd_m2yr: 0.002              # slope wear on the walls and rim (dry climate)
-  infill_mm_yr: 0.12          # playa silt and wind-blown dust settling on the floor (Meteor: about 30 m of lake beds in 50 kyr
-                              # after a wetter Pleistocene; dry Holocene rates are far lower)
+  infill_mm_yr: 0.06          # playa silt and dust on the floor: 6 m in 100 kyr, which leaves a flat floor about a fifth of the
+                              # width, as at Meteor Crater (233 m) and Wolfe Creek (228 m) (12 m gave 340 m)
   ejecta_reach: 2.5           # the ejecta blanket reaches this many crater radii
   ejecta_exp: 3.0             # thickness falls as (r/R)^-exp (McGetchin and others 1973)
   rays: 7                     # lobes in the ejecta blanket (position-keyed)

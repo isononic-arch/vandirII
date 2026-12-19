@@ -374,7 +374,8 @@ def rambla_floors(h, sed, ocean, weight, dx, origin):
     floor = np.isfinite(level) & (level < h) & ~ocean
     dz = np.where(floor, (level + 0.15 - h) * weight, 0.0)        # a gravel bed a little above the low-water line
     dz = np.minimum(dz, 0.0)
-    h = h + dz
+    dz = np.minimum(ndi.gaussian_filter(dz, 1.0), 0.0)               # banks steep but not sheer (a cut wall one cell high read
+    h = h + dz                                                      # as a black line in hillshade)
     sed = np.maximum(sed, np.where(floor, 1.5 * weight, 0.0)).astype(np.float32)
     return h, sed, floor & (dz < -0.05)
 

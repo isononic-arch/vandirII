@@ -48,8 +48,10 @@ def profile(r_norm, theta, cfg=None):
         lobes += np.exp(-0.5 * (np.angle(np.exp(1j * (theta - a))) / 0.35) ** 2)
     lobes = 0.65 + 0.7 * lobes / max(1.0, lobes.max())
     rimvar = 1 + 0.12 * np.cos(3 * (theta - 2 * np.pi * _u("rim3"))) + 0.06 * np.cos(5 * (theta - 2 * np.pi * _u("rim5")))
-    s = np.clip((r - 0.12) / 0.88, 0, 1)
-    inside = floor + (rim * rimvar - floor) * s ** 2.0
+    s = np.clip((r - 0.08) / 0.92, 0, 1)
+    # a cone low down (so playa silt makes a floor of about a fifth of the width, as at Meteor and Wolfe Creek) under steep
+    # upper walls of the rock flap (36 to 45 degrees at Meteor Crater)
+    inside = floor + (rim * rimvar - floor) * (0.55 * s ** 1.3 + 0.45 * s ** 3.5)
     reach = float(c["ejecta_reach"])
     taper = smoothstep((reach - r) / (reach - 1.0) * 2.0)
     lobe = 1 + (lobes - 1) * smoothstep((r - 1.05) / 0.4)
@@ -129,11 +131,19 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
     dip = 0.6 * (1 - np.clip(rn / max(float(np.sqrt(playa.sum() * dx * dx / np.pi)) / R, 1e-3), 0, 1) ** 2)
     new = np.where(playa, level - dip, new)
     # fans of gully debris on the floor's edge are part of the fill; the floor's deposits are loose
+    # the ejecta apron dams the small valleys it falls across; in a dry climate those hollows fill with silt over the
+    # crater's age (they would otherwise stand as ponds): every closed hollow outside the rim is filled, graded to its outlet
+    from studies.relief.common import clean_drainage
+    g, _, _ = clean_drainage(new, ocean[sl], dx, 1e9, 1e12)
+    filled = (rn > 1.0) & (g > new + 0.01)
+    silt = np.where(filled, g - new, 0.0)
+    new = np.where(filled, g, new)
     out_h = np.array(h, np.float64)
     out_s = np.array(sed, np.float32)
     keep = ocean[sl]
     out_h[sl] = np.where(keep, hh, new)
     s_new = np.where(playa, np.maximum(out_s[sl], fill), out_s[sl] + np.where(rn > 1.0, ej, 0.0).astype(np.float32))
+    s_new = s_new + silt.astype(np.float32)
     s_new = np.where(inner & ~playa, np.minimum(out_s[sl], 0.5), s_new)            # bare rock walls
     out_s[sl] = np.where(keep, out_s[sl], s_new).astype(np.float32)
     rec = dict(crater=np.zeros(h.shape, bool), ejecta=np.zeros(h.shape, np.float32), playa=np.zeros(h.shape, bool))

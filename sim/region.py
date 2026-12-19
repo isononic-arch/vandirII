@@ -377,16 +377,16 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     if lake_level is not None:
         surf = np.where(np.isfinite(lake_level), np.maximum(lake_level, h), surf)
     mark("shore", t1)
-    # >>> m3-east (PROPOSAL, iteration 7): East's dry-country detail, karst and crater; sim/east8.py, config/east.yaml
+    # >>> m3-east (PROPOSAL, iteration 7): East's dry-country detail, the crater, karst; sim/east8.py, config/east.yaml
     if rg.get("east_transfer", False):                           # fine relief from real ground where East is dry
         from sim import east8
         h, sed, icerec = east8.transfer(h, sed, ocean, w, W, box, dx, icerec, stats, log)
-    if rg.get("east_karst", False):                              # dolines, sinking streams and dry valleys on limestone
-        from sim import east8
-        h, sed, icerec = east8.karst(h, sed, ocean, w, W, box, dx, icerec, stats, log)
     if rg.get("east_crater", False):                             # the crater at spot B (Nick, 19 December)
         from sim import east8
         h, sed, icerec = east8.crater(h, sed, ocean, w, W, box, dx, icerec, stats, log)
+    if rg.get("east_karst", False):                              # dolines, sinking streams and dry valleys on limestone
+        from sim import east8
+        h, sed, icerec = east8.karst(h, sed, ocean, w, W, box, dx, icerec, stats, log)
     # <<< m3-east
     if rg.get("guide_rivers", False):                            # keep the 64 m rivers' courses across flats, then route again
         t1 = time.time()

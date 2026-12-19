@@ -46,7 +46,7 @@ def dolines(h, sea, dx=8.0, min_depth=1.5, min_m2=1500.0, max_m2=5e5, gentle_deg
 
 def crater(h, dx, rc, r_guess_m, n_az=72, before=None):
     """Shape of a crater centred near row, col `rc`. The centre is refined to the lowest point of the smoothed floor
-    first. Rim crest = the highest point of each radial profile between 0.5 and 1.6 x r_guess; the plain = the median
+    first. Rim crest = the highest point of each radial profile between 0.6 and 1.3 x r_guess (wider reaches neighbouring hills); the plain = the median
     height between 2.5 and 3.5 rim radii."""
     h = np.asarray(h, np.float64)
     hs = ndi.gaussian_filter(h, 40.0 / dx)
@@ -59,7 +59,7 @@ def crater(h, dx, rc, r_guess_m, n_az=72, before=None):
     az = np.linspace(0, 2 * np.pi, n_az, endpoint=False)
     R = rr[None, :] / dx
     prof = ndi.map_coordinates(h, [r0 + R * np.sin(az)[:, None], c0 + R * np.cos(az)[:, None]], order=1, mode="nearest")
-    lo, hi = np.searchsorted(rr, 0.5 * r_guess_m), np.searchsorted(rr, 1.6 * r_guess_m)
+    lo, hi = np.searchsorted(rr, 0.6 * r_guess_m), np.searchsorted(rr, 1.3 * r_guess_m)
     k = lo + np.argmax(prof[:, lo:hi], axis=1)
     crest_r = rr[k]
     crest_h = prof[np.arange(n_az), k]

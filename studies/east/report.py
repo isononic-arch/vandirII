@@ -132,7 +132,7 @@ def crater(tile, km=4.0):
     rows = {}
     before = None
     try:
-        da, _ = load_tile(tile, "_A")
+        da, _ = load_tile(tile, "_nocrater")                    # the same run with the crater switched off
         before = da["h"]
     except FileNotFoundError:
         pass
