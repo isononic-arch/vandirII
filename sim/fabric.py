@@ -12,6 +12,7 @@ have been quarried out to some depth below the smooth 8 m ground and the strong 
 top of the blocks that remain, found column by column. Faces steeper than the rock holds at 8 m are trimmed, and part of
 the rock that was removed runs down the fall line and comes to rest at the foot as scree.
 
+    python3 -m sim.fabric TILE.npz [OUT.npz] [--fine FINE.npz]   # --fine: act only on bare rock as sim/tile_chain.py maps it
     python3 -m sim.fabric TILE.npz [OUT.npz]       # any 8 m tile file with h, ocean, units, x0, z0, dx (sim/region.py or
                                                     # sim/iceforms.py) -> out/fabric/<tile>_fabric.npz (+ .json)
 
@@ -170,7 +171,7 @@ def cached_beds(world, x0, z0, dx, shape, c):
 
 # ---------------------------------------------------------------- exposure and ice
 
-def exposure(h, sed, water, dx, c, bare=None, scour=None, ice_on=None):
+def exposure(h, sed, water, dx, c, bare=None, scour=None, ice_on=None, bare_share=None):
     """Wall exposure (steep bare rock) and scour exposure (gentle rock under thick ice at the glacial maximum, where the
     same blocks give knock-and-lochan relief instead of cliffs). Returns (w, w_wall, w_scour, smoothed slope)."""
     e = c["exposure"]
@@ -182,6 +183,8 @@ def exposure(h, sed, water, dx, c, bare=None, scour=None, ice_on=None):
         ww = np.maximum(ww, e["bare_floor"] * bare.astype(float) * smooth01((s - 12) / 10))
     cover = np.exp(-np.maximum(sed, 0) / e["sed_m"])
     ww = ww * cover
+    if bare_share is not None:                       # soil-mantled, forested land (West): only where the 8 m soil step says
+        ww = np.minimum(ww, smooth01(bare_share / e["bare_full"]))   # ... bare rock (cliffs, knob faces, sea cliffs)
     ws = np.zeros(h.shape)
     sc = c.get("scour", {})
     if sc.get("enabled") and scour is not None and ice_on is not None:
@@ -572,7 +575,7 @@ def scree(h, debris, water, dx, c):
 # ---------------------------------------------------------------- the whole step
 
 def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice_max=None, h64=None, bare=None,
-          world=None, joint_az=None, scour=None, log=print):
+          world=None, joint_az=None, scour=None, bare_share=None, log=print):
     """Return (new h, new sed, fields) for an 8 m tile. h is ground height (m), sed loose cover (m), x0/z0 the tile's
     world origin (m). `world` (sim.tectonics.World) is built here when not given."""
     t0 = time.time()
@@ -589,7 +592,7 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
         ice, vx, vy, ice_on = ice_factor(h, ice_max, h64, dx, c)
     else:
         ice, vx, vy, ice_on = np.ones(h.shape), np.zeros(h.shape), np.zeros(h.shape), np.zeros(h.shape)
-    w, w_wall, w_scour, slope_s = exposure(h, sed, water, dx, c, bare, scour, ice_on)
+    w, w_wall, w_scour, slope_s = exposure(h, sed, water, dx, c, bare, scour, ice_on, bare_share)
     scour_share = np.where(w > 1e-6, w_scour / np.maximum(w_wall + w_scour, 1e-6), 0.0)
     # the map's beds and joint azimuths
     if joint_az is None:
@@ -723,13 +726,22 @@ def on_tile(t, h, sed, lake, scour, keep, cfg=None, log=print):
     return h2.astype(np.float64), sed2.astype(np.float64), keep, dict(seconds=stats["seconds"], exposed_share=stats["exposed_share"])
 
 
-def run_file(src, dst=None, log=print):
+def bare_from_fine(path):
+    """The bare-rock share (0..1) from sim/tile_chain.py's output (surface material shares)."""
+    f = np.load(path, allow_pickle=False)
+    names = [str(n) for n in f["class_names"]]
+    sh = f["shares"]
+    return sum(sh[names.index(n)].astype(np.float32) for n in ("bare_rock",) if n in names) / 250.0
+
+
+def run_file(src, dst=None, log=print, fine=None):
     d = dict(np.load(src, allow_pickle=False))
+    bare_share = bare_from_fine(fine) if fine else None
     from sim.tectonics import load_config
     names = list(load_config()["rock"]["units"])
     h, sed, f, stats = apply(d["h"].astype(np.float64), d.get("sed", np.zeros(d["h"].shape)), d["ocean"].astype(bool), d["units"], names,
                              float(d["x0"]), float(d["z0"]), float(d["dx"]), lake=d.get("lake"), ice_max=d.get("ice_max"),
-                             h64=d.get("h64"), bare=d.get("bare"), scour=d.get("scour"), log=log)
+                             h64=d.get("h64"), bare=d.get("bare"), scour=d.get("scour"), bare_share=bare_share, log=log)
     d["h_before_fabric"] = d["h"]
     d["h"], d["sed"] = h, sed
     if "surf" in d:
@@ -745,4 +757,10 @@ def run_file(src, dst=None, log=print):
 
 
 if __name__ == "__main__":
-    run_file(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    a = sys.argv[1:]
+    fine = None
+    if "--fine" in a:                                   # bare rock only, from the 8 m soil step (West: soil-mantled ranges)
+        i = a.index("--fine")
+        fine = a[i + 1]
+        del a[i:i + 2]
+    run_file(a[0], a[1] if len(a) > 1 else None, fine=fine)

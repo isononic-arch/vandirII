@@ -19,6 +19,7 @@ exposure:                       # how much of the fabric shows
   slope_deg: [24, 38]           # none below the first, full above the second (real walls: 39 to 47 degrees median at 8 m)
   sed_m: 3.0                    # e-folding thickness of loose cover (till, scree, soil in the tile's sed) that buries it
   water_m: 16                   # none within this of the sea or a lake (the coast and lake shores stay where they are)
+  bare_full: 0.5               # with --fine (bare rock from the 8 m soil step): full exposure where half the cell is bare rock
   bare_floor: 0.3               # where the tile marks bare rock (iceforms' `bare`), at least this share even on gentler ground
 
 scour:                          # gentle rock under thick ice at the glacial maximum: the same blocks give knock-and-lochan

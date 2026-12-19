@@ -49,6 +49,10 @@ def moves(d, dx=8.0):
         surf = d["surf"].astype(float)
         rim_new = ndi.minimum(np.where(ring, h, np.inf), ndi.label(ndi.binary_dilation(lake))[0], None)
         out["lakes"] = dict(n=int(n))
+    s0_ = np.degrees(np.arctan(np.hypot(*np.gradient(h0, dx))))
+    s1_ = np.degrees(np.arctan(np.hypot(*np.gradient(h, dx))))
+    out["slope_land"] = dict(p50_before=round(float(np.percentile(s0_[land], 50)), 1), p50_after=round(float(np.percentile(s1_[land], 50)), 1),
+                             p90_before=round(float(np.percentile(s0_[land], 90)), 1), p90_after=round(float(np.percentile(s1_[land], 90)), 1))
     out["walls"] = dict(change_p01_m=round(float(np.percentile(dd[land], 1)), 1), change_p99_m=round(float(np.percentile(dd[land], 99)), 1),
                         max_cut_m=round(float(-dd.min()), 1), max_raise_m=round(float(dd.max()), 1))
     i = np.unravel_index(np.argmin(dd), dd.shape)
