@@ -399,3 +399,23 @@ kept the old floor only above a hard depth threshold (now a weight). `ring_t6.jp
 (`studies/islands/assemble.py`) takes each 8 m cell from the tile whose island unit is nearest, so tiles hand over only
 midway between islands, over deep sea; heights are feathered over 400 m there and at box edges, and the 64 m map fills in
 outside every tile.
+
+**Middle island: the lead's ruling of 20:45 on barrancs.** Menorca's winding barrancs drain 9 to 17 km2 off a platform
+tilted seaward over 5 to 8 km (the rock fabric session, 60bc71d, from IGN MDT05); the middle island is a 20 km2 dome
+whose largest catchments drain 2.7 and 2.2 km2, so its valleys can only be short and radial. No 8 m step changes that;
+"a larger tilted limestone platform, if wanted" goes on Nick's 64 m list. The island is now compared with small
+limestone islands of its own size (terrarium tiles at 8 m, despiked; the same code; `small_lime_numbers.json`):
+
+| | land km2 | top m | median slope | valley depth m | gully spacing m | cliffed share | cliff height m |
+|---|---|---|---|---|---|---|---|
+| **ours** | 19.7 | 110 | 4.9 | 40 | 892 | 0.61 | 48 |
+| Comino | 3.4 | 90 | 5.8 | | 1044 | 0.44 | 42 |
+| Cabrera | 12.6 | 168 | 12.5 | 95 | 1111 | 0.67 | 58 |
+| Formentera's La Mola | 22.1 | 192 | 2.5 | 24 | 225 | 0.52 | 82 |
+| Gozo | 65.5 | 183 | 5.4 | 61 | 535 | 0.65 | 80 |
+| Malta (20 km window) | 218.5 | 252 | 3.3 | 32 | 485 | 0.54 | 83 |
+
+Ours lies inside the small islands' range on every count; its valleys are shallower than Cabrera's and its cliffs lower
+than La Mola's and Gozo's, which stand higher. (Cliffed share by the corrected sea-cliff measure, so 0.61 here and not
+the 0.42 of the older limestone measure above.) Barrancs: short radial ravines; the larger ones (0.4 km2 and more) end
+in a small cove, cliffs between, as the lead ruled. The three tries stay off.

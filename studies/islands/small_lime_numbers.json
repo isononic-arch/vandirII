@@ -1,0 +1,68 @@
+{
+ "ours_middle": {
+  "slope_med": 4.92,
+  "slope_p90": 17.78,
+  "top_m": 109.84,
+  "valley_depth_m": 40.05,
+  "gully_spacing_m": 891.97,
+  "wall_slope_p90": 30.05,
+  "cliffed_share": 0.61,
+  "cliff_height_med_m": 48.13,
+  "land_km2": 19.7
+ },
+ "gozo": {
+  "slope_med": 5.44,
+  "slope_p90": 13.87,
+  "top_m": 182.86,
+  "valley_depth_m": 61.05,
+  "gully_spacing_m": 535.16,
+  "wall_slope_p90": 7.63,
+  "cliffed_share": 0.65,
+  "cliff_height_med_m": 79.9,
+  "land_km2": 65.5
+ },
+ "comino": {
+  "slope_med": 5.77,
+  "slope_p90": 15.24,
+  "top_m": 89.93,
+  "valley_depth_m": NaN,
+  "gully_spacing_m": 1043.52,
+  "wall_slope_p90": 5.17,
+  "cliffed_share": 0.44,
+  "cliff_height_med_m": 42.1,
+  "land_km2": 3.4
+ },
+ "la_mola": {
+  "slope_med": 2.5,
+  "slope_p90": 11.24,
+  "top_m": 191.7,
+  "valley_depth_m": 24.1,
+  "gully_spacing_m": 224.82,
+  "wall_slope_p90": 10.12,
+  "cliffed_share": 0.52,
+  "cliff_height_med_m": 81.5,
+  "land_km2": 22.1
+ },
+ "cabrera": {
+  "slope_med": 12.51,
+  "slope_p90": 26.75,
+  "top_m": 168.48,
+  "valley_depth_m": 94.87,
+  "gully_spacing_m": 1111.09,
+  "wall_slope_p90": 13.38,
+  "cliffed_share": 0.67,
+  "cliff_height_med_m": 57.61,
+  "land_km2": 12.6
+ },
+ "malta": {
+  "slope_med": 3.3,
+  "slope_p90": 10.32,
+  "top_m": 252.09,
+  "valley_depth_m": 32.46,
+  "gully_spacing_m": 485.06,
+  "wall_slope_p90": 6.32,
+  "cliffed_share": 0.54,
+  "cliff_height_med_m": 82.76,
+  "land_km2": 218.5
+ }
+}
