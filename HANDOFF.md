@@ -102,11 +102,16 @@ Merged and tested:
   tiles, about 4 hours, one at a time.
 
 - `sim/chain.py`, `studies/chain/`: one command, `python3 -m sim.chain`, runs the ice-age step, coast, soil,
-  vegetation and land capability in order, each reading the others (about 250 s, 3.9 GB; `--tides` to solve the
-  tides again; `python3 -m sim.chain point X Y` for a drop report). Flaw being fixed: wired, vegetation takes the
-  soil's bare rock as given and the soil makes far too much of it (crags and scree 71 to 1,255 km2 on the old map;
-  North 34% bare). Until that fix lands, the trustworthy vegetation picture of the new map is the unwired one kept in
-  `out/review/veg_world_new_climate_unwired.jpg`.
+  vegetation and land capability in order, each reading the others (about 245 s, 4.1 GB; `--tides` to solve the
+  tides again, 8 minutes more; `python3 -m sim.chain point X Y` for a drop report). Wired, vegetation takes the
+  soil's bare rock, peat, lava and shore materials as given. The first wiring made far too much bare rock; the cure
+  (a wall share inside each 64 m pixel, thin soil capped, ice scour only under thick ice in the map's ice record,
+  plants on the ground between outcrops) brought North from 41.7% to 22.1% bare rock and scree (Vestland: 15.3%),
+  West to 5.3%, East 5.9%, South-west 6.2%. A new community, `cool_coast_steppe` (the Patagonian coast, Central
+  Otago), takes cool, mild-winter ground under about 0.4 m of rain (67 km2). All proposals.
+- The map's ice record says the ice covered 761 km2 of North and 80 km2 of East's range, and only 3 km2 of West.
+  West's dry lowland is therefore deep soil on shale ("arable good"), not stony till, and a drumlin plain near New
+  Vanton has no ice to make it. Earlier notes that say otherwise were written from a stand-in for ice cover.
 
 Whole map, late on 18 December: rebuilt with the climate fixes on (Nick: "I say yes"), the inner-sea tide at 2 m and
 South-west's young lava labelled as lava. The map before that is kept in `out/planet/before_climate/` for
@@ -119,7 +124,6 @@ Still running when this was written (check before starting any of them again):
 |---|---|---|
 | Fixing the 8 m flaws above | worker clone `/tmp/work_region2` | local `m3/region2` |
 | Fine relief at 8 m (process against real-data detail) | cloud session | `claude/fine-relief-study` |
-| Bare rock in the wired chain, and the steppe gap on cool dry ground | worker clone `/tmp/work_soil2` | local `m3/soil2` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
@@ -132,11 +136,6 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
   Performance+ reaches 600 GB; bare metal is $99 a month for 2 x 500 GB and $149 for 2 x 1 TB.
 - Nothing on the climate: Nick switched the fixes on, kept East's south coast as dry as Murcia and accepted the 2 m
   inner-sea tide (DECISIONS.md, 18 December).
-- A gap in the vegetation table, being worked on in `m3/soil2` as a proposal: on cool, mild-winter, dry ground (0.3 m
-  of rain, coldest month 7 C) every steppe community is cut off by its winter limit and `douglas_fir_oak` takes 85%.
-  On the new map that community leads on 723 km2 (449 on West) with rain of 0.41 / 0.48 / 0.65 m at the 10th, 50th
-  and 90th percentile, which is real rain-shadow woodland (Sequim, Victoria, the San Juan Islands), so the map is
-  mostly sound; the dry tail under 0.4 m is what needs steppe.
 - Nothing on the New Vanton strait: Nick ruled "No strait" after seeing it on a region run. The study is merged, switched off, in
   `studies/layout/new_vanton_strait/` as the record.
 - Farmland near New Vanton: the trunk river trial is done and did not work (`studies/layout/west_trunk_river/README.md`,
@@ -144,7 +143,7 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
   caught it ("That still has the strait"); the lead re-ran it strait-free: the biggest dry-side river goes from 13 to
   14 m on a region run (11 m on the whole map), and the basin-head river drops from 20.8 to 18.9 m. Recommendation
   put to Nick: leave the river as it is, give it a proper estuary at 8 m. He has not answered yet. The till plain
-  with drumlins on the wet side is planned for the 8 m pass under his standing go-ahead.
+  with drumlins near New Vanton is off: the ice never reached West (see the state list above); told to Nick.
 - Check every side session's base before showing its pictures: the map must be the strait-free one.
 
 ## Owed work
