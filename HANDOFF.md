@@ -358,6 +358,8 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
      North is as warm as Scotland, with late snow and one small summit glacier. His idea for ice today, "Make small
      island up northwest real distant that is cold maybe", is being prepared as a proposal on a region run (the
      far north-west corner is open sea 930 to 1,340 m deep at 60 to 63.6 N, about 7.5 C at sea level).
+- Nick, 17:05 UTC on 19 December: "euro plant names kept" (settled) and "West kept open" (read as: kept open by
+  people burning; asked back; plant maps stay on nature alone until he confirms).
 - Questions from the 8 m soil-and-plants work (defaults in use until Nick answers): were West's prairies and oak
   savannas kept open by people burning, as on the Willamette and Saanich (lore; default: natural openings only)?
   Should the plant communities' European names (beech forest, Celtic rainforest, laurel forest) be renamed or
@@ -367,7 +369,9 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
   (`DECISIONS.md`). A side session (`session_01EjhtbuRtQoX7knjmQEXzDd`, branch `claude/cold-island-proposal`)
   runs a whole-map TRIAL with the island on and measures what changes on every other land. Nothing is merged and
   the agreed fingerprint stands until the lead has seen that table: if another land's ground changes, today's 8 m
-  tiles would go stale. Still Nick's to say: its name, who goes there, whether the volcano is alive.
+  tiles would go stale. Nick, 17:05 UTC: the volcano is old and quiet (no steam, no
+  melt pits), "maybe a rainier exploded a decade or two ago situation": the blast is a thought, asked back, and
+  prepared as a design only. Still Nick's to say: its name, who goes there.
 - The proposal as it stood before the yes (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
   carries copies of the North session's `sim/snow.py` and `sim/iceforms.py`, so merge North first; README and
   pictures in `studies/layout/cold_island/`; switch `CI_PROPOSAL` off; whole map SAME with it off). Recommended
