@@ -121,7 +121,7 @@ def test_warp_still_at_coast_and_agrees_across_boxes():
     from sim.grain8 import WarpedWhole
     from sim.tectonics import load_config
     W = _FakeWhole()
-    c = dict(load_config()["region"]["grain"]["warp"], enabled=True, summit_min_m=1e9)
+    c = dict(load_config()["region"]["grain"]["warp"], enabled=True, summit_min_m=1e9, lands=None)
     a, b = (-4096, 2048, -4096, 2048), (-3072, 4096, -3072, 3072)
     u1, v1 = WarpedWhole(W, c).shift(a, 0)
     u2, v2 = WarpedWhole(W, c).shift(b, 0)
@@ -145,3 +145,18 @@ def test_jiggle_off_is_identity():
     assert a is h and b is sed
     a, b = grain8.jiggle(h, sed, None, (0, 512, 0, 512), 32, {"region": {}})
     assert a is h and b is sed
+
+
+def test_warp_only_on_listed_lands():
+    from sim.grain8 import WarpedWhole
+    from sim.tectonics import load_config
+    W = _FakeWhole()
+    n = W.l0["h"].shape[0]
+    W.l0["land_id"] = np.where(W.l0["ocean"], 255, 1).astype(np.uint8)
+    W.l0["lands"] = np.array(["north", "west"])
+    c = dict(load_config()["region"]["grain"]["warp"], enabled=True, summit_min_m=1e9)
+    box = (-4096, 2048, -4096, 2048)
+    u, v = WarpedWhole(W, dict(c, lands=["east"])).shift(box, 0)
+    assert np.all(u == 0) and np.all(v == 0)
+    u, v = WarpedWhole(W, dict(c, lands=["west"])).shift(box, 0)
+    assert np.abs(u).max() > 5

@@ -77,6 +77,17 @@ the cone. One cone holds only a few dozen large valleys, so its spectrum is nois
   there the rivers win.
 - Cost: about +10 to 20 % kernel time on the cone.
 
+### East's cone test against this one
+
+East's `studies/east/cone_test.py` (aff8911), run as it is, gives its own 0.29 / 0.39 / 0.55, slope bias 0.98. My
+measure on East's eroded cone agrees with East's (0.22 to 0.25 at 16 to 40 m with a round window), and both read white
+noise at 1.0. So the measures are not the difference; the erosion regime is.
+- East's cone has weak rivers (K 2e-6, 0.3 m/yr of runoff, shale, 14 degrees), so its short waves are the starting
+  roughness smoothed by creep: the creep's axis lean in its purest form.
+- This cone has K x 10 and 1.5 m/yr, so it is river-dominated, and the rivers lean the other way.
+- Bit 1 on East's cone (4 seeds) gives 0.42 / 0.58 / 0.72 (from 0.26 / 0.37 / 0.48); bits 1+2 give 0.61 / 0.71 / 0.76.
+  What remains is the discrete stencil at 2 to 20 cells, which no grid stencil makes fully isotropic.
+
 ## B: straight valleys, on two 6 km boxes
 
 - East's box: x 28..34, y -9..-3, inside East's dry tile 1.
@@ -120,7 +131,10 @@ window 0.36 in the base, 0.34 with iso creep, 0.00 to 0.02 with any warp; the 64
 - In that same run a 35 m3/s river in the box's margin now meets a drowned estuary about 0.5 km further inland, and
   the inflow check counts it lost (ratio 0.0). Its 64 m valley floor sits 0 to 3 m above the sea for over 0.5 km,
   and the shift there is nearly zero. The base, the re-roll, isotropic creep and both plain warps keep it a river;
-  the corridor and this run drown it. A marginal reach, but a real risk on low coasts.
+  the corridor and this run drown it. The same options with one tiny perturbation (failure noise 0.1501) keep it
+  a river (inflow 0.98, one fault as in the base). So it is run-to-run chaos on a reach at sea level, not the shift.
+- The lead's rule (19 December): the warp and the jiggle act only on boxes whose land is listed (`lands: [east]`),
+  and not on West's coastal tiles until the low-shore cases are understood.
 
 ## Recommendation (PROPOSAL; the lead and Nick decide)
 
@@ -163,6 +177,9 @@ What the numbers say:
   - The warp bends the long runs. The warp with more short waves (0.35 to 3 km, beta 3) cuts straight valleys from
     17.4 % to 2.7 % and the 256 to 640 m band from 3.45 to 1.77.
   - The corridor softens the creases, so the short bands fall, but it bends little and flattens slopes.
+- **The 256 to 640 m grain is the valleys.** On East's base box, replacing the ground within 100 m of channels over
+  0.1 km2 by a smoothed surface takes 256 to 640 m from 3.45 to 1.96, and 160 to 256 m from 5.12 to 1.72; within 200 m,
+  1.80 and 1.63. With the warp and the jiggle the masked figure is 1.03.
 - **The jiggle** (`region.grain.jiggle`) is a world-keyed shift of the ground itself at the first refinement step (32 m
   cells): 20 m spread over 0.15 to 0.6 km, with the warp's fades. Without it, the 8 m kernel cuts perfectly straight
   one-cell slots, 0.5 to 1 km long, exactly along the 64 m map's small diagonal channels. With the warp it brings

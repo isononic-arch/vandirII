@@ -1938,6 +1938,7 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
     creep: 0                      # kernel grain bits (sim/lem.c): 1 = nonlinear creep reads the full slope (no axis bias)
     warp:                         # the whole map read through a smooth sideways shift (sim/grain8.py), so 64 m straight valleys bend
       enabled: false
+      lands: [east]               # ... only on boxes whose land is one of these (most of the box's land cells); none = every land
       amp_m: 60                   # ... spread of the shift (each of east and south), m
       wl_km: [0.4, 3.0]           # ... over these wavelengths
       beta: 4.0                   # ... spectral slope of the shift (4: its size grows with wavelength, so ground is stretched or
@@ -1953,6 +1954,7 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
       edge_km: [0.5, 2.0]         # ... none in the outer 0.5 km of the work box (its margin), in full 2 km in
     jiggle:                       # a small sideways shift of the ground itself at the first refinement step (32 m), over waves the
       enabled: false              # ... 64 m map cannot carry, so its perfectly straight small channels wander (sim/grain8.py jiggle)
+      lands: [east]
       amp_m: 20                   # ... spread, m (strain: the ground stretched or squeezed by under 50 % on 98 % of it)
       wl_km: [0.15, 0.6]
       beta: 4.0

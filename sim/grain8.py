@@ -29,6 +29,22 @@ def _smooth(t):
     return t * t * (3 - 2 * t)
 
 
+def box_land(W, box):
+    """The land (a name in the whole map's `lands`) holding most of the land cells of box, or None if it has none."""
+    ids = W.cut(W.l0["land_id"], box, 0)
+    ids = ids[ids != 255]
+    if ids.size == 0:
+        return None
+    return str(W.l0["lands"][int(np.bincount(ids).argmax())])
+
+
+def land_ok(W, c, box):
+    """True unless the setting names `lands` and the box's land is not among them (lead, 19 December: warp and jiggle on
+    East only, until West's low-shore cases are understood)."""
+    lands = c.get("lands")
+    return True if not lands else box_land(W, box) in [str(v) for v in lands]
+
+
 def fade64(W, c, box, pad, X, Y):
     """The warp's weight on the 64 m cells of box (+pad): 0 at the coast, round the 64 m lakes, round low ground (64 m
     ground under low_m, if set), round the main summits and in the work box's edge band, 1 elsewhere, smooth between.
@@ -92,7 +108,7 @@ class WarpedWhole:
         beta, amp = float(c.get("beta", 3.0)), float(c.get("amp_m", 60.0))
         u = amp * fbm(X, Y, hi, lo, beta, seed_of("grain", "warp_u") & 0x7FFFFFFF)
         v = amp * fbm(X, Y, hi, lo, beta, seed_of("grain", "warp_v") & 0x7FFFFFFF)
-        f = fade64(W, c, box, pad, X, Y)
+        f = fade64(W, c, box, pad, X, Y) * (1.0 if land_ok(W, c, box) else 0.0)
         cap = float(c.get("max_m", 250.0))
         out = (np.clip(u * f, -cap, cap), np.clip(v * f, -cap, cap))
         self._cache[key] = out
@@ -178,6 +194,8 @@ def jiggle(h, sed, W, box, dx, cfg, seed_name="jiggle"):
     from sim.region import up
     while hasattr(W, "_w"):                                       # the plain whole map underneath any wrapper
         W = W._w
+    if not land_ok(W, c, box):
+        return h, sed
     d = W.dx
     r0, c0 = (box[2] - W.z0) // d, (box[0] - W.x0) // d
     ny64, nx64 = (box[3] - box[2]) // d, (box[1] - box[0]) // d
