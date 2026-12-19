@@ -94,7 +94,6 @@ reef8:
 region8:
   region.relief.k_factor: 4
   region.relief.kd: 0.01
-  region.ice_context_km: 3        # no ice in the tropics; the default 12 km runs off the map's south edge (y 133)
 
 # The bottle harbour at Kostati (checklist 2.28 and 6.4): a coast change Nick has NOT ruled on. SWITCHED OFF. sim/bottle8.py
 # draws it only for the before and after pictures (--force). The tied volcano's drowned crater east of the main island;
