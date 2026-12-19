@@ -143,9 +143,9 @@ deposits:
 
 deltas:                           # flats at fjord and lake heads (PROPOSAL, lead's review)
   enabled: true
-  q_min_m3s: 0.5                  # rivers of the 64 m map at least this big
+  q_min_m3s: 4.0                  # rivers of the 64 m map at least this big (0.5 made 119 deltas on the fjord tile, 2 made 72)
   radius_m: [150, 900]            # delta radius 150 m + radius_per_sqrt_q x sqrt(flow m3/s), at most 900
-  radius_per_sqrt_q: 90           # (Aurland's and Eidfjord's delta flats: 300 to 800 m)
+  radius_per_sqrt_q: 60           # (Aurland's and Eidfjord's delta flats: 300 to 800 m)
   top_m: 1.2                      # the flat stands this far above the water at the mouth
   grade: 0.002                    # falling seaward this much
   front_drop_m: 25                # the front drops this far below the water

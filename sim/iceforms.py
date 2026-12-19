@@ -334,7 +334,14 @@ def deltas(t, h, sed, c, rep):
     level = np.where(t["lake64"], t["surf64"], 0.0)
     q = t["q64"] / 3.156e7
     river = (q >= c["q_min_m3s"]) & ~water
-    mouth = river & ndi.binary_dilation(water, iterations=2)
+    # a mouth is where a river runs INTO still water (not out of a lake, not along its bank): a land cell whose
+    # downstream neighbour, by steepest descent on the 64 m ground, is water
+    recv, _, _ = flow(t["h64"], t["ocean"], dx)
+    rr = recv.reshape(h.shape)
+    into = np.zeros(h.shape, bool)
+    ok = rr >= 0
+    into[ok] = water.ravel()[rr[ok]]
+    mouth = ndi.binary_dilation(river & into, iterations=2) & ~water
     lab, n = ndi.label(mouth, np.ones((3, 3)))
     if not n:
         return h, sed, np.zeros(h.shape)
