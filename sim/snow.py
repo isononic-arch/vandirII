@@ -36,7 +36,7 @@ from sim.iceforms import flow, load_cfg, smooth01, peak_gb
 
 def ela_regional(h, rain, temp, c):
     """The equilibrium-line height (m) over each cell, from today's rain (m/yr) and annual temperature at height h."""
-    p = np.maximum(rain * 1000.0, 50.0)
+    p = np.maximum(rain * c.get("precip_share", 1.0) * 1000.0, 50.0)
     t_summer = (-296.0 + np.sqrt(296.0 ** 2 - 36.0 * (645.0 - p))) / 18.0
     t_annual = t_summer - c["summer_warmer_c"]
     return h + (temp - t_annual) / c["lapse"]

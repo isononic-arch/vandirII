@@ -141,6 +141,14 @@ def cut(box_km, cfg, l0=None, halo_km=None):
         t[k] = up(d[k])
     t["q64"] = np.clip(up(d["q"]), 0, None)
     t["ice_max"] = np.clip(up(d["ice_max"]), 0, None)
+    # Fields smoothed over kilometres are smoothed once on the whole 64 m map, so every tile reads the same values (a
+    # tile's own smoothing reaches past its halo and made neighbours disagree): the ice surface at glacial maximum,
+    # for the flow direction, and the upland level beside each trough.
+    t["ice_surf_s"] = up(ndi.gaussian_filter(np.asarray(d["h"], np.float64) + d["ice_max"], cfg.get("flow_smooth_m", 1500.0) / D))
+    um = float((cfg.get("troughs") or {}).get("upland_m", 2000.0))
+    w64 = np.where(d["riv_lake"], d["surf"], np.where(d["ocean"], 0.0, d["h"])).astype(np.float64)
+    t["upland"] = up(ndi.gaussian_filter(ndi.grey_dilation(w64, size=(int(um / D) | 1,) * 2), um / 2 / D))
+    del w64
     t["ice_till"] = np.clip(up(d["ice_till"]), 0, None)
     t["ice_limit64"] = up(d["ice_limit"].astype(np.float32), 0) > 0.5
     t["ice_fjord"] = up(d["ice_fjord"].astype(np.float32), 1) > 0.5
@@ -196,9 +204,11 @@ def downslope(h, dx, sigma_m):
     return -gx / m, -gy / m
 
 
-def ice_flow(t, sigma_m=1500.0):
+def ice_flow(t):
     """Unit vector (east, south) of the ice flow at glacial maximum: down the 64 m ice surface (ground plus ice)."""
-    return downslope(t["h64"] + t["ice_max"], t["dx"], sigma_m)
+    gy, gx = np.gradient(t["ice_surf_s"], t["dx"])               # smoothed on the whole map (see cut)
+    m = np.hypot(gx, gy) + 1e-9
+    return -gx / m, -gy / m
 
 
 def ela_ice_age(t, share):
@@ -233,8 +243,7 @@ def troughs(t, h, sed, area, c, rep):
         dd, (ir, ic) = ndi.distance_transform_edt(~axis, return_indices=True)
         dd = dd * dx
         zf = ndi.gaussian_filter(w[ir, ic], c["floor_smooth_m"] / dx)       # nearest-axis heights jump along straight
-        R = int(c["upland_m"] / dx) | 1                                      # Voronoi borders: smoothed across them
-        zs = ndi.gaussian_filter(ndi.grey_dilation(w, size=(R, R)), c["upland_m"] / 2 / dx)
+        zs = t["upland"]                                                     # Voronoi borders: smoothed across them
         D = np.maximum(zs - zf, 1.0)
         f = np.clip((h - zf) / D, 0, 1)
         k = c["scurve"]
@@ -564,7 +573,7 @@ def scour(t, h, sed, c, rep):
         km += wk * noise(c_ / k_across * 300.0, a2 / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"])
     # near ice divides the flow direction swings round a point and the frames would fan out into a pinwheel: there the
     # knobs are plain (unstretched), fading to stretched where the ice surface slopes at least `flow_slope`
-    gx_, gy_ = np.gradient(ndi.gaussian_filter(t["h64"] + t["ice_max"], 1500.0 / dx), dx)
+    gx_, gy_ = np.gradient(t["ice_surf_s"], dx)
     al = smooth01(np.hypot(gx_, gy_)[m] / c["flow_slope"])
     iso = noise(Xm, Ym, 0.5 * (k_across + k_along), seed + 50, octaves=c["octaves"])
     knob[m] = al * km + (1 - al) * iso

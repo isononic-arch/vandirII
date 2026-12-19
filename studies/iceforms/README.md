@@ -52,18 +52,18 @@ Medians, the same code on ours and on the real places (`measure.py`).
 
 | | 64 m start | 8 m with forms | Real: Norway (Aurland, Naeroy, Eidfjord, Jostedal, Folgefonna) | Real: Fiordland (Milford, Doubtful) |
 |---|---|---|---|---|
-| Trough wall angle, 10 to 90 % of height | 25.8 | 30.9 | 28.8 to 34.0 | 37.0 to 47.0 |
-| Steepest 48 m of wall | 49.0 | 50.2 | 55.6 to 61.1 | 58.0 to 67.3 |
+| Trough wall angle, 10 to 90 % of height | 25.8 | 32.2 | 28.8 to 34.0 | 37.0 to 47.0 |
+| Steepest 48 m of wall | 49.0 | 51.7 | 55.6 to 61.1 | 58.0 to 67.3 |
 | Cross-section shape b (1 V, 2 U) | 1.27 | 1.59 | 1.30 to 1.58 | 1.54 to 2.07 |
 | Depth / width | 0.16 | 0.16 | 0.18 to 0.22 | 0.25 to 0.30 |
-| Floor width, m | 344 | 492 | 320 to 576 | 272 to 648 |
-| Hanging steps per 100 km2 | 25.4 | 24.2 | 14.4 to 23.8 | 12.9 to 25.8 |
-| Hanging step, median drop m | 271 | 319 | 232 to 346 | 367 to 547 |
-| Plateau lake share | 0.6 % | 2.3 % | 2.4 % to 10.8 % (Hardangervidda) | |
-| Plateau lakes per km2 | 0.2 | 1.5 | 2.2 to 3.8 | |
+| Floor width, m | 344 | 448 | 320 to 576 | 272 to 648 |
+| Hanging steps per 100 km2 | 25.4 | 22.7 | 14.4 to 23.8 | 12.9 to 25.8 |
+| Hanging step, median drop m | 271 | 269 | 232 to 346 | 367 to 547 |
+| Plateau lake share | 0.6 % | 4.9 % | 2.4 % to 10.8 % (Hardangervidda) | |
+| Plateau lakes per km2 | 0.2 | 1.7 | 2.2 to 3.8 | |
 | Plateau knob relief, m rms | 8.9 | 9.5 | 4.9 to 15.2 (Hardangervidda 8.7) | |
-| Bare rock (8 m over 42 degrees) | 11.5 % | 15.0 % | 6.1 to 15.4 % (fjord tiles 12.3 to 15.4) | 29.7 to 42.6 % |
-| Median slope, degrees | 21.6 | 20.2 | 8.6 to 23.3 | 34.8 to 38.4 |
+| Bare rock (8 m over 42 degrees) | 11.5 % | 14.8 % | 6.1 to 15.4 % (fjord tiles 12.3 to 15.4) | 29.7 to 42.6 % |
+| Median slope, degrees | 21.6 | 20.8 | 8.6 to 23.3 | 34.8 to 38.4 |
 
 Fjords on the tile: three inlets, 153 to 271 m deep, sills set at 31 to 54 m (published: Sognefjord 165 of 1,308 m,
 Hardangerfjord 150 of 860, Milford 65 of 290, Doubtful 101 of 421, Lysefjord 13 of 460).
@@ -131,23 +131,57 @@ slopes over 38 degrees; melt cut on shaded ground (2.2 C less for a cell with no
 positive-balance area of 0.1 km2 or more stands, with a tongue down its valley until the ablation area is two-thirds of
 the accumulation area (AAR 0.6, Meier and Post 1962).
 
-| Fjord tile | The map's climate | What-if 3 C colder |
-|---|---|---|
-| Snowline over ground above 1,000 m, 10th / median / 90th, m | 1,875 / 2,406 / 2,651 | about 3 C x 167 m lower |
-| Snowline over the whole tile, m | 1,302 / 1,979 / 2,684 | 802 / 1,479 / 2,184 |
-| Glaciers | 0.9 km2, one, on the 1,643 m summit's shaded side | 3.3 km2, six cirque glaciers |
-| Perennial snow patches | 0.21 km2 | 1.1 km2 |
-| Snow lying into August | 0.25 km2 | 6.6 km2 |
+Ohmura's relation fed the whole year's precipitation puts the snowline far too low on very wet coasts: Alfotbreen's
+climate (Floro, 7.6 C at sea level; about 5 m a year) would give about 400 m against a real 1,200 m. Four Norwegian
+glaciers (Alfotbreen, Nigardsbreen, Hardangerjokulen, Storbreen; their climates from memory, rough) need 0.46 to 0.62 of
+the year's precipitation in the relation, about the winter snow's share, so `precip_share: 0.55` (PROPOSAL).
 
-The snowline rises from about 1,200 m on the wet west to 2,100 m inland, as Norway's does from Alfotbreen (ELA about
-1,200 m) to Jotunheimen (over 2,000 m), here over about 10 km instead of 100.
+| | The map's climate | What-if 4 C colder |
+|---|---|---|
+| All of North: snowline over each place, 10th / median / 90th, m | 1,764 / 2,783 / 3,050 | 1,097 / 2,116 / 2,384 |
+| All of North: glaciers | 0.7 km2, one glacieret in the north-west (top 1,165 m) | 16.1 km2 in 7: a 11.9 km2 cap on the north-west upland (top 1,175 m, an Alfotbreen of 17 km2), 2.2 km2 on the 1,645 m summit, cirque glaciers |
+| All of North: perennial snow / snow into August | 0.28 / 1.2 km2 | 1.8 / 4.5 km2 |
+| The plateau (1,060 to 1,340 m, 1.9 m of rain) | no ice, no lasting snow | still no ice: too dry, as Hardangervidda holds none below Hardangerjokulen's 1,860 m |
+
+The snowline rises from the wet west and north-west to the dry interior, as Norway's does from Alfotbreen (ELA about
+1,200 m) to Jotunheimen (over 2,000 m), here over 10 to 20 km instead of 100.
 
 **For Nick (a 64 m climate question, so a proposal only).** On the map this tile lies at 54 to 57.6 N. Its coast averages
 9.9 C a year and its ground at 1,200 to 1,400 m averages +2.4 C. Real places are colder: Fort William's coast 8.8 C and
-Ben Nevis (1,345 m) -0.3 C; Finse (1,222 m) -2.1 C. With the map as it is, North reads like western Scotland: one small
-glacier and late snow patches, no plateau icefield. A plateau cap like Alfotbreen's or Folgefonna's needs North's uplands
-3 to 4 C colder (for example the cooler interior real fjell has: inland Norway is 2 to 3 C colder than the coastal lapse
-rate suggests).
+Ben Nevis (1,345 m) -0.3 C; Finse (1,222 m) -2.1 C. With the map as it is, North's south reads like western Scotland: no
+glacier, a few late snow patches. Its wet north-west (59.6 N, 8.3 C at sea level, 5.1 m of rain, close to Floro's) holds
+one glacieret. A cap like Alfotbreen's appears there at 4 C colder; the central plateau would also need to be wetter or
+about 6 C colder. Real fjell is 2 to 3 C colder than a coastal lapse rate suggests (Finse at 1,222 m: -2.1 C against
++5.2 C from Bergen's 7.6 C), which this map's climate does not have. Options for Nick: keep (Scotland-like North, snow
+patches only), or cool North's uplands in the 64 m climate (a whole-map change).
+
+## All of North (12 tiles of 16 km)
+
+`python3 -m studies.iceforms.north run` then `mosaic` then `snow`. Seam test: one extra tile shifted 8 km across two
+tile edges (x -72 to -56, y -72 to -56) against the mosaic: 100.0 % of land within 1 m, also within 200 m of the edges
+(one cell 4.7 m). Every form is keyed on world position, and fields smoothed over kilometres (the ice-flow direction,
+the upland beside each trough) are smoothed once on the whole 64 m map: smoothed per tile they reached past the halo
+and made neighbours disagree.
+
+| North (1,150 km2 of land, highest 1,645 m) | |
+|---|---|
+| Lakes | 64 km2 in 966 lakes (64 m map: 35 km2 in its blocky outlines) |
+| Cirques (real-ground stamps) | 89 |
+| Scoured knock-and-lochan ground | 275 km2 |
+| End and side moraines | 28 km2 |
+| Bare rock (8 m walls over the angle plus scoured knob tops) | 10.2 % (Vestland 15 %; North has more gentle lee lowland) |
+| Median slope | 13.7 degrees |
+| Time, all 12 tiles | 1,532 s (26 min) in one sequence, peak 6.0 GB; mosaic 62 s, 4.8 GB |
+| Snow on the whole mosaic | 3 minutes, 12.4 GB peak (run it alone, or per tile: 10 s, 1 GB) |
+
+| Plateau tile (x -75 to -59, y -74 to -58) | 64 m start | 8 m | Real |
+|---|---|---|---|
+| Trough walls | 24.5 | 28.8 | 29 to 34 |
+| Shape b | 1.11 | 1.57 | 1.30 to 1.58 |
+| Floor width, m | 304 | 616 | 320 to 576 |
+| Hanging steps per 100 km2, median drop m | 16.8, 192 | 16.8, 248 | 14 to 24, 232 to 346 |
+| Plateau lake share, lakes per km2 | 0.3 %, 0.1 | 4.1 %, 1.4 | 2.4 to 10.8 %, 2.2 to 3.8 |
+| Bare rock, median slope | 7.3 %, 13.5 | 9.1 %, 13.9 | |
 
 ## Cost
 
@@ -165,6 +199,8 @@ world position, drainage areas for troughs taken from the whole map's flow.
 
 ## Pictures
 
-In `pictures/` (full size in `out/iceforms/pics/`): `fjords_64m_vs_8m.jpg` (64 m, 8 m, the forms map, two 5 km
-close-ups), `fjords_oblique.jpg` (3/4 view at true height), `fjords_snow.jpg` (today's snow and ice beside a 3 C cooler
-what-if, with snowline contours).
+In `pictures/` (full size in `out/iceforms/pics/`): `north_all_64m_8m_snow.jpg` (all of North: 64 m, 8 m, today's snow,
+4 C colder), `fjords_64m_vs_8m.jpg` and `plateau_64m_vs_8m.jpg` (64 m, 8 m, the forms map, two 5 km close-ups),
+`fjords_oblique.jpg` (3/4 view at true height; cirques there are the earlier rule), `cirques_vs_real.jpg` (rule and stamp
+beside the Lake District, Aurland, Eidfjord, Doubtful Sound), `ours_vs_real.jpg` (troughs and plateau beside Aurland,
+Naeroy, Eidfjord, Hardangervidda, Assynt, Doubtful, 6 km each, same light), `fjords_snow.jpg` and `plateau_snow.jpg`.

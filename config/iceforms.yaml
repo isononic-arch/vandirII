@@ -136,6 +136,10 @@ bare:
 
 snow:                             # today's snow and ice (sim/snow.py, module J)
   summer_warmer_c: 6.0            # mean summer minus annual mean, deg C (maritime; as the ice step)
+  precip_share: 0.55              # share of the year's precipitation that counts in Ohmura's relation. Calibrated (PROPOSAL; climate values
+                                  # from memory, rough) on four Norwegian glaciers whose real snowlines need 0.46 to 0.62 of their yearly
+                                  # precipitation: Alfotbreen (ELA 1,200 m, 5 m a year), Nigardsbreen (1,550 m, 3 m), Hardangerjokulen
+                                  # (1,700 m, 2 m), Storbreen (1,700 m, 1.5 m). With 1.0 Alfotbreen's climate puts its snowline near 400 m
   lapse: 0.006                    # deg C per m
   sun_declination_deg: 15         # the sun's path in mid-July
   shade_c: 2.2                    # a cell with no direct sun melts as if this much colder than flat ground (half the sun: 1.1 C, about 180 m of snowline)

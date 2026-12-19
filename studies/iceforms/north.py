@@ -108,7 +108,8 @@ def mosaic():
     km = 64 / 1e6
     gy, gx = np.gradient(np.where(out["ocean"], 0, out["h"]), 8.0)
     sdeg = np.degrees(np.arctan(np.hypot(gx, gy)))
-    stats = dict(tiles=len(ts), seam_within_1m=round(float((seam <= 1).mean()), 4), seam_p99_m=round(float(np.percentile(seam, 99)), 2),
+    # NOT a seam test (neighbouring cells differ by real relief too); the seam test is an overlapping tile, see README
+    stats = dict(tiles=len(ts), edge_step_excess_within_1m=round(float((seam <= 1).mean()), 4),
                  north_land_km2=round(float(nl.sum() * km), 1), highest_m=round(float(out["h"][nl].max())),
                  bare_share=round(float(out["bare"][nl & ~out["lake"]].mean()), 4), median_slope=round(float(np.median(sdeg[nl & ~out["lake"]])), 1),
                  lakes_km2=round(float((out["lake"] & north).sum() * km), 2), lakes_64m_km2=round(float((out["lake64"] & north).sum() * km), 2),
@@ -127,7 +128,7 @@ def mosaic():
 
 def snow():
     from sim import snow as SN
-    for cool, tag in ((0.0, ""), (3.0, "_cool3")):
+    for cool, tag in ((0.0, ""), (4.0, "_cool4")):
         _, rep = SN.run(OUT / "L1_north.npz", cool_c=cool, tag=tag)
 
 

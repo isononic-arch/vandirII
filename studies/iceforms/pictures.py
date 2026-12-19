@@ -194,12 +194,43 @@ def snow(path, out, tags=("", "_cool3")):
     print(out)
 
 
+def overview(path, out, step=2):
+    """All of North: the 64 m start beside the 8 m result, and today's snow beside the what-if, at 8 x step m a pixel."""
+    d = np.load(path)
+    dx = float(d["dx"]) * step
+    g = lambda k: d[k][::step, ::step]
+    sea, lake, lake64 = g("ocean"), g("lake"), g("lake64")
+    panels = [("64 m whole map (start)", paint(g("h64"), sea, lake64, dx)), ("8 m with ice forms (PROPOSAL)", paint(g("h"), sea, lake, dx, surf=g("surf")))]
+    for tg, t in (("", "today's snow and ice, the map's climate"), ("_cool4", "what if 4 C colder")):
+        f = Path(str(path).replace(".npz", f"_snow{tg}.npz"))
+        if not f.exists():
+            continue
+        s = np.load(f)
+        img = paint(g("h"), sea, lake, dx, surf=g("surf"))
+        for m, col, al in ((s["late"][::step, ::step], [0.75, 0.82, 0.9], 0.7), (s["perennial"][::step, ::step], [0.85, 0.93, 1.0], 0.9),
+                           (s["glacier"][::step, ::step], [1, 1, 1], 0.95)):
+            img[m] = img[m] * (1 - al) + np.array(col) * al
+        panels.append((t + ": glacier white, perennial snow pale, late snow grey-blue", img))
+    fig, ax = plt.subplots(2, 2, figsize=(20, 20), dpi=100)
+    for a, (t, img) in zip(ax.ravel(), panels):
+        a.imshow(img, interpolation="lanczos", extent=(float(d["x0"]) / 1e3, float(d["x0"]) / 1e3 + img.shape[1] * dx / 1e3,
+                                                         float(d["z0"]) / 1e3 + img.shape[0] * dx / 1e3, float(d["z0"]) / 1e3))
+        a.set_title(t, fontsize=12)
+        a.set_xlabel("world km east")
+        a.set_ylabel("world km south")
+    fig.tight_layout()
+    fig.savefig(out, pil_kwargs=dict(quality=88))
+    print(out)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "sheet":
         sheet(a[1], a[2], a[3:])
     elif a[0] == "oblique":
         oblique(a[1], a[2], tuple(float(v) for v in a[3].split(",")), float(a[4]) if len(a) > 4 else 215.0, a[5] if len(a) > 5 else "")
+    elif a[0] == "overview":
+        overview(a[1], a[2])
     elif a[0] == "snow":
         snow(a[1], a[2], tuple(a[3:]) or ("", "_cool3"))
     elif a[0] == "real":

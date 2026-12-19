@@ -59,7 +59,7 @@ def test_flow_area_sums_to_the_raster():
 
 
 def test_snowline_from_ohmura():
-    c = CFG["snow"]
+    c = {**CFG["snow"], "precip_share": 1.0}                            # the relation itself, before the calibration
     # Ohmura et al. (1992): 2,000 mm a year needs a summer mean of about 4.07 C at the equilibrium line
     h = np.array([0.0])
     t_ann = 4.073 - c["summer_warmer_c"]
@@ -67,6 +67,8 @@ def test_snowline_from_ohmura():
     assert ela[0] == pytest.approx(0.0, abs=5.0)
     ela_dry = SN.ela_regional(h, np.array([1.0]), np.array([t_ann]), c)
     assert ela_dry[0] > ela[0] + 100                                     # drier ground has a higher snowline
+    cal = SN.ela_regional(h, np.array([5.0]), np.array([7.6 - 0.006 * 1200]), CFG["snow"])   # Alfotbreen's climate at 1,200 m
+    assert abs(cal[0]) < 250                                             # its snowline lies near 1,200 m
 
 
 def test_shade_index():
