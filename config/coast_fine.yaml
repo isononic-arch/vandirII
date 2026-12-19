@@ -64,8 +64,8 @@ cliff:
   reach_m: 64                # the cliff top is the highest ground within this distance of the shore
   face_deg: {hard: 70, soft: 45}   # face angle (Oregon basalt and the Olympic sea stacks near vertical; Kalaloch's till bluffs 32 to 40 on 8 m lidar)
   min_top_m: 6               # lower shores are not cliffed
-  min_exposure: {hard: 0.3, soft: 0.3}   # exposure (0 sheltered, 1 exposed; config/coast.yaml exposed_power_kw) below which no face is cut
-  min_share: 0.35            # cliff share (hard + soft) at which the face is built
+  min_exposure: {hard: 0.5, soft: 0.5}   # exposure (0 sheltered, 1 exposed; config/coast.yaml exposed_power_kw) below which no face is cut
+  min_share: 0.5             # cliff share (hard + soft) at which the face is built
   valley_ratio: 0.35         # ground lower than this share of the cliff top is a valley mouth: left open
   stream_q_m3s: 0.05         # and so is any cell carrying this much water
 

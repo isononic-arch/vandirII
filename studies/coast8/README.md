@@ -231,3 +231,17 @@ band in blocks.
 against a straight line's count) get coves and points of up to 60 m at about 450 m. `rounding_before_after.jpg`: it
 adds small coves, but the knob's and the north-west island's edges are straight at the kilometre scale, which an 8 m
 pass cannot honestly redraw. The fix belongs to the 64 m layout (for Nick's 64 m batch).
+
+## The lead's west_4 tile (open west shore), 19 December late — PROPOSAL
+
+Tile `out/region/L1_west_4.npz` (lead's box) built in 113 min at 7.3 GB peak; the coast pass took 376 s at 9.05 GB peak.
+
+- Land changes by -0.22%; mainland in one piece (21 rocks under 0.001 km² cut off); 8 of 8 islets on the 64 m map kept.
+- Flats 13.7 km², marsh 3.0 km², 2,227 creek lines (311 km), 16 delta fans, 8 mouth bars.
+- Cliff settings tightened (exposure ≥ 0.5 for hard and soft rock, cliff share ≥ 0.5). Cliffed share of the open shore
+  (`tables_west_4.json`): 64 m map 13%, 8 m ground 16%, after the pass 29.5% (range front 47%, lowland 11%).
+  Sheltered shore 10%. Yardsticks: Olympic and Big Sur range fronts are mostly cliffed; Willapa lowland almost none.
+- Roughness (16 m over 128 m ruler) on the open shore: 1.08 on the 8 m ground, 1.155 after the pass; sheltered 1.09.
+  Still a FAIL: open shore should be smoother than sheltered (real mountain coasts 0.96–1.13). Next work item.
+- Pictures: `west_4_64_vs_8_outer.jpg`, `west_4_64_vs_8_south.jpg`, `west_4_open_iso_*` (1.2 km and 500 m from the
+  south-east, with water and drained, heights ×3). The drained floor beyond the cliffs reads spiky at ×3; also to check.

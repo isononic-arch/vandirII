@@ -1,353 +1,966 @@
 {
- "tile": "L1_west_4_coast.npz",
- "64 m map": {
-  "sheltered": {
+ "real": {
+  "cape_perpetua": {
+   "expo": "exposed",
+   "note": "Oregon: basalt headlands, coves, low cliffs, Devils Churn",
    "shares": {
     "all": {
-     "n": 4891,
-     "cliff": 0.032,
-     "steep": 0.182,
-     "low": 0.786,
-     "cliff_h_median": 260.2
-    },
-    "range front": {
-     "n": 2870,
-     "cliff": 0.054,
-     "steep": 0.237,
-     "low": 0.708,
-     "cliff_h_median": 260.2
-    },
-    "lowland": {
-     "n": 2021,
-     "cliff": 0.0,
-     "steep": 0.103,
-     "low": 0.897,
-     "cliff_h_median": null
-    }
-   },
-   "roughness": {
-    "n": 154,
-    "median": 1.047
-   }
-  },
-  "partly": {
-   "shares": {
-    "all": {
-     "n": 344,
-     "cliff": 0.142,
-     "steep": 0.16,
-     "low": 0.698,
-     "cliff_h_median": 266.5
-    },
-    "range front": {
-     "n": 145,
-     "cliff": 0.338,
-     "steep": 0.124,
-     "low": 0.538,
-     "cliff_h_median": 266.5
-    },
-    "lowland": {
-     "n": 199,
-     "cliff": 0.0,
-     "steep": 0.186,
-     "low": 0.814,
-     "cliff_h_median": null
-    }
-   },
-   "roughness": {
-    "n": 13,
-    "median": 1.049
-   }
-  },
-  "exposed": {
-   "shares": {
-    "all": {
-     "n": 21,
-     "cliff": 0.0,
-     "steep": 0.048,
-     "low": 0.952,
-     "cliff_h_median": null
-    },
-    "range front": {
-     "n": 4
-    },
-    "lowland": {
-     "n": 17,
-     "cliff": 0.0,
-     "steep": 0.0,
-     "low": 1.0,
-     "cliff_h_median": null
-    }
-   },
-   "roughness": {
-    "n": 1,
-    "median": 1.086
-   }
-  },
-  "open (partly + exposed)": {
-   "shares": {
-    "all": {
-     "n": 365,
-     "cliff": 0.134,
-     "steep": 0.153,
-     "low": 0.712,
-     "cliff_h_median": 266.5
-    },
-    "range front": {
-     "n": 149,
-     "cliff": 0.329,
-     "steep": 0.128,
-     "low": 0.544,
-     "cliff_h_median": 266.5
-    },
-    "lowland": {
-     "n": 216,
-     "cliff": 0.0,
-     "steep": 0.171,
-     "low": 0.829,
-     "cliff_h_median": null
-    }
-   },
-   "roughness": {
-    "n": 14,
-    "median": 1.05
-   }
-  }
- },
- "8 m ground": {
-  "sheltered": {
-   "shares": {
-    "all": {
-     "n": 5937,
-     "cliff": 0.095,
-     "steep": 0.201,
-     "low": 0.704,
-     "cliff_h_median": 97.8
-    },
-    "range front": {
-     "n": 3742,
-     "cliff": 0.144,
-     "steep": 0.239,
-     "low": 0.618,
-     "cliff_h_median": 102.0
-    },
-    "lowland": {
-     "n": 2195,
-     "cliff": 0.011,
-     "steep": 0.138,
-     "low": 0.851,
-     "cliff_h_median": 47.3
-    }
-   },
-   "roughness": {
-    "n": 217,
-    "median": 1.13
-   }
-  },
-  "partly": {
-   "shares": {
-    "all": {
-     "n": 487,
-     "cliff": 0.162,
-     "steep": 0.345,
-     "low": 0.493,
-     "cliff_h_median": 86.2
-    },
-    "range front": {
-     "n": 234,
-     "cliff": 0.295,
-     "steep": 0.389,
-     "low": 0.316,
-     "cliff_h_median": 108.2
-    },
-    "lowland": {
-     "n": 253,
-     "cliff": 0.04,
-     "steep": 0.304,
-     "low": 0.656,
-     "cliff_h_median": 37.9
-    }
-   },
-   "roughness": {
-    "n": 16,
-    "median": 1.11
-   }
-  },
-  "exposed": {
-   "shares": {
-    "all": {
-     "n": 54,
-     "cliff": 0.13,
-     "steep": 0.389,
-     "low": 0.481,
-     "cliff_h_median": 30.0
-    },
-    "range front": {
-     "n": 31,
-     "cliff": 0.226,
-     "steep": 0.677,
-     "low": 0.097,
-     "cliff_h_median": 30.0
-    },
-    "lowland": {
-     "n": 23,
-     "cliff": 0.0,
-     "steep": 0.0,
-     "low": 1.0,
-     "cliff_h_median": null
-    }
-   },
-   "roughness": {
-    "n": 2,
-    "median": 1.043
-   }
-  },
-  "open (partly + exposed)": {
-   "shares": {
-    "all": {
-     "n": 541,
-     "cliff": 0.159,
-     "steep": 0.349,
-     "low": 0.492,
-     "cliff_h_median": 77.6
-    },
-    "range front": {
-     "n": 265,
-     "cliff": 0.287,
-     "steep": 0.423,
-     "low": 0.291,
-     "cliff_h_median": 89.9
-    },
-    "lowland": {
-     "n": 276,
-     "cliff": 0.036,
-     "steep": 0.279,
-     "low": 0.685,
-     "cliff_h_median": 37.9
-    }
-   },
-   "roughness": {
-    "n": 18,
-    "median": 1.083
-   }
-  }
- },
- "8 m after the coast pass": {
-  "sheltered": {
-   "shares": {
-    "all": {
-     "n": 5749,
-     "cliff": 0.103,
-     "steep": 0.214,
-     "low": 0.682,
-     "cliff_h_median": 94.3
-    },
-    "range front": {
-     "n": 3599,
-     "cliff": 0.149,
-     "steep": 0.24,
-     "low": 0.611,
-     "cliff_h_median": 102.3
-    },
-    "lowland": {
-     "n": 2150,
-     "cliff": 0.027,
-     "steep": 0.171,
-     "low": 0.801,
-     "cliff_h_median": 33.9
-    }
-   },
-   "roughness": {
-    "n": 199,
-    "median": 1.091
-   }
-  },
-  "partly": {
-   "shares": {
-    "all": {
-     "n": 431,
-     "cliff": 0.364,
-     "steep": 0.248,
-     "low": 0.387,
-     "cliff_h_median": 42.4
-    },
-    "range front": {
-     "n": 223,
-     "cliff": 0.556,
-     "steep": 0.26,
-     "low": 0.184,
-     "cliff_h_median": 46.2
-    },
-    "lowland": {
-     "n": 208,
-     "cliff": 0.159,
-     "steep": 0.236,
-     "low": 0.606,
-     "cliff_h_median": 37.7
-    }
-   },
-   "roughness": {
-    "n": 16,
-    "median": 1.136
-   }
-  },
-  "exposed": {
-   "shares": {
-    "all": {
-     "n": 37,
-     "cliff": 0.216,
-     "steep": 0.081,
-     "low": 0.703,
-     "cliff_h_median": 28.1
-    },
-    "range front": {
-     "n": 20,
-     "cliff": 0.4,
+     "n": 339,
+     "cliff": 0.106,
      "steep": 0.15,
-     "low": 0.45,
-     "cliff_h_median": 28.1
-    },
-    "lowland": {
-     "n": 17,
-     "cliff": 0.0,
-     "steep": 0.0,
-     "low": 1.0,
-     "cliff_h_median": null
-    }
-   },
-   "roughness": {
-    "n": 1,
-    "median": 1.228
-   }
-  },
-  "open (partly + exposed)": {
-   "shares": {
-    "all": {
-     "n": 468,
-     "cliff": 0.353,
-     "steep": 0.235,
-     "low": 0.412,
-     "cliff_h_median": 41.6
+     "low": 0.743,
+     "cliff_h_median": 61.9
     },
     "range front": {
-     "n": 243,
-     "cliff": 0.543,
-     "steep": 0.251,
-     "low": 0.206,
-     "cliff_h_median": 44.5
+     "n": 337,
+     "cliff": 0.107,
+     "steep": 0.151,
+     "low": 0.742,
+     "cliff_h_median": 61.9
     },
     "lowland": {
-     "n": 225,
-     "cliff": 0.147,
-     "steep": 0.218,
-     "low": 0.636,
-     "cliff_h_median": 37.7
+     "n": 2
     }
    },
    "roughness": {
     "n": 17,
-    "median": 1.155
+    "median": 1.869
+   }
+  },
+  "cannon_beach": {
+   "expo": "exposed",
+   "note": "Oregon: wide sand beach, Haystack Rock, Tillamook Head",
+   "shares": {
+    "all": {
+     "n": 281,
+     "cliff": 0.057,
+     "steep": 0.028,
+     "low": 0.915,
+     "cliff_h_median": 46.4
+    },
+    "range front": {
+     "n": 75,
+     "cliff": 0.08,
+     "steep": 0.093,
+     "low": 0.827,
+     "cliff_h_median": 26.6
+    },
+    "lowland": {
+     "n": 206,
+     "cliff": 0.049,
+     "steep": 0.005,
+     "low": 0.947,
+     "cliff_h_median": 68.9
+    }
+   },
+   "roughness": {
+    "n": 13,
+    "median": 1.388
+   }
+  },
+  "la_push": {
+   "expo": "exposed",
+   "note": "Olympic coast: Rialto and First Beach, James Island, sea stacks",
+   "shares": {
+    "all": {
+     "n": 728,
+     "cliff": 0.172,
+     "steep": 0.089,
+     "low": 0.739,
+     "cliff_h_median": 50.6
+    },
+    "range front": {
+     "n": 0
+    },
+    "lowland": {
+     "n": 728,
+     "cliff": 0.172,
+     "steep": 0.089,
+     "low": 0.739,
+     "cliff_h_median": 50.6
+    }
+   },
+   "roughness": {
+    "n": 23,
+    "median": 1.004
+   }
+  },
+  "kalaloch": {
+   "expo": "exposed",
+   "note": "Olympic coast: beaches under till bluffs, Ruby Beach to the north",
+   "shares": {
+    "all": {
+     "n": 182,
+     "cliff": 0.335,
+     "steep": 0.484,
+     "low": 0.181,
+     "cliff_h_median": 31.5
+    },
+    "range front": {
+     "n": 165,
+     "cliff": 0.352,
+     "steep": 0.503,
+     "low": 0.145,
+     "cliff_h_median": 31.6
+    },
+    "lowland": {
+     "n": 17,
+     "cliff": 0.176,
+     "steep": 0.294,
+     "low": 0.529,
+     "cliff_h_median": 28.0
+    }
+   },
+   "roughness": {
+    "n": 6,
+    "median": 1.01
+   }
+  },
+  "otter_rock": {
+   "expo": "exposed",
+   "note": "Oregon: Devils Punchbowl, cliffs of sandstone and basalt, Beverly Beach",
+   "shares": {
+    "all": {
+     "n": 325,
+     "cliff": 0.258,
+     "steep": 0.126,
+     "low": 0.615,
+     "cliff_h_median": 28.1
+    },
+    "range front": {
+     "n": 261,
+     "cliff": 0.295,
+     "steep": 0.138,
+     "low": 0.567,
+     "cliff_h_median": 28.5
+    },
+    "lowland": {
+     "n": 64,
+     "cliff": 0.109,
+     "steep": 0.078,
+     "low": 0.812,
+     "cliff_h_median": 20.1
+    }
+   },
+   "roughness": {
+    "n": 16,
+    "median": 1.624
+   }
+  },
+  "acadia": {
+   "expo": "exposed",
+   "note": "Maine: Mount Desert Island's Otter Cliffs and Sand Beach, granite, drowned coast, spring range about 3.8 m",
+   "shares": {
+    "all": {
+     "n": 453,
+     "cliff": 0.241,
+     "steep": 0.556,
+     "low": 0.203,
+     "cliff_h_median": 25.2
+    },
+    "range front": {
+     "n": 179,
+     "cliff": 0.123,
+     "steep": 0.587,
+     "low": 0.291,
+     "cliff_h_median": 25.4
+    },
+    "lowland": {
+     "n": 274,
+     "cliff": 0.318,
+     "steep": 0.536,
+     "low": 0.146,
+     "cliff_h_median": 25.2
+    }
+   },
+   "roughness": {
+    "n": 17,
+    "median": 1.125
+   }
+  },
+  "schoodic": {
+   "expo": "exposed",
+   "note": "Maine: Schoodic Point, granite ledges, coves",
+   "shares": {
+    "all": {
+     "n": 844,
+     "cliff": 0.0,
+     "steep": 0.105,
+     "low": 0.895,
+     "cliff_h_median": null
+    },
+    "range front": {
+     "n": 0
+    },
+    "lowland": {
+     "n": 844,
+     "cliff": 0.0,
+     "steep": 0.105,
+     "low": 0.895,
+     "cliff_h_median": null
+    }
+   },
+   "roughness": {
+    "n": 29,
+    "median": 1.198
+   }
+  },
+  "big_sur": {
+   "expo": "exposed",
+   "note": "California: Big Sur near Pfeiffer, mountains straight into the sea",
+   "shares": {
+    "all": {
+     "n": 240,
+     "cliff": 0.912,
+     "steep": 0.042,
+     "low": 0.046,
+     "cliff_h_median": 115.8
+    },
+    "range front": {
+     "n": 240,
+     "cliff": 0.912,
+     "steep": 0.042,
+     "low": 0.046,
+     "cliff_h_median": 115.8
+    },
+    "lowland": {
+     "n": 0
+    }
+   },
+   "roughness": {
+    "n": 9,
+    "median": 1.067
+   }
+  },
+  "olympic_north": {
+   "expo": "exposed",
+   "note": "Olympic coast north: Point of Arches and Shi Shi, stacks",
+   "shares": {
+    "all": {
+     "n": 269,
+     "cliff": 0.498,
+     "steep": 0.245,
+     "low": 0.257,
+     "cliff_h_median": 38.1
+    },
+    "range front": {
+     "n": 0
+    },
+    "lowland": {
+     "n": 269,
+     "cliff": 0.498,
+     "steep": 0.245,
+     "low": 0.257,
+     "cliff_h_median": 38.1
+    }
+   },
+   "roughness": {
+    "n": 10,
+    "median": 1.092
+   }
+  },
+  "lost_coast": {
+   "expo": "exposed",
+   "note": "California: Lost Coast under the King Range",
+   "shares": {
+    "all": {
+     "n": 143,
+     "cliff": 0.65,
+     "steep": 0.28,
+     "low": 0.07,
+     "cliff_h_median": 142.1
+    },
+    "range front": {
+     "n": 143,
+     "cliff": 0.65,
+     "steep": 0.28,
+     "low": 0.07,
+     "cliff_h_median": 142.1
+    },
+    "lowland": {
+     "n": 0
+    }
+   },
+   "roughness": {
+    "n": 4,
+    "median": 0.962
+   }
+  },
+  "vancouver_island": {
+   "expo": "exposed",
+   "note": "Vancouver Island's west coast: Carmanah to Pachena, under the coast range (CDEM, about 20 m)",
+   "shares": {
+    "all": {
+     "n": 207,
+     "cliff": 0.048,
+     "steep": 0.478,
+     "low": 0.473,
+     "cliff_h_median": 40.1
+    },
+    "range front": {
+     "n": 0
+    },
+    "lowland": {
+     "n": 207,
+     "cliff": 0.048,
+     "steep": 0.478,
+     "low": 0.473,
+     "cliff_h_median": 40.1
+    }
+   },
+   "roughness": {
+    "n": 11,
+    "median": 1.975
+   }
+  },
+  "paparoa": {
+   "expo": "exposed",
+   "note": "New Zealand: Paparoa coast at Punakaiki, limestone and granite under a range (LINZ, about 8 to 15 m)",
+   "shares": {
+    "all": {
+     "n": 466,
+     "cliff": 0.002,
+     "steep": 0.004,
+     "low": 0.994,
+     "cliff_h_median": 9.0
+    },
+    "range front": {
+     "n": 416,
+     "cliff": 0.002,
+     "steep": 0.005,
+     "low": 0.993,
+     "cliff_h_median": 9.0
+    },
+    "lowland": {
+     "n": 50,
+     "cliff": 0.0,
+     "steep": 0.0,
+     "low": 1.0,
+     "cliff_h_median": null
+    }
+   },
+   "roughness": {
+    "n": 16,
+    "median": 1.054
+   }
+  },
+  "goldstream": {
+   "expo": "sheltered",
+   "note": "Goldstream estuary at the head of Saanich Inlet",
+   "shares": {
+    "all": {
+     "n": 114,
+     "cliff": 0.263,
+     "steep": 0.579,
+     "low": 0.158,
+     "cliff_h_median": 113.2
+    },
+    "range front": {
+     "n": 114,
+     "cliff": 0.263,
+     "steep": 0.579,
+     "low": 0.158,
+     "cliff_h_median": 113.2
+    },
+    "lowland": {
+     "n": 0
+    }
+   },
+   "roughness": {
+    "n": 5,
+    "median": 1.362
+   }
+  },
+  "cowichan": {
+   "expo": "sheltered",
+   "note": "Cowichan Bay: the Cowichan and Koksilah delta",
+   "shares": {
+    "all": {
+     "n": 540,
+     "cliff": 0.115,
+     "steep": 0.219,
+     "low": 0.667,
+     "cliff_h_median": 146.7
+    },
+    "range front": {
+     "n": 257,
+     "cliff": 0.21,
+     "steep": 0.362,
+     "low": 0.428,
+     "cliff_h_median": 172.4
+    },
+    "lowland": {
+     "n": 283,
+     "cliff": 0.028,
+     "steep": 0.088,
+     "low": 0.883,
+     "cliff_h_median": 55.6
+    }
+   },
+   "roughness": {
+    "n": 27,
+    "median": 1.628
+   }
+  },
+  "nanaimo_estuary": {
+   "expo": "sheltered",
+   "note": "Nanaimo River estuary",
+   "shares": {
+    "all": {
+     "n": 723,
+     "cliff": 0.084,
+     "steep": 0.35,
+     "low": 0.566,
+     "cliff_h_median": 99.5
+    },
+    "range front": {
+     "n": 52,
+     "cliff": 0.885,
+     "steep": 0.115,
+     "low": 0.0,
+     "cliff_h_median": 116.3
+    },
+    "lowland": {
+     "n": 671,
+     "cliff": 0.022,
+     "steep": 0.368,
+     "low": 0.61,
+     "cliff_h_median": 37.5
+    }
+   },
+   "roughness": {
+    "n": 38,
+    "median": 1.828
+   }
+  },
+  "squamish": {
+   "expo": "sheltered",
+   "note": "Squamish estuary at the head of Howe Sound",
+   "shares": {
+    "all": {
+     "n": 411,
+     "cliff": 0.192,
+     "steep": 0.348,
+     "low": 0.46,
+     "cliff_h_median": 289.7
+    },
+    "range front": {
+     "n": 388,
+     "cliff": 0.204,
+     "steep": 0.353,
+     "low": 0.443,
+     "cliff_h_median": 289.7
+    },
+    "lowland": {
+     "n": 23,
+     "cliff": 0.0,
+     "steep": 0.261,
+     "low": 0.739,
+     "cliff_h_median": null
+    }
+   },
+   "roughness": {
+    "n": 22,
+    "median": 1.576
+   }
+  },
+  "skokomish": {
+   "expo": "sheltered",
+   "note": "Skokomish delta at the head of Hood Canal (lidar)",
+   "shares": {
+    "all": {
+     "n": 845,
+     "cliff": 0.102,
+     "steep": 0.103,
+     "low": 0.795,
+     "cliff_h_median": 39.8
+    },
+    "range front": {
+     "n": 242,
+     "cliff": 0.062,
+     "steep": 0.112,
+     "low": 0.826,
+     "cliff_h_median": 32.7
+    },
+    "lowland": {
+     "n": 603,
+     "cliff": 0.118,
+     "steep": 0.1,
+     "low": 0.783,
+     "cliff_h_median": 41.4
+    }
+   },
+   "roughness": {
+    "n": 30,
+    "median": 1.189
+   }
+  },
+  "nisqually": {
+   "expo": "sheltered",
+   "note": "Nisqually delta, Puget Sound (lidar)",
+   "shares": {
+    "all": {
+     "n": 1502,
+     "cliff": 0.066,
+     "steep": 0.089,
+     "low": 0.845,
+     "cliff_h_median": 30.5
+    },
+    "range front": {
+     "n": 0
+    },
+    "lowland": {
+     "n": 1502,
+     "cliff": 0.066,
+     "steep": 0.089,
+     "low": 0.845,
+     "cliff_h_median": 30.5
+    }
+   },
+   "roughness": {
+    "n": 49,
+    "median": 1.127
+   }
+  },
+  "dungeness": {
+   "expo": "partly",
+   "note": "Dungeness Spit, 8 km, under till bluffs 30 to 60 m",
+   "shares": {
+    "all": {
+     "n": 3334,
+     "cliff": 0.028,
+     "steep": 0.018,
+     "low": 0.953,
+     "cliff_h_median": 35.9
+    },
+    "range front": {
+     "n": 0
+    },
+    "lowland": {
+     "n": 3334,
+     "cliff": 0.028,
+     "steep": 0.018,
+     "low": 0.953,
+     "cliff_h_median": 35.9
+    }
+   },
+   "roughness": {
+    "n": 120,
+    "median": 1.282
+   }
+  },
+  "willapa": {
+   "expo": "sheltered",
+   "note": "Willapa Bay: tide flats and salt marsh, spring range about 2.7 m",
+   "shares": {
+    "all": {
+     "n": 2036,
+     "cliff": 0.135,
+     "steep": 0.233,
+     "low": 0.633,
+     "cliff_h_median": 29.0
+    },
+    "range front": {
+     "n": 227,
+     "cliff": 0.159,
+     "steep": 0.511,
+     "low": 0.33,
+     "cliff_h_median": 31.3
+    },
+    "lowland": {
+     "n": 1809,
+     "cliff": 0.132,
+     "steep": 0.198,
+     "low": 0.671,
+     "cliff_h_median": 28.5
+    }
+   },
+   "roughness": {
+    "n": 71,
+    "median": 1.06
+   }
+  },
+  "padilla_bay": {
+   "expo": "sheltered",
+   "note": "Padilla Bay, Puget Sound: wide flats, spring range about 3 m",
+   "shares": {
+    "all": {
+     "n": 1648,
+     "cliff": 0.023,
+     "steep": 0.109,
+     "low": 0.868,
+     "cliff_h_median": 69.7
+    },
+    "range front": {
+     "n": 0
+    },
+    "lowland": {
+     "n": 1648,
+     "cliff": 0.023,
+     "steep": 0.109,
+     "low": 0.868,
+     "cliff_h_median": 69.7
+    }
+   },
+   "roughness": {
+    "n": 58,
+    "median": 1.286
    }
   }
- }
+ },
+ "ours": [
+  {
+   "tile": "L1_west_4_coast.npz",
+   "64 m map": {
+    "sheltered": {
+     "shares": {
+      "all": {
+       "n": 4891,
+       "cliff": 0.032,
+       "steep": 0.182,
+       "low": 0.786,
+       "cliff_h_median": 260.2
+      },
+      "range front": {
+       "n": 2870,
+       "cliff": 0.054,
+       "steep": 0.237,
+       "low": 0.708,
+       "cliff_h_median": 260.2
+      },
+      "lowland": {
+       "n": 2021,
+       "cliff": 0.0,
+       "steep": 0.103,
+       "low": 0.897,
+       "cliff_h_median": null
+      }
+     },
+     "roughness": {
+      "n": 154,
+      "median": 1.047
+     }
+    },
+    "partly": {
+     "shares": {
+      "all": {
+       "n": 344,
+       "cliff": 0.142,
+       "steep": 0.16,
+       "low": 0.698,
+       "cliff_h_median": 266.5
+      },
+      "range front": {
+       "n": 145,
+       "cliff": 0.338,
+       "steep": 0.124,
+       "low": 0.538,
+       "cliff_h_median": 266.5
+      },
+      "lowland": {
+       "n": 199,
+       "cliff": 0.0,
+       "steep": 0.186,
+       "low": 0.814,
+       "cliff_h_median": null
+      }
+     },
+     "roughness": {
+      "n": 13,
+      "median": 1.049
+     }
+    },
+    "exposed": {
+     "shares": {
+      "all": {
+       "n": 21,
+       "cliff": 0.0,
+       "steep": 0.048,
+       "low": 0.952,
+       "cliff_h_median": null
+      },
+      "range front": {
+       "n": 4
+      },
+      "lowland": {
+       "n": 17,
+       "cliff": 0.0,
+       "steep": 0.0,
+       "low": 1.0,
+       "cliff_h_median": null
+      }
+     },
+     "roughness": {
+      "n": 1,
+      "median": 1.086
+     }
+    },
+    "open (partly + exposed)": {
+     "shares": {
+      "all": {
+       "n": 365,
+       "cliff": 0.134,
+       "steep": 0.153,
+       "low": 0.712,
+       "cliff_h_median": 266.5
+      },
+      "range front": {
+       "n": 149,
+       "cliff": 0.329,
+       "steep": 0.128,
+       "low": 0.544,
+       "cliff_h_median": 266.5
+      },
+      "lowland": {
+       "n": 216,
+       "cliff": 0.0,
+       "steep": 0.171,
+       "low": 0.829,
+       "cliff_h_median": null
+      }
+     },
+     "roughness": {
+      "n": 14,
+      "median": 1.05
+     }
+    }
+   },
+   "8 m ground": {
+    "sheltered": {
+     "shares": {
+      "all": {
+       "n": 5937,
+       "cliff": 0.095,
+       "steep": 0.201,
+       "low": 0.704,
+       "cliff_h_median": 97.8
+      },
+      "range front": {
+       "n": 3742,
+       "cliff": 0.144,
+       "steep": 0.239,
+       "low": 0.618,
+       "cliff_h_median": 102.0
+      },
+      "lowland": {
+       "n": 2195,
+       "cliff": 0.011,
+       "steep": 0.138,
+       "low": 0.851,
+       "cliff_h_median": 47.3
+      }
+     },
+     "roughness": {
+      "n": 217,
+      "median": 1.13
+     }
+    },
+    "partly": {
+     "shares": {
+      "all": {
+       "n": 487,
+       "cliff": 0.162,
+       "steep": 0.345,
+       "low": 0.493,
+       "cliff_h_median": 86.2
+      },
+      "range front": {
+       "n": 234,
+       "cliff": 0.295,
+       "steep": 0.389,
+       "low": 0.316,
+       "cliff_h_median": 108.2
+      },
+      "lowland": {
+       "n": 253,
+       "cliff": 0.04,
+       "steep": 0.304,
+       "low": 0.656,
+       "cliff_h_median": 37.9
+      }
+     },
+     "roughness": {
+      "n": 16,
+      "median": 1.11
+     }
+    },
+    "exposed": {
+     "shares": {
+      "all": {
+       "n": 54,
+       "cliff": 0.13,
+       "steep": 0.389,
+       "low": 0.481,
+       "cliff_h_median": 30.0
+      },
+      "range front": {
+       "n": 31,
+       "cliff": 0.226,
+       "steep": 0.677,
+       "low": 0.097,
+       "cliff_h_median": 30.0
+      },
+      "lowland": {
+       "n": 23,
+       "cliff": 0.0,
+       "steep": 0.0,
+       "low": 1.0,
+       "cliff_h_median": null
+      }
+     },
+     "roughness": {
+      "n": 2,
+      "median": 1.043
+     }
+    },
+    "open (partly + exposed)": {
+     "shares": {
+      "all": {
+       "n": 541,
+       "cliff": 0.159,
+       "steep": 0.349,
+       "low": 0.492,
+       "cliff_h_median": 77.6
+      },
+      "range front": {
+       "n": 265,
+       "cliff": 0.287,
+       "steep": 0.423,
+       "low": 0.291,
+       "cliff_h_median": 89.9
+      },
+      "lowland": {
+       "n": 276,
+       "cliff": 0.036,
+       "steep": 0.279,
+       "low": 0.685,
+       "cliff_h_median": 37.9
+      }
+     },
+     "roughness": {
+      "n": 18,
+      "median": 1.083
+     }
+    }
+   },
+   "8 m after the coast pass": {
+    "sheltered": {
+     "shares": {
+      "all": {
+       "n": 5749,
+       "cliff": 0.102,
+       "steep": 0.215,
+       "low": 0.683,
+       "cliff_h_median": 95.7
+      },
+      "range front": {
+       "n": 3599,
+       "cliff": 0.149,
+       "steep": 0.24,
+       "low": 0.612,
+       "cliff_h_median": 102.4
+      },
+      "lowland": {
+       "n": 2150,
+       "cliff": 0.024,
+       "steep": 0.174,
+       "low": 0.801,
+       "cliff_h_median": 32.2
+      }
+     },
+     "roughness": {
+      "n": 199,
+      "median": 1.091
+     }
+    },
+    "partly": {
+     "shares": {
+      "all": {
+       "n": 431,
+       "cliff": 0.313,
+       "steep": 0.251,
+       "low": 0.436,
+       "cliff_h_median": 43.7
+      },
+      "range front": {
+       "n": 223,
+       "cliff": 0.498,
+       "steep": 0.256,
+       "low": 0.247,
+       "cliff_h_median": 56.9
+      },
+      "lowland": {
+       "n": 208,
+       "cliff": 0.115,
+       "steep": 0.245,
+       "low": 0.639,
+       "cliff_h_median": 37.7
+      }
+     },
+     "roughness": {
+      "n": 16,
+      "median": 1.136
+     }
+    },
+    "exposed": {
+     "shares": {
+      "all": {
+       "n": 37,
+       "cliff": 0.081,
+       "steep": 0.162,
+       "low": 0.757,
+       "cliff_h_median": 23.8
+      },
+      "range front": {
+       "n": 20,
+       "cliff": 0.15,
+       "steep": 0.3,
+       "low": 0.55,
+       "cliff_h_median": 23.8
+      },
+      "lowland": {
+       "n": 17,
+       "cliff": 0.0,
+       "steep": 0.0,
+       "low": 1.0,
+       "cliff_h_median": null
+      }
+     },
+     "roughness": {
+      "n": 1,
+      "median": 1.228
+     }
+    },
+    "open (partly + exposed)": {
+     "shares": {
+      "all": {
+       "n": 468,
+       "cliff": 0.295,
+       "steep": 0.244,
+       "low": 0.462,
+       "cliff_h_median": 43.5
+      },
+      "range front": {
+       "n": 243,
+       "cliff": 0.469,
+       "steep": 0.259,
+       "low": 0.272,
+       "cliff_h_median": 47.8
+      },
+      "lowland": {
+       "n": 225,
+       "cliff": 0.107,
+       "steep": 0.227,
+       "low": 0.667,
+       "cliff_h_median": 37.7
+      }
+     },
+     "roughness": {
+      "n": 17,
+      "median": 1.155
+     }
+    }
+   }
+  }
+ ]
 }
