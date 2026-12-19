@@ -133,6 +133,9 @@ Still running when this was written (check before starting any of them again):
 | Work | Where | Branch |
 |---|---|---|
 | 8 m pass, third cut: fine relief from the engine built in, the pin as slow uplift, feathered tile overlaps | worker clone `/tmp/work_region3` | local `m3/region3` |
+| West's climate detail, soil, plants and farmland on 8 m tiles (iteration 4), started 19 December | worker clone `/tmp/work_chain8` | local `m3/chain8` |
+| North at 8 m: ice forms, today's snow and ice (iteration 6), started 19 December | cloud session `session_01EjhtbwYAEusEzzfe1TJJWb` | `claude/m3-north` |
+| East at 8 m: real-detail collage for dry country, desert floods in our engine, karst, the crater (iteration 7), started 19 December | cloud session `session_01EjhtbwcLFwtJ3Mv63yc1XD` | `claude/m3-east` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
