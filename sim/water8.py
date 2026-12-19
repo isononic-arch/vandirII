@@ -631,13 +631,19 @@ def bend(P, t, V, b):
     rm = ndi.uniform_filter1d(room[ri, ci], max(int(4 * w), 3), mode="nearest")
     amp = np.clip(np.minimum(b["amp_widths"] * w, b["room_share"] * rm - w / 2), 0, None)
     amp = ndi.uniform_filter1d(amp, max(int(4 * w), 3), mode="nearest")
-    ends = np.minimum(np.minimum(t, t[-1] - t) / (2 * w * b["wl_widths"] / 4), 1.0)
+    ends = np.minimum(np.minimum(t, t[-1] - t) / max(2 * w * b["wl_widths"] / 4, 40.0), 1.0)
     amp = amp * ends
     lam = b["wl_widths"] * w
     phase = (P[0, 0] * 0.0137 + P[0, 1] * 0.0091) % (2 * np.pi)
     tx, ty = np.gradient(P[:, 0]), np.gradient(P[:, 1])
     tn = np.hypot(tx, ty) + 1e-9
     off = amp * np.sin(2 * np.pi * t / lam + phase)
+    if b.get("wander_m", 0) > 0 and w < b.get("wander_max_width_m", 15):
+        # small streams on open ground also wander over a few hundred metres (two waves of unrelated length)
+        a2 = np.clip(np.minimum(b["wander_m"], b["room_share"] * rm - w), 0, None) * ends
+        a2 = ndi.uniform_filter1d(a2, 50, mode="nearest")
+        off = off + a2 * (0.7 * np.sin(2 * np.pi * t / b["wander_wl_m"] + 1.7 * phase)
+                          + 0.3 * np.sin(2 * np.pi * t / (0.41 * b["wander_wl_m"]) + 2.9 * phase))
     Q2 = np.c_[P[:, 0] - ty / tn * off, P[:, 1] + tx / tn * off]
     if b.get("oxbows") is not None and w >= b["oxbow_min_width_m"]:
         # abandoned loops: at every oxbow_every-th apex where the bend is full, a crescent cut off just outside it
@@ -1269,6 +1275,7 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
         bends["oxbows"] = []
     V = densify(vecs, cfg["channel"]["smooth_passes"], cfg["channel"]["round_widths"], bends)
     n_ox = 0
+    near_chan = None
     if bends is not None and bends["oxbows"]:
         dxx = float(T["dx"])
         for pts, ww, lv in bends["oxbows"]:
@@ -1277,6 +1284,14 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
             ok = (ri >= 1) & (ri < h2.shape[0] - 1) & (ci >= 1) & (ci < h2.shape[1] - 1)
             if ok.mean() < 1 or sea[ri, ci].any() or lake[ri, ci].any() or (h2[ri, ci] > lv + bc["wall_m"]).any():
                 continue                                           # only on the open floor
+            if near_chan is None:
+                near_chan = ndi.binary_dilation(chan, iterations=max(2, int(ww // dxx) + 2))
+                vr = ((V[:, 1] - float(T["z0"])) // dxx).astype(int).clip(0, h2.shape[0] - 1)
+                vc = ((V[:, 0] - float(T["x0"])) // dxx).astype(int).clip(0, h2.shape[1] - 1)
+                near_chan[vr, vc] = True
+                near_chan = ndi.binary_dilation(near_chan, iterations=2)
+            if near_chan[ri, ci].any():
+                continue                                           # never across the living channel
             m = np.zeros(h2.shape, bool)
             m[ri, ci] = True
             if ww > 1.5 * dxx:

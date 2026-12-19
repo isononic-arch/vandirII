@@ -68,9 +68,9 @@ def burn_width(Wt, sl, dx, kind):
     x0 = float(Wt["x0"]) + sl[1].start * dx
     z0 = float(Wt["z0"]) + sl[0].start * dx
     ny, nx = kind.shape
-    m = (V[:, 0] > x0) & (V[:, 0] < x0 + nx * dx) & (V[:, 1] > z0) & (V[:, 1] < z0 + ny * dx) & (V[:, 2] * 2 > dx)
+    m = (V[:, 0] > x0) & (V[:, 0] < x0 + nx * dx) & (V[:, 1] > z0) & (V[:, 1] < z0 + ny * dx)
     V = V[m]
-    out = kind.copy()
+    out = np.where(np.isin(kind, (1, 4, 5, 6)), 0, kind)            # channels are drawn from their 1 m centrelines
     if len(V):
         r = ((V[:, 1] - z0) / dx).astype(int)
         c = ((V[:, 0] - x0) / dx).astype(int)
@@ -78,7 +78,7 @@ def burn_width(Wt, sl, dx, kind):
             w = int(V[k, 2] // dx)
             rr, cc = slice(max(r[k] - w, 0), r[k] + w + 1), slice(max(c[k] - w, 0), c[k] + w + 1)
             sub = out[rr, cc]
-            sub[sub == 0] = int(V[k, 5]) if int(V[k, 5]) else 1
+            sub[np.isin(sub, (0, 7, 8, 9))] = int(V[k, 5]) if int(V[k, 5]) else 1   # channels over flats and marsh too
     return out
 
 

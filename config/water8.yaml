@@ -28,12 +28,15 @@ channel:
   round_widths: 1.5        # centrelines are rounded over this many widths (8 m flow paths zigzag; real rivers bend)
   bends:                   # bends where the floor has room (Leopold and Wolman 1960: wavelength 10 to 14 widths)
     enabled: true
-    min_width_m: 6         # rivers from this wide
+    min_width_m: 1.5       # channels from this wide (creeks on flats wind too; the fourth cut leaves them ruler-straight)
     wl_widths: 11
     amp_widths: 2.0        # amplitude at most this many widths: sinuosity about 1.3 where the floor has room (measured over
                            # 20 widths: lower Cowichan median 1.17, p90 1.47; Nanaimo 1.16, 1.29; Siuslaw 1.05, 1.20; Chemainus 1.06, 1.33)
     room_share: 0.6        # ... and at most this share of the room to the valley wall
     wall_m: 3.0            # the wall: ground standing this far over the river's water
+    wander_m: 20           # streams under wander_max_width_m also wander this far either side over wander_wl_m (on open
+    wander_wl_m: 300       # flats; limited by room): lowland creeks are not ruler-straight
+    wander_max_width_m: 15
     oxbow_min_width_m: 15  # abandoned loops (oxbow lakes) beside rivers from this wide
     oxbow_every: 3         # ... at every this-many-th full bend
 
