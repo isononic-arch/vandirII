@@ -251,6 +251,39 @@ def _sub64(d64, x0, z0, ny, nx, pad=3):
     return r0, c0, r0 + ny * 8 // 64 + 2 * pad + 1, c0 + nx * 8 // 64 + 2 * pad + 1
 
 
+def fetch_exposure(ocean, cell=8.0, fmax=2000.0, ndir=16, land_m=200.0):
+    """Wave exposure as fetch: the open-water distance along ndir directions (capped at fmax), averaged as a share
+    of fmax, for cells within land_m of open water (zero elsewhere). A ray from a land cell first crosses the land
+    between it and the water, then counts water until it meets land again. Off the map counts as water.
+    A straight shore on a 2 km basin scores about 0.3 to 0.4, a bay head behind a point well under 0.25."""
+    ny, nx = ocean.shape
+    op = ndi.binary_opening(ocean, structure=np.ones((7, 7), bool))
+    rr, cc = np.nonzero(ndi.distance_transform_edt(~op) * cell <= land_m)
+    out = np.zeros(ocean.shape, np.float32)
+    if not len(rr):
+        return out
+    K, L = int(fmax / cell), int(land_m / cell) + 1
+    acc = np.zeros(len(rr), np.float32)
+    for a in np.arange(ndir) * 2 * np.pi / ndir:
+        dy, dx = np.sin(a), np.cos(a)
+        started, done = np.zeros(len(rr), bool), np.zeros(len(rr), bool)
+        n = np.zeros(len(rr), np.float32)
+        for k in range(1, K + L):
+            r, c = np.rint(rr + dy * k).astype(int), np.rint(cc + dx * k).astype(int)
+            inb = (r >= 0) & (r < ny) & (c >= 0) & (c < nx)
+            w = np.where(inb, op[np.clip(r, 0, ny - 1), np.clip(c, 0, nx - 1)], True)
+            started |= w & ~done
+            done |= started & ~w
+            if k > L:
+                done |= ~started
+            n += started & ~done
+            if done.all():
+                break
+        acc += np.minimum(n * cell, fmax) / fmax
+    out[rr, cc] = acc / ndir
+    return out
+
+
 def build_context(cfg, paths, log=print):
     """Everything a region job needs, cut from the inputs at 8 m round the box, ring and halo: a few tens of MB."""
     t0 = time.time()
@@ -287,6 +320,12 @@ def build_context(cfg, paths, log=print):
     ctx["lake_level"] = lvl
     open_sea = ndi.binary_opening(ctx["ocean"], structure=np.ones((7, 7), bool))   # not up narrow tidal channels
     ctx["sea_dist"] = (ndi.distance_transform_edt(~open_sea) * 8).astype(np.float32)
+    sc = cfg["shore"]
+    pf = int(sc["fetch_max_m"] / 8)                                    # rays see the water beyond the crop
+    fr0, fc0 = max(r0 - pf, 0), max(c0 - pf, 0)
+    fe = fetch_exposure(T["ocean"][fr0:min(r1 + pf, full_ny), fc0:min(c1 + pf, full_nx)], 8.0,
+                        sc["fetch_max_m"], sc["fetch_dirs"])
+    ctx["fetch"] = fe[r0 - fr0:r1 - fr0, c0 - fc0:c1 - fc0]
     unit_names = list(yaml.safe_load(open(ROOT / "config" / "planet.yaml"))["rock"]["units"])
     ctx["unit_names"] = unit_names
     # river vectors, densified to 1 m
@@ -713,6 +752,26 @@ def _breach(top, wtop, oxbow, lake, reach, reach_sea=None):
 
 
 # ---------------------------------------------------------------------------------------------- one region's ground
+def beach_strip(ok, seadist, fxw, slope, n1, shingle_over_sand, sc, allow=None):
+    """The beach strip along open water (PROPOSAL), as on the fetch-limited shores of Puget Sound and Saanich Inlet.
+    ok: ground that may carry it (dry, not rock, low enough); seadist: blocks from open water; fxw: fetch exposure of
+    the nearest water; slope: shore slope (degrees, ground above sea level); n1: edge noise (about -2 to 2);
+    shingle_over_sand: the 8 m maps' shingle minus sand share; allow: optional mask from a coast pass (where a beach
+    may be). Width 3 to 15 blocks, wider with exposure, narrower on steeper ground, ragged; none below the first
+    fetch; gravel at low exposure grading to sand at high. Returns (strip, gravelly, width)."""
+    f0, f1 = sc["fetch_beach"]
+    efr = np.clip((fxw - f0) / (f1 - f0), 0, 1)
+    bw0, bw1 = sc["beach_m"]
+    s0, s1 = sc["beach_slope_deg"]
+    sfac = np.clip(1 - (slope - s0) / (s1 - s0), 0.3, 1)
+    width = np.clip((bw0 + (bw1 - bw0) * efr) * sfac + sc["beach_ragged_blocks"] * n1, bw0, bw1)
+    strip = ok & (seadist <= width) & (fxw >= f0 + 0.01 * n1)
+    if allow is not None:
+        strip &= allow
+    gravelly = (1 - efr) + sc["beach_8m_pull"] * shingle_over_sand + 0.12 * n1 > 0.5
+    return strip, gravelly, width
+
+
 def ring_weight(cfg, X, Z):
     bx0, bz0, bx1, bz1 = box_blocks(cfg)
     ddx = np.maximum(np.maximum(bx0 - X, X - bx1), 0)
@@ -942,8 +1001,6 @@ def ground(ctx, cfg, rx, rz):
     glade = uniform(x0, z0, n, "glade", [48, 18, 6]) < (1 - canopy)
     seadist = ndi.distance_transform_edt(~sea)
     landdist = ndi.distance_transform_edt(sea)                        # from each sea block to the nearest dry block
-    cn = ctx["coast_names"]
-    cname = np.array(cn + ["none"] * (256 - len(cn)))[coast]
     style = np.full((n, n), "", object)
     gname = np.array(GROUPS)[group]
     for gname_, st in (("conifer", "conifer"), ("broadleaf", "broadleaf"), ("riparian", "riparian"), ("wet", "wet"),
@@ -960,7 +1017,7 @@ def ground(ctx, cfg, rx, rz):
     # cells, as at the heads of Saanich Inlet (Goldstream), Cowichan Bay and the Nanaimo estuary:
     # - bare mud lowest, next to tidal water (the sea and every channel at sea level), wrapping the creeks;
     # - salt marsh above it, up to a little over spring high water, only where joined to tidal water;
-    # - sand or shingle only where waves reach: on exposed points, widest where exposure is highest, tapering out;
+    # - a beach strip of gravel or sand wherever the shore faces open water and no flat or marsh fronts it;
     # - boulders only at the foot of steep or rocky shores.
     # Noise only roughens each band's edge by a few metres; it is never the pattern.
     sc = cfg["shore"]
@@ -971,29 +1028,43 @@ def ground(ctx, cfg, rx, rz):
     tidal_w = sea | (chw & (wtop <= WATER_TOP + 1))                    # water the tide reaches
     expo = ndi.uniform_filter(open_w.astype(np.float32), 2 * sc["exposure_radius_m"] + 1, mode="nearest")
     seadist = ndi.distance_transform_edt(~open_w)
-    tdist = ndi.distance_transform_edt(~tidal_w)
     n1 = fbm(x0, z0, n, _seed("shore_edge"), sc["edge_wl_m"])           # about -2 to 2
     dry = ~water & ~chan
-    rocky = (slope8 >= sc["boulder_slope_deg"]) | (p_rock > sc["boulder_rock_share"])
+    # the shore's own steepness: of the ground above sea level only, so a drop under the water (the 8 m sea floor
+    # falling away from a low plain) makes neither a rocky shore nor a narrow beach
+    gyl, gxl = np.gradient(up.smooth(np.maximum(ctx["h"], 0)))
+    slope_l = np.degrees(np.arctan(np.hypot(gxl, gyl)))
+    p_rock_l = np.clip(np.maximum(kw[0], outcrop) + gc["rock_per_deg"] * np.maximum(slope_l - gc["rock_slope_deg"], 0), 0, 1)
+    rocky = (slope_l >= sc["boulder_slope_deg"]) | (p_rock_l > sc["boulder_rock_share"])
     sha = np.clip(up.lin(ctx["kinds"][KINDS.index("shingle")]), 0, 1)
     bea = np.clip(up.lin(ctx["kinds"][KINDS.index("beach")]), 0, 1)
-    gravelly = np.where(sha + bea > 0.1, sha > bea, ~np.isin(cname, ["sand_beach", "skerry"]))
-    # waves: the band's width grows with exposure above a threshold (a sheltered bay head gets none)
-    e0, e1 = sc["exposure_wave"]
-    wfrac = np.clip((expo - e0) / (e1 - e0), 0, 1)
-    swash = sc["swash_m"] * wfrac + sc["edge_noise_blocks"] * n1 * (wfrac > 0)
-    wave = dry & ~rocky & (seadist <= swash) & (top <= hw + 1)
+    # waves (PROPOSAL): exposure is the fetch over open water (8 m, so seams agree). Where a shore faces open water
+    # and no tidal flat fronts it, a beach strip runs along the waterline, as on the fetch-limited shores of Puget
+    # Sound and Saanich Inlet: 3 to 15 blocks wide, wider with exposure, narrower on steeper shore ground, ragged;
+    # gravel where exposure is low, grading to sand where it is high. Sheltered shores (bay heads) get mud and marsh.
+    fx = up.lin(ctx["fetch"])
+    sheltered = fx < sc["fetch_mud"] + 0.01 * n1
+    # exposure as seen from the land: the fetch at the nearest tidal water (a channel at sea level counts as sheltered)
+    tdist, (ti, tj) = ndi.distance_transform_edt(~tidal_w, return_indices=True)
+    fxw = np.where(chan[ti, tj], 0.0, fx[ti, tj])
+    sheltered_l = fxw < sc["fetch_mud"] + 0.01 * n1
+    wave, gravelly, swash = beach_strip(dry & ~rocky & (top <= hw + 2), seadist, fxw, slope_l, n1, sha - bea, sc)
     foot = dry & rocky & (top <= hw) & (seadist <= sc["boulder_m"] + 0.5 * sc["edge_noise_blocks"] * n1) & \
         (slope1 < gc["bare_face_deg"])
-    # the tide: low ground joined to tidal water. Mud out to a distance from tidal water that grows as the ground
-    # lies lower under neap high water; marsh beyond, up to spring high water.
-    low = dry & (top <= hw) & ~wave & ~foot & ~rocky
+    # the tide: low ground joined to tidal water. Mud out to a distance from sheltered tidal water (a bay head, or a
+    # creek or river at sea level) that grows as the ground lies lower under neap high water; marsh beyond, up to
+    # spring high water. On an exposed shore the tide's flats are behind the beach only along channels; in sheltered
+    # water the flat runs to the waterline and there is no beach.
+    low = dry & (top <= hw) & ~foot & ~rocky
     lab_, _ = ndi.label(low | tidal_w)
     joined = np.isin(lab_, np.unique(lab_[tidal_w])) & low & (tdist <= sc["tidal_reach_m"])
     below = np.clip(sc["mhwn_m"] - zf, -1, 1)                           # metres under neap high water
     mud_w = np.maximum(sc["mud_m"] * (1 + below / sc["mud_per_m"]), 0) + sc["edge_noise_blocks"] * n1
-    mud = joined & (tdist <= mud_w)
+    mud = joined & sheltered_l & (tdist <= mud_w)
     marsh = joined & ~mud & (zf <= half + sc["high_marsh_above_m"])
+    wave &= ~((mud | marsh) & sheltered_l)                              # a flat fronting sheltered water: no beach
+    mud &= ~wave
+    marsh &= ~wave
     style[mud] = "mud"
     style[marsh] = "marsh"
     # pans: a few bare mud hollows in the middle of the marsh, away from creeks, channels and the upland edge
@@ -1022,7 +1093,14 @@ def ground(ctx, cfg, rx, rz):
     near_kind = np.where(style == "boulder", 3, np.where(style == "shingle", 2, np.where(np.isin(style, ["beach", "backshore"]), 1, 0)))
     _, (lr, lc) = ndi.distance_transform_edt(open_w | chan | water, return_indices=True)
     nk = near_kind[lr, lc]
-    style[sea] = np.where(expo[sea] > e0 + 0.03 * n1[sea], np.where(depth[sea] <= 8, "sea_shallow", "sea_deep"), "mud")
+    # the beach face (PROPOSAL): off a beach the floor rises to the waterline at about 1 in 8 (sand) or 1 in 5
+    # (gravel) instead of standing as the 8 m sea floor's step; only ever raised, and always kept under water
+    face = open_w & np.isin(nk, (1, 2)) & ~sheltered & (landdist <= sc["beach_face_m"])
+    if face.any():
+        grad = np.where(nk == 2, sc["beach_face_grad"][1], sc["beach_face_grad"][0])
+        ft = WATER_TOP - 1 - np.floor((landdist - 1) * grad).astype(np.int32)
+        top = np.where(face, np.maximum(top, np.minimum(ft, WATER_TOP - 1)), top).astype(top.dtype)
+    style[sea] = np.where(~sheltered[sea] | (expo[sea] > sc["exposure_open"] + 0.03 * n1[sea]), np.where(depth[sea] <= 8, "sea_shallow", "sea_deep"), "mud")
     close = open_w & (depth <= 2)
     style[close & (nk == 1) & (landdist <= swash + 3)] = "beach"
     style[close & (nk == 2) & (landdist <= swash + 3)] = "shingle"
@@ -1354,10 +1432,23 @@ def main():
         write(a.out_dir, paths, cfg, a.workers, only)
     elif a.cmd == "pictures":
         from .tile_views import pictures
-        pictures(a.out_dir, a.pic_dir, a.small_dir, cfg, Path(a.tile) if a.tile else INPUTS["tile"])
+        pictures(a.out_dir, a.pic_dir, a.small_dir, cfg, written_tile(a.out_dir, a.tile))
     elif a.cmd == "verify":
         from .tile_views import verify
-        verify(a.out_dir, a.out_json, cfg, Path(a.tile) if a.tile else INPUTS["tile"])
+        verify(a.out_dir, a.out_json, cfg, written_tile(a.out_dir, a.tile))
+
+
+def written_tile(out_dir, tile=None):
+    """The 8 m tile a written folder is checked against: --tile, else the one named in its write_stats.json.
+    Never the default: a check against another tile's sea and land reports nonsense (sea at y 62: 0.75 not 0.998)."""
+    if tile:
+        return Path(tile)
+    f = Path(out_dir) / "write_stats.json"
+    if f.exists():
+        t = json.loads(f.read_text()).get("inputs", {}).get("tile")
+        if t:
+            return Path(t)
+    raise SystemExit(f"no --tile given and {f} names none: pass the 8 m tile this folder was written from")
 
 
 if __name__ == "__main__":
