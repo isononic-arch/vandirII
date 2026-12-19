@@ -1,0 +1,134 @@
+# Rock fabric at 8 m (PROPOSAL, iteration 9 brought forward): structure-controlled relief on bare rock.
+# Read by sim/fabric.py. Acts only on 8 m tiles; nothing here touches the 64 m map.
+#
+# How it works, in one paragraph: rock is cut into blocks by two or three families of planes (bedding or foliation,
+# steep joints, sheeting joints that follow the ground). Each block has its own strength, set by the map's rock units
+# (hard and soft beds) and by chance. Where rock is bare and steep, weak blocks have been quarried out to some depth
+# below the smooth 8 m ground and strong ones stand proud of it; the new ground is the top of the blocks that remain.
+# So faces are joint planes, benches are bed tops, and slots follow the weak joints. Overhangs are trimmed back to the
+# steepest face the rock holds at 8 m, and part of what fell lies at the foot as scree.
+#
+# Every random draw is a hash of a block's world-position indices, so overlapping tiles agree wherever their smooth
+# ground agrees. Values marked "map" come from config/planet.yaml (rock units, dips, folds, joint azimuths); the rest
+# are PROPOSALS per rock type, chosen from the real places named beside them.
+
+seed_salt: rock_fabric
+
+exposure:                       # how much of the fabric shows
+  smooth_m: 24                  # slope read on the ground smoothed over this (a single 8 m step is not a wall)
+  slope_deg: [24, 38]           # none below the first, full above the second (real walls: 39 to 47 degrees median at 8 m)
+  sed_m: 3.0                    # e-folding thickness of loose cover (till, scree, soil in the tile's sed) that buries it
+  water_m: 16                   # none within this of the sea or a lake (the coast and lake shores stay where they are)
+  bare_floor: 0.3               # where the tile marks bare rock (iceforms' `bare`), at least this share even on gentler ground
+
+ice:                            # plucked lee faces are blocky, scoured stoss faces smooth (Sugden 1978; Glasser and Bennett 2004)
+  min_ice_m: 80                 # where the ice record holds at least this much ice at the glacial maximum
+  flow_smooth_m: 1500           # ice flow read down the ice surface smoothed over this
+  stoss: 0.55                   # amplitude on faces turned up-ice
+  lee: 1.35                     # amplitude on faces turned down-ice
+  side: 1.0                     # on faces parallel to the flow (most fjord walls)
+
+carve:                          # gullies where flow and falling rock gather, steered by weak lines (sim.fabric.carve)
+  enabled: false
+  weak_route: 3.0               # the fabric's quarry depth taken off the ground the flow is routed on (m per m): weak lines draw it
+  route_smooth_m: 24            # routed on ground smoothed over this
+  mfd_p: 1.5                    # flow split among lower neighbours by slope^p (Freeman 1991)
+  iters: 180                    # flow paths followed up to this many cells (1.4 km: walls and hillslopes)
+  conv_m: 160                   # convergence: area against its mean over this
+  conv: [1.3, 3.0]              # a gully starts where flow is 1.3 x the open wall's and is full at 3 x
+  a_head_m2: 3000               # and where the area passes this (rock walls: channel heads 10^3 to 10^4 m2)
+  a_full_m2: 60000              # full depth (the unit's gully_m) here
+  weak_ref_m: 15                # quarry depth that counts as fully weak rock
+  weak_gain: 0.5                # weak rock cuts deeper, strong rock shallower, by up to this share
+  side_deg: 45                  # gully sides, measured across the gully
+  max_share: 1.3                # no gully deeper than this x the unit's gully_m
+  recentre: true                # spurs raised as much as gullies are cut, on average over recentre_m
+  recentre_m: 300
+
+incise:                         # gullies cut by a short run of channel cutting on the blocky ground (sim.fabric.incise)
+  enabled: true
+  steps: 12
+  route_sigma_cells: 1.0         # flow routed on the ground smoothed this much (single-cell pits between blocks do not stop it)
+  a_head_m2: 2500               # cutting starts at this drainage area (rock walls: channel heads 10^3 to 10^4 m2)
+  a_full_m2: 60000              # cutting rate grows as area^0.5 up to here
+  a_valley_m2: 300000           # and fades out above this: a valley's stream is the erosion kernel's, not the wall's
+  weak_ref_m: 15                # quarry depth that counts as fully weak rock
+  weak_log: 1.0                 # erodibility x e^(weak_log) on fully weak rock, / on fully strong
+  max_share: 1.3                # no cell cut more than this x the unit's gully_m
+  recentre: true
+  recentre_m: 300
+
+quarry_share: 1.0               # block quarry amplitude after the gullies are cut
+despeckle: true                 # 3 x 3 median on the exposed cells after the block step
+search_m: 1.0                   # vertical step of the block search (m)
+failure_trim: true              # trim faces steeper than the rock holds at 8 m
+talus:
+  share: 0.35                   # share of the quarried and trimmed rock that lies at the foot as scree (the rest went with the ice)
+  gully_share: 0.08             # share of the gullies' rock left as cones at their mouths (most went with ice, avalanches and rivers)
+  repose_deg: 36                # scree slopes stand at 34 to 38 degrees (Statham 1976)
+  hops: 160                     # how far (cells) loose rock may run down the fall line
+  stop_deg: 30                  # it comes to rest on ground gentler than this, a share each cell
+
+# Families of planes. kind: bedding (the map's own beds and folds, sub-divided into beds of `bed_m`), joint (steep,
+# strike from the map's joint azimuths plus `turn_deg`), sheeting (parallel to the ground smoothed over `follow_m`).
+# spacing_m varies from place to place between the two values. stagger: how far a joint is offset across a bedding plane
+# or the next family (0 = joints run straight through, 1 = every block on its own: low persistence). warp_m: how far a
+# plane wanders over warp_wl_m. weak: share of planes that are weak lines (crush zones, dykes) and gather gullies,
+# slot_m deep and slot_w_m wide.
+units:
+  gneiss: &gneiss                # Naeroyfjord, Aurland, Romsdal: foliation bands, two steep joint sets, couloirs on crush zones
+    amp_m: 10                    # half-range of the block-by-block quarry depth (m); zones and couloirs scale with it
+    gully_m: 60                  # depth of a full gully on bare wall (real fjord-wall couloirs: 20 to 80 m)
+    hard_gain: 0.6               # how much the map's hard and soft units (by erodibility) add to the strength contrast
+    trim_deg: 74                 # steepest face held at 8 m (real p95 over 48 m: 59 to 71)
+    families:
+      - {kind: bedding, bed_m: [20, 60], share_hard: 0.4, contrast: 0.5, stagger: 0.0, warp_m: 8, warp_wl_m: 250, fade_wl_m: 500}
+      - {kind: joint, turn_deg: 0, dip_deg: 82, spacing_m: [40, 120], stagger: 0.2, warp_m: 8, warp_wl_m: 400, weak: 0.2, slot_m: 12, slot_w_m: 12}
+      - {kind: joint, turn_deg: 0, map_set: 1, dip_deg: 78, spacing_m: [60, 160], stagger: 0.25, warp_m: 10, warp_wl_m: 500, weak: 0.15, slot_m: 10, slot_w_m: 10}
+      - {kind: zone, map_set: 0, wl_m: 200, octaves: 2, stretch: 2.5, edge: 2.5, contrast: 1.5, rough: 0.6}
+      - {kind: joint, role: couloir, turn_deg: 8, dip_deg: 85, spacing_m: [150, 350], stagger: 0.0, warp_m: 25, warp_wl_m: 800, weak: 0.55, slot_m: 40, slot_w_m: 50, contrast: 0.0}
+  north_gneiss: *gneiss
+  granite:                       # Yosemite, Lofoten, Lysefjord, Squamish: sheeting and widely spaced vertical joints
+    amp_m: 10
+    hard_gain: 0.3
+    trim_deg: 76
+    families:
+      - {kind: sheeting, follow_m: 200, spacing_m: [8, 22], stagger: 0.8, contrast: 1.0}
+      - {kind: joint, turn_deg: 0, dip_deg: 86, spacing_m: [40, 110], stagger: 0.3, warp_m: 10, warp_wl_m: 500, weak: 0.2, slot_m: 10, slot_w_m: 8}
+      - {kind: joint, turn_deg: 0, map_set: 1, dip_deg: 84, spacing_m: [50, 140], stagger: 0.4, warp_m: 10, warp_wl_m: 500, weak: 0.12, slot_m: 8, slot_w_m: 8}
+  sandstone:                     # Torridon and Assynt tiers: thick beds as cliff bands over soft partings, vertical joints
+    amp_m: 8
+    hard_gain: 0.9
+    trim_deg: 72
+    families:
+      - {kind: bedding, bed_m: [10, 26], share_hard: 0.55, contrast: 1.2, stagger: 0.0}
+      - {kind: joint, turn_deg: 0, dip_deg: 88, spacing_m: [20, 50], stagger: 0.7, warp_m: 4, warp_wl_m: 250, weak: 0.15, slot_m: 6, slot_w_m: 6}
+      - {kind: joint, turn_deg: 0, map_set: 1, dip_deg: 88, spacing_m: [30, 70], stagger: 0.8, warp_m: 4, warp_wl_m: 250, weak: 0.1, slot_m: 5, slot_w_m: 6}
+  limestone:                     # Burren, Verdon: thick beds, cliffs, vertical joints opened by solution
+    amp_m: 8
+    hard_gain: 0.8
+    trim_deg: 78
+    families:
+      - {kind: bedding, bed_m: [8, 30], share_hard: 0.6, contrast: 1.1, stagger: 0.0}
+      - {kind: joint, turn_deg: 0, dip_deg: 88, spacing_m: [25, 60], stagger: 0.5, warp_m: 5, warp_wl_m: 300, weak: 0.2, slot_m: 7, slot_w_m: 6}
+      - {kind: joint, turn_deg: 0, map_set: 1, dip_deg: 88, spacing_m: [30, 80], stagger: 0.6, warp_m: 5, warp_wl_m: 300, weak: 0.12, slot_m: 6, slot_w_m: 6}
+  greywacke:                     # Oregon Coast Range, Paparoa: thin hard beds, close joints, rubbly faces with low relief
+    amp_m: 5
+    hard_gain: 0.6
+    trim_deg: 62
+    families:
+      - {kind: bedding, bed_m: [8, 18], share_hard: 0.45, contrast: 0.8, stagger: 0.0}
+      - {kind: joint, turn_deg: 0, dip_deg: 80, spacing_m: [16, 40], stagger: 0.8, warp_m: 5, warp_wl_m: 200, weak: 0.2, slot_m: 5, slot_w_m: 6}
+  basalt:                        # Faroes, Skye trap: lava flows as steps, steep cooling joints
+    amp_m: 8
+    hard_gain: 0.5
+    trim_deg: 78
+    families:
+      - {kind: bedding, bed_m: [12, 28], share_hard: 0.55, contrast: 1.3, stagger: 0.0}
+      - {kind: joint, turn_deg: 0, dip_deg: 89, spacing_m: [16, 40], stagger: 0.9, warp_m: 3, warp_wl_m: 200, weak: 0.15, slot_m: 6, slot_w_m: 6}
+  default:                       # soft or loose rock (shale, clay, chalk, tuff, young beds): little fabric shows
+    amp_m: 2
+    hard_gain: 0.3
+    trim_deg: 55
+    families:
+      - {kind: bedding, bed_m: [8, 20], share_hard: 0.4, contrast: 0.6, stagger: 0.0}

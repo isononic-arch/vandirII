@@ -1,0 +1,38 @@
+"""Real rock walls for the rock-fabric study (PROPOSAL work, iteration 9 brought forward).
+
+Each place is a square box centred on a wall; `src` says which national model serves it:
+  kv     Kartverket's national 1 m terrain model (NHM DTM, WCS at wcs.geonorge.no, EPSG:25833), fetched at 2 m
+  usgs   USGS 3DEP (1 m lidar where flown, else 1/3 arc-second), ImageServer exportImage, fetched at 2 m in UTM
+  tz     Mapzen/Tilezen terrarium tiles (New Zealand: LINZ 8 m DEM; Scotland: EU-DEM 25 m) at 8 m
+"""
+
+PLACES = [
+    # gneiss and granite fjord walls
+    dict(name="naeroy", src="kv", lat=60.905, lon=6.875, km=4, rock="gneiss", kind="fjord wall",
+         note="Naeroyfjord near Styvi: anorthosite-gneiss walls 1,200 to 1,700 m high"),
+    dict(name="aurland", src="kv", lat=60.885, lon=7.140, km=4, rock="gneiss", kind="fjord wall",
+         note="Aurlandsfjord between Flam and Aurland"),
+    dict(name="eidfjord", src="kv", lat=60.487, lon=6.975, km=4, rock="gneiss", kind="fjord wall",
+         note="Eidfjorden west of Eidfjord village, granite-gneiss walls"),
+    dict(name="lofoten", src="kv", lat=67.945, lon=13.060, km=4, rock="granite", kind="fjord wall",
+         note="Reinefjorden on Moskenesoya: mangerite and granite walls"),
+    dict(name="romsdal", src="kv", lat=62.495, lon=7.730, km=4, rock="gneiss", kind="trough wall",
+         note="Romsdalen at Trollveggen: the tallest rock wall in northern Europe"),
+    dict(name="lysefjord", src="kv", lat=58.985, lon=6.200, km=4, rock="granite", kind="fjord wall",
+         note="Lysefjorden near Preikestolen: granite-gneiss with sheeting and vertical joints"),
+    # sheeted granite
+    dict(name="yosemite", src="usgs", lat=37.735, lon=-119.605, km=4, rock="granite", kind="trough wall",
+         note="Yosemite Valley at El Capitan and Cathedral Rocks, 3DEP 1 m lidar"),
+    # New Zealand fjords (LINZ 8 m via terrarium)
+    dict(name="milford", src="tz", lat=-44.615, lon=167.880, km=4, rock="granite", kind="fjord wall",
+         note="Milford Sound under Mitre Peak: diorite and gneiss"),
+    dict(name="doubtful", src="tz", lat=-45.335, lon=167.050, km=4, rock="gneiss", kind="fjord wall",
+         note="Doubtful Sound, inner arms"),
+    # layered rock faces
+    dict(name="oregon", src="usgs", lat=44.300, lon=-123.880, km=4, rock="greywacke", kind="layered face",
+         note="Oregon Coast Range near Mapleton: Tyee sandstone and siltstone beds, 3DEP lidar"),
+    dict(name="paparoa", src="tz", lat=-42.090, lon=171.420, km=4, rock="greywacke", kind="layered face",
+         note="Paparoa Range, Pororari gorge country: granite and sandstone faces, LINZ 8 m"),
+    dict(name="torridon", src="tz", lat=57.560, lon=-5.470, km=4, rock="sandstone", kind="layered face",
+         note="Liathach, Torridonian sandstone tiers (EU-DEM 25 m through terrarium: too coarse for ledges)"),
+]
