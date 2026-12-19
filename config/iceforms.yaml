@@ -10,6 +10,23 @@ tiles:                            # x0, x1, y0, y1 world km
   north_fjords: [-80, -64, -70, -54]    # the fine-relief study's North tile: west fjords rising to the gneiss plateau
   north_plateau: [-75, -59, -74, -58]   # the plateau, its icefield ground and the lake-dotted fjell
 
+notch:                            # the 64 m map's diagonal ripple (4 cells of 64 m) taken out of the 64 m ground the 8 m pass starts from (PROPOSAL)
+  enabled: false                  # OFF: on North's fjord tile the diagonals carry no excess at 200-320 m (0.96 of other directions);
+                                  # the notch removed real relief (to 0.28) and moved walls by 8 m (99th pct) and summits by 5 m
+  wl_m: [200, 320]                # wavelengths
+  width_deg: 15                   # wave vectors within this of the two diagonals
+  keep: 0.5                       # amplitude kept (measured: the diagonals carry 1.4 to 1.8 times the power of other directions)
+
+destreak:                         # diagonal streaks of the 64 m map damped (sim.iceforms.destreak64; PROPOSAL)
+  enabled: false                  # OFF: second failed try at the streaks (after the notch). It moved summits by up to 10 m and left
+                                  # the streaked patch's anisotropy at 2.4 (strongest direction over the median, 150-700 m). Parked
+  band_m: [150, 400]              # the streaks' scale: between two Gaussians of these widths
+  window_m: 600                   # orientation and coherence over this window
+  fall_m: 500                     # the fall line from the ground smoothed over this
+  gain: 1.5                       # damping = gain x coherence x sin^2(2 x angle to the fall line)
+  max_damp: 0.8                   # at most this share of the band removed
+  max_m: 8                        # and never more than this many metres (700 m moved summits by 232 m)
+
 troughs:                          # U cross-sections in valleys the ice filled thickly
   enabled: true
   ice_min_m: 250                  # where at least this much ice stood (64 m ice record)
@@ -41,6 +58,36 @@ gullies:                          # gullies and ribs down steep walls, talus apr
   sharp: 3.0                      # gully profile: (1 - |n|)^sharp, narrow V-gullies between broad ribs
   talus_m: 6                      # talus apron thickness at the wall foot
   talus_reach_m: 120
+  method: trace                   # trace: lines down the true fall line (lead's review); noise: the earlier stretched-noise rule
+  trace:
+    spacing_m: 200                # one seed per this grid (world-keyed, jittered); 150 drew a comb, 260 too few (sharpness 0.20) beside Naeroyfjord's walls
+    depth_spread: [0.25, 1.4]     # each gully's depth x a world-keyed draw, squared: a few deep chutes, most shallow
+    start_deg: 33                 # seeds on walls steeper than this start a gully
+    stop_deg: 24                  # a gully ends where the ground eases below this
+    smooth_m: 24                  # the fall line read on the ground smoothed over this
+    step_m: 4
+    length_m: 1500
+    depth_m: 16                   # full depth, reached after grow_m
+    grow_m: 250
+    half_width: 2.2               # V half-width = this x depth (side slopes about 24 degrees steeper than the wall)
+    cone_m: 8                     # debris cone height at the foot
+    cone_r_m: 90
+
+  kernel:                         # the second candidate: our own kernel since the ice left, on walls only (method: kernel)
+    years: 12000
+    dt: 500
+    k_factor: 10                  # 64 m erodibility x this on hillsides (the fine-relief study's candidate A)
+    kd: 0.01
+    a_ch_m2: 2000                 # channel heads
+    nl_creep: 1.0
+    slope_deg: [26, 34]           # laid on ground steeper than this, fading in between
+
+bands:                            # cliff bands and benches from the rock beds on steep ground (PROPOSAL, lead's review)
+  enabled: true
+  slope_deg: [22, 34]             # on ground steeper than this, fading in between
+  relief_m: 12                    # a bed one unit of log-erodibility softer than its neighbours is recessed this much
+  mean_m: 120                     # against the mean of the beds within this
+  soften_m: 8
 
 fjords:                           # a sill at each ice-cut inlet's mouth, the basin behind it deepened
   enabled: true
@@ -97,6 +144,7 @@ cirques:
   lee_m: 400                      # wind shelter looked for this far upwind (sim/snow.py's Sx index)
   favour_min: 0.6                 # shade (1 - sun share, /0.5) plus lee (shelter deg / 15) at least this: snow-favoured hollows only
   face_deg: 45                    # cirques face this way most often (north-east: shade and the north-west wind's drift)
+  face_max_deg: 100               # and never more than this from it (south-west facing cirques dropped: lead's review)
   face_weight: 0.6                # 0: no preference; 1: only cirques facing within 90 degrees of face_deg
   keep_share: 0.8                 # share of good sites that hold a cirque
 
@@ -145,9 +193,13 @@ deposits:
 
 deltas:                           # flats at fjord and lake heads (PROPOSAL, lead's review)
   enabled: true
-  q_min_m3s: 4.0                  # rivers of the 64 m map at least this big (0.5 made 119 deltas on the fjord tile, 2 made 72)
-  radius_m: [150, 900]            # delta radius 150 m + radius_per_sqrt_q x sqrt(flow m3/s), at most 900
-  radius_per_sqrt_q: 60           # (Aurland's and Eidfjord's delta flats: 300 to 800 m)
+  q_min_m3s: 0.5                  # rivers of the 64 m map at least this big (0.5 made 119 deltas on the fjord tile, 2 made 72)
+  radius_m: [150, 900]            # at most this radius (Aurland's and Eidfjord's delta flats: 300 to 800 m)
+  yield_m3_km2_yr: 40             # sediment brought down per km2 of catchment a year (Norwegian glaciated basins without glaciers today:
+                                  # tens of m3/km2/yr; memory, rough)
+  years: 10000                    # since the ice left
+  front_depth_m: 20               # the delta spreads over water this deep
+  min_area_m2: 10000              # smaller than a hectare: no delta (lead's review)
   top_m: 1.2                      # the flat stands this far above the water at the mouth
   grade: 0.002                    # falling seaward this much
   front_drop_m: 25                # the front drops this far below the water
@@ -155,6 +207,7 @@ deltas:                           # flats at fjord and lake heads (PROPOSAL, lea
 
 water:
   lake_min_m: 1.5                 # closed hollows this deep and
+  shore_round_m: 64               # the ground near the 64 m lakes' old edges rounded over this (no 64 m staircase on any shore)
   shore_m: 1.2                    # ragged shores and islets: knobs this high near the waterline
   shore_reach_m: 80
   shore_wl_m: 60

@@ -311,6 +311,9 @@ def measure(h, sea, lake, dx=DX, forms=("troughs", "hanging", "plateau", "bare")
                               median=float(np.median([s["drop"] for s in st])) if st else None)
     if "plateau" in forms:
         res["plateau"] = {k: (round(v, 4) if isinstance(v, float) else v) for k, v in plateau(h, sea, lake, dx).items()}
+    if "sharp" in forms or "bare" in forms:
+        from sim.iceforms import sharpness
+        res["sharp"] = dict(share_near_break=round(sharpness(h, sea, dx), 4))
     if "bare" in forms:
         b, med = bare(h, sea, lake, dx)
         res["bare"] = dict(over42=round(b, 4), median_slope=round(med, 1))

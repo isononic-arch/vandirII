@@ -40,7 +40,7 @@ def test_water_keeps_deep_hollows_and_fills_shallow_ones():
     deep = np.hypot(xx - 800, yy - 800) < 60                             # 11,000 m2, 5 m deep
     shallow = np.hypot(xx - 400, yy - 400) < 60                          # 0.5 m deep
     h = h - 5.0 * deep - 0.5 * shallow
-    t = dict(dx=dx, ocean=np.zeros(h.shape, bool), XX=xx - 71000.0, YY=yy - 60000.0, seed=1)
+    t = dict(dx=dx, ocean=np.zeros(h.shape, bool), lake64=np.zeros(h.shape, bool), XX=xx - 71000.0, YY=yy - 60000.0, seed=1)
     rep = {}
     g, surf, lake = IF.water(t, h, CFG["water"], rep)
     assert lake[100, 100] and not lake[50, 50]
