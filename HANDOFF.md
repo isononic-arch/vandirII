@@ -171,6 +171,20 @@ on the off-base map and before the lead's review reached it. It is development o
 The session is now rebuilding on the agreed map and reworking one fjord tile (cirques only at valley heads, the
 rows of bumps, wall gullies and cliff bands, ragged lakes).
 
+East's state on 19 December, 11:30 UTC (`claude/m3-east` at 771ba4a, on the agreed map, NOT merged):
+- Passed: the seam between two East tiles (99.4 % of land within 1 m); the crater's shape (1,240 m across, depth to
+  width 0.13, rim 42 m, walls 33 degrees, against Meteor Crater, Tswaing, Wolfe Creek and Lonar).
+- Not passed by eye: the dry hills. The real-detail collage (B) turns the 64 m map's branching valleys into lumps
+  with ponds on dry hills; beside sharp 10 m panels (Diablo Range, John Day) our own kernel (A) reads more real.
+  The score "B 10 of 11" was against blurred 25 to 30 m data. Ordered: a third recipe C (kernel network as the
+  skeleton, real detail only as hillslope texture), sharp yardsticks only, dolines without rims, a ragged crater
+  apron, lobed lava flows on the cone picture. All of East (31 tiles, about 16 hours one at a time) waits for the
+  fourth cut and the lead's pass.
+- All five other side sessions confirmed the agreed map (fingerprint SAME) before building.
+- Found by West's water session: `Whole.runoff` in `sim/region.py` calls the climate without the climate proposal,
+  `pad_km` and `origin` that `sim/planet.py` uses, so the 8 m pass erodes with the old climate's runoff. The
+  fourth-cut worker is fixing and measuring it; the fourth-cut tiles finished before the fix do not have it.
+
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
