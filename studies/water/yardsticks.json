@@ -1,0 +1,300 @@
+{
+ "rivers": {
+  "cowichan": {
+   "rock": "mixed: Nanaimo Group sandstone and shale over volcanics",
+   "kind": "mid",
+   "q_m3s": 50.0,
+   "native_note": "Cowichan River from Skutz Falls to Duncan: mean flow about 50 m3/s (Water Survey of Canada 08HA011)",
+   "bankfull_w_m": 49.5,
+   "trunk": {
+    "theta": 0.62,
+    "ksn_median": 10.6,
+    "n": 2792,
+    "length_km": 31.19,
+    "relief_m": 531.1,
+    "area_km2": 112.8
+   },
+   "sections": {
+    "n": 89,
+    "floor_m_median": 60,
+    "floor_m_p25": 36,
+    "floor_m_p75": 108,
+    "floor_over_bankfull": 1.21,
+    "w20_m": 560,
+    "w50_m": 1114,
+    "side_deg": 6.4,
+    "closed_share": 1.0
+   }
+  },
+  "nanaimo": {
+   "rock": "canyon in Nanaimo Group sandstone; lower valley in shale and drift",
+   "kind": "mid",
+   "q_m3s": 38.0,
+   "native_note": "Nanaimo River canyon and its flat lower valley to the delta: mean flow about 38 m3/s (08HB034)",
+   "bankfull_w_m": 43.2,
+   "trunk": {
+    "theta": 0.096,
+    "ksn_median": 14.8,
+    "n": 2124,
+    "length_km": 23.73,
+    "relief_m": 331.6,
+    "area_km2": 94.9
+   },
+   "sections": {
+    "n": 76,
+    "floor_m_median": 40,
+    "floor_m_p25": 28,
+    "floor_m_p75": 53,
+    "floor_over_bankfull": 0.93,
+    "w20_m": 212,
+    "w50_m": 934,
+    "side_deg": 5.8,
+    "closed_share": 1.0
+   }
+  },
+  "campbell": {
+   "rock": "Karmutsen basalt step (Elk Falls), drift below",
+   "kind": "hard",
+   "q_m3s": 100.0,
+   "native_note": "Campbell River and Elk Falls (about 25 m) at a volcanic rock step: mean flow about 100 m3/s (regulated)",
+   "bankfull_w_m": 70.0,
+   "trunk": {
+    "theta": 0.58,
+    "ksn_median": 11.4,
+    "n": 894,
+    "length_km": 12.8,
+    "relief_m": 184.6,
+    "area_km2": 48.5
+   },
+   "sections": {
+    "n": 33,
+    "floor_m_median": 76,
+    "floor_m_p25": 52,
+    "floor_m_p75": 144,
+    "floor_over_bankfull": 1.09,
+    "w20_m": 452,
+    "w50_m": 1018,
+    "side_deg": 4.4,
+    "closed_share": 1.0
+   }
+  },
+  "siuslaw": {
+   "rock": "Tyee sandstone and siltstone",
+   "kind": "mid",
+   "q_m3s": 60.0,
+   "native_note": "Siuslaw River's tidal lower valley and estuary at Florence: mean flow about 60 m3/s; tide about 2.4 m",
+   "bankfull_w_m": 54.2,
+   "trunk": {
+    "theta": 0.928,
+    "ksn_median": 18.9,
+    "n": 511,
+    "length_km": 27.1,
+    "relief_m": 194.4,
+    "area_km2": 147.3
+   },
+   "sections": {
+    "n": 84,
+    "floor_m_median": 114,
+    "floor_m_p25": 83,
+    "floor_m_p75": 145,
+    "floor_over_bankfull": 2.1,
+    "w20_m": 444,
+    "w50_m": 590,
+    "side_deg": 18.2,
+    "closed_share": 1.0
+   }
+  },
+  "nehalem": {
+   "rock": "Tertiary siltstone and basalt",
+   "kind": "mid",
+   "q_m3s": 75.0,
+   "native_note": "Nehalem River's lower valley and bay: mean flow about 75 m3/s; tide about 2.5 m",
+   "bankfull_w_m": 60.6,
+   "trunk": {
+    "theta": 1.536,
+    "ksn_median": 5.5,
+    "n": 1517,
+    "length_km": 35.12,
+    "relief_m": 432.8,
+    "area_km2": 147.7
+   },
+   "sections": {
+    "n": 114,
+    "floor_m_median": 68,
+    "floor_m_p25": 52,
+    "floor_m_p75": 84,
+    "floor_over_bankfull": 1.12,
+    "w20_m": 508,
+    "w50_m": 620,
+    "side_deg": 8.6,
+    "closed_share": 1.0
+   }
+  },
+  "umpqua": {
+   "rock": "Tyee sandstone; drowned lower valley",
+   "kind": "mid",
+   "q_m3s": 210.0,
+   "native_note": "Umpqua estuary and its tidal reach to Scottsburg: mean flow about 210 m3/s; tide about 2.3 m",
+   "bankfull_w_m": 101.4,
+   "trunk": {
+    "theta": 1.096,
+    "ksn_median": 22.8,
+    "n": 664,
+    "length_km": 21.84,
+    "relief_m": 257.7,
+    "area_km2": 132.2
+   },
+   "sections": {
+    "n": 75,
+    "floor_m_median": 172,
+    "floor_m_p25": 70,
+    "floor_m_p75": 332,
+    "floor_over_bankfull": 1.7,
+    "w20_m": 496,
+    "w50_m": 744,
+    "side_deg": 11.5,
+    "closed_share": 1.0
+   }
+  },
+  "nisqually": {
+   "rock": "glacial drift lowland, delta",
+   "kind": "weak",
+   "q_m3s": 40.0,
+   "native_note": "Nisqually delta and its flat-floored valley: mean flow about 40 m3/s; tide about 4.0 m",
+   "bankfull_w_m": 44.3,
+   "trunk": {
+    "theta": 0.717,
+    "ksn_median": 4.3,
+    "n": 709,
+    "length_km": 11.75,
+    "relief_m": 91.3,
+    "area_km2": 33.3
+   },
+   "sections": {
+    "n": 31,
+    "floor_m_median": 652,
+    "floor_m_p25": 60,
+    "floor_m_p75": 920,
+    "floor_over_bankfull": 14.73,
+    "w20_m": 984,
+    "w50_m": 1542,
+    "side_deg": 11.6,
+    "closed_share": 0.42
+   }
+  },
+  "ettrick": {
+   "rock": "Silurian greywacke and shale (Southern Uplands)",
+   "kind": "hard",
+   "q_m3s": 12.0,
+   "native_note": "Ettrick and Yarrow valleys, Southern Uplands: Silurian greywacke and shale, V valleys with narrow floors",
+   "bankfull_w_m": 24.2,
+   "trunk": {
+    "theta": 0.332,
+    "ksn_median": 13.2,
+    "n": 1412,
+    "length_km": 21.81,
+    "relief_m": 168.8,
+    "area_km2": 91.8
+   },
+   "sections": {
+    "n": 70,
+    "floor_m_median": 148,
+    "floor_m_p25": 109,
+    "floor_m_p75": 248,
+    "floor_over_bankfull": 6.1,
+    "w20_m": 572,
+    "w50_m": 988,
+    "side_deg": 7.3,
+    "closed_share": 1.0
+   }
+  },
+  "ystwyth": {
+   "rock": "Silurian greywacke and mudstone (Cambrian Mountains)",
+   "kind": "hard",
+   "q_m3s": 6.0,
+   "native_note": "Ystwyth valley, Cambrian Mountains: Silurian greywacke and mudstone, V valley with a narrow floor",
+   "bankfull_w_m": 17.1,
+   "trunk": {
+    "theta": 0.589,
+    "ksn_median": 48.8,
+    "n": 888,
+    "length_km": 14.36,
+    "relief_m": 340.3,
+    "area_km2": 61.6
+   },
+   "sections": {
+    "n": 41,
+    "floor_m_median": 72,
+    "floor_m_p25": 56,
+    "floor_m_p75": 96,
+    "floor_over_bankfull": 4.2,
+    "w20_m": 244,
+    "w50_m": 440,
+    "side_deg": 15.1,
+    "closed_share": 1.0
+   }
+  }
+ },
+ "estuaries": {
+  "deben": {
+   "tide_m": 3.4,
+   "hw_m": 2.0,
+   "river_q_m3s": 1.0,
+   "W0_m": 1489.5,
+   "Lb_km": 13.21,
+   "length_km": 16.06,
+   "width_m_at": {
+    "0 km": 4928,
+    "1 km": 4934,
+    "2 km": 328,
+    "4 km": 478,
+    "6 km": 924,
+    "8 km": 722,
+    "10 km": 980,
+    "12 km": 920,
+    "15 km": 480
+   },
+   "mouth_min_m": 212
+  },
+  "orwell_stour": {
+   "tide_m": 3.6,
+   "hw_m": 2.0,
+   "river_q_m3s": 1.5,
+   "W0_m": 860.6,
+   "Lb_km": 26.24,
+   "length_km": 19.04,
+   "width_m_at": {
+    "0 km": 4452,
+    "1 km": 1540,
+    "2 km": 566,
+    "4 km": 106,
+    "6 km": 434,
+    "8 km": 1114,
+    "10 km": 900,
+    "12 km": 1068,
+    "15 km": 818
+   },
+   "mouth_min_m": 188
+  },
+  "blackwater": {
+   "tide_m": 4.8,
+   "hw_m": 2.5,
+   "river_q_m3s": 2.0,
+   "W0_m": 4086.2,
+   "Lb_km": 17.65,
+   "length_km": 18.3,
+   "width_m_at": {
+    "0 km": 2564,
+    "1 km": 3372,
+    "2 km": 3280,
+    "4 km": 4008,
+    "6 km": 2600,
+    "8 km": 2496,
+    "10 km": 3038,
+    "12 km": 2286,
+    "15 km": 1554
+   },
+   "mouth_min_m": 2448
+  }
+ }
+}

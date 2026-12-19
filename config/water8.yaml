@@ -1,0 +1,70 @@
+# West's water on 8 m tiles (sim/water8.py): rivers from the 8 m flow, valley floors by rock, lakes held to the 64 m
+# lakes with real sills, falls and rapids at rock steps, tidal mouths and the dry-side estuary.
+# Every number here is a PROPOSAL (19 December 2026) until Nick confirms it. Nothing here is read at 64 m.
+# Lengths are metres (or km where named), never cells. Flows are m3/s.
+
+flow:
+  # The 8 m pass routes runoff from the climate block WITHOUT the climate proposal Nick switched on (sim/region.py,
+  # Whole.runoff); the 64 m map routes it WITH. Re-route the 8 m ground here with the runoff the 64 m map used, until
+  # the region driver is fixed (studies/water/flowcheck.py measures the difference).
+  reroute: true
+  # the life-size ladder of run.river_boost is read from config/planet.yaml, so widths match the 64 m map's rule
+
+channel:
+  min_km2: 0.25            # a channel with water from this catchment (8 m flow); smaller hollows stay dry (as render/tile.py)
+  # Hydraulic geometry on the life-size flow (the ladder): the map's own rule for rivers (rivers.width_coef 7,
+  # rivers.depth_coef 0.5, exponent 0.4: bankfull). Checked against gauged rivers in studies/water/README.md.
+  width_coef: 7.0          # bankfull width m = 7 Q^0.5
+  width_exp: 0.5
+  depth_coef: 0.5          # bankfull depth m = 0.5 Q^0.4
+  depth_exp: 0.4
+  water_share: 0.6         # the ordinary water stands at this share of bankfull depth (as sim/rivers.py)
+  min_width_m: 1.5         # a brook is never narrower than this
+  min_depth_m: 0.8         # every channel holds at least one block of water (render/tile.py water.min_depth_m)
+  smooth_passes: 3         # Chaikin passes rounding the 8 m zigzag of creek centrelines
+
+profile:
+  # The water surface along each channel never rises downstream. Where the bed steps down over rock the water steps too:
+  step_window_m: 48        # a step is measured over this run of channel
+  rapid_slope: 0.04        # bed slope over the window above this on rock: a rapid (a riffle of broken water)
+  fall_slope: 0.25         # ... above this: a fall (water leaves the bed). Real: falls stand where a hard bed caps a
+  fall_min_m: 2.0          # soft one or at a fault; at least this high to count
+  rock_sed_m: 1.0          # the bed is rock where loose sediment is thinner than this
+  smooth_m: 40             # bed noise shorter than this is smoothed out of the long profile before steps are found
+
+floors:
+  # Valley floors by rock. A river in weak rock (shale, clay, young beds, fault rock) swings from wall to wall and planes
+  # a flat floor many channels wide; in hard rock (greywacke, sandstone, gneiss, granite, basalt) it cuts down and keeps
+  # a narrow floor. Floor width = coef x bankfull width, at most max_m, read from real valleys (studies/water/README.md).
+  enabled: true
+  floor_coef: {weak: 12.0, mid: 5.0, hard: 2.5}
+  floor_max_m: {weak: 900, mid: 400, hard: 160}
+  weak: [shale, clay, young_beds, fault_rock, chalk, ash, tuff, sea_floor]
+  hard: [greywacke, sandstone, gneiss, granite, basalt, north_gneiss, limestone, reef]
+  floor_above_water_m: 0.8 # the floor stands this far above the ordinary water (bankfull: a flood covers it)
+  floor_grade: 0.6         # the floor's own fall follows the river's water surface; across it, it rises gently by this
+                           # share of the bankfull depth from the bank to the wall foot
+  toe_m: 40                # the wall meets the floor over this distance (a concave foot, colluvium)
+  max_cut_m: 25            # the floor is never cut more than this into the 8 m ground (a valley that wide is a different story)
+  min_flow: 0.5            # life-size flow (m3/s) from which a river makes a floor at all
+
+lakes:
+  hold_level: true         # each 64 m lake (0.01 km2 and up) stands at its 64 m level
+  sill_rock_m: 4.0         # an outlet cut too deep is shut by a rock sill: at most this much rock is put back, as a lip
+  sill_len_m: 64           # over at most this length of the outlet (a lip, not a dam)
+  min_km2: 0.01
+
+tide:
+  # From the chain's tide map (out/coast/tides_64.npz, `range_m`): spring range; mean sea level is the writer's y 62.
+  file: coast/tides_64.npz
+  hw_share: 0.5            # high water: the map's high_water_m (springs); without it, this share of the spring range
+  marsh_band_m: [0.3, 0.05]   # salt marsh from (high water - first) to (high water + second)
+
+estuary:
+  # A funnel: width below high water W(x) = W0 exp(-x / Lb) from the mouth, until it narrows to the river's own width.
+  # W0 and Lb are read from real small mesotidal estuaries (Deben, Orwell, Blackwater, Odiel): studies/water/README.md
+  enabled: true
+  mouth_width_m: 450       # width below high water at the mouth
+  converge_km: 3.5         # convergence length Lb
+  low_channel_share: 0.25  # the low-water channel takes this share of the width (the rest is flats and marsh)
+  max_lower_m: 6.0         # no ground is lowered more than this to make the funnel
