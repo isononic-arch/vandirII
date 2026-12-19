@@ -1,0 +1,115 @@
+# East at 8 m (iteration 7). PROPOSALS until Nick confirms. Nothing in the 64 m whole-map run reads this file.
+# Read by sim/transfer.py (fine relief from real ground), sim/karst.py, sim/crater.py and sim/cones.py; the switches that
+# hook them into the 8 m pass are under `region:` in config/planet.yaml. Explained in studies/east/README.md.
+
+lands: [east]                 # the 8 m additions act only on these lands (land_id of the 64 m map)
+
+# ---------------------------------------------------------------- which recipe where
+# Nick's ruling of 19 December: the collage of real detail (B) on East's dry soft-rock hills, the process recipe (A, the
+# kernel's own 8 m relief) on the wet river-cut ranges. Weight of B = dry(runoff) x rock(unit), smoothed so the change is a
+# band, never a line. Runoff is the 64 m map's runoff times the province's runoff share (what the kernel's rivers get).
+recipe:
+  runoff_dry: 0.08            # m/yr: at or below this the rivers have almost no power (the fine-relief study's tile: 0.04)
+  runoff_wet: 0.30            # m/yr: at or above this our own kernel makes the 8 m relief (West's range: 0.8)
+  rock:                       # how well the dry sources fit each rock (1 = the soft-rock hills they come from)
+    default: 0.5
+    shale: 1.0
+    sandstone: 1.0
+    young_beds: 1.0
+    clay: 1.0
+    chalk: 1.0
+    limestone: 1.0            # limestone takes the limestone sources (transfer.kinds)
+    tuff: 0.9
+    ash: 0.9
+    fault_rock: 0.8
+    basalt: 0.6
+    greywacke: 0.4
+    sea_floor: 0.4
+    granite: 0.25
+    gneiss: 0.25
+    north_gneiss: 0.0
+    reef: 0.0
+  smooth_m: 400               # Gaussian blur of the weight, so a rock contact makes a band about 1.5 km wide
+
+# ---------------------------------------------------------------- B: real detail
+transfer:
+  kinds:                      # which pool of real places a node draws from, by the 64 m rock under it
+    default: east_dry
+    limestone: east_lime
+    chalk: east_lime
+  split_sigma_m: 120          # the band under about 600 m is taken from the real places (relief.yaml split_sigma_m)
+  aspect_sigma_m: 300         # regional downslope, from the 64 m ground smoothed at this sigma
+  lattice_m: 1000             # patch centres on a world lattice this far apart
+  ramp_m: 300                 # blend between neighbouring patches
+  slot_m: 1000                # real windows on a grid this far apart in each source
+  slope_classes: 2            # windows split by regional slope; a node takes one of its own class
+  amp_clip: [0.4, 2.5]        # limits of the amplitude rescale
+  coast_taper_m: 60           # detail fades to nothing over this distance from the sea
+  turn_jitter_deg: 25         # position-keyed turn added to the downslope match, so lattice rows do not all face one way
+  valley_km2: 2.0             # detail damped on 64 m valley floors from this drainage area (km2) ...
+  valley_keep: 0.5            # ... to this share at ten times it (wider damping left featureless smooth patches, tile 1)
+  unify_years: 20000          # the short unifying erosion pass (same kernel settings as the fine-relief study's A)
+  unify_margin_km: 1.5        # the pass runs on the tile plus this, not on the whole 4 km margin (time, memory)
+  lake_min_depth_m: 1.0e9     # the clean-up after the pass fills every closed hollow: in 0.3 m of rain a hollow on shale fills
+  lake_min_area_m2: 1.0e12    # with silt (tile 1 kept 2.8 km2 of false ponds); dolines and the crater are added after it
+  # rambla floors: dry-country channels get the flat gravel bed of flash floods (Rambla de Tabernas, the Negev's wadis):
+  # width = coef x sqrt(area km2) m, from from_km2 up. Real: 30 to 60 m at 10 km2, 100 to 200 m at 100 km2.
+  rambla_coef_m: 20.0
+  rambla_from_km2: 1.0
+  rambla_max_m: 200
+
+# ---------------------------------------------------------------- the engine track: rare desert floods
+floods:                       # tested in studies/east/floods.py on a kernel copy; to be ported into sim/lem.c behind
+                              # parameters that are off by default once the lead's third cut is merged. Best trial so far:
+  storm_share: 0.01           # share of the time the channels run: the year's runoff comes in floods 1/storm_share times
+                              # the mean flow (Negev and Tabernas floods: a few hours to days a year)
+  theta: 3.0                  # stream power the bed needs before it moves, in the kernel's units (K x (q/p0)^m x S; a hillside
+                              # cell scores about 3 during a flood, a small channel about 20)
+  k_bare: 8.0                 # erodibility on bare dry ground over the 64 m value (Langbein and Schumm 1958: sediment yield
+                              # peaks near 0.3 m of effective rain, where plant cover is thin; 3 to 10 times wooded ground)
+  a_ch_m2: 400                # channel heads on bare ground (badlands: 100 to 500 m2, Montgomery and Dietrich 1992)
+  kd: 0.004                   # soil creep on bare dry ground, m2/yr (slower than the wet ranges' 0.01)
+
+# ---------------------------------------------------------------- karst
+karst:
+  units: [limestone, chalk]
+  doline_per_km2: 6.0         # on gentle limestone in a wet karst; scaled by rain (below)
+  rain_full_m: 0.9            # ... full density at this rain (Causses); half at 0.45 m (Murge); dry Gador tops 1 to 3 per km2
+  rain_none_m: 0.15
+  slope_max_deg: 12           # dolines on ground gentler than this (fading from 8)
+  diam_m: [40, 250]           # log-uniform diameters (Causses 20 to 300 m; Murge 30 to 250 m)
+  depth_ratio: [0.10, 0.30]   # depth / diameter (bowls 0.1 to 0.2, funnels to 0.3)
+  min_spacing_m: 60
+  ponor_min_km2: 1.0          # ... and drain at least this much (a blind valley worth the name)
+  ponor_max_m3s: 0.5          # streams smaller than this sink where they cross onto limestone (a ponor at a blind valley's head)
+  blind_depth_m: 6.0          # the closed hollow at the swallow hole
+  dry_valley_km2: 0.2         # valleys on limestone draining more than this, with no surface stream, are marked dry valleys
+  polje_min_km2: 1.0          # a flat closed basin on limestone at least this large becomes a polje (none is forced)
+
+# ---------------------------------------------------------------- the crater (Nick: "B for crater", 19 December)
+crater:
+  x_km: 21.9
+  y_km: 4.7
+  diameter_m: 1200            # rim crest to rim crest
+  depth_ratio_fresh: 0.20     # rim crest to true floor, fresh simple crater (Pike 1977: 0.196 D)
+  rim_ratio_fresh: 0.036      # rim crest above the old ground (Pike 1977)
+  breccia_fill: 0.35          # share of the fresh depth filled by fall-back breccia and slope debris at once (Meteor: ~0.3)
+  age_kyr: 100                # PROPOSAL: between Meteor Crater (50) and Wolfe Creek (120)
+  kd_m2yr: 0.002              # slope wear on the walls and rim (dry climate)
+  infill_mm_yr: 0.12          # playa silt and wind-blown dust settling on the floor (Meteor: about 30 m of lake beds in 50 kyr
+                              # after a wetter Pleistocene; dry Holocene rates are far lower)
+  ejecta_reach: 2.5           # the ejecta blanket reaches this many crater radii
+  ejecta_exp: 3.0             # thickness falls as (r/R)^-exp (McGetchin and others 1973)
+  rays: 7                     # lobes in the ejecta blanket (position-keyed)
+  gullies: 14                 # radial gullies cut in the inner wall (Meteor Crater has about 20)
+  evap_m: 1.4                 # open-water evaporation in East's dry south, m/yr (Almeria 1.3 to 1.6)
+  runoff_coef: 0.12           # share of the rain on the bowl that runs to the floor in storms (rock walls, thin soil)
+  seep_m: 0.5                 # m/yr lost into the breccia under a pond (Meteor's floor drains to its aquifer)
+
+# ---------------------------------------------------------------- East's puy cones (picture only: they need the 64 m map)
+cones:
+  height_ratio: 0.18          # cone height / basal width (fresh scoria cones 0.18, Wood 1980)
+  crater_ratio: 0.40          # summit crater width / basal width
+  flow_km: 2.5                # lava flow (coulee) length down the slope from the cone
+  flow_width_m: 400
+  flow_thick_m: 12

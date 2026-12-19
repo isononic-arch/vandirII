@@ -1,0 +1,79 @@
+"""East at 8 m (iteration 7): crater shape, world-keyed karst, the recipe weight, and that boxes off East are untouched."""
+
+import numpy as np
+import pytest
+
+from sim import crater as cr
+from sim import east8
+from sim import karst as ks
+from sim import transfer as tr
+
+
+def test_crater_shape_on_flat_ground_is_a_simple_crater():
+    c = tr.CFG["crater"]
+    dx = 8.0
+    n = 600
+    x0, z0 = c["x_km"] * 1000 - n * dx / 2, c["y_km"] * 1000 - n * dx / 2
+    h = np.full((n, n), 300.0)
+    sed = np.zeros((n, n), np.float32)
+    oc = np.zeros((n, n), bool)
+    h2, s2, rec = cr.stamp(h, sed, oc, x0, z0, dx)
+    from studies.east.landforms import crater
+    m = crater(h2, dx, rec["centre_rc"], c["diameter_m"] / 2, before=h)
+    # real simple craters (studies/east/README.md): depth/width 0.05 to 0.15 once aged, rim 0.02 to 0.045 D above the ground
+    assert 0.9 * c["diameter_m"] < m["diameter_m"] < 1.15 * c["diameter_m"]
+    assert 0.07 < m["depth_ratio"] < 0.17
+    assert 0.015 < m["rim_above_old_ground_m"] / m["diameter_m"] < 0.05
+    assert rec["playa"].sum() > 0
+
+
+def test_crater_off_the_raster_changes_nothing():
+    h = np.full((50, 50), 10.0)
+    h2, s2, rec = cr.stamp(h, np.zeros((50, 50), np.float32), np.zeros((50, 50), bool), -90000.0, -30000.0, 8.0)
+    assert rec == {} and np.array_equal(h, h2)
+
+
+def test_dolines_are_keyed_on_world_position():
+    """Two overlapping boxes place the same dolines in their overlap."""
+    dens = np.full((400, 400), 5.0)
+    a = ks.place_dolines(dens, 20000.0, 0.0, 8.0)
+    b = ks.place_dolines(dens[:, :300], 20800.0, 0.0, 8.0)          # shifted by 100 cells
+    pick = lambda d, lo, hi: {(round(x), round(z)) for x, z in zip(d[0], d[1]) if lo + 400 < x < hi - 400 and 400 < z < 2800}
+    sa, sb = pick(a, 20800.0, 23200.0), pick(b, 20800.0, 23200.0)
+    assert sa and sa == sb
+
+
+def test_recipe_weight_dry_soft_rock_against_wet_gneiss():
+    names = ["shale", "gneiss"]
+    runoff = np.full((60, 120), 0.04)
+    runoff[:, 60:] = 0.8
+    units = np.zeros((60, 120), np.int64)
+    units[:, 60:] = 1
+    w = tr.recipe_weight(runoff, units, names, np.ones((60, 120), bool), 64.0)
+    assert w[30, 5] > 0.95 and w[30, 115] < 0.05
+    assert np.all(np.diff(w[30]) <= 1e-9)                         # a band, falling smoothly, no step back up
+
+
+class _W:
+    lands = ["north", "west", "east"]
+
+    def __init__(self, shape, land):
+        self.land_id = np.full(shape, land)
+
+
+def test_hooks_leave_boxes_off_east_unchanged():
+    shape = (40, 40)
+    h = np.random.default_rng(0).normal(100, 5, shape)
+    sed = np.zeros(shape, np.float32)
+    oc = np.zeros(shape, bool)
+    w = _W(shape, 1)                                               # all West
+    for f in (east8.transfer, east8.karst):
+        h2, s2, rec = f(h, sed, oc, w, None, (0, 320, 0, 320), 8, {}, None, lambda *a: None)
+        assert h2 is h and rec == {}
+    surf, rec = east8.dry_lakes(h, h + 1, h * 0, oc, w, None, (0, 320, 0, 320), 8, {}, None, lambda *a: None)
+    assert rec == {}
+
+
+def test_spread_multiplier_keeps_repeats_far_apart():
+    b, d = tr.spread_multiplier(500)
+    assert d >= 20                                                # 20 lattice steps of 1 km: beyond a 16 km view

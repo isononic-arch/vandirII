@@ -377,6 +377,17 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     if lake_level is not None:
         surf = np.where(np.isfinite(lake_level), np.maximum(lake_level, h), surf)
     mark("shore", t1)
+    # >>> m3-east (PROPOSAL, iteration 7): East's dry-country detail, karst and crater; sim/east8.py, config/east.yaml
+    if rg.get("east_transfer", False):                           # fine relief from real ground where East is dry
+        from sim import east8
+        h, sed, icerec = east8.transfer(h, sed, ocean, w, W, box, dx, icerec, stats, log)
+    if rg.get("east_karst", False):                              # dolines, sinking streams and dry valleys on limestone
+        from sim import east8
+        h, sed, icerec = east8.karst(h, sed, ocean, w, W, box, dx, icerec, stats, log)
+    if rg.get("east_crater", False):                             # the crater at spot B (Nick, 19 December)
+        from sim import east8
+        h, sed, icerec = east8.crater(h, sed, ocean, w, W, box, dx, icerec, stats, log)
+    # <<< m3-east
     if rg.get("guide_rivers", False):                            # keep the 64 m rivers' courses across flats, then route again
         t1 = time.time()
         h, guided = guide_rivers(h, W.l0, box, dx, float(rg.get("guide_max_m", 3.0)))
@@ -389,6 +400,11 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
             surf = np.where(np.isfinite(lake_level), np.maximum(lake_level, h), surf)
         mark("guide_and_route", t1, guided_cells=int(guided))
         del P, surf_k, ocean_k
+    # >>> m3-east: closed hollows in East's dry country hold only the water their catchment supplies (sim/east8.py)
+    if rg.get("east_dry_lakes", False):
+        from sim import east8
+        surf, icerec = east8.dry_lakes(h, surf, q, ocean, w, W, box, dx, icerec, stats, log)
+    # <<< m3-east
     riv = {}
     if stop == "ice":
         return save(name, w, W, h, sed, q, surf, ocean, recv, kept, icerec, lake_level, stats, out_dir, cfg)

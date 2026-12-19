@@ -1869,9 +1869,18 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
     fail_deg: 56                  # walls freed of ice stand steeper on finer cells (52 at 64 m; the 8 m pass uses 1.5 x the tangent)
     drumlin_len_m: 450            # real drumlins: 250 to 1,000 m long, 100 to 300 m wide (Clew Bay, Boston Harbor)
     drumlin_width_m: 150
+  # >>> m3-east (PROPOSAL, iteration 7): East's 8 m additions; settings in config/east.yaml. Each acts only on the lands
+  # listed there (East), so boxes elsewhere come out as before (tests/test_east8.py)
+  east_transfer: true             # fine relief from real ground on dry country (sim/transfer.py)
+  east_karst: true                # dolines, sinking streams, dry valleys on limestone (sim/karst.py)
+  east_crater: true               # the crater at spot B (sim/crater.py)
+  east_dry_lakes: true            # closed hollows hold only the water their catchment supplies
+  # <<< m3-east
   tiles:                          # x0, x1, y0, y1 in world km
     harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin
     range_coast: [-82, -66, -21, -5]    # West's highest summit down to the north-west (windward) coast
+    east_dry: [24, 40, -12, 4]          # East's dry lee hills: the fine-relief study's East tile (iteration 7)
+    east_crater: [14, 30, -3, 13]       # East's dry limestone hills round spot B, the crater (iteration 7)
 
 rivers:                           # river planform after the erosion run (sim/rivers.py, sim/cells.py; PROPOSAL, 17 Dec 2026)
   enabled: true

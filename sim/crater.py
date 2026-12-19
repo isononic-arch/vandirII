@@ -1,0 +1,156 @@
+"""The meteor crater at spot B on East's dry limestone hills (PROPOSAL, iteration 7; settings in config/east.yaml `crater`).
+
+Nick chose the place on 19 December ("B for crater"): about 1.2 km across, near x 21.9, y 4.7 km, hard rim rock like
+Meteor Crater's. Nothing on the map causes a crater, so it is stamped, but as a rule from the measured shape of real
+simple craters, not as a copy of one:
+
+- Fresh shape (Pike 1977, simple craters on Earth): true depth rim crest to floor 0.196 D, rim crest 0.036 D above the
+  old ground. A share of the cavity is filled at once by fall-back breccia (Meteor Crater: about a third).
+- Rim and ejecta: the rim is the overturned flap plus the ejecta, falling off as (r / R)^-3 (McGetchin, Settle and Head
+  1973) to about 2.5 radii, in lobes. In jointed limestone the outline turns squarish (Meteor Crater's is set by two joint
+  sets); the joint directions are a position-keyed draw.
+- Ageing to `age_kyr` in a dry climate: slope wear (linear creep, kd x age), gullies cut down the inner wall with small
+  fans at their feet, and playa silt and dust settling on the floor.
+- The floor: whatever water the bowl collects (rain x runoff share over the area inside the rim) against evaporation and
+  seepage into the breccia decides whether it holds a pond, and how big (`water_balance`).
+
+Yardsticks, measured from real elevation data in studies/east/crater.py: Meteor Crater (Arizona), Tswaing (South
+Africa), Wolfe Creek (Western Australia), Lonar (India). Ours is a mix: Meteor's limestone and squarish rim, Wolfe Creek's
+dry climate and filled floor, an age between them.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from scipy import ndimage as ndi
+
+from sim.transfer import CFG as ECFG, seed_of, smoothstep
+
+
+def _u(*parts):
+    return (seed_of("east", "crater", *parts) & 0xFFFFFF) / float(0x1000000)
+
+
+def profile(r_norm, theta, cfg=None):
+    """Fresh crater relief (m) relative to the old ground at normalised radius r/R and bearing theta (radians): bowl
+    inside, rim and ejecta outside. Returns (relief, ejecta thickness)."""
+    c = cfg or ECFG["crater"]
+    D = float(c["diameter_m"])
+    rim = float(c["rim_ratio_fresh"]) * D
+    depth = float(c["depth_ratio_fresh"]) * D * (1 - float(c["breccia_fill"]))     # rim crest to the breccia floor
+    floor = rim - depth
+    # a squarish outline in jointed rock, and lobes in the ejecta, both keyed on the crater's place
+    j0 = 2 * np.pi * _u("joints")
+    r = r_norm / (1 + 0.045 * np.cos(4 * (theta - j0)))
+    lobes = np.zeros_like(theta)
+    for k in range(int(c["rays"])):
+        a = 2 * np.pi * _u("ray", k)
+        lobes += np.exp(-0.5 * (np.angle(np.exp(1j * (theta - a))) / 0.35) ** 2)
+    lobes = 0.65 + 0.7 * lobes / max(1.0, lobes.max())
+    rimvar = 1 + 0.12 * np.cos(3 * (theta - 2 * np.pi * _u("rim3"))) + 0.06 * np.cos(5 * (theta - 2 * np.pi * _u("rim5")))
+    s = np.clip((r - 0.12) / 0.88, 0, 1)
+    inside = floor + (rim * rimvar - floor) * s ** 2.0
+    reach = float(c["ejecta_reach"])
+    taper = smoothstep((reach - r) / (reach - 1.0) * 2.0)
+    lobe = 1 + (lobes - 1) * smoothstep((r - 1.05) / 0.4)
+    out_rel = rim * rimvar * np.maximum(r, 1.0) ** -float(c["ejecta_exp"]) * taper * lobe
+    rel = np.where(r <= 1.0, inside, out_rel)
+    ejecta = np.where(r > 1.0, out_rel * 0.7, 0.0)                     # outside the rim, 70 % is loose ejecta (blocks, breccia)
+    return rel, ejecta
+
+
+def gullies(r_norm, theta, R, cfg=None):
+    """Lowering (m, positive down) by radial gullies on the inner wall, cut over the crater's age."""
+    c = cfg or ECFG["crater"]
+    age = float(c["age_kyr"])
+    out = np.zeros_like(r_norm)
+    for k in range(int(c["gullies"])):
+        a = 2 * np.pi * _u("gully", k)
+        d = 1.5 + 8.5 * _u("gully_d", k) ** 2                          # most shallow, a few cut 6 to 10 m deep
+        d *= min(1.0, age / 100.0) ** 0.5
+        width = (10.0 + 18 * _u("gully_w", k)) / R                     # radians at the rim, about 10 to 28 m
+        bend = (_u("gully_b", k) - 0.5) * 0.5                          # gullies follow joints and wander, not spokes
+        start = 0.45 + 0.3 * _u("gully_s", k)                          # some reach the floor, most die out on the wall
+        ang = np.angle(np.exp(1j * (theta - a - bend * (1 - r_norm) ** 2 * 4)))
+        along = smoothstep((r_norm - start) / 0.15) * smoothstep((1.0 + 0.04 * _u("gully_e", k) - r_norm) / 0.1)
+        out += d * along * np.exp(-0.5 * (ang * np.maximum(r_norm, 0.3) / width) ** 2)
+    return out
+
+
+def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
+    """Stamp the aged crater on an 8 m raster whose first cell's corner is at (x0, z0) metres. Returns h, sed and a record
+    (crater, rim crest, ejecta, playa, the floor level). The raster is returned unchanged if the crater is not on it."""
+    c = cfg or ECFG["crater"]
+    D = float(c["diameter_m"])
+    R = D / 2
+    cx, cz = float(c["x_km"]) * 1000.0, float(c["y_km"]) * 1000.0
+    ny, nx = h.shape
+    reach = float(c["ejecta_reach"]) * R * 1.15
+    c0, c1 = int((cx - reach - x0) / dx), int(np.ceil((cx + reach - x0) / dx))
+    r0, r1 = int((cz - reach - z0) / dx), int(np.ceil((cz + reach - z0) / dx))
+    if c1 <= 0 or r1 <= 0 or c0 >= nx or r0 >= ny:
+        return h, sed, {}
+    pad = int(np.ceil(3 * np.sqrt(2 * float(c["kd_m2yr"]) * float(c["age_kyr"]) * 1e3) / dx)) + 4
+    a0, a1, b0, b1 = max(r0 - pad, 0), min(r1 + pad, ny), max(c0 - pad, 0), min(c1 + pad, nx)
+    sl = (slice(a0, a1), slice(b0, b1))
+    hh = np.asarray(h[sl], np.float64)
+    X = x0 + (np.arange(b0, b1) + 0.5) * dx
+    Z = z0 + (np.arange(a0, a1) + 0.5) * dx
+    XX, ZZ = np.meshgrid(X, Z)
+    rn = np.hypot(XX - cx, ZZ - cz) / R
+    th = np.arctan2(ZZ - cz, XX - cx)
+    # the old ground under the crater: the ground smoothed over about half a radius, so the crater sits in rolling ground
+    # as it is (on a slope its rim stands higher on the downhill side, as Meteor Crater's does); inside the rim the cavity
+    # is cut from that smooth ground, outside the rim the rim and ejecta lie on the real ground
+    smooth = ndi.gaussian_filter(hh, 0.4 * R / dx, mode="nearest")
+    base = smooth + smoothstep((rn - 0.9) / 0.4) * (hh - smooth)
+    rel, ej = profile(rn, th, c)
+    # ageing: slope wear smooths the fresh relief (linear creep: a Gaussian of variance 2 kd t), gullies cut the inner wall,
+    # and the floor fills with playa silt to a level
+    age = float(c["age_kyr"]) * 1e3
+    sig = np.sqrt(2 * float(c["kd_m2yr"]) * age) / dx
+    rel = ndi.gaussian_filter(rel, sig, mode="nearest")
+    rel -= gullies(rn, th, R, c) * (rn < 1.05)
+    # rock ledges and talus on the walls, blocky hummocks on the ejecta (position-keyed noise, 16 to 120 m)
+    from studies.relief.common import fbm
+    nz = fbm(XX, ZZ, 120.0, 16.0, 2.8, seed_of("east", "crater", "rough") & 0x7FFFFFFF)
+    wall = smoothstep((rn - 0.35) / 0.25) * smoothstep((1.1 - rn) / 0.1)
+    apron = smoothstep((rn - 1.0) / 0.1) * smoothstep((float(c["ejecta_reach"]) - rn) / 0.8)
+    rel += nz * (2.5 * wall + 1.8 * apron)
+    ledge = 3.0 * np.round(rel / 6.0) * 2 - rel                          # strata benches: the wall steps every 6 m
+    rel += 0.25 * wall * smoothstep((rn - 0.55) / 0.2) * ledge
+    new = base + rel
+    fill = float(c["infill_mm_yr"]) * 1e-3 * age
+    inner = rn < 0.95
+    low = float(np.min(new[inner]))
+    level = low + fill
+    playa = inner & (new < level)
+    # the playa is not dead flat: it dips 0.6 m towards its middle, where the last water stands
+    dip = 0.6 * (1 - np.clip(rn / max(float(np.sqrt(playa.sum() * dx * dx / np.pi)) / R, 1e-3), 0, 1) ** 2)
+    new = np.where(playa, level - dip, new)
+    # fans of gully debris on the floor's edge are part of the fill; the floor's deposits are loose
+    out_h = np.array(h, np.float64)
+    out_s = np.array(sed, np.float32)
+    keep = ocean[sl]
+    out_h[sl] = np.where(keep, hh, new)
+    s_new = np.where(playa, np.maximum(out_s[sl], fill), out_s[sl] + np.where(rn > 1.0, ej, 0.0).astype(np.float32))
+    s_new = np.where(inner & ~playa, np.minimum(out_s[sl], 0.5), s_new)            # bare rock walls
+    out_s[sl] = np.where(keep, out_s[sl], s_new).astype(np.float32)
+    rec = dict(crater=np.zeros(h.shape, bool), ejecta=np.zeros(h.shape, np.float32), playa=np.zeros(h.shape, bool))
+    rec["crater"][sl] = rn <= 1.0
+    rec["ejecta"][sl] = np.where(rn > 1.0, ej, 0.0)
+    rec["playa"][sl] = playa
+    rec["floor_level"] = float(level)
+    rec["centre_rc"] = ((cz - z0) / dx, (cx - x0) / dx)
+    return out_h, out_s, rec
+
+
+def water_balance(rain_m, temp_c, inside_km2, cfg=None):
+    """Mean area of standing water (m2) the bowl can keep: what runs in (rain x runoff share over the bowl) against what
+    leaves (open-water evaporation less rain on the pond, plus seepage into the breccia). Evaporation from temperature
+    (about 1.4 m/yr at 15 C, the Almeria and Murcia coast's pans; config `evap_m` is that value at 15 C)."""
+    c = cfg or ECFG["crater"]
+    inflow = float(c["runoff_coef"]) * rain_m * inside_km2 * 1e6
+    evap = float(c["evap_m"]) * (0.6 + 0.4 * temp_c / 15.0)
+    loss = max(evap - rain_m + float(c["seep_m"]), 0.05)
+    return inflow / loss, dict(inflow_m3yr=inflow, evap_m=evap, loss_m=loss)
