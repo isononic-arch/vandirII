@@ -1919,6 +1919,9 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
     fail_deg: 56                  # walls freed of ice stand steeper on finer cells (52 at 64 m; the 8 m pass uses 1.5 x the tangent)
     drumlin_len_m: 450            # real drumlins: 250 to 1,000 m long, 100 to 300 m wide (Clew Bay, Boston Harbor)
     drumlin_width_m: 150
+  iceforms:                       # ice forms laid on the 8 m ground after the ice ages (sim/iceforms.py; PROPOSAL, North, iteration 6)
+    enabled: false                # off: North's tiles are run by sim/iceforms.py on the 64 m ground itself (Nick, 19 December)
+    config: config/iceforms.yaml
   tiles:                          # x0, x1, y0, y1 in world km
     harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin
     range_coast: [-82, -66, -21, -5]    # West's highest summit down to the north-west (windward) coast

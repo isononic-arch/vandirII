@@ -1,0 +1,249 @@
+# Ice forms at 8 m on top of the 64 m ice-carved ground, and today's snow and ice (sim/iceforms.py, sim/snow.py).
+# PROPOSAL, M3 iteration 6 (North), 19 December 2026. Nothing here is read by the 64 m whole-map run.
+# Real yardsticks for every number: studies/iceforms/README.md.
+
+dx: 8                             # cell size, m
+halo_km: 3.5                      # ground computed round each tile and cut away after; every form reaches less than this, so overlapping tiles agree
+seed: 20261219                    # key for the position-keyed draws (with world position)
+
+tiles:                            # x0, x1, y0, y1 world km
+  north_fjords: [-80, -64, -70, -54]    # the fine-relief study's North tile: west fjords rising to the gneiss plateau
+  north_plateau: [-75, -59, -74, -58]   # the plateau, its icefield ground and the lake-dotted fjell
+
+notch:                            # the 64 m map's diagonal ripple (4 cells of 64 m) taken out of the 64 m ground the 8 m pass starts from (PROPOSAL)
+  enabled: false                  # OFF: on North's fjord tile the diagonals carry no excess at 200-320 m (0.96 of other directions);
+                                  # the notch removed real relief (to 0.28) and moved walls by 8 m (99th pct) and summits by 5 m
+  wl_m: [200, 320]                # wavelengths
+  width_deg: 15                   # wave vectors within this of the two diagonals
+  keep: 0.5                       # amplitude kept (measured: the diagonals carry 1.4 to 1.8 times the power of other directions)
+
+destreak:                         # diagonal streaks of the 64 m map damped (sim.iceforms.destreak64; PROPOSAL)
+  enabled: false                  # OFF: second failed try at the streaks (after the notch). It moved summits by up to 10 m and left
+                                  # the streaked patch's anisotropy at 2.4 (strongest direction over the median, 150-700 m). Parked
+  band_m: [150, 400]              # the streaks' scale: between two Gaussians of these widths
+  window_m: 600                   # orientation and coherence over this window
+  fall_m: 500                     # the fall line from the ground smoothed over this
+  gain: 1.5                       # damping = gain x coherence x sin^2(2 x angle to the fall line)
+  max_damp: 0.8                   # at most this share of the band removed
+  max_m: 8                        # and never more than this many metres (700 m moved summits by 232 m)
+
+troughs:                          # U cross-sections in valleys the ice filled thickly
+  enabled: true
+  ice_min_m: 250                  # where at least this much ice stood (64 m ice record)
+  axis_km2: 5.0                   # trough axes: valleys draining at least this much (lakes and sea read at their surface)
+  upland_m: 2000                  # the upland beside a trough: the highest ground within this window, smoothed over half of it
+  reach_m: 2500                   # the remap reaches this far from the axis
+  floor_smooth_m: 300             # the floor height under each cell, smoothed over this
+  depth_min_m: 250                # and only where the trough is at least this deep
+  scurve: 0.5                     # remap strength k. Measured on the fjord tile against Aurland, Naeroy, Eidfjord, Jostedal, Folgefonna:
+                                  # k 0.5 gives walls 31 deg (real 29 to 34), shape b 1.55 (1.30 to 1.58), floors 450 m (320 to 580)
+  area_min_km2: 2.0               # flat sediment floors in valleys draining at least this much
+  floor_half_m: [60, 420]         # half-width of the flat floor, from small to large valleys (real floors 200 to 900 m wide)
+  floor_area_km2: [2, 150]        # ... over this range of drainage area
+  cross_rise: 0.02                # ... rising this much towards the walls (fans and cones at the wall foot)
+  fill_max_m: 60                  # never fill more than this
+  floor_max_deg: 6                # only on valley floors gentler than this (64 m ground over 100 m)
+  # Rock steps on the walls were tried twice (contour-wise benches; patchy, wandering steps) and dropped: they drew stripes
+  # and moved the steepest 48 m of wall only from 49 to 52 degrees (real 56 to 61). See studies/iceforms/README.md.
+
+gullies:                          # gullies and ribs down steep walls, talus aprons at their foot (PROPOSAL, lead's review)
+  enabled: true
+  slope_deg: [26, 38]             # on ground steeper than this (over smooth_m), fading in between
+  smooth_m: 48
+  spacing_m: 180                  # gully spacing across the slope (Sognefjord's and Fiordland's walls: a chute every 50 to 200 m)
+  length_m: 1000                  # and their length down it (600 with two octaves meandered like worm tracks)
+  octaves: 1
+  straight: true                  # gullies straight down the fall line (zero-lines of 2D noise closed into loops and rings)
+  depth_m: 18                     # depth of a gully below its ribs
+  sharp: 3.0                      # gully profile: (1 - |n|)^sharp, narrow V-gullies between broad ribs
+  talus_m: 6                      # talus apron thickness at the wall foot
+  talus_reach_m: 120
+  method: trace                   # trace: lines down the true fall line (lead's review); noise: the earlier stretched-noise rule
+  trace:
+    spacing_m: 200                # one seed per this grid (world-keyed, jittered); 150 drew a comb, 260 too few (sharpness 0.20) beside Naeroyfjord's walls
+    depth_spread: [0.25, 1.4]     # each gully's depth x a world-keyed draw, squared: a few deep chutes, most shallow
+    start_deg: 33                 # seeds on walls steeper than this start a gully
+    stop_deg: 24                  # a gully ends where the ground eases below this
+    smooth_m: 24                  # the fall line read on the ground smoothed over this
+    step_m: 4
+    length_m: 1500
+    depth_m: 16                   # full depth, reached after grow_m
+    grow_m: 250
+    half_width: 2.2               # V half-width = this x depth (side slopes about 24 degrees steeper than the wall)
+    cone_m: 8                     # debris cone height at the foot
+    cone_r_m: 90
+
+  kernel:                         # the second candidate: our own kernel since the ice left, on walls only (method: kernel)
+    years: 12000
+    dt: 500
+    k_factor: 10                  # 64 m erodibility x this on hillsides (the fine-relief study's candidate A)
+    kd: 0.01
+    a_ch_m2: 2000                 # channel heads
+    nl_creep: 1.0
+    slope_deg: [26, 34]           # laid on ground steeper than this, fading in between
+
+bands:                            # cliff bands and benches from the rock beds on steep ground (PROPOSAL, lead's review)
+  enabled: true
+  slope_deg: [22, 34]             # on ground steeper than this, fading in between
+  relief_m: 12                    # a bed one unit of log-erodibility softer than its neighbours is recessed this much
+  mean_m: 120                     # against the mean of the beds within this
+  soften_m: 8
+
+fjords:                           # a sill at each ice-cut inlet's mouth, the basin behind it deepened
+  enabled: true
+  sill_share: 0.2                 # sill crest depth as a share of the basin's greatest depth (Sognefjord 0.13, Hardanger 0.17, Milford 0.22, Doubtful 0.24)
+  sill_min_m: 8                   # ... but never shallower than this
+  sill_width_m: 500               # sill crest width along the fjord
+  mouth_km: 1.2                   # the sill stands this far into the fjord from where it opens to wider sea
+  deepen: 0.25                    # the basin behind the sill deepened by this share of its depth, fading to the sill
+
+cirques:
+  enabled: true
+  method: stamp                   # PROPOSAL, chosen 19 December (studies/iceforms/README.md). rule: the parametric armchair (sim.iceforms.cirques); stamp: real cirques laid from a library (sim/cirquestamp.py, PROPOSAL)
+  stamp:                          # used when method is stamp. The library is cut once from real ground: python3 -m sim.cirquestamp build
+    height_weight: 1.0            # headwall height counts as much as catchment size in choosing windows
+    near: 12                      # a site draws its window (by hash of its position) from the 12 whose catchment is nearest its own in size
+    area_weight: 0.3              # catchment size counts this much (headwall height 1.0) in choosing windows: the 64 m ground under-reads small hollows
+    size_range: [0.85, 1.3]       # horizontal scale of the window, drawn by position
+    across_var: 0.15              # extra stretch across the valley, position-keyed, +/- this share
+    vert_clip: [0.7, 1.4]         # vertical scale fitting the window's headwall height to the ground behind the site
+    feather_m: 110                # the carve fades to nothing over this distance inside the window's own divide, so no outline shows
+    detect:                       # how windows are found in the real sources (Lyngen, Lofoten, Jostedal, Milford)
+      area_km2: [0.1, 3.5]        # catchment draining through the lip
+      rise_min_m: 300             # the headwall (95th percentile of the catchment) stands this much above the lip ...
+      rise_max_m: 1000            # ... and at most this much
+      arc_min: 0.72               # share of up-valley bearings (within 100 deg) rising 17 deg or more within 250 to 700 m
+      spacing_m: 500
+      solidity_min: 0.68          # catchment area over its convex hull: a bowl, not a strip
+      elong_max: 2.8
+      floor_share_min: 0.07       # share of the catchment gentler than 18 deg
+      straight_max: 0.3           # share of the catchment edge in straight 130 m runs (router artefacts on flat ground) at most this
+      flat_max: 0.3               # but no more than this share flat (under 4 deg): flat valley floors are not cirque floors
+  ela_offset_m: [-250, 250]       # cirque floors between these heights about the ice-age snowline (real floors sit near the former ELA)
+  area_km2: [0.15, 4.0]           # valley heads draining this much at the floor's lip
+  spacing_m: 1200                 # no two cirque floors closer than this (fewer and right: lead's review)
+  back_m: 600                     # the ground this far up-slope of the lip must stand
+  rise_min_m: 220                 # ... at least this much higher (a headwall to cut)
+  fall_min_m: 60                  # and the ground this far down-slope at least this much lower (a valley to open into)
+  slope_deg: [10, 32]             # the lip lies on a slope of this much (over 200 m): not on a plateau, not on a wall
+  floor_r_m: [140, 320]           # floor radius (real floors 300 to 700 m across)
+  stretch: 1.0                    # floors this much longer up-valley than across, varied by 15 % (length / width of real cirques 0.8 to 1.3)
+  wobble: 0.12                    # the bowl's outline wanders by this share (position-keyed), so no two are alike
+  gully_m: 70                     # spacing of the gullies and ribs on the walls
+  gully_amp_m: 9                  # their depth
+  lip_deg: 50                     # below the lip nothing is cut: the carve rises at this angle down-valley
+  tarn_m: [4, 25]                 # the floor dips this much behind its rock lip, deepest near the headwall
+  tarn_share: 0.45                # share of cirques with a tarn (Lake District: about half of the cirques hold one)
+  floor_tilt: 0.06                # the floor rises this much (tan) up-valley to the headwall foot (real floors slope gently out)
+  wall_base_deg: 14               # the floor turns up into the headwall at this angle
+  wall_curv: 0.0022               # ... steepening by this much per metre (tan per m)
+  wall_max_deg: 62                # ... to at most this (real headwalls: 35 to 45 degrees overall, 60 to 70 at their steepest)
+  reach_m: 1100                   # largest distance from the floor centre carved
+  head_sigma_m: 200               # an existing valley head: the ground's Laplacian over this scale ...
+  head_concave_m: 4.0             # ... at least this concave (m of hollow against its surroundings)
+  lee_m: 400                      # wind shelter looked for this far upwind (sim/snow.py's Sx index)
+  favour_min: 0.6                 # shade (1 - sun share, /0.5) plus lee (shelter deg / 15) at least this: snow-favoured hollows only
+  face_deg: 45                    # cirques face this way most often (north-east: shade and the north-west wind's drift)
+  face_max_deg: 100               # and never more than this from it (south-west facing cirques dropped: lead's review)
+  face_weight: 0.6                # 0: no preference; 1: only cirques facing within 90 degrees of face_deg
+  keep_share: 0.8                 # share of good sites that hold a cirque
+
+hanging:
+  enabled: false                  # OFF: the 64 m ground already has real step counts and heights (measured); the first rule cut trenches
+  area_km2: [0.4, 25.0]           # tributaries draining this much
+  ratio: 6.0                      # joining a trough at least this many times larger
+  trunk_ice_m: 300                # trunk under at least this much ice
+  reach_m: 1600                   # the step and lip lie within this distance of the junction
+  step_deg: 52                    # the step's face
+  grade: 0.04                     # the hanging floor's fall above its lip
+  half_m: [70, 220]               # half-width of the hanging floor, small to large tributaries
+  min_drop_m: 80                  # a step smaller than this is left alone
+
+scour:                            # knock-and-lochan on gentle scoured hard rock
+  enabled: true
+  ice_min_m: 120                  # under at least this much ice
+  slope_max_deg: [8, 16]          # knobs fade out between these slopes (64 m ground)
+  amp_m: 11                       # knob relief rms, m (measured on real plateaus: Hardangervidda 8.7, Eidfjord 10.6, Aurland 10.9;
+                                  # the 64 m ground already carries some, and real plateaus stay gentle: median slope 5.6 to 7.4 deg)
+  knob_m: [260, 750]              # knob sizes across and along the ice flow: rock basins and their lakes long along the flow
+  octaves: 1                      # one size of knob: a second, half as big, made the plateau as steep as a valley side
+  joint_m: 420                    # joint spacing of the two fracture sets
+  joint_deg: [40, 125]            # bearings (east of the x axis) of the two joint sets: fixed across a region, as real gneiss joints are
+  joint_amp: 0.08                 # share of the relief in joint-guided trenches
+  joint_patch_m: 900              # joint trenches show in patches about this size
+  flow_slope: 0.05                # knobs are stretched along the ice flow only where its surface slopes this much (not at divides)
+  joint_sharp: 0.7                # trench profile: |sin|^this (lower is sharper; 0.35 cut V-notches)
+  lee_shear: 0.35                 # roches moutonnees: plucked lee faces (shear of the knob shape down-ice)
+  hard_units: [north_gneiss, gneiss, granite]
+
+deposits:
+  enabled: true
+  moraine_m: [8, 28]              # end-moraine ridge height (Norway's Younger Dryas Ra: 10 to 50 m; small valley moraines 5 to 20 m)
+  moraine_width_m: 260
+  moraine_land_only: true
+  valley_q_m3s: 0.3               # only where the ice limit crosses a valley carrying this much water (64 m map)
+  valley_reach_m: 700             # ... or lies this close to one (side moraines)
+  ice_body_km2: 3.0               # and only round ice bodies at least this large (not thin patches on hilltops)
+  hummock_m: 4                    # hummocks on till thicker than 3 m
+  hummock_wl_m: 90
+  outwash_km: 3.0                 # outwash plains reach this far beyond the ice limit along valleys
+  kettle_density: 1.5             # kettles per km2 of outwash
+  kettle_r_m: [15, 70]
+  kettle_depth_m: [2, 9]
+
+deltas:                           # flats at fjord and lake heads (PROPOSAL, lead's review)
+  enabled: true
+  q_min_m3s: 0.5                  # rivers of the 64 m map at least this big (0.5 made 119 deltas on the fjord tile, 2 made 72)
+  radius_m: [150, 900]            # at most this radius (Aurland's and Eidfjord's delta flats: 300 to 800 m)
+  yield_m3_km2_yr: 40             # sediment brought down per km2 of catchment a year (Norwegian glaciated basins without glaciers today:
+                                  # tens of m3/km2/yr; memory, rough)
+  years: 10000                    # since the ice left
+  front_depth_m: 20               # the delta spreads over water this deep
+  min_area_m2: 10000              # smaller than a hectare: no delta (lead's review)
+  top_m: 1.2                      # the flat stands this far above the water at the mouth
+  grade: 0.002                    # falling seaward this much
+  front_drop_m: 25                # the front drops this far below the water
+  fill_max_m: 40
+
+water:
+  lake_min_m: 1.5                 # closed hollows this deep and
+  shore_round_m: 64               # the ground near the 64 m lakes' old edges rounded over this (no 64 m staircase on any shore)
+  shore_m: 1.2                    # ragged shores and islets: knobs this high near the waterline
+  shore_reach_m: 80
+  shore_wl_m: 60
+  lake_min_m2: 2000               # ... this large hold a lake; smaller ones fill with peat and silt
+
+bare:
+  crit_deg: 42                    # 8 m ground steeper than this on hard rock is bare wall (the soil stage's angle)
+  knob_share: 0.35                # share of scoured knob tops that show bare rock
+
+snow:                             # today's snow and ice (sim/snow.py, module J)
+  summer_warmer_c: 6.0            # mean summer minus annual mean, deg C (maritime; as the ice step)
+  precip_share: 0.55              # share of the year's precipitation that counts in Ohmura's relation. Calibrated (PROPOSAL; climate values
+                                  # from memory, rough) on four Norwegian glaciers whose real snowlines need 0.46 to 0.62 of their yearly
+                                  # precipitation: Alfotbreen (ELA 1,200 m, 5 m a year), Nigardsbreen (1,550 m, 3 m), Hardangerjokulen
+                                  # (1,700 m, 2 m), Storbreen (1,700 m, 1.5 m). With 1.0 Alfotbreen's climate puts its snowline near 400 m
+  lapse: 0.006                    # deg C per m
+  sun_declination_deg: 15         # the sun's path in mid-July
+  shade_c: 2.2                    # a cell with no direct sun melts as if this much colder than flat ground (half the sun: 1.1 C, about 180 m of snowline)
+  wind_from_deg: 315              # the snow-bearing wind, from the north-west
+  drift_m: 300                    # shelter looked for this far upwind
+  drift_gain: 0.35                # snow x (1 + gain x shelter / 10 deg)
+  drift_range: [0.35, 2.5]        # ... within these bounds (crests stripped, lee hollows loaded)
+  snow_temp_c: 1.0                # share of the year's precipitation falling as snow: half at this annual mean temperature
+  snow_temp_band_c: 8.0           # ... from none to all over this band
+  aval_deg: 38                    # slopes steeper than this shed snow
+  aval_share: 0.8                 # ... this share of it
+  rest_deg: 28                    # sliding snow stops on ground gentler than this
+  beta: 0.008                     # mass-balance gradient, m water a year per m of height (maritime Norway 0.006 to 0.010)
+  melt_max: 8.0                   # most melt a year at low ground, m water
+  width_ref_m: 600                # glacier width at the reference flux
+  flux_ref: 2000000               # m3 of water a year (a small valley glacier)
+  width_exp: 0.3
+  q_min: 2000                     # balance flux (m3 a year) that counts as a glacier's centre line
+  side_rise_m: 40                 # a glacier spreads over ground no more than this above its centre line
+  accum_glacier_m2: 100000        # a positive-balance area this large is ice (a glacier or glacieret), not a snow patch
+  aar: 0.6                        # accumulation-area ratio of a glacier in balance (Meier and Post 1962; Norway about 0.6)
+  tongue_width_m: 250             # a tongue below the snowline is this wide (small Norwegian outlet and cirque glaciers: 150 to 500 m)
+  glacier_min_m2: 40000           # smaller ice bodies are snow patches
+  late_b: -1.2                    # balance above this: snow lies into August
