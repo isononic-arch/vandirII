@@ -97,8 +97,10 @@ def main(argv):
         if qq[r, c] <= 0:
             break
         w = np.where(~s1, q1, 0)[max(r - 31, 0): r + 32, max(c - 31, 0): c + 32]
-        pts.append(dict(x_km=round((x0 + (c + 0.5) * 8) / 1000, 2), y_km=round((y0 + (r + 0.5) * 8) / 1000, 2),
-                        l0_m3s=round(float(qq[r, c]) / 3.156e7, 2), l1_m3s=round(float(w.max()) / 3.156e7, 2)))
+        w0 = land_q0[max(r - 31, 0): r + 32, max(c - 31, 0): c + 32]     # fourth cut: the 64 m flow read the same way (most
+        pts.append(dict(x_km=round((x0 + (c + 0.5) * 8) / 1000, 2), y_km=round((y0 + (r + 0.5) * 8) / 1000, 2),   # within 250 m)
+                        l0_m3s=round(float(qq[r, c]) / 3.156e7, 2), l1_m3s=round(float(w.max()) / 3.156e7, 2),
+                        l0_same_window_m3s=round(float(w0.max()) / 3.156e7, 2)))
         qq[max(r - 250, 0): r + 250, max(c - 250, 0): c + 250] = 0     # next point at least 2 km away
     out["rivers"] = pts
     out["realism"] = {"64 m interpolated": realism(h0, s0), "8 m regional": realism(h1, s1)}
