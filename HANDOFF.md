@@ -346,6 +346,12 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   blocks, a sine squiggle of 2,716, about ten creeks that stop a few blocks short of the river, a dozen shore
   specks). These two points are the writer worker's first job; a detached-water count goes into
   `render.tile verify`.
+- ISLANDS (75c2dbc, reviewed 17:45 UTC, not merged): the middle island's limestone step (`sim/lime8.py`) is not
+  passed by eye (panels at different scales, barrancs 805 m apart against Menorca's 300 to 600 m, a grey shore
+  band of one width round the whole island, crumpled sea floor); New Vincentia's settings accepted as the
+  proposal but a rectangular shelf east of the cone has to be traced; the bottle harbour reads but its rim is one
+  even arc and its gap a straight-sided channel (real: Deception Island, Molokini, Hanauma Bay), so it is not yet
+  shown to Nick. The session had not read that the lead's summit squash is merged; told again.
 - ROCK FABRIC (bf6c6c1): walls PASS as a proposal for steep rock only (`fabric.walls_only`, over 28 degrees);
   North merges that with its rerun. Gentle ice-scoured ground failed three times (dashed grain, washboard,
   outlined blocks) and is parked. A fresh side session takes it: `session_01Ejhtbwyzzq4WMKv6A5wDep`, branch
