@@ -79,6 +79,8 @@ lakes:
   near_m: 32
   band_m: 256
   flat_over_m: 0.4
+  max_fill_m: 15.0         # a lake whose lip or flats would need more than this is not held: it keeps the tile's own
+                           # level (holding it would be a dam, not a lake)
   own_min_km2: 0.05        # lakes the 8 m tile holds and the 64 m map does not: kept from this size (fan- or slide-dammed
                            # lakes on valley floors: Quamichan and Somenos lakes by Duncan); smaller hollows are filled as fen
 

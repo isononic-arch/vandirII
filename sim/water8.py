@@ -299,6 +299,20 @@ def lakes(T, l0, cfg, h, log=print):
         if lip is not None and 0 <= lip[0] < o.shape[0] and 0 <= lip[1] < o.shape[1]:
             sill_m = float(max(target - hs[lip], 0.0))
             add[lip] = max(target - hs[lip], 0.0)                      # the lip: exactly at the level
+        if float(add.max()) > lc["max_fill_m"]:
+            # the 8 m ground lies too far under the 64 m level to hold it believably: the lake keeps the tile's own level
+            own = o & lake8[sl]
+            if own.any():
+                lv = float(np.median(surf8[sl][own]))
+                mask[sl] |= own
+                level[sl][own] = lv
+            covered[sl] |= near | band
+            rep.append(dict(km2_64=round(float(m0.sum()) * dx0 * dx0 / 1e6, 3), km2_8=round(float(own.sum()) * dx * dx / 1e6, 3),
+                            level_64=round(target, 1), level_8_before=round(before, 1), held=False,
+                            fill_needed_m=round(float(add.max()), 1),
+                            x_km=round((x0 + float(np.mean(np.nonzero(up0)[1])) * dx) / 1000, 2),
+                            y_km=round((z0 + float(np.mean(np.nonzero(up0)[0])) * dx) / 1000, 2)))
+            continue
         hs += add
         fill[sl] += add.astype(np.float32)
         lake_now = wet & near
@@ -306,7 +320,7 @@ def lakes(T, l0, cfg, h, log=print):
         level[sl][lake_now] = target
         covered[sl] |= near | band
         rep.append(dict(km2_64=round(float(m0.sum()) * dx0 * dx0 / 1e6, 3), km2_8=round(float(lake_now.sum()) * dx * dx / 1e6, 3),
-                        level_64=round(target, 1), level_8_before=round(before, 1), lip_rock_m=round(sill_m, 1),
+                        level_64=round(target, 1), level_8_before=round(before, 1), held=True, lip_rock_m=round(sill_m, 1),
                         flats_km2=round(float((add > 0).sum()) * dx * dx / 1e6, 3), flats_max_m=round(float(add.max()), 1),
                         x_km=round((x0 + float(np.mean(np.nonzero(up0)[1])) * dx) / 1000, 2),
                         y_km=round((z0 + float(np.mean(np.nonzero(up0)[0])) * dx) / 1000, 2)))
@@ -327,7 +341,7 @@ def lakes(T, l0, cfg, h, log=print):
             h[s_] += add
             fill[s_] += add.astype(np.float32)
             fen[s_] |= mk
-    log(f"lakes: {len(rep)} held to the 64 m map, {sum(r['lip_rock_m'] > 0 for r in rep)} with a rock lip; "
+    log(f"lakes: {sum(r['held'] for r in rep)} of {len(rep)} held to the 64 m map, {sum(r.get('lip_rock_m', 0) > 0 for r in rep)} with a rock lip; "
         f"{kept} of the tile's own lakes kept ({own:.2f} km2), {nxl - kept} small hollows filled as fen ({fen.sum() * dx * dx / 1e6:.2f} km2)")
     return h, mask, level, fill, rep, dict(own_lakes=kept, own_lakes_km2=round(own, 3), fen_hollows=int(nxl - kept),
                                            fen_km2=round(float(fen.sum()) * dx * dx / 1e6, 3)), fen

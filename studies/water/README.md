@@ -190,3 +190,16 @@ mean 10 m, at most 22 m.
 --water out/water/harbour_v3_g_water.npz "--only=-162,-51;-162,-52"`: two region files across the trunk river in 8 s,
 12 MiB (`pictures/blocks_with_water.jpg`). The writer cuts every channel from the water stage's 1 m points (river 40 m
 wide here), holds lakes at their held level, and spreads flowing water below each one-block step.
+
+## Seam between tiles
+
+`python3 -m studies.water.seam out/water/harbour_v3_g_water.npz out/water/range_coast_v3_g_water.npz 3`: the harbour
+tile against the range-coast tile (range coast: 46 minutes and 3.6 GB for the tile, water stage 56 s and 2.3 GB),
+81.6 km2 of overlap at least 3 km inside both. Flows of rivers over 1 m3/s agree within 1 % (10th to 90th percentile
+0.995 to 1.009). 67 % of channel cells are the same cells, 94 % lie within 16 m of each other. Water levels differ by a
+median 0.28 m, 90th percentile 1.25 m: they follow the ground, which agrees on only 70 % of land within 1 m (the third
+cut's seam). So the water stage should run once on joined tiles (`python3 -m sim.region join`), not on each tile.
+
+A lake guard came out of the range-coast tile: a 0.016 km2 lake near (-72.2, -1.9) whose 8 m ground lies 21 m under
+its 64 m level would have needed a 25 m rock lip and 48 m of fill. A lake that needs more than `lakes.max_fill_m`
+(15 m) is not held; it keeps the tile's own level and the report says so.
