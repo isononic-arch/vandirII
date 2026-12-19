@@ -144,10 +144,12 @@ def cut(box_km, cfg, l0=None, halo_km=None):
     # Fields smoothed over kilometres are smoothed once on the whole 64 m map, so every tile reads the same values (a
     # tile's own smoothing reaches past its halo and made neighbours disagree): the ice surface at glacial maximum,
     # for the flow direction, and the upland level beside each trough.
-    t["ice_surf_s"] = up(ndi.gaussian_filter(np.asarray(d["h"], np.float64) + d["ice_max"], cfg.get("flow_smooth_m", 1500.0) / D))
+    # cubic: linear interpolation of these smooth fields steps their slopes at every 64 m cell edge, which printed a
+    # faint grid of squares through the remap and the knob frames
+    t["ice_surf_s"] = up(ndi.gaussian_filter(np.asarray(d["h"], np.float64) + d["ice_max"], cfg.get("flow_smooth_m", 1500.0) / D), 3)
     um = float((cfg.get("troughs") or {}).get("upland_m", 2000.0))
     w64 = np.where(d["riv_lake"], d["surf"], np.where(d["ocean"], 0.0, d["h"])).astype(np.float64)
-    t["upland"] = up(ndi.gaussian_filter(ndi.grey_dilation(w64, size=(int(um / D) | 1,) * 2), um / 2 / D))
+    t["upland"] = up(ndi.gaussian_filter(ndi.grey_dilation(w64, size=(int(um / D) | 1,) * 2), um / 2 / D), 3)
     del w64
     t["ice_till"] = np.clip(up(d["ice_till"]), 0, None)
     t["ice_limit64"] = up(d["ice_limit"].astype(np.float32), 0) > 0.5

@@ -121,7 +121,7 @@ scour:                            # knock-and-lochan on gentle scoured hard rock
   octaves: 1                      # one size of knob: a second, half as big, made the plateau as steep as a valley side
   joint_m: 420                    # joint spacing of the two fracture sets
   joint_deg: [40, 125]            # bearings (east of the x axis) of the two joint sets: fixed across a region, as real gneiss joints are
-  joint_amp: 0.15                 # share of the relief in joint-guided trenches
+  joint_amp: 0.08                 # share of the relief in joint-guided trenches
   joint_patch_m: 900              # joint trenches show in patches about this size
   flow_slope: 0.05                # knobs are stretched along the ice flow only where its surface slopes this much (not at divides)
   joint_sharp: 0.7                # trench profile: |sin|^this (lower is sharper; 0.35 cut V-notches)
