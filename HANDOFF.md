@@ -122,8 +122,11 @@ Merged and tested:
 
 Whole map, late on 18 December: rebuilt with the climate fixes on (Nick: "I say yes"), the inner-sea tide at 2 m and
 South-west's young lava labelled as lava. The map before that is kept in `out/planet/before_climate/` for
-comparison. Every stage after the whole map (vegetation, soil, tides and coast, 8 m tiles) is re-run on the new
-map; anything in `out/` dated before the rebuild is from the old one.
+comparison. Tides, coast, soil, vegetation and land capability were re-run on it with `python3 -m sim.chain --tides`
+(finished 01:30 on 19 December; the tide solve took over an hour while sharing the machine, 8 minutes alone). Tide
+on the new map: New Vanton 3.5 m, the inner sea 2.3 m, the fault strait 2.8 m with 1.5 m/s, South 0.8 m. Land
+capability on West: 130 km2 prime, 229 good and 182 fair arable of 1,082. Files in `out/` dated before 23:00 on
+18 December are from the old map.
 
 Still running when this was written (check before starting any of them again):
 
