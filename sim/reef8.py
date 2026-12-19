@@ -95,8 +95,8 @@ def island_class(c, n_islands, lab, top, area_km2, X, Y, lime_share=None):
     return cls
 
 
-def l0_on_tile(d, l0_path=None):
-    """The finished 64 m ground read at the tile's 8 m cells (bilinear)."""
+def l0_on_tile(d, l0_path=None, key="h"):
+    """The finished 64 m ground (or another layer, KEY) read at the tile's 8 m cells (bilinear)."""
     import os
     L = np.load(l0_path or os.environ.get("VANDIR_L0", ROOT / "out" / "planet" / "L0_64.npz"))
     dx, DX = float(d["dx"]), float(L["dx"])
@@ -104,7 +104,62 @@ def l0_on_tile(d, l0_path=None):
     cols = (float(d["x0"]) + (np.arange(nx) + 0.5) * dx - float(L["x0"])) / DX - 0.5
     rows = (float(d["z0"]) + (np.arange(ny) + 0.5) * dx - float(L["z0"])) / DX - 0.5
     R, C = np.meshgrid(rows, cols, indexing="ij")
-    return ndi.map_coordinates(L["h"].astype(np.float32), [R, C], order=1, mode="nearest")
+    return ndi.map_coordinates(L[key].astype(np.float32), [R, C], order=1, mode="nearest")
+
+
+def open_sea_ponds(d, ocean64, c, log=print, h64=None):
+    """A coastal pond the 8 m pass closed off where the finished 64 m map has open sea is opened: whether a sill closes
+    must not depend on where a tile was cut (the seam test of 19 December: one pond was sea in one tile, a lake in the
+    other). Its floor goes below the sea (at least sill_open_depth_m) and a channel is cut to the nearest open sea."""
+    h, surf = d["h"].astype(np.float32), d["surf"].astype(np.float32)
+    dx = float(d["dx"])
+    ocean = d["ocean"].astype(bool)
+    # 8 m ground standing over the 64 m map's open sea deeper than sea64_land_max_m goes back down to the 64 m floor, with
+    # a soft edge (a low flat that one tile builds and another does not); the -1 to -2 m reef flats keep their 8 m coast
+    if h64 is not None:
+        w = smoothstep((-h64 - c["sea64_land_max_m"]) / 2.0) * (ocean64 > 0.5)
+        low = (h > 0) & (w > 0)
+        lowered = np.where(low, h - (h - np.minimum(h, h64)) * w, h)
+        sank = low & (lowered <= 0)
+        h = lowered.astype(np.float32)
+        ocean = ocean | (sank & ndi.binary_dilation(ocean, iterations=1)) | (sank & (w > 0.99))
+        ocean = ndi.binary_propagation(ocean & ~(h > 0), mask=~(h > 0)) | ocean
+        surf = np.where(ocean, 0.0, np.where(low, h, np.maximum(surf, h)))
+        d["h"], d["ocean"], d["surf"] = h, ocean, surf
+        km2_land = float(sank.sum()) * dx * dx / 1e6
+        log(f"8 m land over the 64 m map's open sea returned to sea: {km2_land:.2f} km2")
+    lake = (surf > h + 0.1) & ~ocean
+    lab, n = ndi.label(lake)
+    if not n:
+        return 0.0
+    share = ndi.mean((ocean64 > 0.5).astype(np.float32), lab, np.arange(1, n + 1))
+    level = ndi.maximum(surf, lab, np.arange(1, n + 1))
+    pick = (share > c["sill_open_share"]) & (level < c["sill_open_level_m"])
+    opened = np.concatenate([[False], pick])[lab]
+    if not opened.any():
+        return 0.0
+    depth = c["sill_open_depth_m"]
+    h = np.where(opened, np.minimum(h, -depth * (0.5 + 0.5 * smoothstep(ndi.distance_transform_edt(opened) * dx / 60.0))), h)
+    # the channel: from each opened pond straight to the nearest open-sea cell, a cut at -depth, channel_m wide
+    _, (oy, ox) = ndi.distance_transform_edt(~ocean, return_indices=True)
+    for i in np.nonzero(pick)[0] + 1:
+        r, cc = np.nonzero(lab == i)
+        dd = (oy[r, cc] - r) ** 2 + (ox[r, cc] - cc) ** 2
+        k = int(np.argmin(dd))
+        n_ = int(max(abs(oy[r[k], cc[k]] - r[k]), abs(ox[r[k], cc[k]] - cc[k]))) + 1
+        pr = np.linspace(r[k], oy[r[k], cc[k]], n_).round().astype(int)
+        pc = np.linspace(cc[k], ox[r[k], cc[k]], n_).round().astype(int)
+        line = np.zeros(h.shape, bool)
+        line[pr, pc] = True
+        near = ndi.distance_transform_edt(~line) * dx < c["sill_channel_m"] / 2
+        h = np.where(near, np.minimum(h, -depth), h)
+        opened |= near
+    d["h"] = h
+    d["ocean"] = ocean | opened
+    d["surf"] = np.where(opened, 0.0, surf)
+    km2 = float(opened.sum()) * dx * dx / 1e6
+    log(f"ponds opened to the sea as on the 64 m map: {int(pick.sum())} ({km2:.2f} km2)")
+    return km2
 
 
 def build(d, c=None, log=print, h64=None):
@@ -530,7 +585,9 @@ def main(argv):
     path = Path(argv[0])
     d = dict(np.load(path))
     h_old = d["h"].copy()
+    opened_km2 = open_sea_ponds(d, l0_on_tile(d, key="ocean"), load_cfg(), h64=l0_on_tile(d))
     h, code, units, stats, P, sea = build(d, h64=l0_on_tile(d))
+    stats["ponds_opened_km2"] = round(opened_km2, 3)
     sea = sea & ~(h > 0)                                         # motu raised above the water are land
     d["h"], d["units"], d["shore8"], d["reef_platform"], d["ocean"] = h, units, code, P, sea
     # karst: on limestone in a dry or seasonal climate closed hollows drain underground and stay dry dolines, not lakes

@@ -47,6 +47,11 @@ reef8:
                                   # holds a 30 to 40 m lagoon behind the outer ring's barrier reef: kept)
   bank_keep_band_m: 15            # ... fading out over this much more depth
   bank_blend_depth_m: 12          # ... and as the blended class depth rises this far above the bank's (no hard seam)
+  sea64_land_max_m: 4              # 8 m ground over the 64 m map's open sea deeper than this goes back to sea (no tile-dependent flats)
+  sill_open_share: 0.5             # a pond the 8 m pass closed off is opened to the sea where this share of it is open sea
+  sill_open_level_m: 5             # ... on the finished 64 m map and its water stands lower than this (a coastal pond)
+  sill_open_depth_m: 2             # ... its floor and the channel through its sill this deep
+  sill_channel_m: 40               # ... the channel this wide
   apron_m: 350                    # sand aprons shoal the lagoon floor in from the reef flat over about this (x0.5 lee .. x2 windward)
   floor_smooth_m: 150             # the lagoon floor's distances are smoothed at this scale (no straight-edged wedges)
   shore_slope_m: 90               # ... and from the island's shore over this, so the deepest channel runs along the island
@@ -164,3 +169,13 @@ region8_lands:
   vincentia:                      # a young cool cone pair: x6 and 0.007 give ridges of 18 deg (Saba 22, the Quill 22, Nevis 21),
     region.relief.k_factor: 6     # gullies 370 m apart (318 to 477), the summit held without a flat top; x4 left ridges at 9 to 16,
     region.relief.kd: 0.007       # West's x10 left a 3 ha table under the summit clip and ridges at 36
+
+# Tile layout for whole-land runs at 8 m (PROPOSAL; studies/islands/layout.py). Every island wholly inside one tile with
+# its reef and this much sea round it; tiles meet only over deeper sea.
+layout8:
+  lands: [outer_ring, arc, kostati, middle_isles, vincentia]   # arc: the Kostati chain's volcanoes and atoll trail; kostati: its big block island
+  shallow_m: 30                   # an island's unit: its land and the sea shallower than this joined to it (reef flat, lagoon)
+  sea_pad_km: 1.5                 # sea kept round each unit (the reef front and the step's reach)
+  max_tile_km: 30                 # widest side of one 8 m tile ...
+  max_tile_km2: 600               # ... and its largest area: memory grows with area (a 16 x 16 km tile peaked at 4.6 GB;
+                                  # 600 km2 is about 11 GB of the 15 GB, to be measured on the ring's first big tile)

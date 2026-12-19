@@ -1,0 +1,3 @@
+tile,x0_km,x1_km,y0_km,y1_km,width_km,height_km,land_km2,islands,too_big
+1,-17.5,11.0,56.0,76.0,28.5,20.0,101.06,12,False
+2,-23.0,-14.5,71.5,78.0,8.5,6.5,0.27,3,False
