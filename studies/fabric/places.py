@@ -2,6 +2,7 @@
 
 Each place is a square box centred on a wall; `src` says which national model serves it:
   kv     Kartverket's national 1 m terrain model (NHM DTM, WCS at wcs.geonorge.no, EPSG:25833), fetched at 2 m
+  hrdem  NRCan HRDEM 1 m lidar (cloud GeoTIFF mosaic, found through the STAC catalogue), read at 2 m
   usgs   USGS 3DEP (1 m lidar where flown, else 1/3 arc-second), ImageServer exportImage, fetched at 2 m in UTM
   tz     Mapzen/Tilezen terrarium tiles (New Zealand: LINZ 8 m DEM; Scotland: EU-DEM 25 m) at 8 m
 """
@@ -23,6 +24,10 @@ PLACES = [
     # sheeted granite
     dict(name="yosemite", src="usgs", lat=37.735, lon=-119.605, km=4, rock="granite", kind="trough wall",
          note="Yosemite Valley at El Capitan and Cathedral Rocks, 3DEP 1 m lidar"),
+    dict(name="squamish", src="hrdem", lat=49.680, lon=-123.140, km=4, rock="granite", kind="granite dome",
+         note="Stawamus Chief, Squamish: sheeted granite dome and walls, NRCan HRDEM 1 m lidar"),
+    dict(name="finlayson", src="hrdem", lat=48.468, lon=-123.552, km=4, rock="granite", kind="granite knob",
+         note="Mount Finlayson above Goldstream, Vancouver Island: a granodiorite knob (the brief's analogue for West's knob)"),
     # New Zealand fjords (LINZ 8 m via terrarium)
     dict(name="milford", src="tz", lat=-44.615, lon=167.880, km=4, rock="granite", kind="fjord wall",
          note="Milford Sound under Mitre Peak: diorite and gneiss"),

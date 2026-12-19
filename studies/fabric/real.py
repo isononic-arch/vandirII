@@ -2,7 +2,7 @@
 
     python3 -m studies.fabric.real [name ...]   ->  out/fabric/real/<name>.npz (h at 8 m, h2 at 2 m where fetched, src)
 
-Kartverket (Norway, CC BY 4.0) and USGS 3DEP (public domain) are fetched at 2 m from their national 1 m models and
+Kartverket (Norway, CC BY 4.0), USGS 3DEP (public domain) and NRCan HRDEM (Canada, OGL-Canada) are fetched at 2 m from their national 1 m models and
 block-averaged to 8 m, so the 8 m grid holds true detail down to its own cell. New Zealand and Scotland come from the
 terrarium tiles of studies/reference (LINZ 8 m DEM; EU-DEM 25 m) and are honest only above about 16 m and 50 m.
 Downloads and rasters stay out of git (out/ is ignored).
@@ -64,14 +64,43 @@ def fetch_metric(p, cell=2.0, piece_m=2000):
     return out, epsg
 
 
+STAC = "https://datacube.services.geo.ca/stac/api/search?collections=hrdem-mosaic-1m&bbox={b}&limit=5"
+
+
+def fetch_hrdem(p, cell=2.0):
+    """Canada's HRDEM 1 m lidar terrain model (Natural Resources Canada, Open Government Licence - Canada), read as a
+    window of its cloud GeoTIFF mosaic (EPSG:3979) found through the STAC catalogue, averaged to `cell` m."""
+    import json as _json
+    import rasterio
+    from pyproj import Transformer
+    from rasterio.enums import Resampling
+    from rasterio.windows import from_bounds
+    d = 0.03
+    b = f"{p['lon'] - d},{p['lat'] - d},{p['lon'] + d},{p['lat'] + d}"
+    with urllib.request.urlopen(STAC.format(b=b), timeout=60) as r:
+        feats = _json.load(r)["features"]
+    t = Transformer.from_crs(4326, 3979, always_xy=True)
+    cx, cy = t.transform(p["lon"], p["lat"])
+    L = p["km"] * 1000.0
+    n = int(L / cell)
+    for f in feats:
+        with rasterio.open(f["assets"]["dtm"]["href"]) as src:
+            win = from_bounds(cx - L / 2, cy - L / 2, cx + L / 2, cy + L / 2, src.transform)
+            a = src.read(1, window=win, out_shape=(n, n), resampling=Resampling.average, boundless=True, fill_value=-9999).astype(np.float32)
+        a[a < -100] = np.nan
+        if np.isfinite(a).mean() > 0.5:                  # the sea is nodata in this model
+            return a, 3979
+    raise RuntimeError(f"HRDEM: no tile covers {p['name']}")
+
+
 def block_mean(a, f):
     ny, nx = (a.shape[0] // f) * f, (a.shape[1] // f) * f
     return np.nanmean(a[:ny, :nx].reshape(ny // f, f, nx // f, f), axis=(1, 3))
 
 
 def fetch(p):
-    if p["src"] in ("kv", "usgs"):
-        h2, epsg = fetch_metric(p)
+    if p["src"] in ("kv", "usgs", "hrdem"):
+        h2, epsg = fetch_hrdem(p) if p["src"] == "hrdem" else fetch_metric(p)
         h = block_mean(h2, 4)
         sea = ~np.isfinite(h) | (h <= 0.5)
         h = np.where(np.isfinite(h), h, 0.0)

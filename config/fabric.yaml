@@ -78,14 +78,14 @@ talus:
 units:
   gneiss: &gneiss                # Naeroyfjord, Aurland, Romsdal: foliation bands, two steep joint sets, couloirs on crush zones
     amp_m: 10                    # half-range of the block-by-block quarry depth (m); zones and couloirs scale with it
-    gully_m: 60                  # depth of a full gully on bare wall (real fjord-wall couloirs: 20 to 80 m)
+    gully_m: 80                  # depth of a full gully on bare wall (real fjord-wall couloirs: 20 to 80 m)
     hard_gain: 0.6               # how much the map's hard and soft units (by erodibility) add to the strength contrast
     trim_deg: 74                 # steepest face held at 8 m (real p95 over 48 m: 59 to 71)
     families:
       - {kind: bedding, bed_m: [15, 45], share_hard: 0.4, contrast: 1.1, stagger: 0.0, warp_m: 70, warp_wl_m: 700, fade_wl_m: 400}   # foliation, folded at outcrop scale (PROPOSAL: the map's folds are 3.6 km)
       - {kind: joint, turn_deg: 0, dip_deg: 82, spacing_m: [40, 120], stagger: 0.2, warp_m: 8, warp_wl_m: 400, weak: 0.2, slot_m: 12, slot_w_m: 12}
       - {kind: joint, turn_deg: 0, map_set: 1, dip_deg: 78, spacing_m: [60, 160], stagger: 0.25, warp_m: 10, warp_wl_m: 500, weak: 0.15, slot_m: 10, slot_w_m: 10}
-      - {kind: zone, map_set: 1, wl_m: 300, octaves: 2, stretch: 1.0, edge: 2.0, contrast: 4.0, rough: 0.6}   # buttresses and broad hollows
+      - {kind: zone, map_set: 1, wl_m: 300, octaves: 2, stretch: 1.0, edge: 2.0, contrast: 5.0, rough: 0.6}   # buttresses and broad hollows
       - {kind: joint, role: couloir, turn_deg: 8, dip_deg: 85, spacing_m: [150, 350], stagger: 0.0, warp_m: 25, warp_wl_m: 800, weak: 0.55, slot_m: 40, slot_w_m: 50, contrast: 0.0}
   north_gneiss: *gneiss
   granite:                       # Yosemite, Lofoten, Lysefjord, Squamish: sheeting and widely spaced vertical joints
