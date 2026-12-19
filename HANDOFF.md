@@ -147,12 +147,9 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
   inner-sea tide (DECISIONS.md, 18 December).
 - Nothing on the New Vanton strait: Nick ruled "No strait" after seeing it on a region run. The study is merged, switched off, in
   `studies/layout/new_vanton_strait/` as the record.
-- Farmland near New Vanton: the trunk river trial is done and did not work (`studies/layout/west_trunk_river/README.md`,
-  switch off, nothing on the map). The side session ran it on the strait variant against instructions and Nick
-  caught it ("That still has the strait"); the lead re-ran it strait-free: the biggest dry-side river goes from 13 to
-  14 m on a region run (11 m on the whole map), and the basin-head river drops from 20.8 to 18.9 m. Recommendation
-  put to Nick: leave the river as it is, give it a proper estuary at 8 m. He has not answered yet. The till plain
-  with drumlins near New Vanton is off: the ice never reached West (see the state list above); told to Nick.
+- Nothing on West's dry-side river: Nick ruled on 19 December to leave it as it is, with a proper estuary at 8 m
+  (DECISIONS.md). The trunk river trial is the record in `studies/layout/west_trunk_river/`. The drumlin plain near
+  New Vanton is off: the ice never reached West.
 - Check every side session's base before showing its pictures: the map must be the strait-free one.
 
 ## Owed work
