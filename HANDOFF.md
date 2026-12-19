@@ -358,8 +358,9 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
      North is as warm as Scotland, with late snow and one small summit glacier. His idea for ice today, "Make small
      island up northwest real distant that is cold maybe", is being prepared as a proposal on a region run (the
      far north-west corner is open sea 930 to 1,340 m deep at 60 to 63.6 N, about 7.5 C at sea level).
-- Nick, 17:05 UTC on 19 December: "euro plant names kept" (settled) and "West kept open" (read as: kept open by
-  people burning; asked back; plant maps stay on nature alone until he confirms).
+- Nick, 19 December: "euro plant names kept"; and "We don't need names yet. And no human influence. Use your
+  placeholder names, you're deviating." So: West's prairies are open by nature alone (as built), no human effect
+  is modelled anywhere, and nobody asks Nick for names or lore until he raises them. Working labels stay.
 - Questions from the 8 m soil-and-plants work (defaults in use until Nick answers): were West's prairies and oak
   savannas kept open by people burning, as on the Willamette and Saanich (lore; default: natural openings only)?
   Should the plant communities' European names (beech forest, Celtic rainforest, laurel forest) be renamed or
@@ -371,7 +372,7 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
   the agreed fingerprint stands until the lead has seen that table: if another land's ground changes, today's 8 m
   tiles would go stale. Nick, 17:05 UTC: the volcano is old and quiet (no steam, no
   melt pits), "maybe a rainier exploded a decade or two ago situation": the blast is a thought, asked back, and
-  prepared as a design only. Still Nick's to say: its name, who goes there.
+  prepared as a design only. Its working label `cold_isle` stays; no name is asked for.
 - FOUND by the cold island session, 17:03 UTC: with North's calibrated snow model (f9f7bea, checked against Jan
   Mayen and Iceland's south coast) the island's snowline is about 1,220 m, not 614 m, and the cone tops out near
   1,050 m. Design A then carries snow patches and 0.3 to 0.5 km2 of glacier, not the 15 km2 ice cap Nick said yes
