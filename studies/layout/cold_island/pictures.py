@@ -176,7 +176,7 @@ def fig_relief(runs: Path, src="64 m region run, ice age included"):
     ax.set_xlabel("world km east"); ax.set_ylabel("world km south")
     ax.set_title(f"PROPOSAL, variant A: {RELIEF_WHAT} ({src})\n"
                  f"land {st['land']:.0f} km2, summit {st['top']:.0f} m, ice {st['ice']:.1f} km2, snowline about {st['ela']} m (dashed), "
-                 f"sea-level air {st['t0']:.1f} C\nice blue: glacier and ice cap; white: lasting snow; grey: snow into August", fontsize=9)
+                 f"sea-level air {st['t0']:.1f} C\nblue: glacier; white: lasting snow; grey: snow into August (today's snow: North's snow model)", fontsize=9)
     fig.tight_layout()
     fig.savefig(PICS / "island_relief_ice.jpg", dpi=100, pil_kwargs={"quality": 82})
     plt.close(fig)
@@ -273,11 +273,11 @@ def trial_pictures(cold_l0: Path, agreed_l0: Path, crop: Path):
               "dashed: the cold tongue's cooling of the air (3.5 C at its core); on North, West and New Vincentia: 0.0 C")
     (PICS / "where_on_the_map.jpg").rename(PICS / "trial_where_on_the_map.jpg")
     global OBLIQUE_NOTES, RELIEF_WHAT
-    RELIEF_WHAT = "an old, quiet volcano with snow patches and one small glacier"
+    RELIEF_WHAT = "an old, quiet volcano, snow patches, one small glacier"
     OBLIQUE_NOTES = ["Design A as Nick ruled it: an old, quiet volcano (no steam, no hot ground). Snow patches and one",
                      f"small glacier ({rep['glacier_km2']:.1f} km2, blue) on its shaded upper slopes; no ice cap. The older low lava tail runs",
                      "south. Real twins: Augustine (Cook Inlet), the Faroes, Snaefellsjokull, Jan Mayen's low south end."]
-    fig_relief(tmp, src="whole map at 64 m; today's ice from North's snow model")
+    fig_relief(tmp, src="whole map, 64 m")
     (PICS / "island_relief_ice.jpg").rename(PICS / "trial_island_relief_ice.jpg")
     fig_oblique(tmp)
     (PICS / "island_oblique.jpg").rename(PICS / "trial_island_oblique.jpg")
@@ -300,15 +300,16 @@ def trial_pictures(cold_l0: Path, agreed_l0: Path, crop: Path):
     fig, ax = plt.subplots(figsize=(10, 9.6), dpi=90)
     ext = [xk[0], xk[-1], zk[-1], zk[0]]
     ax.imshow(np.where(land, 0.85, 0.97), cmap="gray", vmin=0, vmax=1, extent=ext)
-    lim = max(float(np.nanmax(np.abs(small))) if np.isfinite(small).any() else 0.0, 1e-6)
+    big = float(np.nanmax(np.abs(out))) if np.isfinite(out).any() else 0.0
+    lim = max(big, 1e-6)
     m = np.ma.masked_where(~np.isfinite(small) | (small == 0), small)
     im = ax.imshow(m, cmap="RdBu_r", vmin=-lim, vmax=lim, extent=ext, interpolation="nearest")
     ax.add_patch(plt.Rectangle((-121, -96), 21, 24, fill=False, ec="k", lw=1, ls="--"))
     ax.text(-110.5, -84, "island box\n(left out)", ha="center", fontsize=8)
     plt.colorbar(im, ax=ax, shrink=0.6, label="ground height, island map minus agreed map (m; largest in each 256 m block)")
-    n = int(np.nansum(out != 0))
+    n = int(((out != 0) & np.isfinite(out)).sum())
     ax.set_title(f"{STAMP}\nGround height against the agreed map outside the island's box: {n:,} of {np.isfinite(out).sum():,} cells differ, "
-                 f"largest {lim:.3g} m", fontsize=9)
+                 f"largest {big:.3g} m", fontsize=9)
     ax.set_xlabel("world km east"); ax.set_ylabel("world km south")
     fig.tight_layout()
     fig.savefig(PICS / "trial_height_difference.jpg", dpi=90, pil_kwargs={"quality": 80})
