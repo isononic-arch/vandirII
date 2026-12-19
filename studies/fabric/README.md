@@ -155,6 +155,35 @@ at all: knobs from rock strength varying in patches (not along planes), abraded 
 works faster on weak rock (as `sim.iceforms` scour does at 64 m), then the lochs from North's lake code. A fresh agent
 should take it, starting from the measures and yardsticks here (`studies.fabric.measure.knobs`, places `lewis`, `vidda`).
 
+## Second tile: West's harbour tile (the granite knob and a range face)
+
+West is wet, forested and soil-mantled (the Oregon Coast Range kind), so here the fabric acts only where the 8 m soil
+step (`sim.tile_chain`) maps bare rock, and never leaves a face steeper than it was where it was already steeper than
+46 degrees (about Mount Finlayson's steepest 48 m):
+
+```bash
+python3 -m sim.region west harbour                 # on the lead's ground (dc30102: summit squash, ponds without a cause drained)
+python3 -m sim.tile_chain out/region/L1_harbour.npz
+python3 -m sim.fabric out/region/L1_harbour.npz out/fabric/L1_harbour_fabric.npz --fine out/fine/harbour_fine.npz --set no_steepen_over_deg=46
+python3 -m studies.fabric.west out/fabric/L1_harbour_fabric.npz out/fine/harbour_fine.npz -81.8,-28.4,2 -77.6,-37.3,2
+```
+
+Slopes in degrees at 8 m, before and after the fabric (bare rock: cells the soil step maps as at least a quarter bare):
+
+| Place (2 km square) | land median | land 90 % | bare rock median | bare rock 90 % | median wall | steepest 48 m | sharpness |
+|---|---|---|---|---|---|---|---|
+| Whole tile (inner 22 km) | 25.5 / 25.2 | 44.1 / 44.1 | 47.3 / 47.1 | 55.5 / 56.7 | 38.8 / 38.2 | 50.1 / 50.9 | 0.46 / 0.57 |
+| The knob (-81.8, -28.4) | 41.0 / 39.5 | 51.9 / 52.4 | 48.2 / 47.8 | 58.0 / 58.1 | 42.5 / 41.4 | 53.9 / 53.6 | 0.46 / 0.62 |
+| Range face (-77.6, -37.3) | 43.3 / 42.0 | 54.4 / 54.9 | 50.4 / 49.5 | 57.9 / 58.5 | 44.7 / 44.2 | 55.6 / 55.6 | 0.37 / 0.52 |
+| Mount Finlayson (HRDEM 1 m) | 17.7 | 33.4 | | | 34.3 | 40.6 | 0.79 |
+| Stawamus Chief (HRDEM 1 m) | 32.0 | 61.2 | | | 42.6 | 71.1 | 0.78 |
+
+The fabric sharpens bare rock (0.46 to 0.62 on the knob) without steepening it. The knob itself is far steeper than
+Mount Finlayson (median wall 42.5 against 34.3, steepest 48 m 53.9 against 40.6): that is the 64 m ground (already
+35.5 degrees at 64 m), a question for Nick's 64 m batch, not something the 8 m pass can undo. Knob summit 467.4 m (the
+lead's final ground: 468). Cost: soil step 11 minutes, fabric 9 minutes on the 30 km tile with its margin.
+Picture: `pictures/west_knob_iso_vs_real.jpg` (isometric from the south, true height, beside Finlayson and the Chief).
+
 ## Do tiles agree?
 
 `python3 -m studies.fabric.seam TILE.npz OVERLAP_KM MARGIN_KM` runs the fabric on two overlapping windows of one tile

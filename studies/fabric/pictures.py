@@ -194,12 +194,57 @@ def plateau_panel(out, path, cx, cy, km=3.0, reals=("lewis", "vidda")):
     _save(fig, out)
 
 
+def iso_panel(out, specs, km=2.0, angle=0, exag=1.0, title=""):
+    """Isometric views (studies/tile/iso.py, Nick's rule of 19 December): ours before and after beside real places, the
+    same scale, view and true height (8 m cells, heights in cells). specs as for closeup; angle 0 is a view from the south."""
+    from studies.tile.iso import iso
+    from studies.fabric.real import load
+    tiles = []
+    for sp in specs:
+        name, _, at = sp.partition(":")
+        if name.endswith(".npz"):
+            d = np.load(name)
+            cx, cy = (float(v) for v in at.split(","))
+            sl = crop(d, cx, cy, km)
+            lk = _lake(d)
+            for key, t in (("h_before_fabric", "ours before"), ("h", "ours with fabric")):
+                h = d[key][sl].astype(float)
+                sea = d["ocean"][sl]
+                wet = sea | (lk[sl] if lk is not None else False)
+                rgb = paint(h, sea, lk[sl] if lk is not None else None, 8.0) * 255
+                tiles.append((f"{t} ({cx:g}, {cy:g})", iso(np.where(sea, 0, h) / 8.0, rgb, wet, px=2, exag=exag, angle=angle)))
+        else:
+            h, sea = load(name)
+            n = int(km * 1000 / 8)
+            fr, fc = (float(v) for v in at.split(",")) if at else (0.5, 0.5)
+            r0 = int(np.clip(fr * h.shape[0] - n / 2, 0, h.shape[0] - n))
+            c0 = int(np.clip(fc * h.shape[1] - n / 2, 0, h.shape[1] - n))
+            hh, ss = h[r0:r0 + n, c0:c0 + n], sea[r0:r0 + n, c0:c0 + n]
+            rgb = paint(hh, ss, None, 8.0) * 255
+            tiles.append((f"{name} (lidar at 8 m)", iso(np.where(ss, 0, hh) / 8.0, rgb, ss, px=2, exag=exag, angle=angle)))
+    nc = min(3, len(tiles))
+    nr = int(np.ceil(len(tiles) / nc))
+    fig, ax = plt.subplots(nr, nc, figsize=(6.2 * nc, 4.6 * nr), dpi=70)
+    ax = np.atleast_1d(ax).ravel()
+    for a in ax:
+        a.axis("off")
+    for a, (t, img) in zip(ax, tiles):
+        a.imshow(np.clip(img, 0, 255).astype(np.uint8))
+        a.set_title(t, fontsize=10)
+    view = {0: "south", -45: "south-east", 45: "south-west", 180: "north"}.get(angle, f"{angle} deg")
+    fig.suptitle(f"{title} {km:g} km squares, isometric from the {view}, true height" + (f" x{exag:g}" if exag != 1 else ""), fontsize=12)
+    fig.tight_layout()
+    _save(fig, out)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "sheet":
         sheet(a[1], a[2], a[3:])
     elif a[0] == "closeup":
         closeup(a[1], a[2:])
+    elif a[0] == "iso":                                  # iso OUT.jpg ANGLE specs...
+        iso_panel(a[1], a[3:], angle=int(a[2]))
     elif a[0] == "couloirs":
         couloir_hist(a[1], a[2])
     elif a[0] == "plateau":
