@@ -128,12 +128,20 @@ on the new map: New Vanton 3.5 m, the inner sea 2.3 m, the fault strait 2.8 m wi
 capability on West: 130 km2 prime, 229 good and 182 fair arable of 1,082. Files in `out/` dated before 23:00 on
 18 December are from the old map.
 
+Merged on 19 December: soil, plants and farmland on 8 m tiles (`python3 -m sim.tile_chain TILE.npz`, settings in
+`config/fine.yaml`, notes in `studies/chain/README.md`; about 10 minutes and 2.8 GB for the harbour tile; outputs in
+`out/fine/`). It adds Garry oak savanna and camas prairie from natural causes only (a quarter of the dry lowland on
+the range-coast tile), a fog belt, and warmth and rain that follow the 8 m ground while keeping the 64 m means.
+What it found: at 8 m the harbour tile's farmland is less than half what the 64 m map says (prime 1.5 % against
+3.7 %, good 3.1 % against 9.0 %), because real slopes show (median 29 degrees at 8 m against 13 at 64 m; Clayoquot
+is 30); West's forest limit is set by rock and heath, not cold; most of the dry grain land lies east of x -66,
+outside the two tiles built so far.
+
 Still running when this was written (check before starting any of them again):
 
 | Work | Where | Branch |
 |---|---|---|
 | 8 m pass, third cut: fine relief from the engine built in, the pin as slow uplift, feathered tile overlaps | worker clone `/tmp/work_region3` | local `m3/region3` |
-| West's climate detail, soil, plants and farmland on 8 m tiles (iteration 4), started 19 December | worker clone `/tmp/work_chain8` | local `m3/chain8` |
 | North at 8 m: ice forms, today's snow and ice (iteration 6), started 19 December | cloud session `session_01EjhtbwYAEusEzzfe1TJJWb` | `claude/m3-north` |
 | East at 8 m: real-detail collage for dry country, desert floods in our engine, karst, the crater (iteration 7), started 19 December | cloud session `session_01EjhtbwcLFwtJ3Mv63yc1XD` | `claude/m3-east` |
 | A small cold island in the far north-west, as a proposal on a region run (switch off; nothing on the whole map), started 19 December | cloud session `session_01EjhtbuRtQoX7knjmQEXzDd` | `claude/cold-island-proposal` |
@@ -162,6 +170,11 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
      North is as warm as Scotland, with late snow and one small summit glacier. His idea for ice today, "Make small
      island up northwest real distant that is cold maybe", is being prepared as a proposal on a region run (the
      far north-west corner is open sea 930 to 1,340 m deep at 60 to 63.6 N, about 7.5 C at sea level).
+- Questions from the 8 m soil-and-plants work (defaults in use until Nick answers): were West's prairies and oak
+  savannas kept open by people burning, as on the Willamette and Saanich (lore; default: natural openings only)?
+  Should the plant communities' European names (beech forest, Celtic rainforest, laurel forest) be renamed or
+  re-cast for this land (default: kept)? The 64 m summers are wetter than the real dry-summer coasts (summer rain
+  share about 0.40 against 0.20 to 0.27 at Victoria and the Willamette): a 64 m climate question for the batch.
 - Nick asked for one West test tile as blocks ("Write test tile !", 19 December); no blocks at scale.
 - Storage: Nick ruled "proceed without space as a concern" for now. Facts for later: the whole map as measured is
   about 420 GiB of region files; his server already uses about 187 GB (his panel, 18 December), which is the current
