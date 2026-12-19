@@ -1,0 +1,62 @@
+# South-west and South at 8 m (iteration 8; PROPOSAL, 19 December 2026). Settings that act only on 8 m tiles.
+# Read by sim/lava_age.py, sim/saltlake.py, sim/fans.py and studies/southwest/. The 64 m map does not read this file.
+tiles:                     # x0, x1, y0, y1 in world km (x east, y south)
+  sw_dryflank: [-76, -60, 26, 40]   # fog coast, both salt lakes, the shield foot and its fans, the young field's vent
+  s_spine: [-70, -56, 91, 105]      # South: the limestone spine's pinnacles down to the lowland and the swamp shore
+
+saltlake:                  # sim/saltlake.py: closed lakes in dry country, from a water balance (checklist 1.24, 2.79)
+  seeds: [[-67.4, 34.5], [-65.8, 32.3]]   # one point in each lake of the 64 m map (world km)
+  basin_reach_m: 250       # the 8 m hollow is taken within this of the 64 m lake (so a low outlet valley is not flooded)
+  evap_a: 0.6              # open-water evaporation m/yr = evap_a + evap_b x mean temperature C (Mono Lake about 1.1 m at 9 C,
+  evap_b: 0.05             # ... Fuente de Piedra about 1.4 m at 16 C, Lake Assal over 2 m at 30 C; rounded, from memory)
+  brine_factor: 0.85       # salt water evaporates more slowly (about 10 to 30 % less near saturation)
+  wet_year: 2.5            # a wet year's inflow as a share of the mean: the winter flood level, edge of the salt flats
+  dry_year: 0.3            # a dry year's inflow: the summer low
+  pluvial: [3.0, 6.0]      # inflows of the ice-age wet spells (as a share of today's): each a still-stand with an old shoreline;
+                           # the spill level of the 64 m lake (its outline) is the highest shoreline
+  playa_depth_m: 3.0       # a lake shallower than this at its mean level dries most years: a playa (Lake Lucero, Fuente de Piedra)
+  playa_fill_share: 0.7    # ... and its hollow is filled flat with clay, silt and salt this share of the way to its spill
+  flat_slope_deg: 1.5      # basin floor gentler than this and within flat_above_m of the flood level is salt flat
+  flat_above_m: 1.0
+  bench_below_m: 2.0       # an old shoreline: the ground from this far below the level ...
+  bench_above_m: 1.0       # ... to this far above it is planed to a bench (slope x bench_squash), ...
+  bench_squash: 0.25
+  riser_m: 2.5             # ... and the cliff above it is this tall
+  lunette:                 # the gypsum dune on the downwind shore (Lake Lucero and White Sands; the lunettes of Lake Mungo)
+    deflate_m: 1.2         # gypsum and clay blown off the flats, metres over the flats' area, stored in the dune
+    offset_m: 120          # crest distance from the flats' edge
+    lake_side_m: 70        # crest-to-foot width on the lake side (steeper) ...
+    land_side_m: 220       # ... and on the land side
+    max_m: 18              # tallest crest (White Sands' dunes 3 to 18 m; the Walls of China at Mungo about 40 m)
+    spread_deg: 70         # shore facing within this of downwind gets the dune
+    crests_m: 110          # dune crests along the lunette's back, this far apart (White Sands 60 to 150 m)
+
+lava_age:                  # sim/lava_age.py: the age of the lava surface flow by flow, and the ground it gives (checklist 1.26)
+  # The map's eruption record gives one age per volcano (config/planet.yaml `volcanoes`, age_myr). A real shield's surface is
+  # a patchwork of flows of many ages. RULE (proposal): each volcano's flows span from its own age down to end_share x its
+  # age; the youngest volcano on the land (the active one) runs on to historic flows (youngest_ka). Ages are drawn
+  # uniformly in log-age between the two, so young flows are fewer but cover old ones.
+  end_share: 0.15
+  active_myr: 0.1          # volcanoes younger than this are the active field: their flows run on to youngest_ka
+  youngest_ka: 0.3         # the last eruption on the active field (Timanfaya 1730-36, Teneguia 1971)
+  flows_per_km2: 0.8       # flows started per km2 of volcano surface (each flow covers about 0.5 to 3 km2)
+  vent_bias: 1.5           # flows start preferentially high on the pile: probability ~ (built height share)^vent_bias
+  length_km: [3.0, 0.6]    # flow length: lognormal median km and log-sd (Timanfaya 2 to 8 km; Mauna Loa's up to 50)
+  width_m: [350, 0.5]      # flow width: lognormal median m and log-sd
+  thick_m: [4.0, 0.4]      # flow thickness: a'a 3 to 8 m, blocky flows to 15 m
+  pahoehoe_slope_deg: 5    # flows on gentler ground are pahoehoe (smooth, ropy, tumuli); steeper, a'a (rubbly)
+  edge_deg: 35             # flow fronts and margins stand at this angle
+  levee_share: 0.6         # levees along the first share of a flow's length ...
+  levee_m: 0.45            # ... rising this share of the thickness above the flow top, the channel sunk 0.3 of it
+  rough_aa_m: 0.9          # a'a surface roughness at 8 to 40 m (rubble ridges, pressure plates)
+  tumuli_m: 1.2            # pahoehoe tumuli and pressure ridges
+  rough_tau_ka: 15         # roughness fades with age: x exp(-age/tau x rain/0.3 m)
+  soften_m_per_ka: 0.25    # flow forms rounded by creep: gaussian sigma (m) grows with sqrt(age ka) x this x 8
+  # Gullying: the 8 m pass cuts every surface as if it were as old as the land. A flow younger than that has not been cut:
+  # the eroded detail is kept as share d = 1 - exp(-age / tau), tau = gully_tau_ka_1m / rain (m/yr).
+  # Calibrated on the yardsticks: Kohala's 300 ka flows in 0.3 m of rain fully gullied; Kiholo's 1801 and 1859 flows not at all.
+  gully_tau_ka_1m: 30
+  base_sigma_m: 48         # the uncut surface under a young flow: the 8 m ground smoothed this much
+  keep_area_km2: 8         # valleys draining more than this stay as cut (lava ponds in them, rivers return)
+  coast_keep_m: 40         # the shore keeps its 8 m form within this distance
+  classes_ka: [2, 20, 150, 1000]   # surface classes: fresh, lichen-grey, patchy soil, soiled, deeply weathered

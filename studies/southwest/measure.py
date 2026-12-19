@@ -1,0 +1,88 @@
+"""Realism numbers for South-west and South at 8 m. The same code measures our tiles and the real places.
+
+  slope_med, slope_p90   slope of land, degrees
+  gully_km_km2           gully density: km of channel per km2 whose bed is cut at least `cut_m` below a surface closed
+                         over 120 m (a valley, not a flow path across a smooth slope), draining at least 0.005 km2
+  cut_share              share of land lying more than `cut_m` below that closed surface (how much of the ground is
+                         valley side or gully rather than original flow top)
+  rough_m                standard deviation of height after a 40 m low-pass is removed: the short-wave roughness of
+                         lava tops (a'a and levees show here; soiled ground is smooth)
+
+Channel density on real models is limited by their native cell size (16 to 60 m, real.csv); each place's native size
+is reported beside its numbers.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from scipy import ndimage as ndi
+
+from studies.relief.common import pflood
+
+OFF8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+
+
+def slope_deg(h, dx):
+    gy, gx = np.gradient(h, float(dx))
+    return np.degrees(np.arctan(np.hypot(gx, gy)))
+
+
+def d8_area(h, outlet, dx):
+    """Drainage area (km2) by D8 on priority-flooded heights. outlet: cells where water leaves (sea, edge)."""
+    out = outlet.copy()
+    out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
+    z = pflood(np.where(out, np.minimum(h, np.nanmin(h)), h), out, dx)
+    ny, nx = z.shape
+    zp = np.pad(z, 1, constant_values=np.inf)
+    best = np.zeros(z.shape)
+    rec = -np.ones(z.shape, np.int64)
+    idx = np.arange(z.size).reshape(z.shape)
+    for dy, dxx in OFF8:
+        g = (z - zp[1 + dy:1 + dy + ny, 1 + dxx:1 + dxx + nx]) / (dx * np.hypot(dy, dxx))
+        m = g > best
+        best[m] = g[m]
+        rec[m] = (idx + dy * nx + dxx)[m]
+    rec[out] = -1
+    order = np.argsort(z, axis=None)[::-1]
+    a = np.ones(z.size)
+    r = rec.ravel()
+    order = order[r[order] >= 0]
+    for i in order:                          # python loop over ~2 M cells: a few seconds
+        a[r[i]] += a[i]
+    return a.reshape(z.shape) * dx * dx / 1e6, rec
+
+
+def incision(h, dx, width_m=120.0):
+    """Depth of each cell below the ground closed over `width_m` (a disc): gullies and valleys narrower than that."""
+    r = max(1, int(round(width_m / 2 / dx)))
+    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+    disc = (yy * yy + xx * xx) <= r * r
+    return ndi.grey_closing(h, footprint=disc) - h
+
+
+def measures(h, sea, dx, mask=None, cut_m=2.0, a_min_km2=0.005):
+    """Numbers over land (and inside `mask` when given)."""
+    h = np.where(np.isfinite(h), h, 0.0).astype(np.float64)
+    land = ~sea
+    m = land if mask is None else land & mask
+    m = m & ndi.binary_erosion(np.ones_like(land), iterations=4, border_value=0)     # off the raster edge
+    if m.sum() < 500:
+        return {}
+    s = slope_deg(h, dx)
+    area, _ = d8_area(h, sea, dx)
+    cut = incision(h, dx)
+    ch = m & (area >= a_min_km2) & (cut >= cut_m)
+    low = h - ndi.gaussian_filter(h, 40.0 / dx / 2.0)
+    km2 = m.sum() * dx * dx / 1e6
+    return dict(km2=round(km2, 2), slope_med=round(float(np.median(s[m])), 1),
+                slope_p90=round(float(np.percentile(s[m], 90)), 1),
+                gully_km_km2=round(float(ch.sum() * dx / 1000 / km2), 2),
+                cut_share=round(float((cut[m] >= cut_m).mean()), 3),
+                rough_m=round(float(np.std(low[m])), 2))
+
+
+def fan_profile(h, apex_rc, toe_rc, dx):
+    """Mean gradient (degrees) along a straight line from a fan's apex to its toe."""
+    (r0, c0), (r1, c1) = apex_rc, toe_rc
+    L = np.hypot(r1 - r0, c1 - c0) * dx
+    return float(np.degrees(np.arctan((h[r0, c0] - h[r1, c1]) / L)))
