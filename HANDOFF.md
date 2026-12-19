@@ -166,6 +166,24 @@ Merged on 19 December (9e1bb18): the 8 m FOURTH cut (`studies/region/README.md` 
   be 20 to 25), and the 64 m map's own 90th-percentile slope on the range is 34 degrees; the 8 m pass cannot undo
   either.
 
+Merged on 19 December (e8b9933): iteration 1's fixes to the 8 m pass, and the first of West's six tiles checked
+(`out/region/L1_west_1_v4.npz`, box -94,-72,-46,-23; 212 tests).
+- A river entering a tile now puts its water four 64 m cells down its own 64 m course (`region.inflow_steps`),
+  with a check (`python3 -m studies.region.inflow_check`). `west_1` was built before it: every inflow there is a
+  creek of 0.02 to 0.05 m3/s, so it was not re-run. `west_2` started before the fix; its inflows are measured when
+  it ends and it is re-run if a trunk over 1 m3/s was starved. Tiles 3 to 6 have the fix.
+- The ice context box stops at the map edge on every side (tiles south of y 117 failed before).
+- Summit clip (`region.summit_clip`): no 8 m ground above 1.008 x the 64 m summit within a kilometre. `west_1` had
+  a 16-cell spire 2.2 % above its summit; the tile is re-finished from its sea state after `west_2` (old files kept
+  as `*_first`). It is a hard cut: look for a flat table on that spire.
+- Channel heads at 18 degrees (was 25), hard beds that vary in thickness and pinch out, the mosaic
+  (`python3 -m sim.region mosaic OUT --box ... L1...`).
+- `west_1` on the harbour box: narrows 755 m (64 m: 776), basin 16.48 km2 (16.51), no strait (lowest pass 261 m),
+  summits +0.4 to +0.8 %, trunk flow 1.08 of the 64 m map, gentle ground 70.3 % under 5 degrees, slope median 24.4
+  and 90th percentile 43.6 (real 36 to 40: still open), drainage density 5.49 per km (real 5.6 to 7.0), the
+  0.68 km2 lake at 34.0 m (64 m: 34.0). 69 minutes, 7.5 GB.
+- `strait_check` now needs a far water body of 1 km2 or more (rock pools fooled it).
+
 Merged on 19 December: the West test tile as blocks (`python3 -m render.tile write|verify|pictures`, settings in
 `config/tile.yaml`, notes in `studies/tile/README.md`; 4 x 4 km on the harbour's south shore, 100 region files,
 540 MiB, written in 396 s; read back correct in our decoder and in Paper 26.3-277). The hand-over sent to Nick
@@ -230,7 +248,41 @@ Side sessions' first tiles, reviewed by the lead by 13:35 UTC on 19 December (no
   arcs for the rim, patch reefs under water, a sandy lagoon floor, lagoon depths checked against charts. The
   barrier lagoon goes from 100 to 250 m deep at 64 m to 27 to 36 m. The regional pass leaves 14 to 37 m hills on
   reef flats; the reef step corrects it and must be the last step on every reef land.
-- West's water and West's coast: no first tile yet (harbour tile on the fourth cut takes 95 minutes).
+- West's water (2f8633d harbour tile, 0bba5eb dry-side river mouth; both on the THIRD cut, neither passed): flows
+  1.00 to 1.09 of the 64 m map after re-routing, lakes at their 64 m level. Sent back on the harbour tile: tidal
+  channel must widen seaward, meander belt on the trunk, 1 to 4 falls on rivers. Lead's ruling: lake level wins
+  over lake outline. Dry-side estuary (5.9 km drowned reach, 2.3 m tide, widths in the Deben to Orwell band): sent
+  back for a low-water channel of one width with a blunt end (size it by tidal prism), an unfilled head, a smooth
+  outline with one drowned creek (drowning is geometry, not flow), regraded valley sides, a borrowed 22 m depth,
+  and East Anglian yardsticks only (add Oregon's Salmon River and Nestucca, Devon's Erme and Avon).
+- Found by West's water session, 14:13 UTC: `place_inflow` in `sim/region.py` puts each river entering a tile on the
+  lowest 8 m cell of the first 64 m cell, which need not lie on the 64 m flow path. On the dry-side tile 1.36 m3/s
+  went 12 km south to another mouth and the real valley carried 4 to 9 % of its flow. The West ground worker is
+  fixed it (e8b9933, above); tiles of any land built before that commit and cut by a river at an edge are suspect.
+- West's coast (50033af, third cut, not passed): open shores too ragged, sausage spits, 24 tombolos. Lead's ruling:
+  the 8 m coast pass keeps its own wave-exposure scale (real Pacific 30 to 45 kW/m); `config/coast.yaml` untouched.
+
+Second round of reviews, 14:15 to 15:00 UTC on 19 December (none merged):
+- East (42e3975, then c0e076d with the fourth cut): skeleton 95.4 % (pass mark 95), ponds by water balance, crater
+  in range. Sent back: rough ground in rounded patches with sharp edges (key it to rock and slope), valleys dead
+  straight for 2 to 3 km at 45 and 90 degrees, real 10 m badlands finer than ours, sinkholes unchecked (1 m lidar
+  of the Edwards and Kaibab plateaus). Recipe C now exists (kernel network whole, real detail as hillside texture).
+  The 256 m ripple is 4.1 x background by its own corrected number; it has a local notch for it
+  (`sim/finetools.notch_ripple`, default off). All of East now costs 32 hours one at a time and waits for a lineup
+  on the fourth cut.
+- Islands (529875e, no fourth cut yet): first tiles for atolls, the outer ring, the middle island, New Vincentia,
+  and a switched-off bottle harbour (`sim/bottle8.py`). Sent back: the reef step drowns rim islands the 64 m map
+  has; rims are an even 600 to 800 m band (drive them by exposure); bathtub lagoon floors; evenly speckled patch
+  reefs; the middle island is a smooth dome beside Malta and Menorca. Found: summits of small steep islands rise 13
+  to 27 % at 8 m with West's settings (the summit clip in e8b9933 is aimed at it; untested there).
+- Rock fabric (c23a563, built on North's fjord tile): walls now read as rock (sharpness 0.16 to 0.85, real 0.66 to
+  0.93 on 1 m data; spectral slope -7.5 to -3.7, real -3.7 to -4.4). Its finding: Kartverket 1 m data averaged to
+  8 m is far sharper than the 10 m data North used as a yardstick. Sent back: gullies are an even comb of fall-line
+  slots (real walls: few couloirs, broad buttresses, oblique ramps), slots run over the lip onto gentle ground.
+  Asked for knock-and-lochan relief on gentle ice-scoured ground from the same blocks, handing basins to North's
+  lake code. On West it may act only on bare rock.
+- Lead's rulings to West's water, open to Nick: lake level wins over outline; 1 to 4 falls a tile where a river
+  crosses a hard bed; small hollows filled as fen; the estuary's size must be derived from our shelf and sediment.
 
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.

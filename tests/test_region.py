@@ -441,6 +441,33 @@ def test_strata_step_the_failure_slope_in_bands():
     assert 0.2 < (b > 1).mean() < 0.4
 
 
+def test_hard_beds_vary_in_thickness_bed_by_bed_when_asked():
+    """Iteration 1: with thickness_wander the hard share differs from bed to bed (no evenly ruled stripes), and the
+    average share stays near the set one."""
+    class W:
+        pass
+    yy, xx = np.mgrid[0:200, 0:200]
+    h = np.tile(np.linspace(0, 1000, 200), (200, 1))
+    widths = {}
+    for tw in (0.0, 0.6):
+        w = W()
+        w.X, w.Y, w.dip_wander = xx * 0.008, yy * 0.008, np.zeros((200, 200), np.float32)
+        rl = {"strata": {"share_hard": 0.25, "hard": 1.6, "soft": 0.8, "period_m": [100, 100], "wander_m": 0,
+                         "thickness_wander": tw}}
+        hard = region.strata_band(w, h, rl) > 1
+        runs = []                                       # hard-bed widths along one row, in cells
+        row, n = hard[100], 0
+        for v in row:
+            if v:
+                n += 1
+            elif n:
+                runs.append(n)
+                n = 0
+        widths[tw] = (np.std(runs), hard.mean())
+    assert widths[0.0][0] < 0.6 and widths[0.6][0] > 1.0
+    assert 0.15 < widths[0.6][1] < 0.35
+
+
 def test_catchment_units_split_at_the_trunk_and_never_span_it():
     """Fourth cut: small catchments for the join come from the 64 m map's drainage; the two banks of a trunk river are
     different units, so a seam along the trunk never cuts a catchment."""
@@ -484,3 +511,104 @@ def test_clean_up_fills_deep_hollows_on_gentle_ground_and_keeps_a_lake_to_its_ca
     filled, lake, _ = region.clean_up(h, sed, ocean, cause, dx, gentle=gentle, gentle_depth_m=15.0)
     assert filled[60, 40] and not lake[60, 40]
     assert lake[95, 60] and not lake[95, 70] and filled[95, 70]
+
+
+def test_mosaic_takes_each_cell_from_its_layer_and_ramps_only_on_the_edges(tmp_path):
+    """Two tiles overlapping by 1 km and a join over the overlap: the mosaic is each tile's ground well inside it, the
+    join's in the overlap, classes from the stronger layer, river points from the layer holding their cell."""
+    import json
+    dx = 8
+
+    def put(name, x0, z0, ny, nx, h, box_km, joined=False, rx=None):
+        d = dict(h=np.full((ny, nx), h, np.float32), ocean=np.zeros((ny, nx), bool), units=np.full((ny, nx), int(h), np.uint8),
+                 recv=np.zeros((ny, nx), np.int32), dx=np.int64(dx), x0=np.int64(x0), z0=np.int64(z0))
+        if rx is not None:
+            d.update(riv_x=np.array(rx, np.float32), riv_y=np.full(len(rx), z0 + 1000.0, np.float32),
+                     riv_line=np.zeros(len(rx), np.int32), **{k: np.ones(len(rx), np.float32) for k in
+                     ("riv_width", "riv_outer", "riv_depth", "riv_bank", "riv_level", "riv_q")}, riv_kind=np.zeros(len(rx), np.int32))
+        np.savez_compressed(tmp_path / f"L1_{name}.npz", **d)
+        st = dict(box_km=box_km, **({"joined": ["a", "b"]} if joined else {}))
+        (tmp_path / f"L1_{name}.json").write_text(json.dumps(st))
+
+    put("a", 0, 0, 250, 375, 10.0, [0.5, 2.5, 0.5, 1.5], rx=[1000.0, 2400.0])     # ground 0..3 km, inner 0.5..2.5
+    put("b", 1500, 0, 250, 375, 20.0, [2.0, 4.0, 0.5, 1.5], rx=[2400.0, 3500.0])  # ground 1.5..4.5 km, inner 2..4
+    put("ab", 1500, 0, 250, 188, 15.0, [1.5, 3.0, 0.5, 1.5], joined=True)          # the join over 1.5..3 km
+    region.mosaic(["a", "b", "ab"], "m", (0.5, 4.0, 0.5, 1.5), feather_m=200.0, out_dir=tmp_path, log=lambda *a: None)
+    m = np.load(tmp_path / "L1_m.npz")
+    assert int(m["x0"]) == 496 and m["h"].shape == (126, 438) and "recv" not in m.files
+    x = 496 + (np.arange(m["h"].shape[1]) + 0.5) * dx
+    row = m["h"][60]
+    assert np.allclose(row[x < 1400], 10.0) and np.allclose(row[(x > 1800) & (x < 2700)], 15.0)
+    assert np.allclose(row[x > 3100], 20.0)
+    ramp = row[(x > 1400) & (x < 1800)]
+    assert np.all(np.diff(ramp) >= -1e-4) and 10.0 < ramp.mean() < 15.0          # a smooth hand-over, no step
+    assert set(np.unique(m["units"][60])) <= {10, 15, 20}                          # classes are never blended
+    assert sorted(m["riv_x"].tolist()) == [1000.0, 3500.0]                         # 2400 m lies in the join, which has no rivers
+    js = json.loads((tmp_path / "L1_m.json").read_text())
+    assert js["uncovered_share"] == 0.0
+
+
+def test_ice_stage_clips_its_context_at_the_map_edge():
+    """A box on the map's south edge: the ice context stops at the edge (it used to run off the map and fail), and the
+    box's own cells are read back from the right place in the context."""
+    cfg = load_config()
+    from sim.grid import Grid
+    g = Grid.load()
+    W = region.Whole.__new__(region.Whole)
+    W.grid, W.dx = g, 64
+    W.x0, W.z0 = g.x0 + 64 * 1024, g.z1 - 4096                 # a 4 x 4 km piece of the whole map at its south edge
+    yy, xx = np.mgrid[0:64, 0:64]
+    W.l0 = dict(h=(300.0 + 2.0 * xx).astype(np.float32), sed=np.zeros((64, 64), np.float32),
+                rain=np.full((64, 64), 2.0, np.float32))
+    box = (W.x0 + 1024, W.x0 + 3072, g.z1 - 2048, g.z1)        # 2 x 2 km, its south side on the map's edge
+    h = W.fine(W.l0["h"], box, 8).astype(np.float64)
+    sed = np.zeros(h.shape, np.float32)
+    rg = dict(cfg["region"], ice_context_km=1.0)
+    h2, sed2, ice_max, lake, rec = region.ice_stage(W, h, sed, box, 8, cfg, rg)
+    assert h2.shape == h.shape and ice_max.shape == h.shape and np.isfinite(h2).all()
+    assert np.abs(h2 - h).max() < 200.0                        # its own ground came back, not a neighbour's
+
+
+def test_an_inflow_is_placed_down_its_own_64m_course_not_on_the_first_cells_low_point():
+    """Iteration 1: a river entering the box across its west edge runs east along row 5 at 64 m. In the first 64 m cell
+    inside the box, the lowest 8 m cell is a hollow in its corner that drains north (to another valley). The inflow must
+    go on the 64 m cell four steps down the river's course, on its lowest fine cell, which lies on the river."""
+    n = 14
+    W = region.Whole.__new__(region.Whole)
+    W.dx, W.x0, W.z0 = 64, 0, 0
+    W.cfg = {"run": {}, "region": {"inflow_steps": 4}}
+    recv = np.full((n, n), -1, np.int64)
+    for r in range(n):
+        for c in range(n):
+            recv[r, c] = r * n + c + 1 if (r == 5 and c < n - 1) else -1
+    q = np.zeros((n, n))
+    q[5, :] = 3.156e7 * (1.0 + 0.01 * np.arange(n))             # 1 m3/s on the river
+    W.l0 = dict(recv=recv, ocean=np.zeros((n, n), bool), q=q)
+    box = (2 * 64, 12 * 64, 0, n * 64)                           # the box starts at column 2; the river crosses its west edge
+    qin = W.inflow(box)
+    r, c = np.argwhere(qin > 0)[0]
+    assert (r, c) == (5, 4) and np.isclose(qin.sum(), q[5, 1])  # four cells down the course (box column 0 + 4)
+    f = 8
+    h = np.full((n * f, 10 * f), 50.0)
+    h[5 * f + f // 2, :] = 10.0 - 0.01 * np.arange(10 * f)       # the river's 8 m line along the middle of row 5
+    h[5 * f + 2, 2] = 0.0                                        # the hollow in the first cell's corner, draining away
+    P = np.zeros(h.shape, np.float32)
+    region.place_inflow(P, qin, h, 8, f)
+    i, j = np.argwhere(P > 0)[0]
+    assert i == 5 * f + f // 2 and 4 * f <= j < 5 * f           # on the river line, inside the 64 m cell four steps in
+    W.cfg["region"]["inflow_steps"] = 0                          # the old rule put it in the hollow
+    P0 = np.zeros(h.shape, np.float32)
+    region.place_inflow(P0, W.inflow(box), h, 8, f)
+    assert tuple(np.argwhere(P0 > 0)[0]) == (5 * f + 2, 2)
+
+
+def test_summit_cap_everywhere_reaches_beside_the_dome():
+    """Iteration 1: with dome_m None the guard holds anywhere within a kilometre of a 64 m summit, so a spire beside
+    the summit's dome (lower ground at 64 m) is held to the summit's height x (1 + share) too."""
+    t = np.full((200, 200), 100.0)
+    t[90:110, 90:110] = 1000.0                                  # the 64 m summit
+    t[90:110, 110:130] = 800.0                                  # its shoulder: 200 m lower, off the dome
+    dome = region.summit_cap([t], 8.0, 0.008)
+    every = region.summit_cap([t], 8.0, 0.008, dome_m=None)
+    assert np.isinf(dome[100, 120]) and np.isclose(every[100, 120], 1008.0)
+    assert np.isclose(dome[100, 100], 1008.0) and np.isclose(every[100, 100], 1008.0)
