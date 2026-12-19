@@ -9,17 +9,30 @@ waves:
   normal_smooth_m: 250       # the shore's direction is read over this distance (the 64 m pass uses 600 m)
   # the wind, swell, growth and drift formulas and their settings are config/coast.yaml `waves`, unchanged
 
+exposure:
+  # Mean wave power (kW per m of crest) at which a shore starts to count as exposed, and is fully exposed. The shared
+  # wave model (config/coast.yaml: 2 m mean swell, 9 m/s westerlies) gives a fully open coast here 15 to 20 kW/m;
+  # Oregon's and Vancouver Island's open coast get about 30 to 45 (memory, NOAA/EPRI wave resource), Puget Sound and
+  # Willapa's inner shores under 1, the Strait of Juan de Fuca a few. The 64 m chain's [5, 25] left every 8 m shore
+  # on the harbour tile "sheltered", so the scale is set on our model's own range: [1.5, 12].
+  power_kw: [1.5, 12]
+  classes_kw: [1.5, 12]      # the checks' split: sheltered below the first, exposed above the second
+
 tide:
   mhw_share: 0.38            # mean high water above mean sea level, as a share of the spring range (M2 = 0.75 of M2+S2 at s2_ratio 0.33)
   mhws_share: 0.5            # mean high water springs: half the spring range
 
 classes:
+  spread_m: 120              # shore properties reach out to sea and inland as a Gaussian of this size (not the nearest shore cell)
+  block_cells: 1200          # the 64 m recipe runs on blocks of this many 8 m cells ...
+  margin_cells: 520          # ... with this margin (its widest window, river mouths within 4 km)
   smooth_m: 60               # the coast type shares are smoothed along the shore over this distance before the dominant one is picked
 
 cliff:
   reach_m: 64                # the cliff top is the highest ground within this distance of the shore
   face_deg: {hard: 70, soft: 45}   # face angle (Oregon basalt and the Olympic sea stacks near vertical; Kalaloch's till bluffs 32 to 40 on 8 m lidar)
   min_top_m: 6               # lower shores are not cliffed
+  min_exposure: {hard: 0.3, soft: 0.1}   # exposure (0 sheltered, 1 exposed; config/coast.yaml exposed_power_kw) below which no face is cut
   min_share: 0.35            # cliff share (hard + soft) at which the face is built
   valley_ratio: 0.35         # ground lower than this share of the cliff top is a valley mouth: left open
   stream_q_m3s: 0.05         # and so is any cell carrying this much water
@@ -27,7 +40,10 @@ cliff:
 platform:
   width_m: {hard: [20, 140], soft: [60, 260]}   # sheltered to exposed (Sunamura; Cape Perpetua's basalt benches 100 to 400 m)
   max_fill_m: 6              # deeper water at the cliff foot: a plunging cliff, no platform
-  outer_drop: 0.08           # gradient of the step from the platform's edge down to the old floor
+  outer_drop: 0.08
+  cut_share: 0.6             # where the foot is deeper than max_fill_m, the cliff retreats over up to this share of the full width ...
+  cut_exposure: [0.3, 0.8]   # ... on shores this exposed (0 to 1), fully above the second
+  keep_body: 3.0             # land bodies narrower than this many cut widths are not cut (no neck of the mainland is cut through)           # gradient of the step from the platform's edge down to the old floor
 
 stacks:
   min_share: 0.25            # stacks share (jointed hard cliff under big storm waves) at which stacks may stand
@@ -44,6 +60,12 @@ beach:
   dry_width_m: [10, 70]      # dry beach behind the berm crest, sheltered to exposed
   dean_a: {sand: 0.10, shingle: 0.25}   # Dean profile depth = A x^(2/3) (A in m^1/3: fine sand 0.08 to 0.12, gravel 0.2 to 0.3)
   closure_hs: 6.0            # closure depth about this many mean wave heights (Hallermeier, simplified)
+  pocket:                    # pocket beaches in coves at valley mouths (Cape Perpetua's coves, Second Beach at La Push)
+    cove_m: 160              # the land share within this radius ...
+    wrap: 0.55               # ... at least this: the water is a cove
+    mouth_deg: 15            # and the ground behind the waterline is gentler than this (a valley floor) ...
+    stream_q_m3s: 0.02       # ... or a stream comes out there
+    min_exposure: 0.15
   max_cut_m: 4               # ground higher than the profile by more than this is the toe of a bluff: kept
   max_fill_m: 3
 
@@ -51,6 +73,8 @@ flats:
   min_range_m: 1.5           # the 64 m recipe's tidal-flat range floor
   slope: [0.0007, 0.004]     # flat gradient: macrotidal Wash and Fundy arms near 1:1000; small bays steeper (memory)
   convex: 0.7                # z = MLW share ... shape exponent of the flat profile (tide-dominated flats are convex up)
+  edge_wobble: 0.35          # the flat's outer edge wanders by this share ...
+  edge_scale_m: 400          # ... over this length
   max_fill_m: 4              # flats fill shallow water only; deeper water stays (channels)
   max_width_m: 3000
   scour_speed_ms: 1.0        # no mud where the spring current is this fast
@@ -66,13 +90,19 @@ spits:
   away_m: 120                # ... this from land
   age_yr: 6000               # years of drift since the sea came near its present level
   trap: 0.5                  # share of the drift the spit keeps
-  width_m: [50, 140]         # crest width, young tip to old root
+  width_m: [30, 90]          # crest width, young tip to old root (Dungeness 30 to 150 m above high water)
+  flank_slope: 0.12          # its beach faces (1:8)
   max_depth_m: 12            # a spit stops where the water ahead is deeper
   max_area_km2: 2.0          # Nick's limit for new land
   max_len_m: 5000
   spacing_m: 2000           # one spit per this length of shore: the strongest site wins
   scour_speed_ms: 0.8       # no spit grows into water with a spring current this fast
   inlet_m: 200               # a spit stops this short of other land: the tide keeps an inlet open
+  curve_deg_per_km: 10      # spits bend slowly landward as waves refract round their tip (Dungeness, Farewell Spit)
+  wander_deg: 6
+  width_wobble: 0.3
+  recurve_every_m: 280      # older recurved ridges on the landward side of the outer part
+  recurve_len_m: 160
   recurve_share: 0.2         # the last share of its length hooks landward
   recurve_deg: 70
 
@@ -82,7 +112,7 @@ tombolo:
   ratio: 1.0                 # gap / island width below this: tombolo; below salient_ratio: a salient only (Sunamura and Mizuno 1987, memory)
   salient_ratio: 2.0
   max_depth_m: 8
-  width_m: 60
+  width_m: 40
 
 out:
   dir: coast8

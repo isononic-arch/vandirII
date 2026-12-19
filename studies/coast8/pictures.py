@@ -133,8 +133,43 @@ def oblique_view(path, out, box_km, from_deg=250.0, pitch=28.0, px_m=4.0, title=
         rgb = np.where(m[..., None], 0.55 * rgb + 0.45 * col[cls], rgb)
     top = np.maximum(h, 0.0)
     im, _ = OB.oblique(h, top, rgb.astype(np.float32), px_m, from_deg, pitch, 1.0)
-    OB.titled(im, "PROPOSAL: " + title, [f"{box_km[0]:g} to {box_km[1]:g} km east, {box_km[2]:g} to {box_km[3]:g} km south; "
-                                       f"seen from bearing {from_deg:g}, true scale; shore classes tinted"]).save(out, quality=85)
+    from PIL import Image
+    pad = Image.new("RGB", (max(im.width, 1100), im.height), (244, 241, 234))
+    pad.paste(im, ((pad.width - im.width) // 2, 0))
+    OB.titled(pad, "PROPOSAL: " + title, [f"{box_km[0]:g} to {box_km[1]:g} km east, {box_km[2]:g} to {box_km[3]:g} km south;",
+                                        f"seen from bearing {from_deg:g}, true scale, shore classes tinted"]).save(out, quality=85)
     if Path(out).stat().st_size > 400_000:
         from PIL import Image
         Image.open(out).save(out, quality=65, optimize=True)
+
+
+def side64(path, out, box_km, coast64="out/coast/coast_64.npz", l0="out/planet/L0_64.npz"):
+    """The 64 m map's coast types (left) beside the 8 m coast pass (right), same window and colours."""
+    d = np.load(path, allow_pickle=True)
+    C = np.load(coast64, allow_pickle=True)
+    L = np.load(l0)
+    names = list(CO.CLASSES)
+    cmap = ListedColormap([CO.COLOURS[n] for n in names])
+    a, b, c, e = box_km
+    c0 = int((a * 1000 - float(L["x0"])) / 64)
+    c1 = int((b * 1000 - float(L["x0"])) / 64)
+    r0 = int((c * 1000 - float(L["z0"])) / 64)
+    r1 = int((e * 1000 - float(L["z0"])) / 64)
+    h64, o64 = L["h"][r0:r1, c0:c1], L["ocean"][r0:r1, c0:c1]
+    dom = C["dominant"][r0:r1, c0:c1].astype(float)
+    dom[dom == 255] = np.nan
+    rs, cs, ext = window(d, box_km)
+    cls = d["coast_class"][rs, cs].astype(float)
+    cls[cls == 255] = np.nan
+    fig, ax = plt.subplots(1, 2, figsize=(15, 7.8))
+    for axx, hh, oo, cl, dx, t in ((ax[0], h64, o64, dom, 64.0, "64 m whole map: coast types (sim/coast.py)"),
+                                   (ax[1], d["h"][rs, cs], d["ocean"][rs, cs], cls, 8.0, "8 m coast pass (PROPOSAL)")):
+        axx.imshow(land_rgb(hh, oo, dx) * 0.85 + 0.15, extent=ext, interpolation="nearest")
+        axx.imshow(np.ma.masked_invalid(cl), cmap=cmap, vmin=-0.5, vmax=len(names) - 0.5, extent=ext, interpolation="nearest")
+        axx.set_title(t)
+    present = sorted(set(int(v) for v in np.unique(cls[np.isfinite(cls)])) | set(int(v) for v in np.unique(dom[np.isfinite(dom)])))
+    hand = [plt.Rectangle((0, 0), 1, 1, color=CO.COLOURS[names[i]]) for i in present]
+    ax[1].legend(hand, [CO.LABELS[names[i]] for i in present], loc="lower left", fontsize=7, framealpha=0.85)
+    fig.suptitle("PROPOSAL: the coast at 64 m beside 8 m, same window")
+    fig.tight_layout()
+    save(fig, Path(out))

@@ -30,6 +30,10 @@ PLACES = [
     dict(name="la_push", lat=47.905, lon=-124.630, km=6, expo="exposed", note="Olympic coast: Rialto and First Beach, James Island, sea stacks"),
     dict(name="kalaloch", lat=47.640, lon=-124.390, km=6, expo="exposed", note="Olympic coast: beaches under till bluffs, Ruby Beach to the north"),
     dict(name="otter_rock", lat=44.750, lon=-124.065, km=6, expo="exposed", note="Oregon: Devils Punchbowl, cliffs of sandstone and basalt, Beverly Beach"),
+    # drowned hilly and steep rocky coasts, nearer West's own kind of coast than Oregon's marine terraces
+    dict(name="acadia", lat=44.315, lon=-68.190, km=6, expo="exposed", msl=0.1, note="Maine: Mount Desert Island's Otter Cliffs and Sand Beach, granite, drowned coast, spring range about 3.8 m"),
+    dict(name="schoodic", lat=44.345, lon=-68.055, km=6, expo="exposed", msl=0.1, note="Maine: Schoodic Point, granite ledges, coves"),
+    dict(name="big_sur", lat=36.230, lon=-121.800, km=6, expo="exposed", msl=0.9, note="California: Big Sur near Pfeiffer, mountains straight into the sea"),
     # partly sheltered (strait of Juan de Fuca: swell much reduced, local wind sea)
     dict(name="dungeness", lat=48.160, lon=-123.140, km=10, expo="partly", note="Dungeness Spit, 8 km, under till bluffs 30 to 60 m"),
     # sheltered, with tide flats and marsh
@@ -39,18 +43,19 @@ PLACES = [
 
 
 URL3DEP = ("https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?"
-           "bbox={x0},{y0},{x1},{y1}&bboxSR=32610&imageSR=32610&size={n},{n}&format=tiff&pixelType=F32"
+           "bbox={x0},{y0},{x1},{y1}&bboxSR={epsg}&imageSR={epsg}&size={n},{n}&format=tiff&pixelType=F32"
            "&interpolation=RSP_BilinearInterpolation&f=image")
 
 
 def fetch_place(p, cell_m=8.0, sub_m=2.0):
-    """USGS 3DEP (lidar where flown, 1 to 3 m; 1/3 arc-second, about 10 m, elsewhere), read at `sub_m` in UTM zone 10
+    """USGS 3DEP (lidar where flown, 1 to 3 m; 1/3 arc-second, about 10 m, elsewhere), read at `sub_m` in the place's UTM zone
     and block-averaged to `cell_m`. The source holds the sea at 0 m, so the sea is ground at or below `SEA_M` joined
     to a large water body; the sea floor is not measured. Pieces of 1,000 px are fetched and cached."""
     import urllib.request
     import pyproj
     import tifffile
-    tr = pyproj.Transformer.from_crs(4326, 32610, always_xy=True)
+    epsg = 32600 + int((p["lon"] + 180) // 6) + 1                      # the place's own UTM zone
+    tr = pyproj.Transformer.from_crs(4326, epsg, always_xy=True)
     cx, cy = tr.transform(p["lon"], p["lat"])
     half = p["km"] * 500.0
     npx = int(round(2 * half / sub_m))
@@ -64,7 +69,7 @@ def fetch_place(p, cell_m=8.0, sub_m=2.0):
             y1 = cy + half - i * sub_m
             f = cache / f"{p['name']}_{i}_{j}_{sub_m}.tif"
             if not f.exists():
-                url = URL3DEP.format(x0=x0, y0=y1 - piece * sub_m, x1=x0 + piece * sub_m, y1=y1, n=piece)
+                url = URL3DEP.format(epsg=epsg, x0=x0, y0=y1 - piece * sub_m, x1=x0 + piece * sub_m, y1=y1, n=piece)
                 req = urllib.request.Request(url, headers={"User-Agent": "terrain-reference-fetch"})
                 for attempt in range(6):
                     try:
@@ -84,7 +89,7 @@ def fetch_place(p, cell_m=8.0, sub_m=2.0):
 
 
 # Mean sea level above NAVD88 (the data's zero): about 1.1 m on Oregon's and Washington's outer coast and 1.2 m in
-# Puget Sound (memory, NOAA tidal datums at Newport, Toke Point, Port Townsend). The data's own water surface (0 m) is
+# Puget Sound, about 0.1 m in Maine and 0.9 m at Big Sur (per place, `msl`) (memory, NOAA tidal datums at Newport, Toke Point, Port Townsend). The data's own water surface (0 m) is
 # whatever the tide was when the lidar was flown, often near low water, so ground between 0 m and mean sea level is
 # measured as intertidal (inter_w), not as land.
 MSL = 1.1
@@ -128,7 +133,7 @@ def main(names):
             np.savez_compressed(f, h=h, native_res_m=native)
         msl = p.get("msl", MSL)
         hm = h - msl
-        sea = M.sea_of(hm, flat_water(h))
+        sea = M.sea_of(hm, flat_water(h) & (np.abs(hm) < 3.0))
         T = M.transects(hm, sea, 8.0, low_water=-msl + 0.05)
         s = M.summary(T)
         s.update(expo=p["expo"], note=p["note"], tile_res_m=round(native, 1))

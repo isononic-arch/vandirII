@@ -68,6 +68,14 @@ def ramp(v, lo, hi):
     return np.clip((np.asarray(v, np.float32) - lo) / max(hi - lo, 1e-9), 0, 1)
 
 
+def vnoise(xi, zi, scale_cells, salt):
+    """Smooth noise of about scale_cells, roughly -1 to 1, keyed on world cells (blurred block hash)."""
+    k = max(1, int(scale_cells))
+    g = hash01(xi // k, zi // k, salt) - 0.5
+    g = ndi.gaussian_filter(g, k / 2.0)
+    return (g / max(float(np.abs(g).max()), 1e-6)).astype(np.float32)
+
+
 def hash01(xi, zi, salt):
     """Uniform 0..1 from integer world cell indices (any shape), stable across tiles."""
     a = (np.asarray(xi, np.int64) * 73856093) ^ (np.asarray(zi, np.int64) * 19349663) ^ (salt * 83492791)
@@ -218,13 +226,46 @@ def tide_on(T, C):
     return dict(range_spring=take("tide_range_spring"), current_spring=take("tide_current_spring"))
 
 
+KEEP = ("shares", "shore", "hard", "stacks", "sand_supply")
+
+
+def recipe_tiled(F, W, Td, dx, x0, z0, cfg, block, margin, log=print):
+    """sim/coast.py `recipe` in blocks with a margin (its widest window is 4 km of river mouths), to hold memory down.
+    Only the keys the 8 m pass uses are kept."""
+    ny, nx = F["h"].shape
+    out = None
+    for r0 in range(0, ny, block):
+        for c0 in range(0, nx, block):
+            r1, c1 = min(r0 + block, ny), min(c0 + block, nx)
+            a0, b0 = max(r0 - margin, 0), max(c0 - margin, 0)
+            a1, b1 = min(r1 + margin, ny), min(c1 + margin, nx)
+            sl = np.s_[a0:a1, b0:b1]
+            cut = lambda D: {k: (v[sl] if isinstance(v, np.ndarray) and v.shape == (ny, nx) else v) for k, v in D.items()}
+            Fi = cut(F)
+            if not (Fi["ocean"].any() and (~Fi["ocean"]).any()):
+                continue
+            Ri = CO.recipe(Fi, cut(W), cut(Td), dx, x0 + b0 * dx, z0 + a0 * dx, cfg, log=log)
+            if out is None:
+                out = {k: (np.zeros((len(CLASSES), ny, nx), np.float32) if k == "shares" else
+                           np.zeros((ny, nx), Ri[k].dtype)) for k in KEEP}
+            inner = np.s_[r0 - a0: r1 - a0, c0 - b0: c1 - b0]
+            for k in KEEP:
+                if k == "shares":
+                    out[k][:, r0:r1, c0:c1] = Ri[k][(slice(None),) + inner]
+                else:
+                    out[k][r0:r1, c0:c1] = Ri[k][inner]
+            del Ri
+    return out
+
+
 def classes(T, W, Td, cfg, ccfg, log=print):
     h = np.asarray(T["h"], np.float32)
     F = dict(h=h, ocean=np.asarray(T["ocean"], bool), units=np.asarray(T["units"]), lat=np.asarray(T["lat"], np.float32),
              sed=np.asarray(T["sed"], np.float32), q_m3s=np.asarray(T["q"], np.float32) / YEAR)
     if "rain" in T:
         F["rain"] = np.asarray(T["rain"], np.float32)
-    R = CO.recipe(F, W, Td, float(T["dx"]), float(T["x0"]), float(T["z0"]), cfg, log=log)
+    R = recipe_tiled(F, W, Td, float(T["dx"]), float(T["x0"]), float(T["z0"]), cfg, ccfg["classes"]["block_cells"],
+                     ccfg["classes"]["margin_cells"], log)
     sh = R["shares"]
     s = ccfg["classes"]["smooth_m"] / float(T["dx"]) / 2.0
     shore = R["shore"]
@@ -241,8 +282,8 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     """The landforms on the 8 m ground. Returns new h, the shore class, and per-cell sizes and masks."""
     dx = float(T["dx"])
     h0 = np.asarray(T["h"], np.float32)
-    h = h0.copy()
-    ocean = np.asarray(T["ocean"], bool)
+    ocean0 = np.asarray(T["ocean"], bool)
+    h, ocean, cut_info = retreat(h0, ocean0, W, Td, R, cfg, ccfg, dx, log)
     land = ~ocean
     ny, nx = h.shape
     q = np.asarray(T["q"], np.float32) / YEAR
@@ -264,12 +305,33 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     d_land = d_land.astype(np.float32) * dx
     # every cell reads the shore properties of the shore cell nearest it (land side: the sea cell; sea side: the land cell)
     shore_land = land & (d_sea <= 1.5 * dx)
-    pick = lambda a: np.where(land, a[sr, sc], a[lr, lc])      # property of the waterline in front / behind
-    S_land = S[:, lr, lc]                                      # shares at the land shore cell behind each sea cell
-    S_sea = S[:, sr, sc]                                       # shares at the sea cell in front of each land cell
-    Sx = np.where(land[None], S_sea, S_land)
+    # the same, smooth: a normalised Gaussian of the shore cells' values, so zones do not end in the straight edges
+    # of the nearest-cell map (a sea cell 400 m out reads the shore round it, not one shore cell)
+    shore_any = (land & (d_sea <= 1.5 * dx)) | (ocean & (d_land <= 1.5 * dx))
+    sig = ccfg["classes"]["spread_m"] / dx
+    den = ndi.gaussian_filter(shore_any.astype(np.float32), sig)
+
+    def sp(a):
+        a = np.broadcast_to(np.asarray(a, np.float32), (ny, nx))
+        num = ndi.gaussian_filter(np.where(shore_any, a, 0).astype(np.float32), sig)
+        return np.where(den > 0.02, num / np.maximum(den, 1e-6), pick(a)).astype(np.float32)
+    jitter = (hash01(xi // 4, zi // 4, 31) - 0.5) * 0.3                  # flags interleave a little along the shore
+
+    def flag(a):
+        return sp(np.asarray(a, np.float32)) > 0.5 + jitter
+    rpick = np.where(land, sr, lr)
+    cpick = np.where(land, sc, lc)
+    del sr, sc, lr, lc
+
+    def pick(a):                                               # property of the waterline in front / behind
+        return a[rpick, cpick]
+
+    class _Sx:                                                 # shares at the nearest waterline, class by class
+        def __getitem__(self, i):
+            return S[i][rpick, cpick]
+    Sx = _Sx()
     cls = np.full((ny, nx), 255, np.uint8)
-    info = {}
+    info = dict(cut_info)
 
     # ---- 3. cliffs: build the face up to the top within reach
     cc = ccfg["cliff"]
@@ -280,7 +342,10 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     face_tan = np.where(hard_side, np.tan(np.radians(cc["face_deg"]["hard"])), np.tan(np.radians(cc["face_deg"]["soft"])))
     toe = pick(mhws).astype(np.float32)
     target = np.minimum(top, toe + (d_sea - 0.5 * dx) * face_tan)
-    is_cliff = (land & (cl_share >= cc["min_share"]) & (top >= cc["min_top_m"]) & (d_sea <= cc["reach_m"])
+    # sheltered shores stay low: waves must reach the foot to cut a face (hard rock needs more than soft)
+    expo_l = pick(expo)
+    wave_ok = np.where(hard_side, expo_l >= cc["min_exposure"]["hard"], expo_l >= cc["min_exposure"]["soft"])
+    is_cliff = (land & wave_ok & (cl_share >= cc["min_share"]) & (top >= cc["min_top_m"]) & (d_sea <= cc["reach_m"])
                 & (h >= cc["valley_ratio"] * top) & (q < cc["stream_q_m3s"]))
     is_cliff = ndi.binary_opening(is_cliff, iterations=1) | (is_cliff & (d_sea > 1.5 * dx))
     raise_ = np.where(is_cliff, np.maximum(target - h, 0), 0)
@@ -293,9 +358,8 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     pc = ccfg["platform"]
     w_hard = pc["width_m"]["hard"][0] + (pc["width_m"]["hard"][1] - pc["width_m"]["hard"][0]) * expo
     w_soft = pc["width_m"]["soft"][0] + (pc["width_m"]["soft"][1] - pc["width_m"]["soft"][0]) * expo
-    rocky_sea = S_land[ix["cliff_hard"]] + S_land[ix["cliff_soft"]] + S_land[ix["platform"]] + 0.5 * S_land[ix["rock_shore"]]
-    hard_s = hard[lr, lc]
-    wp = (hard_s * w_hard + (1 - hard_s) * w_soft) * ramp(rocky_sea, 0.25, 0.6) * (0.3 + 0.7 * expo)
+    rocky = S[ix["cliff_hard"]] + S[ix["cliff_soft"]] + S[ix["platform"]] + 0.5 * S[ix["rock_shore"]]
+    wp = sp((hard * w_hard + (1 - hard) * w_soft) * ramp(rocky, 0.25, 0.6) * (0.3 + 0.7 * expo))
     wp = wp * (0.75 + 0.5 * hash01(xi // 6, zi // 6, 11))
     front_depth = ndi.minimum_filter(np.where(ocean & (d_land <= 3 * dx), h, 0), size=7)   # floor at the cliff foot
     plunging = pick(front_depth) < -pc["max_fill_m"]
@@ -312,7 +376,7 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
 
     # ---- 5. stacks
     sk = ccfg["stacks"]
-    st_share = R["stacks"][lr, lc]
+    st_share = pick(R["stacks"])
     p_cell = sk["per_km"] / 1000.0 * dx / max(1.0, np.mean(wp[platform]) / dx if platform.any() else 1.0)
     cand = platform & (st_share >= sk["min_share"]) & (d_land >= 1.5 * dx)
     u = hash01(xi, zi, 21)
@@ -321,7 +385,7 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     if seeds.any():
         rad = sk["radius_m"][0] + (sk["radius_m"][1] - sk["radius_m"][0]) * hash01(xi, zi, 22)
         hsh = sk["height_share"][0] + (sk["height_share"][1] - sk["height_share"][0]) * hash01(xi, zi, 23)
-        topb = top[lr, lc]
+        topb = pick(top)
         sr_, sc_ = np.nonzero(seeds)
         for r, c in zip(sr_, sc_):
             rr_ = int(np.ceil(rad[r, c] / dx))
@@ -340,6 +404,16 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     sand_s = Sx[ix["sand_beach"]]
     shing_s = Sx[ix["shingle"]]
     is_beach_shore = (sand_s + shing_s) >= bc["min_share"]
+    # pocket beaches: a cove (the land wraps round the water) at a valley mouth, on a shore that waves reach
+    pk = bc["pocket"]
+    rcv = max(1, int(round(pk["cove_m"] / dx)))
+    wrap = ndi.uniform_filter(land.astype(np.float32), 2 * rcv + 1)
+    gy, gx = np.gradient(ndi.uniform_filter(np.where(land, h, 0), 3), dx)
+    gentle_mouth = (np.degrees(np.arctan(np.hypot(gx, gy))) < pk["mouth_deg"]) | (q >= pk["stream_q_m3s"])
+    pocket = pick((wrap >= pk["wrap"]).astype(np.float32)) * pick(gentle_mouth.astype(np.float32)) * (pick(expo) >= pk["min_exposure"])
+    pocket = ndi.binary_dilation(pocket > 0.5, iterations=2) & (land | ocean)
+    is_beach_shore = is_beach_shore | pocket
+    info["pocket_cells"] = int(pocket.sum())
     shingle = shing_s > sand_s
     hs = W["hs_mean"]
     hs_st = W["hs_storm"]
@@ -349,16 +423,17 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     face_w = berm / tanb
     dry_w = bc["dry_width_m"][0] + (bc["dry_width_m"][1] - bc["dry_width_m"][0]) * expo * (0.5 + 0.5 * R["sand_supply"])
     ridge = bc["storm_ridge_m"] * expo * ramp(hs_st, 1.5, 4.0)
-    berm_l = pick(berm)
-    face_l = pick(face_w)
-    dry_l = pick(dry_w)
-    ridge_l = pick(ridge)
-    tanb_l = pick(tanb)
+    berm_l = sp(berm)
+    face_l = sp(face_w)
+    dry_l = sp(dry_w)
+    ridge_l = sp(ridge)
+    tanb_l = sp(tanb)
+    beach_here = flag(is_beach_shore)
     d0 = np.maximum(d_sea - 0.5 * dx, 0)
     prof_land = np.where(d0 <= face_l, d0 * tanb_l,
                          berm_l + ridge_l * np.exp(-((d0 - face_l - 0.8 * dry_l) / np.maximum(0.25 * dry_l, 6)) ** 2)
                          + 0.004 * np.maximum(d0 - face_l, 0))
-    zone_land = land & pick(is_beach_shore) & (d0 <= face_l + dry_l) & ~is_cliff
+    zone_land = land & beach_here & (d0 <= face_l + dry_l) & ~is_cliff
     dz = h - prof_land
     keep_bluff = dz > bc["max_cut_m"]
     fill_ok = -dz <= bc["max_fill_m"]
@@ -367,18 +442,18 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     h = np.where(beach_land, prof_land, h)
     # sea side: Dean profile to the closure depth
     A = np.where(shingle, bc["dean_a"]["shingle"], bc["dean_a"]["sand"])
-    A_s = pick(A)
-    dc = pick(bc["closure_hs"] * np.maximum(hs, 0.3))
+    A_s = sp(A)
+    dc = sp(bc["closure_hs"] * np.maximum(hs, 0.3))
     xs = np.maximum(d_land - 0.5 * dx, 0)
     dean = -A_s * xs ** (2.0 / 3.0)
     x_c = (dc / A_s) ** 1.5
     wgt = np.clip(1 - (xs - 0.7 * x_c) / np.maximum(0.3 * x_c, dx), 0, 1)
-    zone_sea = ocean & pick(is_beach_shore) & (xs <= x_c) & ~platform
+    zone_sea = ocean & beach_here & (xs <= x_c) & ~platform
     new_sea = np.minimum(wgt * dean + (1 - wgt) * h, -0.05)
     chg = new_sea - h
     sea_ok = zone_sea & (chg <= bc["max_fill_m"]) & (chg >= -bc["max_cut_m"]) & ~stacks
     h = np.where(sea_ok, new_sea, h)
-    beach_w = np.where(beach_land | (land & (d_sea <= 1.5 * dx) & pick(is_beach_shore)), face_l + dry_l, 0).astype(np.float32)
+    beach_w = np.where(beach_land | (land & (d_sea <= 1.5 * dx) & beach_here), face_l + dry_l, 0).astype(np.float32)
     info["beach_land_km2"] = float(beach_land.sum() * dx * dx / 1e6)
 
     # ---- 8. flats and marsh (before spits, which may shelter them later; simple order for the first tile)
@@ -387,14 +462,19 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     flat_shore = (flat_s >= 0.3) & (Rng >= fc["min_range_m"]) & (Td["current_spring"] < fc["scour_speed_ms"])
     slope_f = fc["slope"][0] + (fc["slope"][1] - fc["slope"][0]) * (1 - ramp(Rng, 1.5, 5.0))
     wf = np.minimum(fc["max_width_m"], (Rng / 2) / slope_f)
-    wf_s = pick(wf)
-    fz = -0.05 + (pick(mlw) + 0.05) * np.clip(xs / np.maximum(wf_s, dx), 0, 1) ** fc["convex"]
-    zone_f = ocean & pick(flat_shore) & (xs <= wf_s) & ~platform & ~stacks
+    wf_s = sp(wf) * (1.0 + fc["edge_wobble"] * vnoise(xi, zi, fc["edge_scale_m"] / dx, 61))   # the outer edge wanders
+    flat_here = flag(flat_shore)
+    fz = -0.05 + (sp(mlw) + 0.05) * np.clip(xs / np.maximum(wf_s, dx), 0, 1) ** fc["convex"]
+    zone_f = ocean & flat_here & (xs <= wf_s) & ~platform & ~stacks
     fill = fz - h
     flat = zone_f & (fill <= fc["max_fill_m"]) & (fill > -1.5)
+    lab, nlab = ndi.label(flat)                              # flats grow out from the shore: no detached banks
+    if nlab:
+        keep = np.unique(lab[flat & (d_land <= 2 * dx)])
+        flat = np.isin(lab, keep[keep > 0])
     h = np.where(flat & (fill > 0), fz, h)                   # mud settles in the shallows; nothing is dug out
     # marsh: low land near a flat shore, flattened between mean high water and spring high water
-    marsh_zone = land & pick(flat_shore) & (d_sea <= fc["marsh_reach_m"]) & (h <= pick(mhws) + fc["marsh_tol_m"]) & ~is_cliff
+    marsh_zone = land & flat_here & (d_sea <= fc["marsh_reach_m"]) & (h <= pick(mhws) + fc["marsh_tol_m"]) & ~is_cliff
     marsh_zone &= ndi.uniform_filter(h, 5) <= pick(mhws) + fc["marsh_tol_m"]
     lab, nlab = ndi.label(marsh_zone)
     if nlab:
@@ -428,7 +508,7 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
 
     # ---- class raster: the dominant smoothed type at the shore, landforms built here written over it
     near_shore = (land & (d_sea <= 3 * dx)) | (ocean & (d_land <= 3 * dx))
-    base = np.where(land, R["dominant"][sr, sc], R["dominant"][lr, lc])
+    base = pick(R["dominant"])
     cls = np.where(near_shore, base, 255).astype(np.uint8)
     bsel = beach_land | (sea_ok & (h > pick(mlw) - 0.5))
     cls[bsel] = np.where(pick(shingle), ix["shingle"], ix["sand_beach"])[bsel]
@@ -444,6 +524,55 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
                spit=(sp_mask > 0) | (tb_mask > 0), exposure=expo.astype(np.float32), tide_range=Rng.astype(np.float32),
                cliff=is_cliff, beach=beach_land)
     return out, info
+
+
+def retreat(h, ocean, W, Td, R, cfg, ccfg, dx, log=print):
+    """Wave-cut platforms cut INTO exposed rocky shores where the water at the foot is too deep to build one in front
+    (the cliff has retreated across its own platform: Cape Perpetua's benches, the Olympic coast). Ground within the
+    cut width of the waterline is planed to the platform level (mean sea level to low water), so it becomes shore
+    platform under water at high tide. Land bodies narrower than `keep_body` times the cut are left whole, so no neck
+    of the mainland is cut through."""
+    pc = ccfg["platform"]
+    land = ~ocean
+    expo = ramp(np.log(np.maximum(W["power_kw"], 0.01)), np.log(cfg["coast"]["exposed_power_kw"][0]),
+                np.log(cfg["coast"]["exposed_power_kw"][1]))
+    ix = {k: i for i, k in enumerate(CLASSES)}
+    S = R["shares_s"]
+    rocky = S[ix["cliff_hard"]] + S[ix["cliff_soft"]] + S[ix["platform"]] + 0.5 * S[ix["rock_shore"]]
+    hard = R["hard"]
+    d_sea, (sr, sc) = ndi.distance_transform_edt(land, return_indices=True)
+    d_sea = d_sea.astype(np.float32) * dx
+    # depth of the floor just off the waterline, read at the nearest sea cell
+    dep = np.where(ocean, -h, 0).astype(np.float32)
+    foot = ndi.maximum_filter(dep, size=5)[sr, sc]
+    w_full = (hard * pc["width_m"]["hard"][1] + (1 - hard) * pc["width_m"]["soft"][1])[sr, sc]
+    e = expo[sr, sc]
+    cut_w = pc["cut_share"] * w_full * ramp(e, pc["cut_exposure"][0], pc["cut_exposure"][1]) * ramp(rocky[sr, sc], 0.25, 0.6)
+    cut_w = np.where(foot > pc["max_fill_m"], cut_w, 0.0)
+    body = ndi.maximum_filter(d_sea, size=2 * int(np.ceil(pc["cut_share"] * pc["width_m"]["soft"][1] * pc["keep_body"] / dx)) + 1)
+    cut = land & (d_sea <= cut_w) & (cut_w > dx) & (body >= pc["keep_body"] * np.maximum(cut_w, dx))
+    Rng = Td["range_spring"]
+    lvl = (-0.05 * Rng - 0.3 * Rng * np.clip(1 - d_sea / np.maximum(cut_w, 1), 0, 1)).astype(np.float32)
+    h2 = np.where(cut, np.minimum(h, lvl), h)
+    oc2 = ocean | (cut & (h2 < 0))
+    # the mainland must stay one piece: undo cuts in any land piece split off from the largest one
+    lab, n = ndi.label(~oc2)
+    if n > 1:
+        sz = np.bincount(lab.ravel())
+        sz[0] = 0
+        lab0, n0 = ndi.label(land)
+        sz0 = np.bincount(lab0.ravel())
+        sz0[0] = 0
+        main0 = lab0 == np.argmax(sz0)
+        main1 = lab == np.argmax(sz)
+        lost = main0 & ~oc2 & ~main1
+        if lost.any():
+            undo = ndi.binary_dilation(lost, iterations=int(pc["width_m"]["soft"][1] / dx)) & cut
+            h2 = np.where(undo, h, h2)
+            oc2 = np.where(undo, ocean, oc2)
+    info = dict(retreat_km2=round(float((oc2 & ~ocean).sum() * dx * dx / 1e6), 3))
+    log(f"  platforms cut into exposed rock: {info['retreat_km2']} km2")
+    return h2.astype(np.float32), oc2, info
 
 
 def creeks(h, tidal, ocean, xi, zi, mlw, dx, fc):
@@ -541,10 +670,20 @@ def spits(h, ocean, W, R, berm, cur, xi, zi, dx, ccfg, log=print):
         ne, nn = np.sin(nb), -np.cos(nb)          # seaward normal (east, south)
         x, y = float(c), float(r)
         L, used, far = 0.0, 0.0, 0.0
+        th = np.arctan2(us0, ue0)
+        th_land = np.arctan2(-nn, -ne)
+        turn = np.sign((th_land - th + np.pi) % (2 * np.pi) - np.pi)          # +1 or -1: the way to the land side
+        k_curve = np.radians(sc["curve_deg_per_km"]) * dx / 1000.0
+        rng = np.random.default_rng(int(hash01(xi[0, c], zi[r, 0], 51) * 1e9))
+        wob = np.cumsum(rng.normal(0, 1, 4000))                                # a slow wander of heading and width
+        wob = ndi.gaussian_filter1d(wob - np.linspace(0, wob[-1], 4000), 25)
+        wob = wob / max(np.abs(wob).max(), 1e-6)
         pts = []
         while L < sc["max_len_m"]:
-            x += ue0
-            y += us0
+            i = len(pts)
+            th += turn * k_curve + np.radians(sc["wander_deg"]) * (wob[min(i + 1, 3999)] - wob[min(i, 3999)]) * 10
+            x += np.cos(th)
+            y += np.sin(th)
             ir, ic = int(round(y)), int(round(x))
             if not (0 <= ir < ny and 0 <= ic < nx):
                 break
@@ -552,9 +691,10 @@ def spits(h, ocean, W, R, berm, cur, xi, zi, dx, ccfg, log=print):
             if land[ir, ic] or dep > sc["max_depth_m"] or cur[ir, ic] >= sc["scour_speed_ms"]:
                 break
             far = max(far, float(d_land[ir, ic]))
-            if far >= sc["away_m"] and d_land[ir, ic] < sc["inlet_m"]:
-                break                                 # closing on other land: leave the inlet
+            if far >= sc["inlet_m"] + 4 * dx and d_land[ir, ic] < sc["inlet_m"]:
+                break                                 # out in the water, then closing on land again: leave the inlet
             w = sc["width_m"][1] - (sc["width_m"][1] - sc["width_m"][0]) * min(L / 2000.0, 1.0)
+            w *= 1.0 + sc["width_wobble"] * wob[min(i * 3 % 3999, 3999)]
             dv = w * (float(berm[ir, ic]) + dep) * dx
             if used + dv > vol or (L + dx) * w / 1e6 > sc["max_area_km2"]:
                 break
@@ -566,15 +706,34 @@ def spits(h, ocean, W, R, berm, cur, xi, zi, dx, ccfg, log=print):
         n_hook = int(len(pts) * sc["recurve_share"])
         if n_hook > 2:
             y, x, _ = pts[-n_hook - 1]
-            th0 = np.arctan2(us0, ue0)
-            th_land = np.arctan2(-nn, -ne)
-            dth = (th_land - th0 + np.pi) % (2 * np.pi) - np.pi
-            dth = np.sign(dth) * min(abs(dth), np.radians(sc["recurve_deg"]))
+            th0 = np.arctan2(pts[-n_hook - 1][0] - pts[-n_hook - 3][0], pts[-n_hook - 1][1] - pts[-n_hook - 3][1])
+            cut = len(pts)
             for i in range(n_hook):
-                th = th0 + dth * (i + 1) / n_hook
-                x += np.cos(th) * 0.8
-                y += np.sin(th) * 0.8
+                t = (i + 1) / n_hook
+                thh = th0 + turn * np.radians(sc["recurve_deg"]) * t ** 1.5
+                x += np.cos(thh) * 0.8
+                y += np.sin(thh) * 0.8
+                ir, ic = int(round(y)), int(round(x))
+                if not (0 <= ir < ny and 0 <= ic < nx) or d_land[ir, ic] < sc["inlet_m"]:
+                    cut = len(pts) - n_hook + i              # the hook stops short of the shore: the lagoon keeps its inlet
+                    break
                 pts[-n_hook + i][0], pts[-n_hook + i][1] = y, x
+            pts = pts[:cut]
+        # older recurves: short landward ridges left behind along the outer part, as the tip moved on (Dungeness, Spurn)
+        extra = []
+        step = max(3, int(sc["recurve_every_m"] / dx))
+        for j in range(int(len(pts) * 0.35), len(pts) - n_hook, step):
+            y, x, w = pts[j]
+            thj = np.arctan2(pts[j][0] - pts[j - 2][0], pts[j][1] - pts[j - 2][1]) + turn * np.radians(65)
+            nstub = int((0.3 + 0.7 * hash01(xi[0, c] + j, zi[r, 0], 52)) * sc["recurve_len_m"] / dx)
+            for k in range(nstub):
+                x += np.cos(thj)
+                y += np.sin(thj)
+                ir, ic = int(round(y)), int(round(x))
+                if not (0 <= ir < ny and 0 <= ic < nx) or land[ir, ic]:
+                    break
+                extra.append([y, x, 0.45 * w * (1 - k / max(nstub, 1))])
+        pts = pts + extra
         P = np.array(pts)
         pad = int(sc["width_m"][1] / dx) + 8
         r0, r1 = int(max(P[:, 0].min() - pad, 0)), int(min(P[:, 0].max() + pad, ny))
@@ -584,7 +743,7 @@ def spits(h, ocean, W, R, berm, cur, xi, zi, dx, ccfg, log=print):
         for (py, px, w) in P:
             dd = np.hypot(yy - py, xx - px) * dx
             bh = float(berm[int(min(max(round(py), 0), ny - 1)), int(min(max(round(px), 0), nx - 1))])
-            crest = np.maximum(crest, np.where(dd <= w / 2, bh, bh - (dd - w / 2) * 0.08))
+            crest = np.maximum(crest, np.where(dd <= w / 2, bh, bh - (dd - w / 2) * sc["flank_slope"]))
         blk = out[r0:r1, c0:c1]
         made = crest > h[r0:r1, c0:c1]
         blk[made] = np.maximum(blk[made], crest[made])
@@ -644,9 +803,9 @@ def tombolos(h, ocean, berm, dx, ccfg, log=print):
         L2 = sx * sx + sy * sy + 1e-9
         tt = np.clip(((xx - px) * sx + (yy - py) * sy) / L2, 0, reach)
         dd = np.hypot(xx - (px + tt * sx), yy - (py + tt * sy)) * dx
-        w = tc["width_m"] * (1.0 + 1.5 * (1 - tt))                 # wider where it meets the mainland (a cuspate foreland)
+        w = tc["width_m"] * (1.0 + 0.4 * (1 - tt / max(reach, 1e-6)))  # a little wider where it meets the mainland
         bh = float(np.median(berm[rr, cc]))
-        prof = np.where(dd <= w / 2, bh, bh - (dd - w / 2) * 0.08)
+        prof = np.where(dd <= w / 2, bh, bh - (dd - w / 2) * ccfg["spits"]["flank_slope"])
         blk = out[r0:r1, c0:c1]
         made = prof > h[r0:r1, c0:c1]
         blk[made] = np.maximum(blk[made], prof[made])
@@ -655,12 +814,22 @@ def tombolos(h, ocean, berm, dx, ccfg, log=print):
     return out, res
 
 
+def exposure_cfg(cfg, ccfg):
+    """The 64 m coast settings with the 8 m pass's own exposure scale (config/coast_fine.yaml `exposure`)."""
+    import copy
+    cfg = copy.deepcopy(cfg)
+    cfg["coast"]["exposed_power_kw"] = list(ccfg["exposure"]["power_kw"])
+    return cfg
+
+
 # --------------------------------------------------------------------------------------------- run
 def run(tile: Path, out: Path | None = None, cfg=None, ccfg=None, log=print):
     t_all = time.time()
     cfg = cfg or CO.load_cfg()
     ccfg = ccfg or load_cfg()
-    T = dict(np.load(tile, allow_pickle=True))
+    cfg = exposure_cfg(cfg, ccfg)
+    Z = np.load(tile, allow_pickle=True)
+    T = {k: Z[k] for k in ("h", "ocean", "units", "sed", "q", "lat", "rain", "dx", "x0", "z0") if k in Z.files}
     L = np.load(L0)
     C = np.load(C64, allow_pickle=True) if C64.exists() else None
     if C is None:
@@ -678,7 +847,8 @@ def run(tile: Path, out: Path | None = None, cfg=None, ccfg=None, log=print):
     stats["build"] = dict(seconds=round(time.time() - t0), peak_mb=round(peak_mb()), **info)
     out = out or OUTROOT / ccfg["out"]["dir"] / (Path(tile).stem + "_coast.npz")
     out.parent.mkdir(parents=True, exist_ok=True)
-    T2 = dict(T)
+    del R
+    T2 = {k: Z[k] for k in Z.files if k not in ("h", "ocean")}
     T2["h_before_coast"] = np.asarray(T["h"], np.float32)
     T2["ocean_before_coast"] = np.asarray(T["ocean"], bool)
     T2["h"] = B["h"]
@@ -689,8 +859,9 @@ def run(tile: Path, out: Path | None = None, cfg=None, ccfg=None, log=print):
         T2["coast_" + k] = B[k].astype(np.float16)
     for k in ("platform", "stacks", "flat", "marsh", "creek", "spit", "cliff", "beach"):
         T2["coast_" + k] = B[k]
-    for k in ("hs_mean", "hs_storm", "power_kw", "drift_m3yr", "fetch_mean_km"):
+    for k in ("hs_mean", "hs_storm", "power_kw", "fetch_mean_km", "open_share"):
         T2["wave_" + k] = W[k].astype(np.float16)
+    T2["wave_drift_m3yr"] = W["drift_m3yr"].astype(np.float32)
     np.savez_compressed(out, **T2)
     stats["seconds"] = round(time.time() - t_all)
     stats["peak_mb"] = round(peak_mb())

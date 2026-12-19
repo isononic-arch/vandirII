@@ -6,7 +6,7 @@ real ranges.
 1. Harbour: narrows width and water in the basin box (studies/region/harbour.py's boxes and measure), West's mainland
    in one piece (the largest land body holds all the land it held before, less nothing).
 2. Shore profiles (studies/coast8/measure.py, the same transects as on the real lidar), split by our wave exposure:
-   exposed (mean wave power 25 kW/m and over), partly (5 to 25), sheltered (under 5). Heights relative to mean sea
+   exposed, partly, sheltered by mean wave power (config/coast_fine.yaml `exposure.classes_kw`). Heights relative to mean sea
    level; intertidal width to our spring low water.
 3. Areas built: cliffs, platforms, beaches, flats, marsh, spits, new land.
 """
@@ -40,7 +40,13 @@ def mainland(ocean_before, ocean_after):
     szb = np.bincount(labb.ravel())
     szb[0] = 0
     main_b = labb == np.argmax(szb)
-    return dict(one_piece=bool((main_b & ~main).sum() == 0), land_lost_cells=int((lb & ~la).sum()),
+    # pieces of the old mainland now standing alone: rocks of a few cells left by the cut platforms are stacks;
+    # anything of 0.005 km2 or more would mean the mainland was split
+    off = main_b & la & ~main
+    lo, no = ndi.label(off)
+    szo = np.bincount(lo.ravel())[1:] * 64e-6
+    return dict(one_piece=bool((szo >= 0.005).sum() == 0), rocks_split_off=int(no), largest_split_off_km2=round(float(szo.max()) if no else 0.0, 4),
+                land_lost_cells=int((lb & ~la).sum()), land_lost_km2=round(float((lb & ~la).sum() * 64e-6), 3),
                 new_land_km2=round(float((la & ~lb).sum() * 64e-6), 3))
 
 
@@ -62,7 +68,10 @@ def main(path):
     T = M.transects(h, sea, float(d["dx"]), low_water=-0.5 * R)
     P = d["wave_power_kw"].astype(np.float32)[T["r"], T["c"]]
     res["profiles"] = {}
-    for name, sel in (("exposed", P >= 25), ("partly", (P >= 5) & (P < 25)), ("sheltered", P < 5), ("all", P >= 0)):
+    from sim.coast_fine import load_cfg
+    lo, hi = load_cfg()["exposure"]["classes_kw"]
+    res["exposure_split_kw"] = [lo, hi]
+    for name, sel in (("exposed", P >= hi), ("partly", (P >= lo) & (P < hi)), ("sheltered", P < lo), ("all", P >= 0)):
         res["profiles"][name] = M.summary(T, sel)
     for k in ("cliff", "platform", "beach", "flat", "marsh", "spit", "creek"):
         res[k + "_km2"] = round(float(d["coast_" + k].sum() * 64e-6), 3)
