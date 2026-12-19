@@ -633,7 +633,9 @@ def _wander(P, n_own, w, area, h, ctx):
     # irregular bends: two octaves of random knots along the line, keyed on the head's position
     rng = np.random.default_rng(_seed(f"creek_{int(x0)}_{int(z0)}"))
     b = float(np.median(D[:, 2]))
-    amp = max(w["creek_wander"][0 if flat else 1] * max(2 * b, 2.0), w["creek_wander_min_m"][0 if flat else 1])
+    amp = w["creek_wander"][0 if flat else 1] * max(2 * b, 2.0)
+    if fall / run < w["creek_wander_min_slope"]:                    # not on steep step-pool creeks: they keep to the
+        amp = max(amp, w["creek_wander_min_m"][0 if flat else 1])    # gully, and a wander there strands pools
     off = np.zeros(len(t))
     for lam, g in ((max(w["creek_wander_wl"] * 2 * b, 24.0), 1.0), (max(w["creek_wander_wl"] * b, 10.0), 0.45)):
         kn = np.arange(-1, t[-1] / lam + 3) * lam + rng.uniform(0, lam)

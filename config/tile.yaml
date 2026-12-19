@@ -119,6 +119,7 @@ water:
   creek_wander: [0.9, 0.25]    # sideways wander, in creek widths: [flat, slope] (slope creeks stay in their valley)
   creek_wander_min_m: [3.0, 2.0]  # but at least this many metres (flat, slope): an 8 m flow path straight down a
                            # column of cells would otherwise stay ruler-straight for a thin creek
+  creek_wander_min_slope: 0.05  # that minimum only on creeks falling less than this overall (not step-pool gullies)
   free_end_join_m: 10      # a river line's end with no other line within its half-width plus this is free:
   free_end_taper_widths: 5 # it narrows to a point over this many widths,
   free_end_taper_m: 30     # or this many metres if more

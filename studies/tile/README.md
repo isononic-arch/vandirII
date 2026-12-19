@@ -129,6 +129,47 @@ tiles.
   - M1's floor hand-over (`render/handover.py`) would remove the step, but it needs a server run to read the
     floor. It was not used here.
 
+## Shore and water, test tile v6 (PROPOSAL, 19 December 2026)
+
+What changed after v5, and what it measures (write `out/tt_G`, verify with the tile read from `write_stats.json`):
+
+- **Beaches.** Wave exposure is the fetch over open water: 16 directions, capped at 2 km, on the 8 m map. A straight
+  shore on the harbour basin scores about 0.35; the bay head at the river mouth about 0.25. Where the shore faces open
+  water and no sheltered flat fronts it, a strip 3 to 15 blocks wide runs along the waterline (`beach_strip`). It is
+  wider with exposure and narrower on steeper ground, gravel at low exposure grading to sand at high. Off it the floor
+  rises at 1 in 8 (sand) or 1 in 5 (gravel).
+  - Shoreline blocks (dry, touching open sea; 3,074): beach and gravel 0.8 % -> 61 %, mud 0.3 % -> 14 %, marsh
+    0.2 % -> 0 % (it lies behind mud or beach), rock or boulder 97.5 % -> 24 %.
+  - Check wanted: these shares are believable for a sound like Puget Sound or Hood Canal, where most shore is mixed
+    sand and gravel beach. The published share (Washington DNR ShoreZone, or Shipman 2008's shoreform typology) has
+    not yet been looked up and set beside them.
+- **Tidal flats.** Mud with clay and packed mud. A coarser mix with gravel and coarse dirt lies within 3 blocks of
+  channel water. Creek-side mud narrows with distance from open water, to 0.1 of its width 600 m inland.
+- **Marsh pans.** Each is sunk one block, holds water at the marsh's level, and is 20 to 120 blocks. Verify counts
+  them as `marsh_pans_allowed` (128); any other detached water over 50 blocks fails it.
+- **Riffles.** The 8 m river levels come as a staircase (52 % of 1 m steps along the line have no fall), so every
+  one-block step sat on an 8 m cell edge, square to the flow. Levels are now smoothed along the line over 151 m. Fronts
+  slant, bow and are ragged. Below each, the game itself spreads a flowing sheet 7 blocks long.
+- **Oxbow.** The cut-off loop lies in a scar at the river's level: y 72, the river beside it y 72 to 73. Inside the
+  loop the old point bar rises at 1 in 8; outside, the old cut bank is a 45-degree vegetated scarp. Each silted end is
+  graded to a block over the water and is mud for its length (20 to 40 m), then marsh.
+  - The scar is up to 6 m deep because the 8 m plain stands that far above the river there. That is a matter for the
+    8 m ground, not the writer.
+- **Hill stripes.** `step_break_m` 0.4 makes the one-block contour steps wander.
+- **Against the 8 m ground** (land cells; v5 -> v6): mean 0.356 -> 0.419 m, p99 2.34 -> 2.40 m, max 4.48 -> 4.99 m.
+  Of the +0.062 m in the mean:
+
+  | Area | 8 m cells | Share of the rise |
+  | --- | --- | --- |
+  | Hills (`step_break`) | 198,130 | +0.061 m |
+  | Shore within 80 m of the sea | 2,716 | +0.001 m |
+  | River banks within 60 m | 965 | +0.0002 m |
+  | Oxbow scar within 130 m | 816 | +0.0001 m |
+
+  The oxbow's own cells are mostly river-class cells, which the check leaves out.
+- Water faces open to the air: 2 (as v5). Seam step at most 5 (as v5). Detached water: none besides the oxbow and
+  the pans.
+
 ## Measurements
 
 The machine has 4 cores and 15 GB, shared with two other workers. The tile used 2 worker processes.
