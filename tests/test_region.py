@@ -457,7 +457,7 @@ def test_catchment_units_split_at_the_trunk_and_never_span_it():
     class FakeW:
         dx, x0, z0 = 64, 0, 0
         l0 = dict(recv=recv, ocean=ocean)
-        runoff = staticmethod(lambda sea: np.ones((ny, nx)))
+        runoff = staticmethod(lambda sea, final=False: np.ones((ny, nx)))
         natural_q = staticmethod(lambda: q)
     lab, trunk = region.catchment_units(FakeW(), (0, nx * 64, 0, ny * 64), a_trunk_km2=2.0)
     assert trunk[:-1, 3].all() and (lab[:-1, 3] == -1).all()
