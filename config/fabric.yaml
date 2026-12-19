@@ -39,6 +39,16 @@ scour:                          # gentle rock under thick ice at the glacial max
   pluck: 0.6                    # the down-ice side falls this much more steeply
   round_m: 16                   # abraded round at this scale
 
+ribs:                           # low rock ribs on scoured gentle rock, sim.fabric.ribs (for the scoured-ground session; PROPOSAL)
+  spacing_m: 70                 # noise scale; gives crests 80 / 120 / 168 m apart (quartiles; Lewis 80 / 112 / 152, Parry Sound 88 / 120 / 160 at 8 m)
+  height_m: 5.0                 # crest height scale; gives crests 0.9 / 1.6 / 2.5 m proud (Lewis 1.0 / 1.7 / 3.0, Parry Sound 1.0 / 1.8 / 3.1)
+  stretch: 1.4                  # longer along the grain than across: crest counts 1.31 times higher across it (real 1.3 to 1.4)
+  ridge_width: 0.35             # share of the noise range on each side of a crest that rises to it
+  sharp: 1.5                    # crest shape
+  pinch_m: 250                  # ribs pinch out and come back over this
+  pinch_bias: 0.45              # share of ground with ribs (more with a higher bias)
+  mean_share: 0.20              # taken off so the mean stays about zero
+
 ice:                            # plucked lee faces are blocky, scoured stoss faces smooth (Sugden 1978; Glasser and Bennett 2004)
   min_ice_m: 80                 # where the ice record holds at least this much ice at the glacial maximum
   flow_smooth_m: 1500           # ice flow read down the ice surface smoothed over this

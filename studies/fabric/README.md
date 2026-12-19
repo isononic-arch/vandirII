@@ -204,6 +204,26 @@ Mount Finlayson (median wall 42.5 against 34.3, steepest 48 m 53.9 against 40.6)
 lead's final ground: 468). Cost: soil step 11 minutes, fabric 9 minutes on the 30 km tile with its margin.
 Picture: `pictures/west_knob_iso_vs_real.jpg` (isometric from the south, true height, beside Finlayson and the Chief).
 
+## Low rock ribs for the scoured-ground session (`sim.fabric.ribs`)
+
+`dz = fabric.ribs(X, Y, grain_az_deg=None, strength=1.0)`: world metres in, metres to add out (mean about zero, no
+exposure applied, keyed on world position), crests along the grain, pinching out over about 250 m, scaled by a 0..1
+sound-rock strength (none in weak zones). Settings under `ribs:` in `config/fabric.yaml`. Measured with
+`studies.fabric.measure.rib_crests` (crests 0.5 m or more proud, profiles across the grain), quartiles:
+
+| | spacing m | height m | grain (crest counts across / along) |
+|---|---|---|---|
+| Lewis, Scottish lidar at 8 m | 80 / 112 / 152 | 1.0 / 1.7 / 3.0 | 1.4 |
+| Parry Sound, HRDEM at 8 m | 88 / 120 / 160 | 1.0 / 1.8 / 3.1 | 1.3 |
+| Hardangervidda edge, Kartverket at 8 m | 80 / 112 / 160 | 0.9 / 1.3 / 2.2 | |
+| the same three at 2 m (band 4 to 40 m) | median 66 to 76 | median 1.0 to 1.2 | |
+| `ribs` alone at 8 m | 80 / 120 / 168 | 0.9 / 1.6 / 2.5 | 1.31 |
+
+Real ribs measured this way are 66 to 120 m apart, not 10 to 30 m: closer ribs exist but stand under 0.5 m. By eye
+(`pictures/ribs_vs_lewis.jpg`) the ribs alone read as meandering crests; Lewis at this scale is dominated by knobs, so
+the ribs are a texture to lay on the knob field, not a landscape by themselves. A higher `stretch` gives straighter,
+more whaleback-like ribs at the cost of a stronger grain than measured.
+
 ## Do tiles agree?
 
 `python3 -m studies.fabric.seam TILE.npz OVERLAP_KM MARGIN_KM` runs the fabric on two overlapping windows of one tile

@@ -32,6 +32,8 @@ PLACES = [
     # ice-scoured gentle ground: knock-and-lochan
     dict(name="lewis", src="srsp", os="NB32SW", os_xy=(132500, 922500), lat=58.16, lon=-6.55, km=4, rock="gneiss",
          kind="knock-and-lochan", note="Central Lewis moor west of Stornoway: Lewisian gneiss scoured by the ice sheet, Scottish lidar 2019 at 50 cm"),
+    dict(name="parry", src="hrdem", lat=45.335, lon=-80.060, km=4, rock="gneiss", kind="knock-and-lochan",
+         note="Parry Sound, Georgian Bay: Grenville gneiss scoured by the Laurentide ice, ribbed along its foliation, HRDEM 1 m"),
     dict(name="vidda", src="kv", lat=60.33, lon=7.42, km=4, rock="gneiss", kind="knock-and-lochan",
          note="Hardangervidda's western edge: scoured gneiss knobs and rock-basin lakes, Kartverket 1 m"),
     # New Zealand fjords (LINZ 8 m via terrarium)
