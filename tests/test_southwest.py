@@ -100,3 +100,15 @@ def test_gullies_run_to_the_sea():
     assert (cut_old[-10] > 0.5).sum() >= (cut_old[60] > 0.5).sum() * 0.5   # they carry on downslope, not die out
     cut_new, _, _ = carve(h, np.full(h.shape, 0.5), sea, none, 8, c)
     assert cut_new.max() < 0.1
+
+
+def test_lobe_walk_follows_the_true_fall_line():
+    """Round 5b: a lobe on a plane dipping 30 degrees off the grid runs at about 30 degrees, not along grid lines."""
+    import numpy as np
+    from sim.lobes import walk
+    yy, xx = np.mgrid[:300, :300].astype(float)
+    a = np.radians(30.0)
+    surf = -(yy * np.cos(a) + xx * np.sin(a))                     # falls towards +rows, 30 degrees towards +cols
+    p = walk(surf, 20, 20, 200, np.random.default_rng(0), wobble_deg=0.0)
+    d = p[-1] - p[0]
+    assert len(p) > 150 and abs(np.degrees(np.arctan2(d[1], d[0])) - 30.0) < 3.0

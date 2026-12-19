@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from sim import fans, gullies, lava_age, saltlake
+from sim import fans, gullies, lava_age, lobes, saltlake
 
 OUT = Path(__file__).resolve().parent.parent / "out" / "southwest"
 
@@ -33,7 +33,9 @@ def run(tile, log=print, start="lakes"):
     if start == "lakes":
         saltlake.run(tile, log=log)
         lava_age.run(tile, OUT / f"{name}_lakes.npz", log=log)
-    if start in ("lakes", "gullies") and (gullies.yaml.safe_load(gullies.CFG.read_text()).get("gullies") or {}).get("enabled"):
+    if start in ("lakes", "lobes") and (lobes.yaml.safe_load(lobes.CFG.read_text()).get("lobes") or {}).get("enabled"):
+        lobes.run(name, log=log)                                     # the flank's top metres as lava lobes (round 5b, off)
+    if start in ("lakes", "lobes", "gullies") and (gullies.yaml.safe_load(gullies.CFG.read_text()).get("gullies") or {}).get("enabled"):
         gullies.run(name, log=log)                                   # drainage gullies on the lava ground (round 5)
     fans.run(tile, OUT / f"{name}_lava.npz", log=log)
     t = dict(np.load(tile))

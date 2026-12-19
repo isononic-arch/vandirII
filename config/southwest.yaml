@@ -196,6 +196,23 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
       wall_deg: 18
       round_m: 14   # surface classes: fresh, lichen-grey, patchy soil, soiled, deeply weathered
 
+lobes:                     # sim/lobes.py (PROPOSAL, OFF by default; the lead's method of 19 Dec 19:12): the old flank's top few
+  enabled: false           # metres as lava lobes side by side, steered by the ones before; then sim/gullies.py cuts the lows.
+  min_age_ka: 150          # on old shield ground only (a young field keeps its own flows)
+  width_m: [70, 0.5, 30, 150]    # lobe width: lognormal median, log-sd, min, max (the lead: 30 to 150 m)
+  thick_m: [3.5, 0.35, 2, 6]     # thickness (2 to 6 m)
+  length_m: [1200, 0.5]    # length until the volume runs out
+  coverage: 2.0            # lobes enough to cover the old ground this many times over
+  start_bias: 1.0          # starts weighted to high ground (rift and upper flank)
+  route_smooth_m: 16
+  front_deg: 20
+  edge_share: 0.3          # the body reaches full thickness this share of the half-width in from the edge
+  levee: 0.25              # raised edges, share of the thickness
+  channel: 0.25            # channel down the upper 70 % of the axis, share of the thickness
+  detrend_m: 300           # the stack's long-wave part (over this) is taken off: the shield keeps its shape
+  soften_m: [4, 10]        # old lobes are softened (150 ka -> 1 Ma)
+  amp: 1.0
+
 gullies:                   # sim/gullies.py, round 5: the gully grain by drainage on the lava ground (heads to the sea, none
   enabled: true            # ending mid-slope). Targets on 1 km transects (terrarium 31 to 56 m): Haleakala 152 m apart, median
   head_km2: 0.007          # 3.7 m, p90 12.6, 4.9 per km; Kohala 148 m, 3.5, 16.5, 4.9; Mauna Kea 224 m, 3.4, 9.7, 2.7.

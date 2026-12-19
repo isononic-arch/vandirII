@@ -250,6 +250,17 @@ community fits (hot, 0.95 m of rain, steep karst) and near-circular patches 3 to
   1.2 km (s_spine_sc_fabric_iso_spine.jpg), but the spine stays a river-cut ridge at 5 km. Mulu's massif is bounded
   by cliffs hundreds of metres high above flat valley floors: a 64 m shape (a plateau with escarpments), for Nick's list.
 
+- Lava-lobe grain (`sim/lobes.py`, the lead's method of 19:12; PROPOSAL, OFF by default, `lobes.enabled`): the old
+  flank's top metres laid as about 6,300 lobes (30 to 150 m wide, 2 to 6 m thick, levees and a channel) that walk down
+  the ground as it stands with continuous direction (no grid lines; a first try with the 8-direction walker gave
+  grid-straight streaks), steered by earlier lobes, long-wave part removed, softened by age; then `sim/gullies.py`
+  cuts the lows (instead of a kernel run: COMMON.md keeps us off kernel internals). 24 s. At 1.2 km, blurred to 31 m
+  (`measure.grain_lengths`, `measure.ravines` on 1 km transects): relief across the grain 2.94 m (Haleakala 2.74,
+  Kohala 3.06, Mauna Kea 1.60); gullies 144 m apart (152, 148, 224), 5.2 per km (4.86, 4.92, 2.74), median 4.8 m
+  (3.7, 3.5, 3.4), p90 13.6 (12.6, 16.5, 9.7); grain length along / across 96 / 40 m, ratio 2.4 (Haleakala 1.6,
+  Kohala 1.9: ours a little too elongated). Drainage lines cut at least 1 m: 81 % (Haleakala 48, Kohala 69); cut all
+  the way to the sea: 7 % (3, 8: real lines are broken too). Picture: sw_dryflank_iso_flank_lobes.jpg.
+
 ## Open flaws (honest)
 
 See the latest report to the lead in this README's history; kept current at the end of the session.
