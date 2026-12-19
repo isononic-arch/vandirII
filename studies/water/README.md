@@ -262,3 +262,33 @@ Faults found in Nick's "bizarre" scene, and fixed:
 Still open: at the estuary head two channel beds braid round each other (clear in the drained view). It is not the
 distributaries (keeping them off the main channel changed nothing). The flats' colour is the writer's mud palette.
 Marsh creeks (0.4 km, 1 to 2 m wide) do not show at 1.2 km.
+
+## Hand-over at the neap high-water line (PROPOSAL, after the lead's ruling of 19 December)
+
+The water stage no longer hooks into the block writer (`render/tile.py` is the lead's again). It draws rivers, lakes,
+falls and the plain above neap high water, nothing seaward of that line, and hands over arrays in
+`out/water/<tile>_water.npz` for the coast pass to read and carry through to the writer:
+
+| array | meaning |
+|---|---|
+| `h` | ground after the water stage (floors, lake sills, the estuary's fill above neap high water) |
+| `kind` | 0 dry, 1 river, 2 lake, 3 sea, 4 tidal, 5 rapid, 6 fall, 7 salt marsh (above neap HW), 8 flat, 9 fen, 10 sand flat |
+| `chan_centre` | 1 where a 1 m centreline passes through the 8 m cell |
+| `chan_width` | widest channel width there (m) |
+| `chan_class` | 0 none, 1 river, 2 creek (under `channel.creek_max_width_m`, 3 m), 3 slough (marsh creek), 4 oxbow, 5 lake, 6 fall, 7 rapid |
+| `bed`, `wl` | channel bed and water surface heights (m above mean sea level; `wl` NaN off the water) |
+| `V` | the 1 m centrelines: x, z, half width, depth, level, kind, flow (m3/s) |
+| `handover` | per estuary, the trunk where it meets the neap line: x, z, width, bed, bearing (degrees from north), flow |
+| `channel_ends` | every river line's end at the drowned valley's flats, same columns |
+| `estuary_plain`, `estuary_marsh`, `estuary_sand`, `h_estuary` | the drowned valley, its marsh, its sea-sand body, its ground after the fill |
+
+Every river line stops for good at its first point on the drowned valley's flats, and the 8 m rasters agree (no river
+cells on the flats, none along the valley's edge without a line). No distributaries are drawn: the coast pass splits
+the trunk into arms below the line. Map: `pictures/harbour_mouth_handover.jpg`.
+
+Harbour mouth: trunk handed over at (-82987, -26463), 41 m wide, bed +1.9 m, bearing 2 degrees, 35 m3/s; five other
+channel ends there. Spring prism 383,000 m3, Jarrett inlet 25 m2.
+
+The braid at the head, traced (a new approach after two tries): the river's own 1 m line and the estuary's trunk line
+were both drawn between the drowned valley's head and the sea arm, so they crossed. The straight ruled strip beside the
+arm was a tributary's 8 m route hugging the arm's edge. Both are gone with the rule above.

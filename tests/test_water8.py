@@ -74,3 +74,18 @@ def test_upstream_of_follows_links():
     recv = np.array([-1, 0, 1, 0, -1, 4])
     up = upstream_of(recv, 1)
     assert up.tolist() == [False, True, True, False, False, False]
+
+
+def test_handover_classes():
+    T = dict(h=np.zeros((4, 4)), dx=8.0, x0=0.0, z0=0.0)
+    V = np.array([[4, 4, 0.5, 0.3, 1, W.KIND["river"], 0.1],      # 1 m wide: creek
+                  [12, 4, 5, 1, 1, W.KIND["river"], 5],            # 10 m wide: river
+                  [20, 4, 5, 1, 1, W.KIND["fall"], 5],
+                  [28, 4, 3, 1, 0, W.KIND["tidal"], 0]], np.float32)
+    lake = np.zeros((4, 4), bool)
+    lake[3, 3] = True
+    out = W.handover_arrays(T, V, lake, np.zeros((4, 4), bool), dict(channel=dict(creek_max_width_m=3.0)))
+    C = W.CHAN_CLASS
+    assert out["chan_class"][0].tolist() == [C["creek"], C["river"], C["fall"], C["slough"]]
+    assert out["chan_class"][3, 3] == C["lake"]
+    assert out["chan_width"][0, 1] == 10.0 and out["chan_centre"][0].all()

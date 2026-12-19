@@ -14,6 +14,7 @@ flow:
   # the life-size ladder of run.river_boost is read from config/planet.yaml, so widths match the 64 m map's rule
 
 channel:
+  creek_max_width_m: 3.0     # hand-over class: a channel narrower than this is a creek, wider a river
   min_km2: 0.25            # a channel with water from this catchment (8 m flow); smaller hollows stay dry (as render/tile.py)
   # Hydraulic geometry on the life-size flow (the ladder): the map's own rule for rivers (rivers.width_coef 7,
   # rivers.depth_coef 0.5, exponent 0.4: bankfull). Checked against gauged rivers in studies/water/README.md.
@@ -150,7 +151,7 @@ estuary:
   neap_share: 0.5          # neap high water as a share of spring high water (New Vanton: +0.88 against +1.75)
   plain_exp: 1.0           # the marsh plain falls from spring high water at the head to neap high water seaward
   bend_amp_widths: 1.5     # the low-water channel swings this many of its widths
-  distributaries: 2        # extra channels across the seaward plain, from a fork at fork_share of the reach from the mouth
+  distributaries: 0        # (0: lead ruling, one trunk at the neap line; the coast pass draws the arms) extra channels across the seaward plain, from a fork at fork_share of the reach from the mouth
   fork_share: 0.45
   distributary_share: 0.4  # ... each taking this share of the flow
   creek_relief_m: 0.15     # the marsh's own small relief that steers its creeks (position-keyed)

@@ -1008,6 +1008,7 @@ def lowstand_ground(tile_path, stages=("relief", "seg0", "seg2")):
     return low
 
 
+handover = []                                                      # the trunk at the neap high-water line, per mouth
 estuary_vectors = []                                               # 1 m centrelines of estuary channels and marsh creeks
 estuary_masks = {}                                                 # rasters the estuary step leaves for the kind map
 
@@ -1112,6 +1113,7 @@ def drowned_valley(T, h, Q, W, D, sea, hw, cfg, low, log=print):
     ec = cfg["estuary"]
     estuary_vectors.clear()
     estuary_masks.clear()
+    handover.clear()
     if low is None or not ec.get("mouths"):
         return h, []
     dx = float(T["dx"])
@@ -1319,17 +1321,34 @@ def drowned_valley(T, h, Q, W, D, sea, hw, cfg, low, log=print):
                     share = ec["distributary_share"]
                     lines.append((P2, np.full(len(P2), max(wl_[kf] * share ** 0.5, W.ravel()[start] * 0.6)),
                                   np.full(len(P2), max(float(dch[fork]) * share ** 0.4, 0.8))))
-        # cut the channels into the surface (and keep them as 1 m centrelines for the writer)
+        # cut the channels into the surface (and keep them as 1 m centrelines for the writer), on the plain above neap
+        # high water only: seaward of that line the flats, the trunk's arms and bars are the coast pass's (lead's
+        # ruling of 19 December). Where the trunk first meets the line it is handed over as one channel.
         chan_m = np.zeros(h.shape, bool)
         V_out = []
-        for Cl, wv, dv in lines:
+        above = (surf >= hwn - 0.05) & ~sea                          # the plain above neap high water, before cutting
+        for li, (Cl, wv, dv) in enumerate(lines):
             s_ = np.r_[0, np.cumsum(np.hypot(*np.diff(Cl, axis=0).T))]
             t_ = np.arange(0, s_[-1], 1.0)
             X_, Y_ = np.interp(t_, s_, Cl[:, 0]), np.interp(t_, s_, Cl[:, 1])
             wv_, dv_ = np.interp(t_, s_, wv), np.interp(t_, s_, dv)
-            V_out.append(np.c_[X_ + x0, Y_ + z0, wv_ / 2, dv_, np.zeros(len(t_)), np.full(len(t_), KIND["tidal"]), np.zeros(len(t_))])
             ri = np.clip((Y_ // dx).astype(int), 0, ny - 1)
             ci = np.clip((X_ // dx).astype(int), 0, nx - 1)
+            up_ = above[ri, ci]
+            if li == 0:
+                # the trunk's hand-over: its first point (from the head) below neap high water
+                j_ = int(np.argmax(~up_)) if (~up_).any() else len(up_) - 1
+                j2 = min(j_ + 5, len(X_) - 1)
+                brg = float(np.degrees(np.arctan2(X_[j2] - X_[max(j_ - 5, 0)], -(Y_[j2] - Y_[max(j_ - 5, 0)]))) % 360)
+                handover.append(dict(x=round(float(X_[j_] + x0), 1), z=round(float(Y_[j_] + z0), 1),
+                                     width_m=round(float(wv_[j_]), 1), bed_m=round(float(-0.3 - dv_[j_]), 2),
+                                     bearing_deg=round(brg, 1), Q_m3s=round(Qm, 2), mouth_x_km=mx, mouth_y_km=my))
+                continue                                              # the river's own line is the trunk above the line
+            keep_ = up_
+            if not keep_.any():
+                continue
+            X_, Y_, wv_, dv_, ri, ci = X_[keep_], Y_[keep_], wv_[keep_], dv_[keep_], ri[keep_], ci[keep_]
+            V_out.append(np.c_[X_ + x0, Y_ + z0, wv_ / 2, dv_, np.zeros(len(X_)), np.full(len(X_), KIND["tidal"]), np.zeros(len(X_))])
             for half_w in np.unique(np.clip((wv_ / 2 // dx).astype(int), 0, 40)):
                 sel = (wv_ / 2 // dx).astype(int).clip(0, 40) == half_w
                 mm = np.zeros(h.shape, bool)
@@ -1338,9 +1357,9 @@ def drowned_valley(T, h, Q, W, D, sea, hw, cfg, low, log=print):
                     mm = ndi.binary_dilation(mm, iterations=int(half_w))
                 chan_m |= mm
                 dcut = float(np.median(dv_[sel])) if sel.any() else 1.0
-                surf = np.where(mm & (F | sea), np.minimum(surf, -0.3 - dcut), surf)
+                surf = np.where(mm & F & above, np.minimum(surf, -0.3 - dcut), surf)
         # marsh creeks: a branching network draining the marsh to the channels, widening seaward with the area it drains
-        creekV = marsh_creeks(surf, marsh, chan_m | ~F, dx, x0, z0, ec, nz)
+        creekV = marsh_creeks(surf, marsh, chan_m | ~F | ~above, dx, x0, z0, ec, nz)   # creeks end on the flats
         V_out += creekV
         new = np.where(F, surf, h)
         edge = ndi.binary_dilation(F, iterations=1) & ~F & ~sea   # where tidal water meets a slope: a low bluff at most
@@ -1371,6 +1390,39 @@ def drowned_valley(T, h, Q, W, D, sea, hw, cfg, low, log=print):
 
 
 # ------------------------------------------------------------------------------------------------ run
+CHAN_CLASS = dict(none=0, river=1, creek=2, slough=3, oxbow=4, lake=5, fall=6, rapid=7)
+
+
+def handover_arrays(T, V, lake, oxbow_m, cfg):
+    """The channels as 8 m arrays for the coast pass and the block writer (lead's ruling of 19 December): a centre-line
+    mask (cells a 1 m centreline passes through), the widest channel width there (m) and a class (CHAN_CLASS: river,
+    creek under creek_max_width_m, slough = tidal channel or marsh creek above neap high water, oxbow, lake, fall,
+    rapid). Bed and water surface heights are the file's `bed` and `wl`."""
+    ny, nx = T["h"].shape
+    dx = float(T["dx"])
+    centre = np.zeros((ny, nx), bool)
+    width = np.zeros((ny, nx), np.float32)
+    cls = np.zeros((ny, nx), np.uint8)
+    cls[lake] = CHAN_CLASS["lake"]
+    cls[oxbow_m] = CHAN_CLASS["oxbow"]
+    if len(V):
+        r = ((V[:, 1] - float(T["z0"])) // dx).astype(int)
+        c = ((V[:, 0] - float(T["x0"])) // dx).astype(int)
+        ok = (r >= 0) & (r < ny) & (c >= 0) & (c < nx)
+        r, c, Vk = r[ok], c[ok], V[ok]
+        centre[r, c] = True
+        np.maximum.at(width, (r, c), (2 * Vk[:, 2]).astype(np.float32))
+        k = Vk[:, 5]
+        w = 2 * Vk[:, 2]
+        code = np.where(k == KIND["tidal"], CHAN_CLASS["slough"],
+                        np.where(w < cfg["channel"].get("creek_max_width_m", 3.0), CHAN_CLASS["creek"], CHAN_CLASS["river"]))
+        code = np.where(k == KIND["rapid"], CHAN_CLASS["rapid"], code)
+        code = np.where(k == KIND["fall"], CHAN_CLASS["fall"], code)
+        order = np.argsort(np.select([code == CHAN_CLASS["fall"], code == CHAN_CLASS["rapid"]], [3, 2], 1), kind="stable")
+        cls[r[order], c[order]] = code[order].astype(np.uint8)    # falls win, then rapids, then the rest
+    return dict(chan_centre=centre.astype(np.uint8), chan_width=width, chan_class=cls)
+
+
 def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=None):
     t0 = time.time()
     cfg = cfg or load_cfg()
@@ -1481,14 +1533,52 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
     if bends is not None:
         bends["oxbows"] = []
     V = densify(vecs, cfg["channel"]["smooth_passes"], cfg["channel"]["round_widths"], bends)
+    river_ends = []
     if estuary_vectors:                                            # the estuaries' channels and marsh creeks
         if len(V) and "plain" in estuary_masks:
-            # inside a drowned valley the estuary's own channel replaces the river's line (two lines there twisted
-            # round each other at the head)
+            # in a drowned valley the river's own line is the one trunk down to neap high water; seaward of it the
+            # coast pass draws the arms (a second trunk line beside it braided with it at the head)
             dxx = float(T["dx"])
             vr = ((V[:, 1] - float(T["z0"])) // dxx).astype(int).clip(0, h2.shape[0] - 1)
             vc = ((V[:, 0] - float(T["x0"])) // dxx).astype(int).clip(0, h2.shape[1] - 1)
-            V = V[~ndi.binary_erosion(estuary_masks["plain"], iterations=1)[vr, vc]]
+            below = estuary_masks["plain"] & ~(kind == KIND["marsh"])  # flats, channels and sea of the drowned valley
+            drop_ = below[vr, vc].copy()
+            # each line (points run downstream, 1 m apart) stops for good at its first point on the flats: what lies
+            # beyond, even on a marsh patch, is the coast pass's
+            brk = np.r_[True, np.hypot(np.diff(V[:, 0]), np.diff(V[:, 1])) >= 3.0]
+            line_id = np.cumsum(brk)
+            first = np.full(line_id.max() + 1, np.iinfo(np.int64).max)
+            np.minimum.at(first, line_id[drop_], np.flatnonzero(drop_))
+            drop_ |= np.arange(len(V)) >= first[line_id]
+            # channel ends for the coast pass: the last point of each line before it leaves the plain above neap HW
+            nxt = np.r_[drop_[1:], False]
+            joined_ = np.r_[~brk[1:], False]
+            for i_ in np.flatnonzero(~drop_ & nxt & joined_):
+                j0 = max(i_ - 6, 0)
+                brg = float(np.degrees(np.arctan2(V[i_, 0] - V[j0, 0], -(V[i_, 1] - V[j0, 1]))) % 360)
+                river_ends.append([V[i_, 0], V[i_, 1], 2 * V[i_, 2], V[i_, 4] - V[i_, 3], brg, V[i_, 6]])
+            V = V[~drop_]                                            # every river stops there (the coast's beyond)
+            # the 8 m rasters agree: no river cells on the drowned valley's flats
+            onV = np.zeros(h2.shape, bool)
+            onV[((V[:, 1] - float(T["z0"])) // dxx).astype(int).clip(0, h2.shape[0] - 1),
+                ((V[:, 0] - float(T["x0"])) // dxx).astype(int).clip(0, h2.shape[1] - 1)] = True
+            onV = ndi.binary_dilation(onV, iterations=1)
+            # river cells on the flats, and those along the valley's edge that no remaining line passes through (a
+            # tributary's 8 m route hugging the arm: a ruled straight strip)
+            gone = (below | (ndi.binary_dilation(estuary_masks["plain"], iterations=3) & ~onV)) & ~sea & \
+                np.isin(kind, [KIND["river"], KIND["rapid"], KIND["fall"], KIND["tidal"]])
+            kind = np.where(gone, np.where(below, KIND["flat"], KIND["dry"]), kind)
+            wl = np.where(gone, np.nan, wl)
+            bed = np.where(gone, h2, bed)
+            chan = chan & ~gone
+            # the trunk's hand-over is the river's own end there: the end carrying the most water near each mouth
+            E_ = np.array(river_ends, np.float64).reshape(-1, 6)
+            for ho in handover:
+                near_ = np.hypot(E_[:, 0] - ho["x"], E_[:, 1] - ho["z"]) < 1500
+                if near_.any():
+                    e_ = E_[near_][np.argmax(E_[near_][:, 5])]
+                    ho.update(x=round(float(e_[0]), 1), z=round(float(e_[1]), 1), width_m=round(float(e_[2]), 1),
+                              bed_m=round(float(e_[3]), 2), bearing_deg=round(float(e_[4]), 1))
         V = np.concatenate([V] + [np.asarray(v, np.float32) for v in estuary_vectors])
     if len(V):
         # the tidal reach over the flats is the main low-water channel: carve it under mean sea level at its width (it
@@ -1498,7 +1588,8 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
             dxx = float(T["dx"])
             vr = ((V[tp, 1] - float(T["z0"])) // dxx).astype(int).clip(0, h2.shape[0] - 1)
             vc = ((V[tp, 0] - float(T["x0"])) // dxx).astype(int).clip(0, h2.shape[1] - 1)
-            onflat = (h2[vr, vc] < hw[vr, vc] + 0.3) | sea[vr, vc]
+            # above neap high water only: seaward of it the channel is the coast pass's
+            onflat = (h2[vr, vc] < hw[vr, vc] + 0.3) & (h2[vr, vc] >= cfg["estuary"]["neap_share"] * hw[vr, vc] - 0.05) & ~sea[vr, vc]
             if onflat.any():
                 cm = np.zeros(h2.shape, bool)
                 cm[vr[onflat], vc[onflat]] = True
@@ -1512,6 +1603,7 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
                 kind = np.where(sea, KIND["sea"], kind)
                 wl = np.where(sea, 0.0, wl)
     n_ox = 0
+    oxbow_m = np.zeros(h2.shape, bool)
     near_chan = None
     if bends is not None and bends["oxbows"]:
         dxx = float(T["dx"])
@@ -1536,6 +1628,7 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
             ox_lv = lv + 0.3                                        # the floodplain's water table
             h2 = np.where(m, np.minimum(h2, ox_lv - 1.0), h2)
             lake = lake | m
+            oxbow_m |= m
             lake_level = np.where(m, ox_lv, lake_level)
             n_ox += 1
     stats["oxbows"] = n_ox
@@ -1554,6 +1647,10 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
                         Q=Q, Qn=Qn, A=A, width=np.where(chan, W, 0).astype(np.float32), cut=cut, hw=hw, lake=lake,
                         lake_level=lake_level, V=V, x0=T["x0"], z0=T["z0"], dx=T["dx"],
                         **{f"estuary_{k}": v.astype(np.uint8) for k, v in estuary_masks.items()},
+                        **handover_arrays(T, V, lake, oxbow_m, cfg),
+                        handover=np.array([[r_["x"], r_["z"], r_["width_m"], r_["bed_m"], r_["bearing_deg"], r_["Q_m3s"]]
+                                           for r_ in handover], np.float32).reshape(-1, 6),
+                        channel_ends=np.array(river_ends, np.float32).reshape(-1, 6),
                         **({"h_estuary": h_est.astype(np.float32)} if h_est is not None else {}))
     stats["seconds"] = round(time.time() - t0, 1)
     stats["peak_gb"] = round(peak_gb(), 2)
@@ -1576,57 +1673,3 @@ if __name__ == "__main__":
     if not a:
         sys.exit(__doc__)
     run(a[0], a[1] if len(a) > 1 else None, box, mouths=mouths)
-
-
-def writer_shore(style, wk, up, low, zf, mhwn_m):
-    """Block writer hook (render/tile.py): on low dry ground the water stage's salt marsh, mud flats and sand flats set
-    the style. The writer alone paints bare mud out to 80 m or more from any tidal water, so a marsh threaded by creeks
-    came out all mud; on real marshes (Nanaimo, Cowichan, the Deben) the sward runs to the creek banks and bare mud
-    lies below about neap high water. Edges follow the 8 m map read linearly on to 1 m."""
-    share = lambda code: up.lin((wk == code).astype(np.float32)) > 0.5
-    marsh = low & share(KIND["marsh"]) & (zf >= mhwn_m - 0.3)
-    style[marsh] = "marsh"
-    style[low & share(KIND["flat"])] = "mud"
-    style[low & share(KIND["sandflat"])] = "beach"
-    style[low & share(KIND["fen"])] = "wet"
-
-
-def writer_context(ctx, water_path, sl, log=print, kinds_names=None, group_names=None):
-    """Hand the water stage to the block writer (render/tile.py, --water): the ground after floors and sills, the lakes
-    at their held levels, and every channel as 1 m points (x, y, half width, depth, level). Creeks are in the same list,
-    so the writer's own creek tracing is switched off."""
-    Wt = np.load(water_path)
-    ctx["h"] = Wt["h"][sl].astype(np.float32)
-    ctx["lake"] = Wt["lake"][sl]
-    ctx["lake_level"] = np.where(ctx["lake"], Wt["lake_level"][sl], np.nan).astype(np.float32)
-    V = Wt["V"]
-    ny, nx = ctx["h"].shape
-    x1, z1 = ctx["x0"] + nx * 8, ctx["z0"] + ny * 8
-    inside = (V[:, 0] > ctx["x0"]) & (V[:, 0] < x1) & (V[:, 1] > ctx["z0"]) & (V[:, 1] < z1)
-    V = V[inside]
-    ci = np.clip(((V[:, 0] - ctx["x0"]) / 8).astype(int), 0, nx - 1)
-    ri = np.clip(((V[:, 1] - ctx["z0"]) / 8).astype(int), 0, ny - 1)
-    # river points out over the sea go, but the estuary's tidal channels stay wherever they still run over ground higher
-    # than their bed (dropping them where the 8 m map calls the drowned plain sea left short stubs: round pools)
-    tidal = (V[:, 5] == KIND["tidal"]) & (ctx["h"][ri, ci] > -V[:, 3] - 0.5)
-    V = V[~(ctx["ocean"][ri, ci] & (V[:, 4] < 0.3)) | tidal]
-    ctx["rivers"] = V[:, :5].astype(np.float32)
-    ctx["creeks"] = np.zeros((0, 5), np.float32)
-    ctx["water_source"] = str(water_path)
-    if kinds_names is not None and "kinds" in ctx:
-        # the stage's own marsh, flats and fen set the ground kind where it made them (the coast stage repaints below
-        # neap high water after it)
-        wk = Wt["kind"][sl]
-        ctx["water_kind"] = wk.astype(np.uint8)
-        K, G = ctx["kinds"], ctx["groups"]
-        for code, kname, gname in ((KIND["marsh"], "alluvium", "wet"), (KIND["flat"], "mud", None),
-                                   (KIND["sandflat"], "beach", None), (KIND["fen"], "wet", "wet")):
-            m = wk == code
-            if not m.any():
-                continue
-            K[:, m] = 0.0
-            K[kinds_names.index(kname), m] = 1.0
-            G[:, m] = 0.0
-            if gname:
-                G[group_names.index(gname), m] = 1.0
-    log(f"water stage {water_path}: {len(V)} channel points")
