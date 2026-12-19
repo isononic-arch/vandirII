@@ -87,7 +87,10 @@ bare:                            # bare rock inside a pixel (PROPOSAL, sub-pixel
   gain: 1.15                     # slopes inside a 64 m pixel centre on 1.15 x its mean slope (8 m ground is steeper than 64 m)
   sd_frac: 0.35                  # ... spread 0.35 x mean + 4 degrees
   sd_min_deg: 4.0
-  crit_deg: [42, 48]             # soil cannot stay above about 42 degrees on hard rock (granite, gneiss, basalt), 48 on soft (shale, clay), at 8 m; real talus and soil-mantled slopes reach 35 to 40 (memory)
+  crit_deg: [48, 54]             # wall angle at 8 m on hard rock (granite, gneiss, basalt), and on soft (shale, clay). Was [42, 48]. PROPOSAL, 19 December
+                                 # (iteration 6): calibrated on 12 real places (studies/iceforms/bare_calib.py): their ground averaged to 64 m, this model's
+                                 # prediction against the true share of 8 m ground over 42 degrees. 42 over-predicted by 5.6 points on average (Aurland
+                                 # 23.6 % against 14.8 %); 48 errs by 1.5 points, 1.0 high (the real data are blurred, so a little high is right)
   gentle_cap: 0.3                # bare rock from thin soil is at most this share of a gentle pixel (karst grikes, garrigue: soil holds in cracks)
   steep_cap: 0.5                 # ... rising to this on steep ground
   cap_deg: [12, 30]
@@ -164,7 +167,9 @@ capability:                      # land capability, after the Land Capability fo
   dry_rain_m: [[0.55, 1], [0.40, 2], [0.30, 3], [-1, 5]]
   wet_rain_m: [[1.4, 1], [2.0, 3], [99, 4]]                       # cool wet country (under 12 C): rain at or below: best class
   slope_deg: [[3, 1], [7, 2], [11, 3], [18, 4], [30, 5], [99, 6]]  # UK: arable to 11 degrees (memory)
-  soil_m: [[0.8, 1], [0.5, 2], [0.3, 3], [0.15, 5], [-1, 8]]
+  soil_m: [[0.8, 1], [0.5, 2], [0.3, 3], [0.15, 5], [-1, 5]]       # under 0.15 m: rough grazing, not barren (PROPOSAL, 19 December: thin soil
+                                                                   # between outcrops carries heath; barren comes from the rock share below)
+  thin_barren_below_c: -2.0      # thin soil with no trees counts as barren only where the year's mean is below this (the nival belt); was 3 C
   stony: [[0.25, 1], [0.4, 3], [0.6, 4], [99, 5]]
   tree_climate: {temp_c: 3.5, rain_m: 0.35}
   water_balance:                 # used instead of the rain tables when the chain hands over the vegetation stage's water balance.
