@@ -502,7 +502,42 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   a closed hollow 36 m deep left dry at 64 m in North's east lowland; Timanfaya-sized cones and a
   plateau-and-escarpment shape for South's spine; an andesite rock unit for the cold island (one line in its
   README); short straight diagonal crests on East.
-- DISK at 20:36 UTC: 3.6 GB free. Nothing has been deleted (Nick has been asked several times about the 20 GB of
+- NIGHT OF 19 DECEMBER, 21:20 UTC. Lead at e99fdec (265 tests, map SAME). Merged since the block above:
+  fc1ed7a (West worker 733049c flow check; South-west 610b9f2 lobes, tile layout, pinnacle inputs; scoured
+  ground afddc80 final settings) and e99fdec (block writer 801ad22).
+- TEST TILE 6 SENT TO NICK at 21:15 UTC: `out/testtile_v6/` (zip, README, pictures, `paper.json` 382 of 382).
+  The tile's regions were moved there from the writer's clone, not copied. Paper server scratch is
+  `/tmp/paper_tile/server_v6`. Known flaws are in its README: mouth is a plain ribbon, dead-level marsh plain
+  with straight edges, dark busy mud, boxy mud plugs on the cut-off loop, no published shore-share to compare.
+- ONE CHAIN FOR RIVER MOUTHS (lead's ruling 20:46 UTC, sent to water, coast and the writer worker): 8 m ground,
+  water stage, coast pass, block writer. The neap high-water line divides the water stage (landward) from the
+  coast pass (seaward). The writer has one hook, the coast pass's file, behind `shore.use_8m_classes`; the
+  water session's own hook (`sim.water8.writer_shore` on 96fb312) is NOT to be merged. The coast session owns
+  the one finished harbour-mouth scene (beside Skokomish, Nisqually, Salmon River OR) that goes to Nick. Open:
+  two beds braiding at the estuary head (water session stopped after two tries).
+- WEST'S DRY-SIDE MOUTH (-49.6, -24.4): the deeper buried valley (0.86 km2 tidal, 2.1 km) approved for that
+  mouth only, per mouth in `config/water8.yaml` (PROPOSAL); lowering stays inside the valley floor.
+- JOIN FAULT: W45 and W25 (west_5 with west_4 and west_2) end with 10 and 11 broken crossings: seam gutters,
+  streams along the height step that neither tile has. The West worker's two approaches failed, so a fresh
+  agent has it in `/tmp/work_join` (branch `m3/join`, from the worker's 733049c); pass bar is 0 broken and 0
+  gutters on W12, W14, W45, W25 with one setting. East's small blocks in `join()` (crater and dolines kept open,
+  commit aff8911 on `claude/m3-east`) merge after that lands.
+- WEST TILES: west_5 passed all checks (summit 1,614 m against 1,601 m at 64 m; flows 1.025 to 1.059 with the
+  corrected check). west_3 running since about 20:40 UTC with `VANDIR_NO_STATE=1`, west_6 next.
+- EAST round 4 and 5 (1f7f4c4): recipe C accepted as East's default proposal; straight slots traced to one
+  Caineville source window and screened (`transfer.straight_screen`); seam 98.4 %. CRATER MOVED by the lead's
+  call to x 19.2, y 4.6 (2.7 km west of the mark, the gentlest ground in those hills, 4.1 degrees), then aged
+  50 kyr with the kernel; told to Nick as a call he may overrule. All of East holds for the crater pictures and
+  grid grain's full tile on east_dry (5 to 6 hours from 21:20).
+- SOUTH-WEST AND SOUTH: 14 and 12 tiles of 16 km with 3 km overlap; sw_a, sw_b, s_16 running first; the other
+  23 wait for the lead's go.
+- COLD ISLAND: shared pond rule `sim/ponds.py` (299df1e, 0d42653 on its branch) accepted; merge it together
+  with the islands session's switch-over. Still holding for Nick's quiet-or-blast choice.
+- COAST 4ad9af7: platform rule accepted; open-shore test closed on the real-range bar. To fix: needle-rough
+  sea floor past the cliffs, boxy stack, true-height isometrics. Its hooks can merge now the writer batch is in.
+- DISK at 21:20 UTC: 2.1 GB free after test tile 6 (zip 307 MB, Paper scratch 700 MB). west_3 can finish;
+  west_6 will pause at the worker's 2 GB limit unless Nick allows deleting.
+- (earlier) DISK at 20:36 UTC: 3.6 GB free. Nothing has been deleted (Nick has been asked several times about the 20 GB of
   resume files). The writer worker's superseded trial folders in `/tmp/work_writer/out` hold 4 GB.
 - (earlier) DISK at 19:00 UTC: 8.8 GB free; about 5 GB after west_5. Nothing has been deleted. west_3 and west_6 are to run
   with a new switch that skips writing resume files (ordered from the worker, default unchanged).

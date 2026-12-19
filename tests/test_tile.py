@@ -161,3 +161,15 @@ def test_beach_strip_widens_with_exposure_and_respects_a_mask():
     allow[:, :5] = True
     m, _, _ = T.beach_strip(ok, seadist, np.full((n, n), sc["fetch_beach"][1]), flat, n1, flat, sc, allow=allow)
     assert m.any() and not (m & ~allow).any()
+
+
+def test_missing_default_fine_falls_back_but_a_given_one_is_an_error(tmp_path):
+    defaults = {"tile": tmp_path / "t.npz", "fine": tmp_path / "absent_fine.npz"}
+    said = []
+    p = T.input_paths({"tile": None, "fine": None}, defaults, log=said.append)
+    assert p["fine"] is None and len(said) == 1 and "absent_fine" in said[0]
+    with pytest.raises(SystemExit):
+        T.input_paths({"fine": str(tmp_path / "also_absent.npz")}, defaults, log=said.append)
+    real = tmp_path / "fine.npz"
+    real.write_bytes(b"x")
+    assert T.input_paths({"fine": str(real)}, defaults, log=said.append)["fine"] == real
