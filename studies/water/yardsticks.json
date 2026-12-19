@@ -208,6 +208,32 @@
     "closed_share": 1.0
    }
   },
+  "arun": {
+   "rock": "Weald Clay and Gault, never glaciated",
+   "kind": "weak",
+   "q_m3s": 7.0,
+   "native_note": "Arun valley at Pulborough, Sussex: Weald Clay and Gault, never glaciated, wide flat floor; mean flow about 7 m3/s",
+   "bankfull_w_m": 18.5,
+   "trunk": {
+    "theta": 0.673,
+    "ksn_median": 2.2,
+    "n": 771,
+    "length_km": 25.67,
+    "relief_m": 38.7,
+    "area_km2": 119.8
+   },
+   "sections": {
+    "n": 78,
+    "floor_m_median": 476,
+    "floor_m_p25": 254,
+    "floor_m_p75": 936,
+    "floor_over_bankfull": 25.7,
+    "w20_m": 1004,
+    "w50_m": 888,
+    "side_deg": 2.5,
+    "closed_share": 0.96
+   }
+  },
   "ystwyth": {
    "rock": "Silurian greywacke and mudstone (Cambrian Mountains)",
    "kind": "hard",

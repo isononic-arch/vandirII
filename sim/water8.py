@@ -518,7 +518,15 @@ def estuary(T, h, Q, W, sea, hw, cfg, log=print):
         sd = np.r_[0, np.cumsum(np.hypot(np.diff(pr), np.diff(pc)) * dx)]
         Wr = float(W.ravel()[start])
         Wx = ec["mouth_width_m"] * np.exp(-sd / (ec["converge_km"] * 1000))
-        keep = Wx > ec["end_share"] * Wr
+        # the drowned reach ends where the valley floor stands more than max_lower_m over high water: the low stand's
+        # cutting reached only so far up a small river (the knickpoint of the last low sea)
+        hp = h.ravel()[path]
+        hw_p = hw.ravel()[path]
+        over = np.flatnonzero(ndi.uniform_filter1d(hp, 9) - hw_p > ec["max_lower_m"])
+        L = min(float(sd[over[0]]) if len(over) else float(sd[-1]), ec["max_length_km"] * 1000)
+        taper = ec["head_taper_km"] * 1000
+        Wx = Wx * np.clip((L - sd) / taper, 0, 1) ** 0.7               # the head narrows quickly to the river (tidal limit)
+        keep = (sd <= L) & (Wx > ec["end_share"] * Wr)
         if not keep.any():
             continue
         L = float(sd[keep][-1])

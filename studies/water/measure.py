@@ -107,7 +107,7 @@ def _flow_dir(r, c, k, span=12):
     return (dr / n, dc / n) if n > 0 else (1.0, 0.0)
 
 
-def sections(h, t, dx, every_m=250.0, reach_m=1500.0, a_min_km2=1.0, rock=None):
+def sections(h, t, dx, every_m=250.0, reach_m=1500.0, a_min_km2=1.0, rock=None, keep=False):
     """Valley cross-sections square to the river along trunk t. Returns a list of dicts: d, a (km2), floor (width of ground
     within 2 m of the channel's lowest ground, m), w10, w20, w50 (width below 10, 20, 50 m above it), side (mean slope
     degrees between 5 and 50 m above), rock (unit id at the channel, if a rock raster is given)."""
@@ -149,7 +149,8 @@ def sections(h, t, dx, every_m=250.0, reach_m=1500.0, a_min_km2=1.0, rock=None):
         band = (z > z0 + 5) & (z < z0 + 50)
         out.append(dict(d=float(t["d"][k]), a=float(t["a"][k]), floor=width(2.0), w10=width(10.0), w20=width(20.0),
                         w50=width(50.0), side=float(sl[band].mean()) if band.any() else np.nan,
-                        rock=int(rock[r0, c0]) if rock is not None else -1, z=z0))
+                        rock=int(rock[r0, c0]) if rock is not None else -1, z=z0,
+                        **(dict(s=s.astype(np.float32), dz=(z - z0).astype(np.float32)) if keep else {})))
     return out
 
 

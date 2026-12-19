@@ -40,6 +40,10 @@ def flows(l0, T, Wt, box):
     qq = np.where(far, q0, 0.0)
     q1 = T["q"] / YEAR
     q2 = Wt["Q"]
+    from sim.water8 import accumulate
+    A0, _ = accumulate(np.where(l0["ocean"], 0.0, dx0 * dx0 / 1e6), l0["recv"])
+    A0 = A0[r0:r1, c0:c1]
+    A8 = Wt["A"]
     out = []
     for _ in range(8):
         r, c = np.unravel_index(np.argmax(qq), qq.shape)
@@ -52,8 +56,10 @@ def flows(l0, T, Wt, box):
         w1 = q1[max(rr - k, 0): rr + k + 1, max(cc - k, 0): cc + k + 1]
         w2 = q2[max(rr - k, 0): rr + k + 1, max(cc - k, 0): cc + k + 1]
         a, b, d = float(qq[r, c]), float(w1.max()), float(w2.max())
+        wa = A8[max(rr - k, 0): rr + k + 1, max(cc - k, 0): cc + k + 1]
         out.append(dict(x_km=round(X / 1000, 2), y_km=round(Y / 1000, 2), q64=round(a, 2), q8_before=round(b, 2), q8_after=round(d, 2),
-                        before=round(b / a, 2), after=round(d / a, 2), width64_m=round(7 * a ** 0.5, 1), width8_after_m=round(7 * d ** 0.5, 1)))
+                        before=round(b / a, 2), after=round(d / a, 2), width64_m=round(7 * a ** 0.5, 1), width8_after_m=round(7 * d ** 0.5, 1),
+                        area64_km2=round(float(A0[r, c]), 1), area8_km2=round(float(wa.max()), 1)))
         qq[max(r - 30, 0): r + 30, max(c - 30, 0): c + 30] = 0
     return out
 

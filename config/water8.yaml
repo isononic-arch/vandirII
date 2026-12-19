@@ -70,22 +70,26 @@ tide:
   marsh_band_m: [0.3, 0.05]   # salt marsh from (high water - first) to (high water + second)
 
 estuary:
-  # A funnel: width below high water W(x) = W0 exp(-x / Lb) from the mouth, until it is no wider than end_share x the
-  # river. Yardsticks (studies/water/yardsticks.json, measured the same way): the Deben (tide 3.4 m, river about
-  # 1 m3/s) is 200 to 500 m at its spit-narrowed mouth, 500 to 1,000 m wide inside and 16 km long; the Orwell (3.6 m)
-  # 300 to 1,100 m and 19 km; the Blackwater (4.8 m) 1.5 to 4 km and 18 km. Our dry-side mouth has a 2.3 m tide
-  # (sim/tides.py), so a smaller prism: widths about 0.7 of the Deben's (cross-section scales with the prism, O'Brien
-  # 1931). Length follows the land.
+  # Width below high water W(x) = W0 exp(-x / Lb) from the mouth, narrowing over head_taper_km to the river at the
+  # drowned reach's head. Yardsticks (studies/water/yardsticks.json, measured the same way at 8 m): small estuaries on
+  # dry mesotidal coasts are weakly convergent drowned valleys, not big funnels: the Deben (spring tide 3.4 m, river
+  # about 1 m3/s) is 500 to 1,000 m wide for 15 km behind a mouth pinched to about 200 m by shingle, Lb 13 km; the Orwell
+  # (3.6 m) 400 to 1,100 m for 19 km, Lb 26 km; the Blackwater (4.8 m) 1.5 to 4 km, Lb 18 km. Our dry-side mouth has a
+  # 2.3 m tide (sim/tides.py): a smaller prism, so widths about 0.7 of the Deben's (the channel's cross-section follows
+  # the tidal prism, O'Brien 1931). The pinched mouth (spit or shingle bar) is the coast stage's work.
+  # Length follows the land: the drowned reach runs up the valley until its floor stands max_lower_m over high water.
   enabled: true
   mouths: []               # world km [x, y] near each river mouth to shape (set per tile run: --mouth x,y)
   search_m: 600            # the river is the largest flow reaching the sea within this of the point
-  mouth_width_m: 600       # W0, width below high water at the mouth
-  converge_km: 2.6         # Lb
-  end_share: 3.0           # the funnel ends where it is this many times the river's width
+  mouth_width_m: 600       # W0
+  converge_km: 13          # Lb (the Deben's)
+  head_taper_km: 1.0       # the head narrows to the river over this
+  max_length_km: 16        # never longer than the Deben
+  end_share: 3.0           # the drowned reach ends where it is no more than this many times the river's width
   low_channel_share: 0.22  # the low-water channel takes this share of the half width
-  channel_depth_m: 2.5     # ... and is cut this far under mean sea level on its axis (the Deben's channel at
-                           # Woodbridge holds 2 to 4 m at low water)
+  channel_depth_m: 2.5     # ... cut this far under mean sea level on its axis (the Deben holds 2 to 4 m at low water)
   marsh_from: 0.8          # salt marsh from this share of the half width out to the high-water line
   marsh_below_hw_m: 0.4    # marsh stands from this far under high water up to it
   toe_m: 40                # the valley wall meets the marsh over this distance
-  max_lower_m: 22          # no ground is lowered more than this (the drowned valley's fill surface)
+  max_lower_m: 22          # the valley floor is drowned and filled where it stands at most this over high water: the
+                           # Deben's buried low-stand channel lies 15 to 20 m under today's flats
