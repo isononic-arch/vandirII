@@ -94,13 +94,19 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
          double sratio, double klat, double alat, double kcoast, double berm, double dean, double closure, double csand, double b0, double seed,
          double bq0, double bpow, double bmax, double bload, double bcut, double bg0, double bg1,
          double ach, double nlc,
-         int gx0, int gy0, double pos_salt, int wsub){
+         int gx0, int gy0, double pos_salt, int wsub, int grain){
     // ach (m2, 0 = off): channel heads. Rivers cut only where the runoff-weighted drainage area reaches about ach; below it
     //   the ground is hillslope, shaped by creep and slope failure alone (Montgomery and Dietrich 1988). The cut is scaled by
     //   1 / (1 + (ach/A)^2), so it fades in over a factor of about three in area rather than switching on at one cell.
     // nlc (0 = off): nonlinear soil creep (Roering, Kirchner and Dietrich 1999). Flux = kd S / (1 - (S/Sc)^2) with
     //   Sc = nlc x the cell's failure slope: convex hilltops, and straight slopes that steepen towards the failure angle.
     //   Run in as many sub-steps as stability needs. With nlc = 0 the creep is the linear diffusion it always was.
+    // grain (0 = off, the original kernel exactly): bit flags of the grid-grain study (PROPOSAL, studies/grain/README.md),
+    //   1  isotropic nonlinear creep: the creep factor 1 / (1 - (S/Sc)^2) reads the full slope at each cell edge (the
+    //      edge-normal step plus the cross-slope from the cells either side), not the edge-normal step alone, which
+    //      creeps slopes that face a grid axis faster than slopes that face a diagonal (the cone test's axis bias)
+    //   2  nine-point creep: fluxes to the four diagonal neighbours too, weighted 2/3 (sides) and 1/3 (diagonals),
+    //      the isotropic nine-point Laplacian, for linear and nonlinear creep alike
     // gx0, gy0: this raster's first column and row on the whole map's grid at this cell size. With gx0 >= 0 every random
     // draw is keyed on the cell's place on the whole map and on pos_salt (a step count from the caller), not on its index
     // in this raster or on the state of the land, so two overlapping crops draw the same numbers in their overlap
@@ -298,7 +304,34 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
                 if(ns>1 && h[i]<sea){ fell[i]=1; for(int k=0;k<4;k++) if(!ocean[nb[k]] && wave[nb[k]]<ex) wave[nb[k]]=(float)ex; } } }   // the rest of the attack passes to the ground behind
             if(ns>1) for(int i=0;i<N;i++) if(fell[i]) ocean[i]=1; } }
         // ---- soil creep
-        if(kd>0 && nlc>0){                                          // nonlinear creep, flux form, explicit sub-steps
+        // ==== grid grain (PROPOSAL): isotropic creep, only with grain bits 1 or 2; grain = 0 takes the original code below
+        if(kd>0 && (grain&3)){
+            int iso=grain&1, nine=(grain&2)?1:0;
+            double wa=nine?2.0/3.0:1.0, wd=nine?1.0/6.0:0.0;              // diagonal: 1/3 of the diagonal Laplacian (/2 dx2)
+            double fmax=nlc>0?1.0/(1.0-0.95*0.95):1.0, D=kd*fmax*dt/cell*(4*wa+4*wd); int ns=(int)ceil(D/0.8); if(ns<1)ns=1; double sdt=dt/ns;
+            #define HV(j) ((ocean[j]&&tmp[j]<sea)?sea:tmp[j])
+            for(int sub=0; sub<ns; sub++){ memcpy(tmp,h,N*sizeof(double)); memset(qs,0,N*sizeof(double));
+                for(int y=0;y<ny;y++) for(int x=0;x<nx;x++){ int i=y*nx+x;
+                    // neighbours: E, S (sides); SE, SW (diagonals) - each edge once
+                    for(int k=0;k<4;k++){ int jx, jy;
+                        if(k==0){jx=x+1;jy=y;} else if(k==1){jx=x;jy=y+1;} else if(k==2){if(!nine)break; jx=x+1;jy=y+1;} else {jx=x-1;jy=y+1;}
+                        if(jx<0||jx>=nx||jy>=ny) continue; int j=jy*nx+jx; if(ocean[i]&&ocean[j])continue;
+                        double hi=HV(i), hj=HV(j), L=(k<2)?dx:1.41421356*dx, S=(hi-hj)/L, g=1.0;
+                        if(nlc>0){ double Sm=fabs(S);
+                            if(iso){ double c=0;                                 // the cross-slope at the edge's middle
+                                if(k==0){ if(y>0&&y<ny-1) c=(HV(i+nx)-HV(i-nx)+HV(j+nx)-HV(j-nx))/(4*dx); }
+                                else if(k==1){ if(x>0&&x<nx-1) c=(HV(i+1)-HV(i-1)+HV(j+1)-HV(j-1))/(4*dx); }
+                                else if(k==2){ c=(HV(i+1)-HV(i+nx))/(1.41421356*dx); }
+                                else { c=(HV(i-1)-HV(i+nx))/(1.41421356*dx); }
+                                Sm=sqrt(S*S+c*c); }
+                            double sc=nlc*0.5*(Sc[i]+Sc[j]), r=Sm/sc; if(r>0.95)r=0.95; g=1.0/(1.0-r*r); }
+                        double F=(k<2?wa:wd)*kd*g*(hi-hj)/(dx*dx)*sdt;           // m of height moved from i to j
+                        qs[i]-=F; qs[j]+=F; } }
+                for(int y=1;y<ny-1;y++) for(int x=1;x<nx-1;x++){ int i=y*nx+x; if(!ocean[i]) h[i]=tmp[i]+qs[i]; } }
+            #undef HV
+        }
+        // ==== end grid grain
+        else if(kd>0 && nlc>0){                                     // nonlinear creep, flux form, explicit sub-steps
             double fmax=1.0/(1.0-0.95*0.95), D=kd*fmax*dt/cell; int ns=(int)ceil(D/0.2); if(ns<1)ns=1; double sdt=dt/ns;
             for(int sub=0; sub<ns; sub++){ memcpy(tmp,h,N*sizeof(double)); memset(qs,0,N*sizeof(double));
                 for(int y=0;y<ny;y++) for(int x=0;x<nx;x++){ int i=y*nx+x;
