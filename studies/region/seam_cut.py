@@ -77,7 +77,12 @@ def main(a_path, b_path, j_path, out_jpg, out_json=None):
             qjm = ndi.maximum_filter(qj, 5)[sl][m].max()
             total += 1
             broken += int(qjm < 0.5 * qt)
-    res.update(channels_crossing=total, channels_broken=broken)
+    res.update(tile_channels_near_cut=total, tile_channels_near_cut_lost=broken)   # channels of either tile near the cut whose
+    # joined flow is under half (it counts the other tile's channels too, which are not in the joined ground)
+    js = json.load(open(str(j_path)[:-4] + ".json"))
+    res.update(channels_crossing=js.get("channels_crossing_cut"), channels_broken=js.get("channels_broken_at_cut"))   # the
+    # join's own count (iteration 1): joined channels passing from one tile's ground to the other's where either tile has
+    # no such channel; above 0 is a failure
     print(json.dumps(res, indent=1))
     if out_json:
         open(out_json, "w").write(json.dumps(res, indent=1))

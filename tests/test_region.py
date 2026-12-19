@@ -642,3 +642,25 @@ def test_a_pond_with_no_cause_drains_on_steep_ground_too():
         h, sed = h0.copy(), np.zeros(h0.shape, np.float32)
         _, lake, _ = region.clean_up(h, sed, ocean, keep, 8.0, 3.0, 5000.0, nocause_depth_m=nd)
         assert lake[35, 45] == kept
+
+
+def test_a_channel_crossing_the_cut_onto_ground_with_no_channel_is_handed_back_to_its_tile():
+    """Iteration 1: the joined river crosses the cut at column 20 on to tile 1's ground, but tile 1's own river there
+    runs elsewhere and only reaches row 20 at column 30. The stretch from the crossing to column 30 (and what drains
+    into it on tile 0's ground) goes to tile 0, and the crossing is counted broken."""
+    n = 40
+    own = np.zeros((n, n), np.int16)
+    own[:, 20:] = 1
+    idx = np.arange(n * n).reshape(n, n)
+    right = np.where(np.arange(n)[None, :] < n - 1, idx + 1, -1)          # all water runs east along its row
+    q = np.zeros((n, n), np.float32)
+    q[20] = 3.156e7
+    t0 = q.copy()
+    t1 = np.zeros((n, n), np.float32)
+    t1[20, 30:] = 3.156e7
+    ocean = np.zeros((n, n), bool)
+    nb, new, rows = region.cut_crossings(own, q, right, ocean, [t0, t1], [right, right], 8.0)
+    assert nb == 1 and len(rows) == 1 and rows[0]["broken"]
+    assert new[20, 25] == 0 and new[20, 29] == 0 and new[10, 25] == 1 and new[20, 35] == 1
+    nb2, _, rows2 = region.cut_crossings(new, q, right, ocean, [t0, t1], [right, right], 8.0, fix=False)
+    assert nb2 == 0                                                       # it now crosses where tile 1 has the river
