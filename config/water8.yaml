@@ -25,6 +25,13 @@ channel:
   min_depth_m: 0.8         # every channel holds at least one block of water (render/tile.py water.min_depth_m)
   smooth_passes: 3         # Chaikin passes rounding the 8 m zigzag of creek centrelines
   round_widths: 1.5        # centrelines are rounded over this many widths (8 m flow paths zigzag; real rivers bend)
+  bends:                   # bends where the floor has room (Leopold and Wolman 1960: wavelength 10 to 14 widths)
+    enabled: true
+    min_width_m: 6         # rivers from this wide
+    wl_widths: 11
+    amp_widths: 2.0        # amplitude at most this many widths (sinuosity about 1.3 where there is room)
+    room_share: 0.6        # ... and at most this share of the room to the valley wall
+    wall_m: 3.0            # the wall: ground standing this far over the river's water
 
 profile:
   # The water surface along each channel never rises downstream. Where the bed steps down over rock the water steps too.

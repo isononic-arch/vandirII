@@ -93,3 +93,100 @@ above it on the dry side (the proposal's lee-floor rule is what changed there). 
 0.12 and 1.6 m3/s natural) a natural excess of 10 % becomes 22 % in life-size flow. The proposed fix for the lead
 (not made here, `sim/region.py` is being reworked): in `Whole.runoff`, `climate(h - sea, ..., **climate_settings(cfg))`
 with `from sim.climate import settings as climate_settings`. The water stage corrects the flows meanwhile.
+
+A second flaw of the 8 m pass, found on the dry-side tile: `place_inflow` puts each 64 m river entering the box on
+the lowest 8 m cell of the first 64 m cell inside the edge. On the dry-side tile that cell drains 12 km south to
+another mouth, so the dry-side river's valley carried 0.04 to 0.09 of the 64 m flow. The water stage takes that inflow
+out and puts it on the 8 m cell that drains the most, four 64 m cells inside the edge (`flow.inflow_in_cells`).
+
+## First tile: New Vanton's harbour (`L1_harbour_v3_g`, third-cut settings as merged)
+
+The tile: 100 minutes and 7.2 GB here (one resume after a time-limit stop). The water stage: 65 s, 3.6 GB.
+
+| Check river (64 m map) | 64 m m3/s | 8 m pass | water stage | width 64 m / 8 m |
+|---|---|---|---|---|
+| (-82.9, -26.0) | 33.0 | 1.04 | 1.03 | 40.2 / 40.8 |
+| (-75.6, -17.1) | 11.9 | 1.14 | 1.02 | 24.2 / 24.4 |
+| (-74.8, -19.0) | 8.9 | 1.13 | 1.03 | 20.8 / 21.2 |
+| (-74.5, -27.3) | 6.3 | 1.16 | 1.09 | 17.6 / 18.4 |
+| (-75.6, -21.0) | 5.5 | 1.09 | 1.03 | 16.4 / 16.7 |
+| (-82.0, -22.1) | 2.9 | 1.04 | 1.01 | 11.8 / 11.9 |
+| (-82.0, -24.0) | 30.6 | 0.05 | 0.05 | the 8 m pass moved this confluence 300 to 700 m |
+| (-80.4, -36.0) | 4.4 | 0.76 | 0.77 | a divide moved: 14.2 against 16.3 km2 |
+
+Valleys, measured as the real ones (sections every 250 m along the six largest rivers):
+
+| | floor m, median (quartiles) | width 20 m up | 50 m up | side slope |
+|---|---|---|---|---|
+| shale, before | 40 (32 to 92) | 380 | 1,120 | 10.5 |
+| shale, after | 76 (44 to 146) | 376 | 1,192 | 10.6 |
+| greywacke, before and after | 40 (32 to 64 / 95) | 372 | 1,150 | 9.5 to 9.8 |
+
+By these measures the third cut's valleys are not too V-shaped above their floors (real side slopes 4 to 18
+degrees, widths 50 m up 440 to 1,110 m); the shale floors were too narrow, and the stage widens them by planation
+from the valley bottom (ground at most 8 m over the floor in shale, 4 in sandstone, 2 in greywacke; 3.3 km2 lowered,
+median 2.4 m, 99th percentile 7 m). Rivers 10 to 40 m wide keep floors 1 to 2 widths wide in greywacke, as the
+Cowichan, Nehalem and Campbell do.
+
+Long profiles: the six largest rivers have concavity 0.72 to 1.13 (0.84 to 1.49 above 10 m) against 0.46 to 0.67
+on the real rivers' windows. The cause shows in `pictures/harbour_profiles.jpg`: 10 km at 0.2 to 0.4 % (the lower
+Cowichan is about 0.25 %), then 400 to 500 m in 2 km at the range front. That is the ground, not the water.
+
+Lakes: the six 64 m lakes east of the harbour stand at their 64 m level (34 m; the 8 m pass had them at 26.5 to
+31.8 m). Main lake 0.68 km2 at 64 m, 0.91 km2 at 8 m inside a 32 m tolerance of the outline. Rock lips of 4 to 8.5 m on
+five outlets; lake-head flats of 0.1 to 0.5 km2 each, up to 12.7 m of fill, where the 8 m shore was worn low. Two of
+the tile's own lakes of 0.05 km2 and up kept (0.19 km2); 723 smaller hollows filled to their spill as fen (0.40 km2).
+
+Falls and rapids: 227 falls of 2 to 46 m (70 at knickpoints, 157 where a stream on bare rock leaves hard rock for weak,
+the cause of Englishman River Falls and Little Qualicum Falls), all on streams up to 4 m wide; none on the rivers,
+which run on their own gravel near the harbour. Rapids on 161 of 555 km of channel (29 %, the steep headwaters).
+
+Tidal mouths (spring tide 3.5 m): tidal reaches 0.26 km2; within 400 m of river mouths, flats 4.5 km2 and salt marsh
+0.73 km2. The open shore's flats and marsh are left to the coast stage.
+
+## Second tile: the dry-side river's mouth (`L1_dry_mouth`, box -57,-47,-29.5,-19.5)
+
+The tile: 28 minutes, 3.0 GB. The water stage: 30 s, 1.5 GB. `python3 -m sim.water8 out/region/L1_dry_mouth.npz --mouth -49.6,-24.4`.
+
+Flows along the dry-side river: 1.00 to 1.02 of the 64 m map at all four check points (8 m pass alone 0.04 to 0.09);
+10.9 m wide at the mouth (64 m: 10.9 m).
+
+The estuary (spring tide 2.3 m here, the inner sea's; not New Vanton's 3.5 m): the lower valley drowned when the sea
+rose after the last low stand and was filled with tidal mud. 5.9 km of drowned reach, ending where the valley floor
+stands 22 m over high water (the depth of the Deben's buried low-stand channel under its flats). Width below high
+water 570 m at 2 km, 490 at 3, 290 at 4, 220 at 5 (Deben: 330 m at 2 km behind its spit, then 480 to 980 m for 15 km;
+Orwell 430 to 1,110 m for 19 km). A low-water channel swings across mud flats (0.99 km2), salt marsh at the edges
+(0.31 km2), one drowned side creek, valley sides graded at 8 degrees near the high-water line. Ground lowered 4.75 km2,
+mean 10 m, at most 22 m.
+
+## Pictures (`pictures/`)
+
+| File | What it shows |
+|---|---|
+| `harbour_64_vs_8.jpg` | the harbour and its rivers, 64 m map against the 8 m tile with the water stage |
+| `harbour_oblique.jpg`, `harbour_lakes_oblique.jpg` | 3/4 views, 64 m, 8 m before, 8 m after |
+| `harbour_vs_real.jpg` | the trunk valley beside the Siuslaw, the Cowichan and the Arun, 6 km, same colours |
+| `harbour_sections.jpg`, `harbour_profiles.jpg` | cross-sections by rock and long profiles, ours against real |
+| `harbour_lakes.jpg`, `harbour_river_mouth.jpg` | close-ups |
+| `dry_64_vs_8.jpg`, `dry_estuary.jpg`, `dry_estuary_oblique.jpg` | the dry-side river and its estuary |
+| `dry_estuary_vs_real.jpg`, `dry_estuary_width.jpg` | beside the Deben, the Orwell and the Blackwater; width against distance |
+
+## Still wrong
+
+1. Six lakes at one level on an unglaciated valley flat east of the harbour, held apart by fill this stage adds; the
+   64 m map has one lake there. Holding outline and level together costs up to 12.7 m of lake-head fill; holding only
+   the outline (the third cut) leaves them 5 m low.
+2. Big rivers south of the harbour run nearly straight: their walls leave no room for bends (bends are made only where
+   the floor has room, `channel.bends`).
+3. No falls on any river; streams up to 4 m wide only.
+4. L-shaped long profiles (the ground).
+5. The dry-side estuary: an open mouth on a straight coast with 36 km of fetch (a spit or shingle bar belongs there:
+   the coast stage), a low-water channel of one width, smooth planed patches on spur ends near the head, 6 km long.
+6. The 8 m pass still makes pits: 723 hollows filled as fen on the harbour tile.
+
+## Blocks
+
+`python3 -m render.tile write out/water/tile_test --tile out/region/L1_harbour_v3_g.npz --fine out/fine/harbour_v3_g_fine.npz
+--water out/water/harbour_v3_g_water.npz "--only=-162,-51;-162,-52"`: two region files across the trunk river in 8 s,
+12 MiB (`pictures/blocks_with_water.jpg`). The writer cuts every channel from the water stage's 1 m points (river 40 m
+wide here), holds lakes at their held level, and spreads flowing water below each one-block step.

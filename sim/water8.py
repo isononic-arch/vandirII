@@ -537,7 +537,33 @@ def river_vectors(T, level, kind, Q, W, D, big, kinds, log=print):
     return V
 
 
-def densify(vecs, passes, round_widths=1.5):
+def bend(P, t, V, b):
+    """Bends where the valley floor has room: a sine of wavelength wl_widths x the river's width along the line, its
+    amplitude amp_widths x the width at most and never more than room_share of the room to the valley wall (so a river
+    confined by its walls stays straight, as in a gorge; one on a wide floor meanders, as the Cowichan below Skutz Falls).
+    Ends stay put. Phase keyed on world position."""
+    w = 2.0 * float(np.median(V[:, 2]))
+    if w < b["min_width_m"]:
+        return P
+    room = b["room"]
+    dx, x0, z0 = b["dx"], b["x0"], b["z0"]
+    ny, nx = room.shape
+    ri = np.clip(((P[:, 1] - z0) // dx).astype(int), 0, ny - 1)
+    ci = np.clip(((P[:, 0] - x0) // dx).astype(int), 0, nx - 1)
+    rm = ndi.uniform_filter1d(room[ri, ci], max(int(4 * w), 3), mode="nearest")
+    amp = np.clip(np.minimum(b["amp_widths"] * w, b["room_share"] * rm - w / 2), 0, None)
+    amp = ndi.uniform_filter1d(amp, max(int(4 * w), 3), mode="nearest")
+    ends = np.minimum(np.minimum(t, t[-1] - t) / (2 * w * b["wl_widths"] / 4), 1.0)
+    amp = amp * ends
+    lam = b["wl_widths"] * w
+    phase = (P[0, 0] * 0.0137 + P[0, 1] * 0.0091) % (2 * np.pi)
+    tx, ty = np.gradient(P[:, 0]), np.gradient(P[:, 1])
+    tn = np.hypot(tx, ty) + 1e-9
+    off = amp * np.sin(2 * np.pi * t / lam + phase)
+    return np.c_[P[:, 0] - ty / tn * off, P[:, 1] + tx / tn * off]
+
+
+def densify(vecs, passes, round_widths=1.5, bends=None):
     """Round each chain (Chaikin), resample at 1 m, and round it again over round_widths x its width (a 40 m river
     bends over about 60 m, not at every 8 m cell); the ends stay put so chains still meet. Kinds by nearest vertex."""
     out = []
@@ -557,6 +583,8 @@ def densify(vecs, passes, round_widths=1.5):
             for k in (0, 1):
                 sm = ndi.gaussian_filter1d(D[:, k], sig, mode="nearest")
                 D[:, k] = (1 - ramp) * D[:, k] + ramp * sm
+        if bends is not None and len(D) > 16:
+            D[:, :2] = bend(D[:, :2], t, V, bends)
         # the level: a step stays a step (no smoothing across a fall): take the vertex level, monotone
         sv = np.r_[0, np.cumsum(np.hypot(np.diff(V[:, 0]), np.diff(V[:, 1])))]
         sv = sv * (s[-1] / max(sv[-1], 1e-6))
@@ -874,7 +902,16 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
     kind = np.where(sea, KIND["sea"], kind)
     kind = intertidal(h2, sea, hw, cfg, wl, kind, chan, float(T["dx"]))
     kind = np.where(fen & (kind == 0), KIND["fen"], kind)
-    V = densify(vecs, cfg["channel"]["smooth_passes"], cfg["channel"]["round_widths"])
+    bc = cfg["channel"]["bends"]
+    bends = None
+    if bc.get("enabled", True):
+        # room: distance from each cell to the nearest ground standing wall_m over the river's water (the valley wall)
+        _, (ir, ic) = ndi.distance_transform_edt(~chan, return_indices=True)
+        lvl_near = np.where(chan, level, level[ir, ic])
+        wall = (h2 > lvl_near + bc["wall_m"]) | lake
+        room = (ndi.distance_transform_edt(~wall) * float(T["dx"])).astype(np.float32)
+        bends = dict(bc, room=room, dx=float(T["dx"]), x0=float(T["x0"]), z0=float(T["z0"]))
+    V = densify(vecs, cfg["channel"]["smooth_passes"], cfg["channel"]["round_widths"], bends)
     name = Path(tile).stem.replace("L1_", "")
     out = Path(out or OUT / "water" / f"{name}_water.npz")
     out.parent.mkdir(parents=True, exist_ok=True)
