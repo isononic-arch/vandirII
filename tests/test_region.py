@@ -546,3 +546,24 @@ def test_mosaic_takes_each_cell_from_its_layer_and_ramps_only_on_the_edges(tmp_p
     assert sorted(m["riv_x"].tolist()) == [1000.0, 3500.0]                         # 2400 m lies in the join, which has no rivers
     js = json.loads((tmp_path / "L1_m.json").read_text())
     assert js["uncovered_share"] == 0.0
+
+
+def test_ice_stage_clips_its_context_at_the_map_edge():
+    """A box on the map's south edge: the ice context stops at the edge (it used to run off the map and fail), and the
+    box's own cells are read back from the right place in the context."""
+    cfg = load_config()
+    from sim.grid import Grid
+    g = Grid.load()
+    W = region.Whole.__new__(region.Whole)
+    W.grid, W.dx = g, 64
+    W.x0, W.z0 = g.x0 + 64 * 1024, g.z1 - 4096                 # a 4 x 4 km piece of the whole map at its south edge
+    yy, xx = np.mgrid[0:64, 0:64]
+    W.l0 = dict(h=(300.0 + 2.0 * xx).astype(np.float32), sed=np.zeros((64, 64), np.float32),
+                rain=np.full((64, 64), 2.0, np.float32))
+    box = (W.x0 + 1024, W.x0 + 3072, g.z1 - 2048, g.z1)        # 2 x 2 km, its south side on the map's edge
+    h = W.fine(W.l0["h"], box, 8).astype(np.float64)
+    sed = np.zeros(h.shape, np.float32)
+    rg = dict(cfg["region"], ice_context_km=1.0)
+    h2, sed2, ice_max, lake, rec = region.ice_stage(W, h, sed, box, 8, cfg, rg)
+    assert h2.shape == h.shape and ice_max.shape == h.shape and np.isfinite(h2).all()
+    assert np.abs(h2 - h).max() < 200.0                        # its own ground came back, not a neighbour's

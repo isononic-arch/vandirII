@@ -1019,28 +1019,34 @@ def ice_stage(W, h, sed, box, dx, cfg, rg):
     di = int(rg.get("ice_dx", 32))
     f, fi = di // dx, W.dx // di
     ctx = 16 * int(round(float(rg.get("ice_context_km", 12.0)) / 1.024))     # whole 1024 m steps, as World snaps boxes
-    H = up(W.cut(W.l0["h"], box, ctx), fi, 3).astype(np.float64)
-    S = np.clip(up(W.cut(W.l0["sed"], box, ctx), fi, 1), 0, None).astype(np.float32)
+    g0 = W.grid                                                   # the context stops at the map's edge on every side (the
+    pw = int(max(0, min(ctx, (box[0] - max(g0.x0, W.x0)) // W.dx)))   # ... box itself lies on the map's 1024 m lines, so
+    pe = int(max(0, min(ctx, (min(g0.x1, W.x0 + W.l0["h"].shape[1] * W.dx) - box[1]) // W.dx)))   # ... a clipped side is
+    pn = int(max(0, min(ctx, (box[2] - max(g0.z0, W.z0)) // W.dx)))   # ... still whole 1024 m steps)
+    ps = int(max(0, min(ctx, (min(g0.z1, W.z0 + W.l0["h"].shape[0] * W.dx) - box[3]) // W.dx)))
+    big = (box[0] - pw * W.dx, box[1] + pe * W.dx, box[2] - pn * W.dx, box[3] + ps * W.dx)
+    cut = lambda a: W.cut(a, big, 0)
+    H = up(cut(W.l0["h"]), fi, 3).astype(np.float64)
+    S = np.clip(up(cut(W.l0["sed"]), fi, 1), 0, None).astype(np.float32)
     ny, nx = h.shape[0] // f, h.shape[1] // f
     blk = lambda a: a.reshape(ny, f, nx, f).mean(axis=(1, 3))
-    o = ctx * fi
+    o, oc = pn * fi, pw * fi                                      # the box's first row and column on the ice grid
     hb = blk(h)
-    H[o: o + ny, o: o + nx] = hb
-    S[o: o + ny, o: o + nx] = blk(sed)
-    big = (box[0] - ctx * W.dx, box[1] + ctx * W.dx, box[2] - ctx * W.dx, box[3] + ctx * W.dx)
+    H[o: o + ny, oc: oc + nx] = hb
+    S[o: o + ny, oc: oc + nx] = blk(sed)
     wb = World(di, W.grid, cfg, tuple(v / 1000.0 for v in big))
     assert wb.X.shape == H.shape, (wb.X.shape, H.shape)
-    rain = up(W.cut(W.l0["rain"], box, ctx), fi, 1).astype(np.float32)
+    rain = up(cut(W.l0["rain"]), fi, 1).astype(np.float32)
     temp = (sea_level_temperature(wb.lat) - 6.0 * np.maximum(H, 0.0) / 1000.0).astype(np.float32)
     ci = {**cfg["ice"], **(rg.get("ice_overrides") or {})}       # sizes the ice step sets for 64 m cells, re-set for the ice grid
     g = ice.carve_planet(dict(h=H, sed=S, rain=rain, temp=temp, lat=wb.lat, units=wb.rock(H - S), dx=di, x0=wb.x0, z0=wb.z0), {**cfg, "ice": ci})
     del wb, rain, temp
-    dH = g["h"][o: o + ny, o: o + nx] - hb
-    dS = g["sed"][o: o + ny, o: o + nx] - blk(sed)
-    ice_max = up(g["ice_max"][o: o + ny, o: o + nx], f, 1)
-    ll = g["lake_level"][o: o + ny, o: o + nx]
-    till = up(g["till"][o: o + ny, o: o + nx], f, 1)
-    fjord = up(g["fjords"][o: o + ny, o: o + nx].astype(np.float32), f, 1) > 0.5
+    dH = g["h"][o: o + ny, oc: oc + nx] - hb
+    dS = g["sed"][o: o + ny, oc: oc + nx] - blk(sed)
+    ice_max = up(g["ice_max"][o: o + ny, oc: oc + nx], f, 1)
+    ll = g["lake_level"][o: o + ny, oc: oc + nx]
+    till = up(g["till"][o: o + ny, oc: oc + nx], f, 1)
+    fjord = up(g["fjords"][o: o + ny, oc: oc + nx].astype(np.float32), f, 1) > 0.5
     del g, H, S
     thick = np.clip((ice_max - 50.0) / 150.0, 0, 1)              # under 50 m of ice nothing is planed; over 200 m all of it
     fine = h - up(hb, f, 1)
