@@ -109,3 +109,18 @@ def test_block_writer_reads_the_8m_classes_as_masks():
     assert m["foot"][44, 44] and not m["foot"][3, 3]
     assert m["tidal"][3, 44] and not m["tidal"][44, 44]
     assert not m["known"][24, 24]
+
+
+def test_creek_trees_grow_headward_and_branch():
+    """sim/coast_creeks.py on a plain rectangular flat: several creeks, longer than the stop distance, joined in trees."""
+    from sim import coast_creeks as CK
+    tidal = np.zeros((120, 160), bool)
+    tidal[10:110, 10:150] = True
+    deep = np.zeros_like(tidal)
+    deep[110:, :] = True
+    c = CF.load_cfg()["creeks"]
+    lines = CK.grow(tidal, deep, 0.0, 0.0, 8.0, c, log=lambda s: None)
+    assert len(lines) >= 5
+    lens = [np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1])).sum() for P in lines]
+    assert max(lens) > 3 * c["stop_m"]
+    assert all(P.shape[1] == 5 for P in lines)

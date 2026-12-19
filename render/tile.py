@@ -350,6 +350,8 @@ def build_context(cfg, paths, log=print):
     V = V[~(oc[ri, ci] & (V[:, 4] < 0.3) & (V[:, 10] <= 0))]
     ctx["rivers"] = V.astype(np.float32)
     ctx["creeks"] = _creeks(ctx, cfg, V).astype(np.float32)
+    if "coast_creeks" in T.files and cfg["shore"].get("use_8m_classes", True):    # tidal creeks of the 8 m coast pass
+        ctx["creeks"] = np.concatenate([ctx["creeks"]] + coast8_creeks(T["coast_creeks"], (bx0 - m, bz0 - m, bx1 + m, bz1 + m)))
     log(f"context: rivers {len(V)} points, creeks {len(ctx['creeks'])} points, {time.time() - t0:.0f} s")
     _surface_inputs(ctx, cfg, paths, log)
     for k in ("q", "runoff", "surf", "recv"):
@@ -646,6 +648,17 @@ def _surface_inputs(ctx, cfg, paths, log):
     ctx["beach_w"] = _resample64(np.nan_to_num(bw), sub, x0, z0, ny, nx)
     ctx["tide_range"] = float(np.nanmax(C["tide_range_spring"][r0:r1, c0:c1]))
     log(f"surface inputs: {ctx['surface_source']}")
+
+
+def coast8_creeks(C, box):
+    """The coast pass's tidal creek lines (x, z, half width, depth, level, line id) inside box, as channel points."""
+    out = []
+    for i in np.unique(C[:, 5]):
+        P = C[C[:, 5] == i, :5].astype(np.float64)
+        P = P[(P[:, 0] > box[0]) & (P[:, 0] < box[2]) & (P[:, 1] > box[1]) & (P[:, 1] < box[3])]
+        if len(P) >= 3:
+            out.append(_with_flow(P, 0.0, None).astype(np.float32))
+    return out
 
 
 def coast8_masks(coast8, up, jit, sc):
@@ -1035,6 +1048,8 @@ def ground(ctx, cfg, rx, rz):
     _, (lr, lc) = ndi.distance_transform_edt(open_w | chan | water, return_indices=True)
     nk = near_kind[lr, lc]
     style[sea] = np.where(expo[sea] > e0 + 0.03 * n1[sea], np.where(depth[sea] <= 8, "sea_shallow", "sea_deep"), "mud")
+    if "coast8" in ctx:                                                # the 8 m pass's flats under water are mud
+        style[sea & m8["tidal"] & (depth <= 4)] = "mud"
     close = open_w & (depth <= 2)
     style[close & (nk == 1) & (landdist <= swash + 3)] = "beach"
     style[close & (nk == 2) & (landdist <= swash + 3)] = "shingle"

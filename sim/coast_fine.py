@@ -584,13 +584,16 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     upper_mud = tidal_land & ~marsh_zone
     h = np.where(tidal_land, hm, h)
     flat = flat | upper_mud
-    # creeks
+    # creeks: trees grown headward from the low-water edge, as lines for the block writer to cut at 1 m (not on the
+    # 8 m cells); and each river's own channel across its delta flat, down the flat to the low-water edge
     creek = np.zeros((ny, nx), bool)
     tidal = flat | marsh_zone
+    creek_lines = []
     if tidal.sum() > 50:
-        inflow = np.where(tidal & ndi.binary_dilation(src | narrow, iterations=1), qmax * fc["inflow_km2_per_m3s"], 0)
-        creek, cdepth = creeks(h, tidal, ocean, xi, zi, pick(mlw), dx, fc, inflow=inflow)
-        h = np.where(creek, h - cdepth, h)
+        from sim import coast_creeks as CK
+        deep = ocean & ~tidal & (h < sp(mlw))
+        creek_lines = CK.grow(tidal, deep, float(T["x0"]), float(T["z0"]), dx, ccfg["creeks"], log)
+        creek_lines += river_across_flats(src, qsrc, tidal, deep, float(T["x0"]), float(T["z0"]), dx, ccfg["creeks"])
     info["flat_km2"] = float(flat.sum() * dx * dx / 1e6)
     info["marsh_km2"] = float(marsh_zone.sum() * dx * dx / 1e6)
 
@@ -644,8 +647,49 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     out = dict(h=h.astype(np.float32), ocean=new_ocean, coast_class=cls, beach_width_m=beach_w,
                cliff_height_m=cliff_h_at, platform=platform, stacks=stacks, flat=flat, marsh=marsh_zone, creek=creek,
                spit=(sp_mask > 0) | (tb_mask > 0), exposure=expo.astype(np.float32), tide_range=Rng.astype(np.float32),
-               cliff=is_cliff, beach=beach_land)
+               cliff=is_cliff, beach=beach_land, creek_lines=creek_lines)
     return out, info
+
+
+def river_across_flats(src, qsrc, tidal, deep, x0, z0, dx, c):
+    """Each river's channel from its mouth across the delta flat to the low-water edge: down the distance-to-deep
+    field, with a slow wander; width from the river's flow (`river_width`: a x Q^b, m)."""
+    out = []
+    if not src.any():
+        return out
+    dist = ndi.distance_transform_edt(~deep) * dx
+    dist = ndi.gaussian_filter(dist, 1.5)
+    gy, gx = np.gradient(dist)
+    ny, nx = tidal.shape
+    for r, cc in zip(*np.nonzero(src)):
+        q = float(qsrc[r, cc])
+        w = c["river_width"][0] * max(q, 0.1) ** c["river_width"][1]
+        pos = np.array([r, cc], float)
+        P = [pos.copy()]
+        wob = (r * 0.37 + cc * 0.11) % 6.28
+        for _ in range(int(c["max_len_m"] / c["step_m"])):
+            ri, ci = int(round(pos[0])), int(round(pos[1]))
+            if not (0 <= ri < ny and 0 <= ci < nx) or deep[ri, ci]:
+                break
+            g = np.array([-gy[ri, ci], -gx[ri, ci]])
+            if np.hypot(*g) < 1e-6:
+                break
+            th = np.arctan2(g[0], g[1]) + np.radians(c["wander_deg"]) * 0.5 * np.sin(wob)
+            wob += c["step_m"] / c["wander_m"]
+            pos = pos + c["step_m"] / dx * np.array([np.sin(th), np.cos(th)])
+            P.append(pos.copy())
+        P = np.array(P)
+        if len(P) < 3:
+            continue
+        X = x0 + (P[:, 1] + 0.5) * dx
+        Z = z0 + (P[:, 0] + 0.5) * dx
+        s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Z)))]
+        t = np.arange(0, s[-1], 1.0)
+        flare = 1.0 + c["mouth_flare"] * (t / max(s[-1], 1.0)) ** 2           # the channel widens toward the sea
+        sm = lambda v: ndi.gaussian_filter1d(np.interp(t, s, v), 3, mode="nearest")
+        out.append(np.c_[sm(X), sm(Z), w / 2 * flare, np.full(len(t), c["depth"][0] + c["depth"][1] * w),
+                         np.zeros(len(t))].astype(np.float32))
+    return out
 
 
 def majority(cls, k):
@@ -1197,6 +1241,9 @@ def run(tile: Path, out: Path | None = None, cfg=None, ccfg=None, log=print):
     for k in ("hs_mean", "hs_storm", "power_kw", "fetch_mean_km", "open_share"):
         T2["wave_" + k] = W[k].astype(np.float16)
     T2["wave_drift_m3yr"] = W["drift_m3yr"].astype(np.float32)
+    L = B.get("creek_lines") or []
+    T2["coast_creeks"] = (np.concatenate([np.c_[P, np.full(len(P), i, np.float32)] for i, P in enumerate(L)])
+                          if L else np.zeros((0, 6), np.float32))           # x, z, half width, depth, level, line
     np.savez_compressed(out, **T2)
     stats["seconds"] = round(time.time() - t_all)
     stats["peak_mb"] = round(peak_mb())

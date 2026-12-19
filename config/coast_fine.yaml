@@ -147,6 +147,25 @@ spits:                       # Dungeness (8 km, 30 to 150 m wide above high wate
   recurve_deg: 80
   lee_m: 500                 # the lagoon behind: quiet water within this of the spit, on its landward side
 
+creeks:                      # tidal creek trees on flats and marsh, drawn at 1 m by the block writer (sim/coast_creeks.py)
+  seed_m: 160                # creek mouths on the low-water edge about this far apart
+  max_seeds: 400
+  step_m: 6
+  steps_per_round: 8
+  max_rounds: 120
+  steer: 0.25                # how hard a tip turns toward the least drained ground each step
+  wander_m: 45               # its wander has about this wavelength ...
+  wander_deg: 55             # ... and this amplitude (sinuosity about 1.1 to 1.3, as measured on the Skokomish and Nisqually)
+  branch_m: 110              # a side creek every this far along a creek, about
+  branch_deg: [25, 50]
+  stop_m: 40                 # a tip stops this close to other drained ground (sets the spacing of the creeks)
+  max_len_m: 2500
+  min_len_m: 20
+  width: [0.12, 0.45, 1.5, 40]   # width m = a x drained area (m2)^b, within [min, max] (tidal channel width with prism^0.5)
+  depth: [0.4, 0.07]         # depth m = a + b x width
+  river_width: [6.0, 0.5]    # a river across its delta flat: width m = a x Q (m3/s)^b ...
+  mouth_flare: 1.5           # ... flaring to (1 + this) times that at the low-water edge
+
 delta:                       # delta fronts at sheltered river mouths (bay-head deltas: Goldstream, Cowichan, Nanaimo, Squamish, Skokomish)
   min_q_m3s: 1.0             # rivers of this flow or more build a front
   radius_m: 300              # its reach: radius_m x (flow in m3/s)^radius_exp (Cowichan, about 15 m3/s, about 1.5 to 2 km of flat; memory)
