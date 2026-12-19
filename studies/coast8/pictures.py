@@ -25,10 +25,13 @@ def shade(h, dx):
     return ls.hillshade(np.asarray(h, np.float64), vert_exag=2.0, dx=dx, dy=dx)
 
 
-def land_rgb(h, ocean, dx):
-    hs = shade(h, dx)
+def land_rgb(h, ocean, dx, flat_sea=False):
+    """Land by height with hillshade, sea by depth (or one colour: the real lidar holds no sea floor)."""
+    hs = shade(np.where(ocean, 0, h) if flat_sea else h, dx)
     land = plt.get_cmap("gist_earth")(np.clip(0.35 + np.asarray(h) / 900.0, 0.35, 1.0))[..., :3]
     sea = plt.get_cmap("Blues_r")(np.clip(0.2 + (-np.asarray(h)) / 60.0, 0, 0.75))[..., :3]
+    if flat_sea:
+        sea = np.broadcast_to(np.array([0.33, 0.55, 0.78]), sea.shape)
     rgb = np.where(ocean[..., None], sea, land * (0.45 + 0.55 * hs[..., None]))
     return rgb
 
@@ -108,3 +111,30 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     boxes = [tuple(float(v) for v in s.split(",")) for s in a[2:]]
     make(a[0], a[1], boxes)
+
+
+def oblique_view(path, out, box_km, from_deg=250.0, pitch=28.0, px_m=4.0, title="", classes=True):
+    """A 3/4 view at true scale (studies/planet/oblique.py), the shore classes laid on the ground."""
+    from scipy import ndimage as ndi
+
+    from studies.planet import oblique as OB
+    d = np.load(path, allow_pickle=True)
+    rs, cs, _ = window(d, box_km)
+    dx = float(d["dx"])
+    f = dx / px_m
+    h = ndi.zoom(d["h"][rs, cs].astype(np.float32), f, order=3)
+    oc = ndi.zoom(d["ocean"][rs, cs].astype(np.float32), f, order=1) > 0.5
+    rgb = land_rgb(h, oc, px_m)
+    if classes:
+        cls = ndi.zoom(d["coast_class"][rs, cs], f, order=0)
+        names = list(CO.CLASSES)
+        col = np.array([matplotlib.colors.to_rgb(CO.COLOURS[n]) for n in names] + [(0, 0, 0)] * (256 - len(names)))
+        m = (cls != 255) & ((h > -2.5) | ~oc)
+        rgb = np.where(m[..., None], 0.55 * rgb + 0.45 * col[cls], rgb)
+    top = np.maximum(h, 0.0)
+    im, _ = OB.oblique(h, top, rgb.astype(np.float32), px_m, from_deg, pitch, 1.0)
+    OB.titled(im, "PROPOSAL: " + title, [f"{box_km[0]:g} to {box_km[1]:g} km east, {box_km[2]:g} to {box_km[3]:g} km south; "
+                                       f"seen from bearing {from_deg:g}, true scale; shore classes tinted"]).save(out, quality=85)
+    if Path(out).stat().st_size > 400_000:
+        from PIL import Image
+        Image.open(out).save(out, quality=65, optimize=True)
