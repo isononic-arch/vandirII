@@ -63,10 +63,25 @@ def build(d, c):
     dopen = ndi.distance_transform_edt(~open_sea) * dx
     t = dopen / W
     from studies.relief.common import fbm
-    wobble = np.clip(1 + 0.5 * fbm(X, Y, 500.0, 24.0, 2.6, 77), 0.3, 1.8)       # a ragged crest
+    wobble = np.clip(1 + 0.35 * fbm(X, Y, 400.0, 24.0, 2.6, 77), 0.5, 1.5)       # a ragged crest
+    rim0 = bay & (t < 1)
+    # where the breach will be: the mouth cell nearest the chosen bearing
+    b0 = np.radians(c["mouth_bearing_deg"])
+    ys0, xs0 = np.nonzero(rim0 & (t < 0.25))
+    i0 = int(np.argmax((X[ys0, xs0] - cx) * np.sin(b0) - (Y[ys0, xs0] - cy) * np.cos(b0)))
+    gx0, gy0 = X[ys0[i0], xs0[i0]], Y[ys0[i0], xs0[i0]]
+    dg = np.hypot(X - gx0, Y - gy0)
+    L = float(dg[rim0].max()) if rim0.any() else 1.0
+    # the crest is tied to the standing rim: as high as the headland it joins, falling and growing ragged towards the breach
+    attach = land & (ndi.distance_transform_edt(~rim0) * dx < 250) & (dg > 0.6 * L)
+    H = float(np.percentile(h[attach], 75)) if attach.any() else c["rim_top_m"]
+    H = min(max(H, 10.0), c["rim_top_m"] * 2)
+    crest = H * (c["breach_low"] + (1 - c["breach_low"]) * smoothstep(dg / (0.7 * L)))
     # a tuff ring: a long gentle outer apron (t near 0, the open sea) and a steep inner wall (t near 1, the basin)
     tc = np.clip(t, 0, 1)
-    ridge = c["rim_top_m"] * np.where(tc < 0.7, smoothstep(tc / 0.7) ** 1.4, smoothstep((1 - tc) / 0.3)) * wobble
+    pk = c["crest_at"]
+    ridge = crest * np.where(tc < pk, smoothstep(tc / pk) ** 1.4, smoothstep((1 - tc) / (1 - pk))) * wobble
+    stats_rim = dict(crest_headland_m=round(H, 1), rim_length_m=round(L))
     rim = bay & (t < 1)
     h = np.where(rim, np.maximum(h, ridge - 2.0), h)
     # the outer apron runs on under the sea as a talus of tuff and blocks
@@ -90,12 +105,12 @@ def build(d, c):
     h = np.where(gorge & (h > floor), floor, h)
     # soften the edges of the change (no stair steps where the new rim meets the old floor)
     zone = ndi.binary_dilation(rim | gorge | apron, iterations=4)
-    delta = ndi.gaussian_filter(np.where(zone, h - h_in, 0.0), 2.0)
+    delta = ndi.gaussian_filter(np.where(zone, h - h_in, 0.0), 1.0)
     h = np.where(zone, h_in + delta, h)
     basin = bay & ~rim
     h = np.where(basin, np.minimum(h, -c["basin_depth_m"] * smoothstep(ndi.distance_transform_edt(basin) * dx / c["basin_slope_m"])), h)
     ocean = (sea & ~(h > 0)) | (gorge & (h < 0))
-    stats = dict(bay_km2=round(float(bay.sum() * dx * dx / 1e6), 2), basin_km2=round(float((basin & (h < 0)).sum() * dx * dx / 1e6), 2),
+    stats = dict(**stats_rim, bay_km2=round(float(bay.sum() * dx * dx / 1e6), 2), basin_km2=round(float((basin & (h < 0)).sum() * dx * dx / 1e6), 2),
                  rim_raised_km2=round(float((rim & (h > 0)).sum() * dx * dx / 1e6), 2), gorge_at_km=(round(gx / 1000, 2), round(gy / 1000, 2)))
     return h, ocean, stats
 

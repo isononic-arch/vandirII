@@ -112,8 +112,10 @@ bottle8:
   centre_km: [6.8, 62.8]
   mouth_close_m: 900              # the bay is the water the land closes round at this scale
   basin_depth_m: 22
-  basin_slope_m: 300
+  basin_slope_m: 80
   rim_width_m: 300               # the restored rim is this thick, from the open sea inward
+  crest_at: 0.9                   # its crest lies this far in: an inner wall about 30 m across, over 30 degrees for an 18 m rim
+  breach_low: 0.3                 # by the breach the crest is this share of the headland's height
   rim_top_m: 45
   apron_m: 150                    # the rim's talus runs this far out under the sea at 25 degrees
   mouth_bearing_deg: 140         # the gorge: where the open mouth faces (south-east)
