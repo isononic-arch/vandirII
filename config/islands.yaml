@@ -45,6 +45,8 @@ reef8:
                                   # Bank's 2 to 10 m; Grand Cayman's North Sound 1 to 3 m): its lagoon is `bank` deep
   bank_keep_m: 45                 # ... and keeps the regional pass's own floor where it is shallower than this (the 64 m design
                                   # holds a 30 to 40 m lagoon behind the outer ring's barrier reef: kept)
+  bank_keep_band_m: 15            # ... fading out over this much more depth
+  bank_blend_depth_m: 12          # ... and as the blended class depth rises this far above the bank's (no hard seam)
   apron_m: 350                    # sand aprons shoal the lagoon floor in from the reef flat over about this (x0.5 lee .. x2 windward)
   floor_smooth_m: 150             # the lagoon floor's distances are smoothed at this scale (no straight-edged wedges)
   shore_slope_m: 90               # ... and from the island's shore over this, so the deepest channel runs along the island

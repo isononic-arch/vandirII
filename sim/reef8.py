@@ -265,9 +265,11 @@ def build(d, c=None, log=print, h64=None):
     wbay = smoothstep((lag_d - depth_of["bank"]) / 6.0) * smoothstep(1 - sb / c["bay_reach_m"])
     lag = np.where(bay, lag + (np.minimum(lag, 0.5 * (lag + h0)) - lag) * wbay, lag)
     # a carbonate bank keeps the regional pass's own floor where it is plausible (its channels, hollows and keys' shoals)
-    is_bank = lag_d <= depth_of["bank"] + 1.0
-    keep_floor = is_bank & (h0 < -0.5) & (h0 > -c["bank_keep_m"])
-    lag = np.where(keep_floor, ndi.gaussian_filter(h0, 40 / dx), lag)   # its own floor, with the 8 m pass's grain smoothed
+    # weighted, not switched: the bank share fades out where the blended class depth leaves the bank's (towards another
+    # island's lagoon) and where the floor runs deeper than bank_keep_m, so no hard edge is left (the ring's deep tongue)
+    wk = (1 - smoothstep((lag_d - depth_of["bank"]) / c["bank_blend_depth_m"])) \
+        * (1 - smoothstep((-h0 - c["bank_keep_m"]) / c["bank_keep_band_m"] + 0.5)) * smoothstep(-h0 / 1.0)
+    lag = lag + (ndi.gaussian_filter(h0, 40 / dx) - lag) * wk           # its own floor, with the 8 m pass's grain smoothed
     mouth = ndi.binary_dilation(land & (q > 0.5 * c["pass_river_m3_s"]), iterations=int(120 / dx))
     sf = np.where(mouth, 0.0, sf)
     z = np.minimum(lag, c["flat_m"])

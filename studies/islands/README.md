@@ -313,3 +313,10 @@ flow) lie within 24 m of the other tile's, with the same flow (median ratio 1.00
 coastal pond on the islet at x 70.6, y 107.5 is open sea in A and a lake held at 2 m in B (its sill closes in one run and
 not the other). Inside each computed tile, ground within 1.5 km of the computed edge differs by 7 to 9 m on average; that
 is margin, cut away. Picture: `seam_region.jpg`. On these numbers, island tiles can be run side by side and joined.
+
+**Ring seam by the deep tongue: fixed.** The bank rule (a carbonate bank keeps the regional pass's own floor) was a
+switch: on where the blended class depth was the bank's and the floor shallower than 45 m, off elsewhere. Where the ring's
+deep tongue reaches towards the barrier-reef islands the switch flipped along a straight line, and the floor on one side
+was lifted up to 20 m. It is now a weight that fades over 12 m of class depth and 15 m of floor depth
+(`bank_keep_band_m`, `bank_blend_depth_m`); the tongue runs on unbroken. Land unchanged (41.76 km2 on the tile).
+Picture: `ring_8m.jpg`.
