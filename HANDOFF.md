@@ -360,6 +360,31 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   degrees (was 42/48; calibrated on 12 real places, error 5.6 -> 1.5 points), and thin soil counts as rough
   ground, not barren, unless the year's mean is below -2 C. West's soil and plant maps shift a little on their
   next run.
+- COLD ISLAND whole-map trial (1ff7439, 829023a; not merged): with the island on, ground and rivers change on
+  EVERY land, by as much as a plain seed change does (the kernel-salt trap), and the island's rain lee reaches
+  North and West (West +1.1 % rain) because the rain model works in map distances, 4.2 times too long. The
+  lead's ruling: with the island on every other land must be bit for bit the agreed map in every stage, or all
+  8 m tiles go stale. Three answers ordered: salt replay; other lands keep the agreed rain and temperature (a
+  stated simplification; the nearest land is 92 km real away); whole-grid solves (tides, waves) keep the agreed
+  fields outside the island's box, with the neglected effect reported once. Suggested mechanism: the island as
+  an overlay box feathered on deep open sea. Proofs before any merge: switch off = SAME; switch on =
+  `studies/planet/fingerprint_outside.py` SAME and the island within a few per cent of the trial (46.5 km2,
+  summit 1,013 m, a 0.79 km2 summit glacier, snowline 1,177 m). The rain model's over-long reach is a finding
+  for Nick's 64 m list.
+- EAST round 3 (6874ae6, 92c160e; not merged): crater at spot B 1,270 m across, depth over width 0.124, rim
+  40 m, walls 32.5 degrees (between Meteor Crater and Wolfe Creek); accepted as the crater proposal once the
+  valleys its apron blocked are cut through (now a silted flat) and the seam with tile 1 (97.5 % within 1 m,
+  bar 98.8 %) is retried with the catchment-cut join. East's cone test is a file now
+  (`studies/east/cone_test.py`, 0.29 to 0.55) and disagrees with grid grain's 0.79 to 0.82; grid grain is to
+  name the difference. Badlands: proposed for East's soft rock only, after the grid-grain fix.
+- WEST'S COAST (edd16d3; not merged): derivations accepted (flats by floor height and tide levels, marsh
+  between neap and spring high water, cliffs only where a face exists; cliffed share of open range-front
+  shore 59 % against Olympic north 50, Lost Coast 65). Not passed by eye: a shore band of one width on every
+  shore (the fault Nick named on the block tile), spits as blunt 430 to 620 m lozenges, finger spikes on the
+  outer cliffs. It builds the lead's `west_4` box for the exposed coast. The river mouth scene is still owed.
+- BLOCK WRITER, try 2 seen at 18:02 UTC (`out/review/writer/`): kerbs and mud fingers gone, the squiggle
+  joined; still camouflage blobs on the flat, a beach rim of one width round the sheltered bay head, sand
+  fields with straight edges by the river, rectangles in the river bed. Told to zone the flat by tide height.
 - ISLANDS (75c2dbc, reviewed 17:45 UTC, not merged): the middle island's limestone step (`sim/lime8.py`) is not
   passed by eye (panels at different scales, barrancs 805 m apart against Menorca's 300 to 600 m, a grey shore
   band of one width round the whole island, crumpled sea floor); New Vincentia's settings accepted as the
