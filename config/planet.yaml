@@ -1852,6 +1852,23 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   guide_rivers: true              # hold the 64 m rivers (10 m wide and more) to their courses across flats, lowering ground by at most
   guide_max_m: 3.0                # ... this much; then route the water again over the finished ground
   chunk: 4                        # kernel steps between updates of rock, erodibility and wave exposure
+  # Fixes of 19 December (PROPOSAL, studies/region/README.md "Second cut"):
+  fetch_waves: true               # wave attack scaled by fetch-limited wave power: a harbour with 3 km of fetch gets about 2 % of an
+  fetch_max_km: 40                # ... open coast's; fetch walked in 16 directions this far, weighted to the wind
+  fetch_dx: 128                   # ... on this grid
+  fetch_open: 0.6                 # ... the power share (0 to 1) that counts as fully open (a straight coast facing the wind gets about 0.75)
+  wave_sub: 16                    # a soft cliff may retreat up to this many 8 m cells in one step (the kernel used to stop at one)
+  fill_hollows: true              # closed hollows with no cause to hold water (not dug by ice, not a lake on the 64 m map) are filled
+  fill_grade: 0.0005              # ... falling to their outlet at this slope (0.5 m a km, a lowland river's fall)
+  fill_relief_m: 0.4              # ... with bars and swales this high (position-keyed noise), so creeks wander across the fill
+  fill_relief_km: 0.15            # ... this far apart
+  drape_m: 6.0                    # mud fills narrow low-stand channels on drowned floors by up to this much
+  drape_width_m: 64               # ... channels narrower than this
+  drape_below_m: 2.0              # ... on sea floor deeper than this
+  ice_overrides:                  # ice-step sizes set for 64 m cells, re-set for the 32 m ice grid
+    fail_deg: 56                  # walls freed of ice stand steeper on finer cells (52 at 64 m; the 8 m pass uses 1.5 x the tangent)
+    drumlin_len_m: 450            # real drumlins: 250 to 1,000 m long, 100 to 300 m wide (Clew Bay, Boston Harbor)
+    drumlin_width_m: 150
   tiles:                          # x0, x1, y0, y1 in world km
     harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin
     range_coast: [-82, -66, -21, -5]    # West's highest summit down to the north-west (windward) coast

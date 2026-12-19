@@ -93,7 +93,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
          double m, double P0, double Ksed, double G, double Sdep, double kd, double kw, double Kref, double eps, double keep,
          double sratio, double klat, double alat, double kcoast, double berm, double dean, double closure, double csand, double b0, double seed,
          double bq0, double bpow, double bmax, double bload, double bcut, double bg0, double bg1,
-         int gx0, int gy0, double pos_salt){
+         int gx0, int gy0, double pos_salt, int wsub){
     // gx0, gy0: this raster's first column and row on the whole map's grid at this cell size. With gx0 >= 0 every random
     // draw is keyed on the cell's place on the whole map and on pos_salt (a step count from the caller), not on its index
     // in this raster or on the state of the land, so two overlapping crops draw the same numbers in their overlap
@@ -108,6 +108,14 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
     float *dist=malloc(N*sizeof(float)), *ero=malloc(N*sizeof(float)), *D=malloc(N*sizeof(float)), *zeq=malloc(N*sizeof(float)), *qm=malloc(N*sizeof(float));
     double *surf=malloc(N*sizeof(double)), *snew=malloc(N*sizeof(double)), *q=malloc(N*sizeof(double)), *qs=malloc(N*sizeof(double)), *msrc=malloc(N*sizeof(double)), *tmp=malloc(N*sizeof(double)), *qn=malloc(N*sizeof(double));
     Node *hp=malloc((N+8)*sizeof(Node));
+    // Floodplains and lake fills spread to a WIDTH IN METRES: 64 x (1 + sqrt(A km2)/3) m either side, at most 704 m, the
+    // widths the 64 m run has always used (1 + sqrt(A)/3 cells of 64 m, at most 11). Counted in cells they were 8 times
+    // narrower on 8 m cells. At 64 m the cell counts are exactly as before.
+    #define FPW(A) ((int)floor(64.0*(1+(int)(sqrt((A)/1e6)/3))/dx+0.5))
+    int wmax=(int)floor(704.0/dx+0.5); if(wmax<1)wmax=1; int *list=malloc((2*wmax+2)*sizeof(int));
+    unsigned char *fell=malloc(N);
+    // The delta walker's reach is an AREA: 600 cells of 64 m at 64 m, so 600 x (64/dx)^2 cells on finer grids.
+    int walk=(int)(600.0*(64.0/dx)*(64.0/dx)+0.5); if(walk<600)walk=600;
     double cell=dx*dx;
     // The random draws change with the seed, the step and the state of the land, so repeated calls never repeat them.
     double sum=0; for(int i=0;i<N;i+=97) sum+=h[i];
@@ -200,9 +208,9 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
         for(int k=N-1;k>=0;k--){ int i=order[k]; int r=recv[i]; if(ocean[i]||r<0)continue;
             double load=qs[i]+ero[i]*cell/dt, d=0, mx=load*dt/cell;
             if(surf[i]>h[i]+1e-3){                                           // a lake fills from where the river enters it, as a
-                double A=q[i]/P0, V=load*dt, room=0; int nl=1, list[24]; list[0]=i;   // delta as wide as the river's floodplain: filling
+                double A=q[i]/P0, V=load*dt, room=0; int nl=1; list[0]=i;    // delta as wide as the river's floodplain: filling
                 int bx=r%nx-i%nx, by=r/nx-i/nx, ix=i%nx, iy=i/nx;            // only the river's own line of cells would build a
-                int W=1+(int)(sqrt(A/1e6)/3); if(W>11)W=11;                  // causeway that later stands as pillars in the valley
+                int W=FPW(A); if(W>wmax)W=wmax;                              // causeway that later stands as pillars in the valley
                 for(int sgn=-1;sgn<=1;sgn+=2) for(int w2=1;w2<=W;w2++){ int x=ix+sgn*w2*by, y=iy-sgn*w2*bx;
                     if(x<1||y<1||x>=nx-1||y>=ny-1)break; int j=y*nx+x; if(ocean[j]||surf[j]<=h[j]+1e-3)break; list[nl++]=j; }
                 for(int w2=0;w2<nl;w2++) room+=(surf[list[w2]]-h[list[w2]])*cell;
@@ -215,8 +223,8 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
                 if(sl<Sdep){ d=G*load/(qn[i]/P0)*dt; if(d>mx)d=mx; double room=(Sdep-sl)*dist[i]; if(d>room)d=room; }
                 if(d>0){ double A=q[i]/P0;
                     if(klat>0 && A>=alat*1e6){                             // spread over the valley floor beside the river
-                        int bx=r%nx-i%nx, by=r/nx-i/nx, ix=i%nx, iy=i/nx, nl=1, list[24]; list[0]=i;
-                        double top=h[i]+d+0.5*pow(A/1e6,0.3); int W=1+(int)(sqrt(A/1e6)/3); if(W>11)W=11;
+                        int bx=r%nx-i%nx, by=r/nx-i/nx, ix=i%nx, iy=i/nx, nl=1; list[0]=i;
+                        double top=h[i]+d+0.5*pow(A/1e6,0.3); int W=FPW(A); if(W>wmax)W=wmax;
                         for(int sgn=-1;sgn<=1;sgn+=2) for(int s=1;s<=W;s++){ int x=ix+sgn*s*by, y=iy-sgn*s*bx;
                             if(x<1||y<1||x>=nx-1||y>=ny-1)break; int j=y*nx+x; if(ocean[j]||h[j]>top||surf[j]>h[j]+1e-3)break; list[nl++]=j; }
                         for(int s=0;s<nl;s++){ h[list[s]]+=d/nl; sed[list[s]]+=(float)(d/nl); } }
@@ -227,7 +235,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
         // kept[c] scales the share by the coast the river meets: near-tideless sheltered seas keep their river's sand at the
         // mouth and build deltas (Ebro, Rhone, Po); strong tides flush it out to sea and leave an estuary (Gironde, Severn).
         for(int c=0;c<N;c++){ if(msrc[c]<=0)continue; double kc=keep*kept[c]; if(kc>1)kc=1; double V=msrc[c]*dt*kc; int cur=c; double top=sea+0.3; unsigned rs=RI(c)*2654435761u+salt*40503u;
-            for(int step=0; step<600 && V>0; step++){
+            for(int step=0; step<walk && V>0; step++){
                 // the tide keeps a strait open: sand never builds dry land where it would cut the water behind from the sea
                 double room=(top>sea && splits_water(h,cur,nx,sea)?sea-2.0:top)-h[cur]; if(room>0){ double lay=room<6.0?room:6.0; double f=lay*cell; if(f>V)f=V; h[cur]+=f/cell; sed[cur]+=(float)(f/cell); V-=f; }
                 if(V<=0)break;
@@ -258,15 +266,25 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
         // kw is how fast a fully exposed cliff of reference rock retreats, in metres a year. A beach at the foot first
         // sharpens the attack, then smothers it: (1 + 2b/b0) exp(-b/b0) for b metres of sand (after Limber and Murray 2011).
         // A share csand of the fallen cliff stays as sand at its foot.
-        if(kw>0) for(int y=1;y<ny-1;y++) for(int x=1;x<nx-1;x++){ int i=y*nx+x;
+        // With wsub > 1 the pass is split into up to wsub sub-passes, and a cell that falls counts as sea in the next one, so a
+        // soft cliff can retreat up to wsub cells in one step instead of one (8 m cells capped retreat at 8 m a step). The
+        // number of sub-passes is the fewest that keep each under one cell; wsub <= 1 is the original single pass exactly.
+        if(kw>0){ int ns=1;
+            if(wsub>1){ double rmax=0; for(int i=0;i<N;i++){ if(ocean[i])continue; double Ke=(sed[i]>0.3 && Ksed>K[i])?Ksed:K[i]; double r=kw*expo[i]*(Ke/Kref)*1.22*dt/dx; if(r>rmax)rmax=r; }
+                ns=(int)ceil(rmax); if(ns<1)ns=1; if(ns>wsub)ns=wsub; }
+            double dts=dt/ns;
+            for(int sp=0; sp<ns; sp++){ if(ns>1) memset(fell,0,N);
+            for(int y=1;y<ny-1;y++) for(int x=1;x<nx-1;x++){ int i=y*nx+x;
             double Ke=(sed[i]>0.3 && Ksed>K[i])?Ksed:K[i];                    // waves cut loose deposits at Ksed
-            if(ocean[i]){ if(h[i]>sea-10 && h[i]<sea && expo[i]>0.3 && sed[i]<0.5){ h[i]-=0.1*kw*expo[i]*(Ke/Kref)*dt; if(h[i]<sea-10)h[i]=sea-10; } continue; }
+            if(ocean[i]){ if(h[i]>sea-10 && h[i]<sea && expo[i]>0.3 && sed[i]<0.5){ h[i]-=0.1*kw*expo[i]*(Ke/Kref)*dts; if(h[i]<sea-10)h[i]=sea-10; } continue; }
             int nb[4]={i-1,i+1,i-nx,i+nx}, nw=0; double b=0;
             for(int k=0;k<4;k++) if(ocean[nb[k]] && h[nb[k]]<sea){ nw++; b+=sed[nb[k]]; }
             if(!nw) continue;
             b/=nw; double g=(1+2*b/b0)*exp(-b/b0);
-            wave[i]+=(float)(kw*expo[i]*(Ke/Kref)*g*dt/dx);
-            if(wave[i]>=1){ wave[i]=0; if(h[i]>sea-2){ double s=csand*(h[i]-(sea-2)); if(s>2.5)s=2.5; h[i]=sea-2+s; sed[i]=(float)s; } } }
+            wave[i]+=(float)(kw*expo[i]*(Ke/Kref)*g*dts/dx);
+            if(wave[i]>=1){ double ex=wave[i]-1; wave[i]=0; if(h[i]>sea-2){ double s=csand*(h[i]-(sea-2)); if(s>2.5)s=2.5; h[i]=sea-2+s; sed[i]=(float)s; }
+                if(ns>1 && h[i]<sea){ fell[i]=1; for(int k=0;k<4;k++) if(!ocean[nb[k]] && wave[nb[k]]<ex) wave[nb[k]]=(float)ex; } } }   // the rest of the attack passes to the ground behind
+            if(ns>1) for(int i=0;i<N;i++) if(fell[i]) ocean[i]=1; } }
         // ---- soil creep
         // (explicit, so split into sub-steps where kd dt / dx2 passes 0.2: fine cells, as at 8 m, would otherwise blow up;
         // at 64 m and coarser one sub-step is taken, exactly as before)
@@ -278,6 +296,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
     }
     memcpy(q_out,q,N*sizeof(double)); memcpy(surf_out,surf,N*sizeof(double)); memcpy(ocean_out,ocean,N); memcpy(recv_out,recv,N*sizeof(int));
     free(recv);free(order);free(parent);free(don);free(act);free(state);free(ocean);free(wet);free(lake);free(dist);free(ero);free(D);free(zeq);
-    free(surf);free(snew);free(q);free(qs);free(msrc);free(tmp);free(qn);free(hp);free(qm);
+    free(surf);free(snew);free(q);free(qs);free(msrc);free(tmp);free(qn);free(hp);free(qm);free(list);free(fell);
     #undef RI
+    #undef FPW
 }
