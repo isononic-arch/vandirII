@@ -303,7 +303,8 @@ Measured along the cut gorge (the cells within 100 m of a cut of 5 m or more), a
 Why, as far as measured: the gap that makes the picture look wrong is in the ground between the gorges. That ground
 belongs to East's texture step and to the 64 m relief, not to a canyon step. Also, East has only this one valley of
 gorge size, so the step would show in one place. The code stays, off by default (`region.east_canyons` exists only in
-my trial worktree, not in any committed builder), as the record.
+my trial worktree, not in any committed builder), as the record. Not yet clean: after East's karst and clean-up,
+467 cells (0.03 km2) inside the cut sit more than 0.5 m below their spill point (some may be dolines, not separated).
 
 ## Do tiles agree?
 
