@@ -1,0 +1,330 @@
+"""Pictures for the cold north-west island (PROPOSAL). Reads region runs and today's snow from a scratch copy of the
+repository where the switch was on (see README.md, "How to rebuild"), and the agreed whole map.
+
+    python3 -m studies.layout.cold_island.pictures RUNS_DIR [BASE_L0]
+
+RUNS_DIR holds L0_64_cold_island_<variant>.npz, their _snow.npz from sim/snow.py and the volcano's _veg.npz.
+Writes small JPEGs to studies/layout/cold_island/pictures/.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+from sim import maps
+from sim.climate import cold_sea_cooling
+from studies.planet import oblique as OB
+
+HERE = Path(__file__).resolve().parent
+PICS = HERE / "pictures"
+BOX = (-121.0, -104.0, -96.0, -76.0)                 # the island and its sea, world km (x0, x1, y0, y1)
+from studies.layout.cold_island.build import MOVE   # noqa: E402  (the island's place: every position follows the builder)
+TONGUE = [{"path_km": [[x + MOVE[0], y + MOVE[1]] for x, y in [[-128, -104], [-116.5, -90.5], [-118.5, -78]]],
+           "core_km": 6, "fade_km": 18, "cool_c": 3.5}]
+ICE = np.array([0.62, 0.78, 0.92])          # glacier ice: a clear blue, so it does not read as bare rock or a big snowfield
+FIRN = np.array([0.97, 0.98, 1.0])
+LATE = np.array([0.86, 0.87, 0.88])
+
+OBLIQUE_NOTES = None             # set by the trial pictures: design A as Nick ruled it (old and quiet, little ice)
+RELIEF_WHAT = "the ice-capped volcano today"
+VARIANTS = [
+    ("volcano", "A. Ice-capped volcano (recommended)", "Beerenberg on Jan Mayen, Big Ben on Heard,\nEyjafjallajokull, Kerguelen's Cook ice cap"),
+    ("fragment", "B. Alpine fragment of old gneiss", "South Georgia, Lyngen's alps,\nthe Jan Mayen microcontinent"),
+    ("tundra", "C. Low tundra table", "Bear Island, Hopen,\nthe Faroes' and Orkney's cliffs"),
+    ("volcano_warm", "A without the cold sea (7 C air)", "control: Folgefonna, the Faroes"),
+]
+
+
+def load(runs: Path, tag: str):
+    d = np.load(runs / f"L0_64_cold_island_{tag}.npz")
+    s = np.load(runs / f"L0_64_cold_island_{tag}_snow.npz")
+    rep = json.loads((runs / f"L0_64_cold_island_{tag}_snow.json").read_text())
+    return d, s, rep
+
+
+def load_file(path: Path):
+    """A run file and its sim/snow.py result beside it (<stem>_snow.npz, .json)."""
+    d = np.load(path)
+    s = np.load(path.with_name(path.stem + "_snow.npz"))
+    rep = json.loads(path.with_name(path.stem + "_snow.json").read_text())
+    return d, s, rep
+
+
+def crop_sl(d, box):
+    dx, x0, z0 = float(d["dx"]), float(d["x0"]), float(d["z0"])
+    c0, c1 = int((box[0] * 1000 - x0) // dx), int((box[1] * 1000 - x0) // dx)
+    r0, r1 = int((box[2] * 1000 - z0) // dx), int((box[3] * 1000 - z0) // dx)
+    ny, nx = d["h"].shape
+    return slice(max(r0, 0), min(r1, ny)), slice(max(c0, 0), min(c1, nx))
+
+
+def colours(d, s, sl, units):
+    dx = float(d["dx"])
+    g = lambda k: d[k][sl]
+    rgb = maps.natural(g("h"), g("ocean"), g("rain"), g("temp"), g("q"), g("surf"), dx, sed=g("sed"), units=g("units"),
+                       unit_names=units, lat=g("lat"))
+    sh = maps.hillshade(g("h"), dx, 1.0)[..., None]
+    for key, col, a in (("late", LATE, 0.75), ("perennial", FIRN, 0.9), ("glacier", ICE, 0.92)):
+        m = s[key][sl][..., None]
+        rgb = np.where(m, (1 - a) * rgb + a * col * (0.62 + 0.38 * sh), rgb)
+    return np.clip(rgb, 0, 1)
+
+
+def stats(d, s, rep):
+    dx = float(d["dx"])
+    land = ~d["ocean"]
+    tw = s["glacier"] & ndi.binary_dilation(d["ocean"], iterations=1)
+    return dict(land=land.sum() * dx * dx / 1e6, top=float(d["h"].max()), ice=rep["glacier_km2"], ela=rep["ela_regional_m"][1],
+                front=tw.sum() * dx / 1000, t0=float(np.median(d["temp"][land & (d["h"] < 30)])) if (land & (d["h"] < 30)).any() else float("nan"))
+
+
+def units_list():
+    import yaml
+    return list(yaml.safe_load(open("config/planet.yaml"))["rock"]["units"])
+
+
+def fig_where(runs: Path, base: Path, title=None):
+    b = np.load(base)
+    dx, x0, z0 = float(b["dx"]), float(b["x0"]), float(b["z0"])
+    f = 4
+    h = b["h"][::f, ::f].astype(np.float32)
+    oc = b["ocean"][::f, ::f]
+    d, s, _ = load(runs, "volcano")
+    # paste the island (where the region run has land) onto the whole map
+    sl = crop_sl(b, (float(d["x0"]) / 1000, float(d["x0"] + d["h"].shape[1] * float(d["dx"])) / 1000,
+                     float(d["z0"]) / 1000, float(d["z0"] + d["h"].shape[0] * float(d["dx"])) / 1000))
+    hi = d["h"][::f, ::f]
+    r0, c0 = sl[0].start // f, sl[1].start // f
+    sub = (slice(r0, r0 + hi.shape[0]), slice(c0, c0 + hi.shape[1]))
+    isl = (~d["ocean"])[::f, ::f]
+    h[sub] = np.where(isl, hi, h[sub])
+    oc[sub] = np.where(isl, False, oc[sub])
+    ice = np.zeros(h.shape, bool)
+    ice[sub] = s["glacier"][::f, ::f]
+    shade = maps.hillshade(h, dx * f, 2.0)
+    land_c = np.array([0.55, 0.62, 0.45])[None, None] * (0.55 + 0.45 * shade[..., None])
+    land_c = np.where((h > 700)[..., None], 0.85 * land_c + 0.15 * np.array([0.6, 0.55, 0.5]), land_c)
+    sea_c = np.array([0.58, 0.72, 0.85]) * np.clip(1 + h / 3000, 0.55, 1)[..., None]
+    img = np.where(oc[..., None], sea_c, land_c)
+    img = np.where(ice[..., None], ICE, img)
+    cool = cold_sea_cooling(h.shape, dx * f, (x0, z0), TONGUE)
+    ext = [x0 / 1000, (x0 + dx * b["h"].shape[1]) / 1000, (z0 + dx * b["h"].shape[0]) / 1000, z0 / 1000]
+    fig, ax = plt.subplots(figsize=(9.5, 9.5), dpi=100)
+    ax.imshow(np.clip(img, 0, 1), extent=ext)
+    yy = np.linspace(ext[3], ext[2], h.shape[0])
+    xx = np.linspace(ext[0], ext[1], h.shape[1])
+    cs = ax.contour(xx, yy, cool, levels=[0.5, 1.5, 2.5, 3.4], colors=["#2a6fb0"], linewidths=[0.8, 0.8, 0.8, 1.4], linestyles="--")
+    ax.clabel(cs, fmt=lambda v: f"-{v:.1f} C", fontsize=8)
+    ax.set_xlim(-122, -20); ax.set_ylim(-30, -97)
+    # the shortest sea gap from the island to North, measured
+    from scipy.spatial import cKDTree
+    names = [str(n) for n in b["lands"]]
+    lid = b["land_id"][::f, ::f]
+    yk_ = (z0 + dx * f * (np.arange(h.shape[0]) + 0.5)) / 1000; xk_ = (x0 + dx * f * (np.arange(h.shape[1]) + 0.5)) / 1000
+    im_ = np.zeros(h.shape, bool); im_[sub] = isl
+    rN, cN = np.nonzero((lid == names.index("north")) & ~oc)
+    rI, cI = np.nonzero(im_)
+    PN = np.c_[xk_[cN], yk_[rN]]; PI = np.c_[xk_[cI], yk_[rI]]
+    dd, ii = cKDTree(PN).query(PI)
+    j = int(dd.argmin()); a_, b_ = PI[j], PN[ii[j]]
+    ax.plot([a_[0], b_[0]], [a_[1], b_[1]], color="k", lw=1)
+    ax.text((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2 - 1.2, f"{dd[j]:.0f} km on the map\n(about {dd[j] * 4.2:.0f} km real)", fontsize=9, ha="center")
+    for x, y, t in ((-104.5 + MOVE[0], -93.5 + MOVE[1], "cold island\n(PROPOSAL)"), (-62, -62, "North"), (-62, -32, "West"), (-108.5, -38.5, "New\nVincentia")):
+        ax.text(x, y, t, fontsize=10, ha="center", weight="bold")
+    lat = b["lat"]
+    for la in (60, 61, 62, 63):
+        r = int(np.argmin(np.abs(lat[:, 0] - la)))
+        yk = (z0 + dx * r) / 1000
+        ax.axhline(yk, color="0.3", lw=0.4, ls=":")
+        ax.text(-121.5, yk - 0.3, f"{la} N", fontsize=8, color="0.25")
+    ax.set_xlabel("world km east"); ax.set_ylabel("world km south")
+    ax.set_title(title or ("PROPOSAL: a small cold island in the far north-west, on the agreed whole map\n"
+                 "dashed: the cold tongue's cooling of the air (polar-front water, 3.5 C at its core); North, West and New Vincentia: 0.0 C"),
+                 fontsize=10)
+    fig.tight_layout()
+    fig.savefig(PICS / "where_on_the_map.jpg", dpi=100, pil_kwargs={"quality": 82})
+    plt.close(fig)
+
+
+def fig_relief(runs: Path, src="64 m region run, ice age included"):
+    d, s, rep = load(runs, "volcano")
+    sl = crop_sl(d, BOX)
+    rgb = colours(d, s, sl, units_list())
+    h = d["h"][sl]
+    st = stats(d, s, rep)
+    ext = [BOX[0], BOX[0] + h.shape[1] * float(d["dx"]) / 1000, BOX[2] + h.shape[0] * float(d["dx"]) / 1000, BOX[2]]
+    fig, ax = plt.subplots(figsize=(8.5, 9.5), dpi=100)
+    ax.imshow(rgb, extent=ext)
+    xx = np.linspace(ext[0], ext[1], h.shape[1]); yy = np.linspace(ext[3], ext[2], h.shape[0])
+    cs = ax.contour(xx, yy, h, levels=[200, 400, 600, 800, 1000, 1200], colors="0.25", linewidths=0.4)
+    ax.clabel(cs, fmt="%d", fontsize=7)
+    ax.contour(xx, yy, h, levels=[st["ela"]], colors="#1f5fa0", linewidths=1.2, linestyles="--")
+    r, c = np.unravel_index(h.argmax(), h.shape)
+    ax.plot(xx[c], yy[r], "k^", ms=7)
+    ax.text(xx[c] + 0.4, yy[r] - 0.3, f"summit {h.max():.0f} m (y {OB.y_of(h.max())})", fontsize=9)
+    ax.plot([BOX[0] + 1, BOX[0] + 3.38], [BOX[3] - 1, BOX[3] - 1], "k", lw=3)
+    ax.text(BOX[0] + 2.2, BOX[3] - 1.4, "2.38 km here = 10 km real", fontsize=8, ha="center")
+    ax.set_xlabel("world km east"); ax.set_ylabel("world km south")
+    ax.set_title(f"PROPOSAL, variant A: {RELIEF_WHAT} ({src})\n"
+                 f"land {st['land']:.0f} km2, summit {st['top']:.0f} m, ice {st['ice']:.1f} km2, snowline about {st['ela']} m (dashed), "
+                 f"sea-level air {st['t0']:.1f} C\nice blue: glacier and ice cap; white: lasting snow; grey: snow into August", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(PICS / "island_relief_ice.jpg", dpi=100, pil_kwargs={"quality": 82})
+    plt.close(fig)
+
+
+def fig_oblique(runs: Path):
+    d, s, rep = load(runs, "volcano")
+    box = (-119.6 + MOVE[0], -108.6 + MOVE[0], -95.6 + MOVE[1], -82.0 + MOVE[1])
+    sl = crop_sl(d, box)
+    rgb = colours(d, s, sl, units_list())
+    h = d["h"][sl].astype(np.float32)
+    top = np.where(d["ocean"][sl], 0.0, np.maximum(d["surf"][sl], h))
+    px = 14.0
+    z = float(d["dx"]) / px
+    h2, top2 = ndi.zoom(h, z, order=1), ndi.zoom(top, z, order=1)
+    rgb2 = np.stack([ndi.zoom(rgb[..., k], z, order=1) for k in range(3)], -1)
+    im, at = OB.oblique(h2, top2, np.clip(rgb2, 0, 1), px, from_deg=150.0, pitch_deg=32.0, vert=1.0, base_m=-400.0)
+    notes = OBLIQUE_NOTES or ["Variant A: a young volcano under an ice cap. Its main glacier runs down the lee (south-east)",
+                              "side into an ice-cut bay; the older, low lava tail runs south. Black beaches, sea cliffs.",
+                              "Collage: Beerenberg (Jan Mayen), Big Ben (Heard), Eyjafjallajokull, Cook ice cap (Kerguelen)."]
+    im = OB.titled(im, "PROPOSAL: the cold island from the south-south-east, true scale",
+                   notes + [f"Summit {h.max():.0f} m (y {OB.y_of(h.max())}). View 11 x 14 km of map (about 46 x 57 km real)."])
+    im.thumbnail((1500, 1500))
+    im.save(PICS / "island_oblique.jpg", quality=82)
+
+
+def fig_variants(runs: Path):
+    units = units_list()
+    fig, axs = plt.subplots(1, 4, figsize=(17, 6.2), dpi=90)
+    for ax, (tag, title, ana) in zip(axs, VARIANTS):
+        d, s, rep = load(runs, tag)
+        sl = crop_sl(d, BOX)
+        rgb = colours(d, s, sl, units)
+        st = stats(d, s, rep)
+        ext = [BOX[0], BOX[0] + rgb.shape[1] * float(d["dx"]) / 1000, BOX[2] + rgb.shape[0] * float(d["dx"]) / 1000, BOX[2]]
+        ax.imshow(rgb, extent=ext)
+        ax.set_xticks([]); ax.set_yticks([])
+        ax.set_title(title, fontsize=11)
+        ax.text(0.02, 0.02, f"land {st['land']:.0f} km2, summit {st['top']:.0f} m\nice {st['ice']:.1f} km2, snowline ~{st['ela']} m\n"
+                f"sea-level air {st['t0']:.1f} C, ice at the sea {st['front']:.1f} km\nlike: {ana}",
+                transform=ax.transAxes, fontsize=8, va="bottom", bbox=dict(fc="white", alpha=0.8, lw=0))
+    fig.suptitle("PROPOSAL: three cold-island designs and a control, each a 64 m region run with the ice ages and today's snow "
+                 "(same frame, 17 x 20 km of map)", fontsize=12)
+    fig.tight_layout()
+    fig.savefig(PICS / "variants.jpg", dpi=90, pil_kwargs={"quality": 80})
+    plt.close(fig)
+
+
+def main(argv):
+    if argv and argv[0] == "trial":                  # trial COLD_L0 AGREED_L0 CROP (CROP: from crop_island, with its _snow files)
+        trial_pictures(Path(argv[1]), Path(argv[2]), Path(argv[3]))
+        print("written:", sorted(p.name for p in PICS.glob("trial_*.jpg")))
+        return
+    if argv and argv[0] == "crop":                   # crop COLD_L0 OUT.npz
+        print(crop_island(Path(argv[1]), Path(argv[2])))
+        return
+    runs = Path(argv[0])
+    base = Path(argv[1]) if len(argv) > 1 else Path("out/planet/L0_64.npz")
+    PICS.mkdir(exist_ok=True)
+    fig_where(runs, base)
+    fig_relief(runs)
+    fig_oblique(runs)
+    fig_variants(runs)
+    print("written:", sorted(p.name for p in PICS.glob("*.jpg")))
+
+
+
+# ------------------------------------------------------------------ the whole-map trial (19 December, design A approved)
+STAMP = "APPROVED DESIGN A, first whole-map build, not yet the agreed map"
+
+
+def crop_island(cold_l0: Path, out: Path, box=(-121.3, -100.0, -96.2, -72.0)):
+    """Cut the island's box out of a whole-map run into a small file sim/snow.py can read."""
+    d = np.load(cold_l0)
+    sl = crop_sl(d, box)
+    keep = {k: d[k][sl] for k in d.files if d[k].ndim == 2 and d[k].shape == d["h"].shape}
+    dx = float(d["dx"])
+    np.savez_compressed(out, **keep, dx=dx, x0=float(d["x0"]) + sl[1].start * dx, z0=float(d["z0"]) + sl[0].start * dx,
+                        lands=d["lands"], riv_class_names=d["riv_class_names"] if "riv_class_names" in d.files else np.array([]))
+    return out
+
+
+def trial_pictures(cold_l0: Path, agreed_l0: Path, crop: Path):
+    """The four trial pictures: where, relief with ice, oblique, and the difference in ground height outside the island."""
+    import shutil
+    tmp = PICS.parent / "_trial_tmp"
+    tmp.mkdir(exist_ok=True)
+    d, s, rep = load_file(crop)
+    # 1. the whole map with the island on it (the island as the whole-map build made it)
+    for name in ("L0_64_cold_island_volcano.npz", "L0_64_cold_island_volcano_snow.npz", "L0_64_cold_island_volcano_snow.json"):
+        src = crop.with_name(crop.stem + name.replace("L0_64_cold_island_volcano", ""))
+        shutil.copy(src, tmp / name)
+    fig_where(tmp, cold_l0, title="The cold island (design A) on its first whole-map build\n"
+              "dashed: the cold tongue's cooling of the air (3.5 C at its core); on North, West and New Vincentia: 0.0 C")
+    (PICS / "where_on_the_map.jpg").rename(PICS / "trial_where_on_the_map.jpg")
+    global OBLIQUE_NOTES, RELIEF_WHAT
+    RELIEF_WHAT = "an old, quiet volcano with snow patches and one small glacier"
+    OBLIQUE_NOTES = ["Design A as Nick ruled it: an old, quiet volcano (no steam, no hot ground). Snow patches and one",
+                     f"small glacier ({rep['glacier_km2']:.1f} km2, blue) on its shaded upper slopes; no ice cap. The older low lava tail runs",
+                     "south. Real twins: Augustine (Cook Inlet), the Faroes, Snaefellsjokull, Jan Mayen's low south end."]
+    fig_relief(tmp, src="whole map at 64 m; today's ice from North's snow model")
+    (PICS / "island_relief_ice.jpg").rename(PICS / "trial_island_relief_ice.jpg")
+    fig_oblique(tmp)
+    (PICS / "island_oblique.jpg").rename(PICS / "trial_island_oblique.jpg")
+    shutil.rmtree(tmp)
+    for f in ("trial_where_on_the_map.jpg", "trial_island_relief_ice.jpg", "trial_island_oblique.jpg"):
+        _stamp(PICS / f)
+    # 4. ground height against the agreed map
+    a, b = np.load(agreed_l0), np.load(cold_l0)
+    dh = b["h"].astype(np.float64) - a["h"].astype(np.float64)
+    dx, x0, z0 = float(a["dx"]), float(a["x0"]), float(a["z0"])
+    ny, nx = dh.shape
+    xk = (x0 + dx * (np.arange(nx) + 0.5)) / 1000.0
+    zk = (z0 + dx * (np.arange(ny) + 0.5)) / 1000.0
+    inbox = ((xk[None, :] >= -121) & (xk[None, :] <= -100)) & ((zk[:, None] >= -96) & (zk[:, None] <= -72))
+    out = np.where(inbox, np.nan, dh)
+    f = 4
+    small = np.nanmax(np.abs(out).reshape(ny // f, f, nx // f, f), axis=(1, 3)) * np.sign(
+        np.nansum(out.reshape(ny // f, f, nx // f, f), axis=(1, 3)))
+    land = (a["h"] > 0)[::f, ::f]
+    fig, ax = plt.subplots(figsize=(10, 9.6), dpi=90)
+    ext = [xk[0], xk[-1], zk[-1], zk[0]]
+    ax.imshow(np.where(land, 0.85, 0.97), cmap="gray", vmin=0, vmax=1, extent=ext)
+    lim = max(float(np.nanmax(np.abs(small))) if np.isfinite(small).any() else 0.0, 1e-6)
+    m = np.ma.masked_where(~np.isfinite(small) | (small == 0), small)
+    im = ax.imshow(m, cmap="RdBu_r", vmin=-lim, vmax=lim, extent=ext, interpolation="nearest")
+    ax.add_patch(plt.Rectangle((-121, -96), 21, 24, fill=False, ec="k", lw=1, ls="--"))
+    ax.text(-110.5, -84, "island box\n(left out)", ha="center", fontsize=8)
+    plt.colorbar(im, ax=ax, shrink=0.6, label="ground height, island map minus agreed map (m; largest in each 256 m block)")
+    n = int(np.nansum(out != 0))
+    ax.set_title(f"{STAMP}\nGround height against the agreed map outside the island's box: {n:,} of {np.isfinite(out).sum():,} cells differ, "
+                 f"largest {lim:.3g} m", fontsize=9)
+    ax.set_xlabel("world km east"); ax.set_ylabel("world km south")
+    fig.tight_layout()
+    fig.savefig(PICS / "trial_height_difference.jpg", dpi=90, pil_kwargs={"quality": 80})
+    plt.close(fig)
+
+
+def _stamp(path: Path):
+    from PIL import ImageDraw
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+    band = Image.new("RGB", (w, 30), (150, 30, 30))
+    ImageDraw.Draw(band).text((10, 7), STAMP, fill=(255, 255, 255), font=OB.font(16))
+    out = Image.new("RGB", (w, h + 30))
+    out.paste(band, (0, 0)); out.paste(im, (0, 30))
+    out.save(path, quality=82)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

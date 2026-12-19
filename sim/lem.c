@@ -94,7 +94,7 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
          double sratio, double klat, double alat, double kcoast, double berm, double dean, double closure, double csand, double b0, double seed,
          double bq0, double bpow, double bmax, double bload, double bcut, double bg0, double bg1,
          double ach, double nlc,
-         int gx0, int gy0, double pos_salt, int wsub){
+         int gx0, int gy0, double pos_salt, int wsub, long long salt_fix, unsigned *salt_used){
     // ach (m2, 0 = off): channel heads. Rivers cut only where the runoff-weighted drainage area reaches about ach; below it
     //   the ground is hillslope, shaped by creep and slope failure alone (Montgomery and Dietrich 1988). The cut is scaled by
     //   1 / (1 + (ach/A)^2), so it fades in over a factor of about three in area rather than switching on at one cell.
@@ -130,6 +130,13 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
     double sum=0; for(int i=0;i<N;i+=97) sum+=h[i];
     unsigned salt0 = (unsigned)(seed*7919.0) ^ (unsigned)(fmod(fabs(sum)*1e3, 4294967291.0));
     if(gx0>=0) salt0 = (unsigned)(seed*7919.0) ^ ((unsigned)pos_salt*2246822519u);
+    // >>> salt replay (sim/planet.py, VANDIR_SALT_RECORD and VANDIR_SALT_REPLAY; off by default). The salt above depends on
+    //     the whole raster's height, so any change anywhere re-draws every river's random choices. salt_fix >= 0 replaces it
+    //     (a salt recorded from the agreed run); salt_used, when not NULL, receives the salt this call used. With
+    //     salt_fix < 0 and salt_used NULL this is the original kernel exactly.
+    if(salt_fix>=0) salt0 = (unsigned)salt_fix;
+    if(salt_used) *salt_used = salt0;
+    // <<< salt replay
     for(int it=0; it<iters; it++){
         unsigned salt = salt0 + 104729u*(unsigned)it;
         for(int i=0;i<N;i++) h[i]+=U[i]*dt;
