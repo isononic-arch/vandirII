@@ -281,18 +281,26 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
         t2 = time.time()
         split = int(np.ceil(dt / dt_max))
         dt8, n8 = dt / split, nsteps * split
-        par = Params(kw=Params().kw if waves else 0.0, keep=keep, seed=seed, kd=kd, **boost)
+        par = Params(kw=Params().kw if waves else 0.0, keep=keep, seed=seed, kd=kd, wave_sub=int(rg.get("wave_sub", 1)), **boost)
         sink = float(rc.get("sink_keep", 0.0))
         kept_s = kept * (1 + (sink / keep - 1) * np.clip(kept - 1, 0, 1)) if waves and 0 < keep < sink else kept
         P = W.fine(W.runoff(float(sea)), box, dx, 1).astype(np.float32) * w.runoff_share
         place_inflow(P, qin64, h, dx, W.dx // dx)
         chunk = int(rg.get("chunk", 4)) * split
+        fetch = None
+        if waves and rg.get("fetch_waves", False):               # wave power from fetch: a sheltered harbour is not an open coast
+            t3 = time.time()
+            fetch = fetch_power(W, h, box, dx, float(sea), rg)
+            stats.setdefault("fetch", []).append(dict(sea=float(sea), seconds=round(time.time() - t3, 1),
+                                                      share_below_10pct=round(float((fetch < 0.1).mean()), 3)))
         for s in range(0, n8, chunk):
             K, Sc = strength(w, h, sed, rg)
             expo = np.zeros(h.shape, np.float32)
             if waves:
                 expo = sea_exposure(W, h, box, dx, float(sea), rc)
                 expo *= np.where(w.lat < cb["warm_south_of_deg"], cb.get("reef_shelter", 1.0), 1.0).astype(np.float32)
+                if fetch is not None:
+                    expo *= fetch
             n = min(chunk, n8 - s)
             q, surf, ocean, recv = erode(h, sed, wave, w.U, K, P, Sc, expo, dx, n, dt8, float(sea), par, kept_s, origin, salt)
             salt += n
@@ -312,6 +320,10 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     dx = w.dx
 
     # --------------------------------------------------------------- the ice ages, the shore, the rivers' beds, the reefs
+    t1 = time.time()
+    if rg.get("drape_m", 0) > 0:                                   # mud settles in drowned basins over the low stands' channels
+        n = drape(h, sed, ocean, dx, float(rg["drape_m"]), float(rg.get("drape_width_m", 64.0)), float(rg.get("drape_below_m", 2.0)))
+        mark("drape", t1, draped_km2=round(n * dx * dx / 1e6, 2))
     t1 = time.time()
     lake_level = iced = None
     icerec = {}
@@ -338,6 +350,22 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
         ocean = sea_mask(h, ocean | (h < 0) & (W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5))
         mark("final_steer", t2, mean_abs_m=round(float(np.abs(dh).mean()), 2), max_abs_m=round(float(np.abs(dh).max()), 1))
         del dh
+    if rg.get("fill_hollows", False):                            # closed hollows with no cause to hold a lake are graded to their outlets
+        t2 = time.time()
+        origin = (int((w.z0 - W.grid.z0) // dx), int((w.x0 - W.grid.x0) // dx))
+        keep = np.isfinite(lake_level) if lake_level is not None else np.zeros(h.shape, bool)
+        l0lake = ndi.gaussian_filter(W.fine(W.l0["riv_lake"].astype(np.float32), box, dx, 3), 32.0 / dx)   # lakes the 64 m map
+        keep |= ndi.binary_dilation(l0lake > 0.5, iterations=max(1, int(64 / dx)))    # holds keep their water (rounded outline)
+        filled, on_sed = graded_fill(h, sed, keep, dx, origin, float(rg.get("fill_grade", 5e-4)))
+        amp = float(rg.get("fill_relief_m", 0.0))
+        if amp > 0:                                              # a flood plain is not a table: bars and swales of a few
+            dz = amp * np.clip(w.noise("swale", float(rg.get("fill_relief_km", 0.15)), 2) / 3.0, -1, 1) * filled   # decimetres, so water wanders
+            h += dz                                              # across it instead of running straight to the outlet
+            np.maximum(sed + dz.astype(np.float32), 0.0, out=sed)
+            del dz
+        surf = np.where(filled, h, surf)
+        mark("fill_hollows", t2, filled_km2=round(float(filled.sum()) * dx * dx / 1e6, 2), on_loose_km2=round(float(on_sed) * dx * dx / 1e6, 2))
+        del keep, l0lake, filled
     t1 = time.time()
     h_was = h.copy()
     for _ in range(2):
@@ -445,7 +473,8 @@ def ice_stage(W, h, sed, box, dx, cfg, rg):
     assert wb.X.shape == H.shape, (wb.X.shape, H.shape)
     rain = up(W.cut(W.l0["rain"], box, ctx), fi, 1).astype(np.float32)
     temp = (sea_level_temperature(wb.lat) - 6.0 * np.maximum(H, 0.0) / 1000.0).astype(np.float32)
-    g = ice.carve_planet(dict(h=H, sed=S, rain=rain, temp=temp, lat=wb.lat, units=wb.rock(H - S), dx=di, x0=wb.x0, z0=wb.z0), cfg)
+    ci = {**cfg["ice"], **(rg.get("ice_overrides") or {})}       # sizes the ice step sets for 64 m cells, re-set for the ice grid
+    g = ice.carve_planet(dict(h=H, sed=S, rain=rain, temp=temp, lat=wb.lat, units=wb.rock(H - S), dx=di, x0=wb.x0, z0=wb.z0), {**cfg, "ice": ci})
     del wb, rain, temp
     dH = g["h"][o: o + ny, o: o + nx] - hb
     dS = g["sed"][o: o + ny, o: o + nx] - blk(sed)
@@ -467,6 +496,104 @@ def ice_stage(W, h, sed, box, dx, cfg, rg):
     rec = dict(ice_max=ice_max.astype(np.float32), ice_limit=reach & ~ndi.binary_erosion(reach, border_value=1),
                ice_till=np.clip(till, 0, None).astype(np.float32), ice_fjord=fjord & (h < 0))   # as sim/planet.ice_record
     return h, sed, ice_max, lake_level, rec
+
+
+def flood_surface(h, dx, origin, grade):
+    """The kernel's priority flood with nothing moved: every closed hollow filled to its spill point, its surface
+    falling towards the outlet by `grade` (m per m) so water crosses it. Sea and the box edge are the outlets."""
+    par = Params(kw=0.0, kd=0.0, k_lat=0.0, g=0.0, k_coast=0.0, eps=grade)
+    z = np.zeros(h.shape, np.float32)
+    hh = np.array(h, np.float64)
+    _, surf, ocean, _ = erode(hh, z.copy(), z.copy(), z, z, z, np.full(h.shape, 1e3, np.float32), z, dx, 1, 1.0, 0.0, par, None, origin, 10 ** 6 + 1)
+    return surf, ocean
+
+
+def graded_fill(h, sed, keep, dx, origin, grade):
+    """Fill closed hollows that have no cause to hold water, graded to their outlets. Changes h and sed in place.
+
+    A wet temperate valley floor of river sediment has no lake: the river grades the fill to its outlet (the
+    Willamette valley floor, the Grey valley). At 8 m such floors come out as hollows a metre or two deep, because
+    the 8 m sea-level cycle stores less river sediment than the 64 m one did and the long-wavelength pin then adds
+    the missing tens of metres as a smooth lift that does not keep the floor's fall. Real lakes need a cause; `keep`
+    marks those (lakes the ice dug, lakes the 64 m map holds): those cells keep their water and the 8 m hollow round
+    them is filled, so such a lake keeps its 64 m outline. The fill falls towards the outlet at `grade`, about a
+    lowland river's slope. Returns the filled cells and how many of them lay on loose sediment."""
+    surf, ocean = flood_surface(h, dx, origin, grade)
+    fill = ~ocean & (surf > h + 0.02) & ~keep                         # a kept lake keeps its own footprint; the 8 m hollow
+    dz = np.where(fill, surf - h, 0.0)
+    on_sed = int((fill & (sed > 1.0)).sum())
+    h += dz
+    sed += dz.astype(np.float32)
+    return fill, on_sed
+
+
+def drape(h, sed, ocean, dx, most_m, width_m, below_m):
+    """Mud drapes narrow channels on drowned floors. Changes h and sed in place; returns the cells raised.
+
+    At the low stands the rivers cross drained basin floors along the flood fill's straight paths and cut narrow,
+    ruler-straight channels. When the sea comes back in, quiet water lets mud settle, and it fills such channels first
+    (the Holocene mud of Boston Harbor and Puget Sound buries the low-stand channels under metres of silt). Channels
+    narrower than `width_m` on sea floor deeper than `below_m` are filled by up to `most_m`."""
+    r = max(1, int(round(width_m / dx / 2)))
+    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+    closed = ndi.grey_closing(h, footprint=(xx * xx + yy * yy) <= r * r)
+    under = ocean & (h < -below_m)
+    dz = np.where(under, np.clip(closed - h, 0.0, most_m), 0.0)
+    dz = np.minimum(dz, np.maximum(-below_m - h, 0.0))              # never above the floor's own depth line
+    h += dz
+    sed += dz.astype(np.float32)
+    return int((dz > 0.05).sum())
+
+
+def fetch_power(W, h, box, dx, sea, rg):
+    """Wave power at the shore from fetch, 0 to 1, at 8 m.
+
+    Waves grow with the open water the wind crosses: fetch-limited wave height goes as the square root of fetch and
+    wave power (height squared times period) as about fetch to the 1.3 (the standard fetch-limited growth laws of the
+    Shore Protection Manual). A harbour with 3 km of fetch gets about 2 % of the power of a coast open for 40 km. Fetch
+    is walked in 16 directions on a `fetch_dx` grid out to `fetch_max_km`, weighted towards the wind (north-west in
+    the westerlies, east-north-east in the trades, as sim/planet.exposure), and scaled so a straight coast open to the
+    wind is 1. The box's own sea is laid into the whole map's sea for the walk."""
+    fmax = float(rg.get("fetch_max_km", 40.0)) * 1000.0
+    cf = int(rg.get("fetch_dx", 128))
+    pad = int(np.ceil(fmax / W.dx))
+    mask = (W.cut(W.ck["h"], box, pad) < sea).astype(np.float32)
+    f = W.dx // dx
+    own = (h < sea).astype(np.float32)
+    ny, nx = own.shape[0] // f, own.shape[1] // f
+    mask[pad: pad + ny, pad: pad + nx] = own.reshape(ny, f, nx, f).mean(axis=(1, 3))
+    lat = float(np.mean(W.cut(W.l0["lat"], box, 0)))
+    k = cf // W.dx
+    my, mx = mask.shape[0] // k, mask.shape[1] // k
+    sea_c = mask[: my * k, : mx * k].reshape(my, k, mx, k).mean(axis=(1, 3)) > 0.5
+    wl = float(np.clip((lat - 29.0) / 8.0, 0, 1))
+    wind = [(315.0, wl), (65.0, 1.0 - wl)]
+    steps = int(fmax / cf)
+    num = np.zeros(sea_c.shape, np.float32)
+    den = 0.0
+    big = np.ones((my + 2 * steps, mx + 2 * steps), bool)               # beyond the cut: open sea
+    big[steps: steps + my, steps: steps + mx] = sea_c
+    for az in np.arange(0.0, 360.0, 22.5):
+        wgt = 0.25 + sum(s * max(np.cos(np.radians(az - a)), 0.0) ** 2 for a, s in wind)
+        dr, dc = -np.cos(np.radians(az)), np.sin(np.radians(az))
+        open_ = sea_c.copy()
+        F = np.zeros(sea_c.shape, np.float32)
+        for s in range(1, steps + 1):
+            r0, c0 = steps + int(round(s * dr)), steps + int(round(s * dc))
+            open_ &= big[r0: r0 + my, c0: c0 + mx]
+            if not open_.any():
+                break
+            F += open_
+        num += wgt * np.minimum(F * cf / fmax, 1.0) ** 1.3
+        den += wgt
+    wsea = ndi.gaussian_filter(sea_c.astype(np.float32), 1.5)           # rays on a grid leave stripes; wave fields are smooth
+    p = ndi.gaussian_filter(np.where(sea_c, num / den, 0.0), 1.5) / np.maximum(wsea, 1e-6)   # (averaged over sea only)
+    p = ndi.grey_dilation(np.where(sea_c, p, 0.0), size=3)               # a cliff takes the waves of the sea in front of it
+    p = np.clip(p / float(rg.get("fetch_open", 0.6)), 0, 1)
+    p = ndi.zoom(p, k, order=1)
+    p = np.pad(p, ((0, max(mask.shape[0] - p.shape[0], 0)), (0, max(mask.shape[1] - p.shape[1], 0))), mode="edge")
+    p = p[pad: pad + ny, pad: pad + nx]
+    return np.clip(up(p, f, 1), 0, 1).astype(np.float32)
 
 
 def sea_exposure(W, h, box, dx, sea, rc):

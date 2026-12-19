@@ -149,3 +149,113 @@ def test_inflow_is_put_on_one_low_cell_at_its_natural_flow():
     q[1, 1] = 3.156e7                                          # 1 m3/s entering through 64 m cell (1, 1)
     region.place_inflow(P, q, h, 8.0, 8)
     assert P[10, 13] * 64.0 == pytest.approx(3.156e7, rel=1e-6) and np.count_nonzero(P) == 1
+
+
+# ------------------------------------------------------------------------------------------------ fixes of 19 December (m3/region2)
+def _valley(dx, ny=81, nx=200):
+    """A steep erodible ramp feeding a flat-floored valley 480 m wide that falls 0.1 % to the sea at its east end."""
+    x = (np.arange(nx) + 0.5) * dx
+    y = (np.arange(ny) + 0.5) * dx
+    X, Y = np.meshgrid(x, y)
+    h = 5.0 + 0.001 * (x[-1] - X)
+    ramp = X < 40 * dx
+    h = np.where(ramp, h + 0.05 * (40 * dx - X), h)
+    c = ny // 2
+    h = np.where(np.abs(Y - y[c]) > 240.0, h + 50.0, h)               # valley walls
+    h[c, :] -= 0.3                                                       # the river's line
+    h[:, -2:] = -5.0
+    h[0, :] = h[-1, :] = h[:, 0] = 200.0
+    return h
+
+
+def test_floodplain_width_is_a_distance_not_a_cell_count():
+    """Sand a river carries into a lake is laid across a swath as wide in metres as the 64 m rule gives
+    (64 x (1 + sqrt(A km2)/3) m each side, 192 m for 36 km2): counted in cells it was 8 times narrower at 8 m
+    (at most 3 cells, 24 m, each side)."""
+    dx = 8.0
+    h = _valley(dx)
+    f = lambda v: np.full(h.shape, v, np.float32)
+    ny = h.shape[0]
+    c = ny // 2
+    y = (np.arange(ny) + 0.5) * dx
+    h[np.ix_(np.abs(y - y[c]) <= 240, np.arange(60, 120))] -= 2.0        # a shallow lake on the valley floor
+    K = f(0.0)
+    K[:, :40] = 2e-4
+    P = f(0.0)
+    P[c, 2] = 36e6 * 1.5 / (dx * dx)                                     # 36 km2 of catchment enters at the head
+    sed = f(0.0)
+    step(h, sed, f(0), f(0), K, P, f(9.0), f(0), dx, 1, 100.0, 0.0, Params(kd=0.0, g=1.0, a_lat=3.0))
+    across = np.flatnonzero(sed[:, 60] > 0)
+    assert across.size >= 40 and (across.max() - across.min()) * dx >= 2 * 192 - 16
+
+
+def test_waves_can_cut_back_more_than_one_cell_a_step():
+    """A soft cliff fully open to the waves: with sub-passes it retreats several 8 m cells in one long step, as its
+    rate says; the original rule stops at one cell a step."""
+    def cut(sub):
+        h = np.full((40, 60), 20.0)
+        h[:, :10] = -6.0
+        f = lambda v: np.full(h.shape, v, np.float32)
+        step(h, f(0), f(0), f(0), f(1e-4), f(0), f(9.0), f(1.0), 8.0, 1, 2000.0, 0.0,
+             Params(kd=0.0, k_coast=0.0, g=0.0, k_lat=0.0, c_sand=0.0, wave_sub=sub))
+        return int((h[20] < 0).sum()) - 10
+    # 4e-3 m/yr x (1e-4 / 1e-5) x 2,000 years = 80 m, ten 8 m cells
+    assert cut(1) == 1 and 8 <= cut(16) <= 11
+
+
+def test_hollows_without_cause_are_graded_to_their_outlet():
+    """A shallow hollow on a valley floor (the pin's work) fills and falls to its outlet; a hollow marked as a real
+    lake keeps its water."""
+    n, dx = 120, 8.0
+    x = (np.arange(n) + 0.5) * dx
+    h = np.tile(10.0 + 0.002 * (x[-1] - x), (n, 1))
+    h[:, -2:] = -3.0
+    yy, xx = np.mgrid[:n, :n]
+    h -= 2.0 * np.exp(-((yy - 40) ** 2 + (xx - 40) ** 2) / 60.0)        # a hollow with no cause
+    h -= 3.0 * np.exp(-((yy - 90) ** 2 + (xx - 60) ** 2) / 40.0)        # a lake with a cause
+    sed = np.full(h.shape, 5.0, np.float32)
+    keep = np.zeros(h.shape, bool)
+    keep[90, 60] = True
+    before = h.copy()
+    filled, _ = region.graded_fill(h, sed, keep, dx, (0, 0), 5e-4)
+    surf, _ = region.flood_surface(h, dx, (0, 0), 1e-5)
+    assert filled[40, 40] and not filled[90, 60]
+    assert surf[40, 40] - h[40, 40] < 1e-3                               # no water stands where the hollow was
+    assert surf[90, 60] - h[90, 60] > 2.0                                # the real lake is still there
+    assert np.allclose(sed - 5.0, h - before, atol=1e-4)                 # the fill is loose sediment
+
+
+def test_mud_drapes_narrow_channels_on_drowned_floors():
+    n, dx = 100, 8.0
+    h = np.full((n, n), -12.0)
+    h[:, 48:51] -= 3.0                                                   # a straight 24 m channel cut at a low stand
+    h[:, :20] = 5.0                                                      # land: left alone
+    h[10:30, 20:25] = 4.0
+    sed = np.zeros(h.shape, np.float32)
+    ocean = h < 0
+    before = h.copy()
+    region.drape(h, sed, ocean, dx, 6.0, 64.0, 2.0)
+    assert np.allclose(h[5:-5, 49], -12.0, atol=0.01)                    # the channel is buried
+    assert np.array_equal(h[:, :20], before[:, :20]) and np.allclose(h[:, 60:90], -12.0)
+
+
+def test_sheltered_water_gets_a_small_share_of_the_wave_power():
+    """A bay 3 km across behind a narrow mouth against a straight coast open to the west: fetch-limited wave power."""
+    W = region.Whole.__new__(region.Whole)
+    W.dx, W.x0, W.z0 = 64, 0, 0
+    n = 1200
+    hh = np.full((n, n), 50.0)
+    hh[:, :500] = -40.0                                                  # open sea to the west
+    hh[580:630, 500:700] = -10.0                                         # a narrow, crooked way in
+    hh[560:610, 700:740] = -10.0
+    hh[520:570, 740:790] = -10.0
+    yy, xx = np.mgrid[:n, :n]
+    hh[(yy - 500) ** 2 + (xx - 790) ** 2 < 24 ** 2] = -10.0              # the bay, 3 km across
+    W.ck = dict(h=hh)
+    W.l0 = dict(lat=np.full((n, n), 49.0, np.float32))
+    box = (64 * 440, 64 * 840, 64 * 440, 64 * 640)
+    h8 = np.repeat(np.repeat(W.cut(hh, box, 0), 8, 0), 8, 1)
+    p = region.fetch_power(W, h8, box, 8, 0.0, dict(fetch_max_km=20.0, fetch_dx=128))
+    r = lambda y, x: p[(y - 440) * 8 + 4, (x - 440) * 8 + 4]
+    assert r(480, 499) > 0.8                                             # the open coast
+    assert r(500, 790) < 0.15                                            # the middle of the bay
