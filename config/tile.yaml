@@ -124,8 +124,11 @@ water:
   oxbow_plug_frac: 0.12    # silt plug at each end: this share of the loop's length,
   oxbow_plug_m: [20, 40]   # clipped to this range of metres
   oxbow_marsh_m: 8         # marsh this far out from the old loop's water, and over the plugs
+  oxbow_grade_m: 14        # ground within this distance of the old loop's water slopes down to it,
+  oxbow_grade: 0.35        # rising at most this much per metre (about 19 degrees), not a wall
   oxbow_below_river_m: 0.3 # the loop's water stands this far under the lowest live river level beside it
   riffle_skew: 1.0         # riffle fronts: tangent of their slant across the channel, at most (1 = 45 degrees)
+  riffle_skew_min: 0.5     # never less than this share of it: real riffle crests run across the channel at a slant
   riffle_bow: 0.6          # and how strongly they bow, in channel half-widths
   riffle_wl_m: 160         # how quickly the slant changes along the river
 

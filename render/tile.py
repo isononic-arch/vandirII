@@ -385,10 +385,9 @@ def _with_flow(P, kind, mouth=None):
     n = len(P)
     dx, dz = np.gradient(P[:, 0]), np.gradient(P[:, 1])
     ds = np.maximum(np.hypot(dx, dz), 1e-6)
-    lv = ndi.uniform_filter1d(P[:, 4], min(n, 121), mode="nearest")
-    sl = -np.gradient(lv) / ds                                   # positive when the level falls along the line
-    sgn = 1.0 if np.nansum(sl) >= 0 else -1.0                    # orient downstream
-    sl = np.abs(ndi.uniform_filter1d(sl, min(n, 121), mode="nearest"))
+    sgn = 1.0 if P[-1, 4] <= P[0, 4] else -1.0                  # orient downstream
+    lv = ndi.uniform_filter1d(P[:, 4], min(n, 11), mode="nearest")
+    sl = np.abs(ndi.uniform_filter1d(-np.gradient(lv) / ds, min(n, 11), mode="nearest"))   # the local fall, m per m
     ux, uz = sgn * dx / ds, sgn * dz / ds
     th = np.unwrap(np.arctan2(uz, ux))
     kap = np.gradient(th) / ds
@@ -861,12 +860,25 @@ def ground(ctx, cfg, rx, rz):
     # fronts lie oblique and curved and irregular, as on a gravel-bed river, and never close into rings.
     bb = np.maximum(G["b"], 1.0)
     u = np.clip(G["lat"] / bb, -1.2, 1.2)
-    slant = wc["riffle_skew"] * np.tanh(1.5 * fbm(x0, z0, n, _seed("riffle_slant"), [wc["riffle_wl_m"], wc["riffle_wl_m"] / 3]))
+    sf = np.tanh(1.5 * fbm(x0, z0, n, _seed("riffle_slant"), [wc["riffle_wl_m"], wc["riffle_wl_m"] / 3]))
+    slant = wc["riffle_skew"] * np.sign(sf) * (wc["riffle_skew_min"] + (1 - wc["riffle_skew_min"]) * np.abs(sf))
     bow = wc["riffle_bow"] * np.tanh(fbm(x0, z0, n, _seed("riffle_bow"), [wc["riffle_wl_m"] * 1.5]))
     shift = G["lat"] * slant + bow * bb * u * u + 0.15 * bb * fbm(x0, z0, n, _seed("riffle_rag"), [12, 5])
-    lev_q = lev + np.where(G["kind"] < 0.5, np.clip(G["slope"], 0, 0.05) * shift, 0)
+    lev_q = lev + np.where(G["kind"] < 0.5, np.clip(G["slope"], 0, 0.2) * shift, 0)
     yw_ch = np.rint(WATER_TOP + lev_q).astype(np.int32)
     top = np.where(chan, np.minimum(top, yw_ch - 1), top)
+
+    # an old cut-off loop sits in its old channel: the ground round it slopes down to its water instead of standing
+    # over it as a wall (the old cut bank stays a little steeper than the rest)
+    oxp = ctx["rivers"][ctx["rivers"][:, 8] > 0.5]
+    if len(oxp):
+        ox = _channel(oxp, flat(XX), flat(ZZ), float(oxp[:, 2].max()) + wc["oxbow_grade_m"] + 2)
+        oxe = ox["edge"].reshape(n, n)
+        live_far = np.where(rv["kind"] < 0.5, rv["edge"], np.inf).reshape(n, n) > wc["bank_m"] + 3
+        yox = np.rint(WATER_TOP + ox["level"].reshape(n, n) - off).astype(np.int32)
+        cap = yox + np.ceil(oxe * wc["oxbow_grade"]).astype(np.int32)
+        gr = ~chan & np.isfinite(oxe) & (oxe <= wc["oxbow_grade_m"]) & live_far
+        top = np.where(gr, np.maximum(np.minimum(top, cap), yox), top)
 
     # banks hold the water (at least level with it, or bank_rise_blocks above), except where the channel meets the sea.
     # Inside another channel there is no bank: creeks run open into their river.
