@@ -101,7 +101,9 @@ def build(d, c=None, log=print, h64=None):
     t0 = time.time()
     h0 = d["h"].astype(np.float32)
     dx = float(d["dx"])
-    sea = d["ocean"].astype(bool)
+    # the sea: the regional pass's ocean plus water below sea level it left out (shallows cut off behind 64 m reef flats);
+    # lakes keep a surface above their floor and stay land here
+    sea = d["ocean"].astype(bool) | ((d["h"] < 0) & (d["surf"] <= 0.05))
     land = ~sea
     ny, nx = h0.shape
     X, Y = np.meshgrid(np.float32(d["x0"]) + (np.arange(nx, dtype=np.float32) + 0.5) * np.float32(dx),

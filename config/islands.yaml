@@ -80,3 +80,20 @@ region8:
   region.relief.k_factor: 4
   region.relief.kd: 0.01
   region.ice_context_km: 3        # no ice in the tropics; the default 12 km runs off the map's south edge (y 133)
+
+# The bottle harbour at Kostati (checklist 2.28 and 6.4): a coast change Nick has NOT ruled on. SWITCHED OFF. sim/bottle8.py
+# draws it only for the before and after pictures (--force). The tied volcano's drowned crater east of the main island;
+# its tuff rim restored across the open south mouth, one gorge through it. Necks: Santiago de Cuba about 180 m at its
+# narrowest, Cienfuegos 300 to 400 m (from memory).
+bottle8:
+  enabled: false
+  centre_km: [6.8, 62.8]
+  mouth_close_m: 900              # the bay is the water the land closes round at this scale
+  basin_depth_m: 22
+  basin_slope_m: 300
+  rim_width_m: 300               # the restored rim is this thick, from the open sea inward
+  rim_top_m: 45
+  mouth_bearing_deg: 140         # the gorge: where the open mouth faces (south-east)
+  neck_width_m: 200
+  neck_depth_m: 14
+  neck_wander_m: 70               # the gorge winds this far side to side

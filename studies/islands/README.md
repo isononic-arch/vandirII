@@ -86,3 +86,38 @@ reef step 115 s, 5.9 GB peak; tile file 135 MB.
 
 Pictures (`pictures/`): `trail_64_vs_8.jpg`, `trail_oblique.jpg`, `trail_vs_real.jpg` (one scale, 20 km),
 `trail_section.jpg`, `trail_settings.jpg` (West's settings beside the islands').
+
+## Second tile: the atoll trail's atolls (19 December)
+
+Box x 69 to 83, y 76 to 100 km: the two-lobed big atoll (stop 5, the Rangiroa kind) and the atoll south of it (stop 6).
+The 64 m map leaves the lee rims of its atolls under water, so the rings read as open C shapes; real atolls are closed
+reef rings with passes. The reef step closes each atoll's ring at 2 km where the 64 m sea is shallower than 150 m (the
+8 m pass digs these lagoons to 300 m and more at the ice-age low stand, so the 8 m depth cannot tell a lagoon from the
+channel between two atolls; the 64 m depth can: lagoons 30 to 60 m there, channels 300 to 600 m).
+
+| | reef flat m | lagoon depth median / deepest m | passes |
+|---|---|---|---|
+| ours, big atoll | 163 (rim with motu about 400 to 600 m) | 29 / 37 | 3 lee passes |
+| ours, southern atoll | 187 | 33 / 41 | 1 |
+| Rangiroa (checked) | | at most 35 to 38 | 2 main passes, Tiputa 14 to 45 m deep |
+| Fakarava (OSM) | 572 | 20 to 60 (from memory) | 2 |
+
+Atoll rims are wider flats than a high island's (x2), motu stand on the windward rim, at most about 340 m wide and drawn
+out along the reef. Pictures: `atoll_8m.jpg`, `atoll_64_vs_8.jpg`, `atoll_oblique.jpg`, `atoll_section.jpg`.
+
+## The bottle harbour at Kostati: a SWITCHED-OFF proposal (checklist 2.28 and 6.4)
+
+`sim/bottle8.py`, settings `bottle8:` in `config/islands.yaml`, `enabled: false`. Nick has not ruled; nothing on the map
+uses it. `python3 -m sim.bottle8 out/region/L1_kostati_east.npz --force` draws it for the picture only.
+
+Where: the drowned crater of the tied volcano at the east end of the big Kostati island (centre about x 6.8, y 62.8
+km), a bay of 2.5 km2 open to the south-east. The checklist's point (1.4, 63.2) is the sound west of it, a long channel
+4 km by 1 to 1.5 km, which the reef step already shelters behind reef flats; the crater is the rounder basin.
+Story: the crater's tuff rim once closed it; its lake spilled at the lowest point and the outlet cut a gorge, deepened
+when the sea stood low; the sea came back in through the gorge (Pago Pago and St George's are drowned craters;
+Santiago de Cuba's neck is about 180 m at its narrowest, Cienfuegos' 300 to 400 m, both from memory). What changes:
+a rim ridge 300 m thick and up to about 45 m high across the mouth from the north-east headland (0.38 km2 of new
+land), a channel about 200 m wide and 14 m deep between it and the south-west headland, the basin deepened to 22 m.
+
+Picture: `bottle_before_after.jpg` (8 m ground before the reef step). Open: whether Nick wants it; whether the rim
+should rather be a sand barrier (a lagoon-mouth bar, as at Cienfuegos' outer coast) than rock.
