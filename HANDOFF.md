@@ -346,6 +346,20 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   blocks, a sine squiggle of 2,716, about ten creeks that stop a few blocks short of the river, a dozen shore
   specks). These two points are the writer worker's first job; a detached-water count goes into
   `render.tile verify`.
+- NORTH MERGED (cf31d97, 17:57 UTC; 230 passed, 2 skipped): `sim/iceforms.py`, `sim/cirquestamp.py`,
+  `sim/snow.py`, `config/iceforms.yaml`, `studies/iceforms/`. A PROPOSAL; the hook in `sim/region.py` is off and
+  North's tiles are built by `sim/iceforms.py` on the 64 m ground (12 tiles, 42 min, 6.4 GB; seams within 1 m on
+  99.98 % of overlap cells). The whole-map path is untouched. On a clean machine first run
+  `python3 -m studies.iceforms.real lyngen lofoten jostedal milford` and `python3 -m sim.cirquestamp build`
+  (about 90 s; real cirque shapes from four places, native detail 16 to 62 m, so shape, not 8 m texture); without
+  them the overlap test skips. Draft of all North passed as a draft: 1,148 km2, lakes 80 km2 (64 m map: 48),
+  54 cirques, one 0.38 km2 glacieret today. Not passed by eye: the plateau (jigsaw outline strokes, smooth
+  ground between pointed lakes; now the scoured-ground session's) and the fjord walls (soft; the fabric
+  session's). Two lowland lakes near (-40, -57) and (-45, -55) need a cause or go.
+  The merge also changed `config/soil.yaml` for EVERY land (a call Nick may overrule): bare wall angle 48/54
+  degrees (was 42/48; calibrated on 12 real places, error 5.6 -> 1.5 points), and thin soil counts as rough
+  ground, not barren, unless the year's mean is below -2 C. West's soil and plant maps shift a little on their
+  next run.
 - ISLANDS (75c2dbc, reviewed 17:45 UTC, not merged): the middle island's limestone step (`sim/lime8.py`) is not
   passed by eye (panels at different scales, barrancs 805 m apart against Menorca's 300 to 600 m, a grey shore
   band of one width round the whole island, crumpled sea floor); New Vincentia's settings accepted as the
