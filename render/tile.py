@@ -484,11 +484,10 @@ def _surface_inputs(ctx, cfg, paths, log):
     ctx["tide_range"] = float(np.nanmax(C["tide_range_spring"][r0:r1, c0:c1]))
     c8 = ctx.pop("coast8", None)
     if c8 is not None:                                  # the 8 m coast pass's own classes win over the 64 m ones
-        cls8 = c8["cls"]
-        if (cls8 != 255).any():
-            _, (ir, ic) = ndi.distance_transform_edt(cls8 == 255, return_indices=True)
-            cls8 = cls8[ir, ic]
-        ctx["coast"], ctx["coast_names"] = cls8.astype(np.uint8), c8["names"]
+        # no fill: a column with no shore class gets no shore surface (the old nearest-class fill drew a ring of
+        # constant width round every shore)
+        ctx["coast"], ctx["coast_names"] = c8["cls"].astype(np.uint8), c8["names"]
+        ctx["coast_8m"] = True
         ctx["beach_w"] = c8["beach_w"]
         ctx["tide_range"] = c8["tide"]
         ctx["surface_source"] += "; coast classes from the 8 m coast pass"
@@ -580,6 +579,9 @@ def ground(ctx, cfg, rx, rz):
     alluv_hint = ((sed > 2) & (slope8 < gc["alluvium_slope_deg"])) | np.isin(rivcls, [2, 4, 5, 6, 8])
     soil_w = kw[2:].copy()
     inland = (up.lin(ctx["sea_dist"]) > gc["shore_kinds_m"]) | (e8 > 8) | (slope8 > 12)
+    if ctx.get("coast_8m"):                                            # beach, shingle and mud soils only where the
+        cn8 = np.array(ctx["coast_names"] + ["none"] * (256 - len(ctx["coast_names"])))[coast]   # 8 m coast pass put them
+        inland |= ~ndi.binary_dilation(np.isin(cn8, ["sand_beach", "shingle", "tidal_flat", "salt_marsh", "mangrove"]), iterations=4)
     for k in (0, 1, 2):                                                # beach, shingle, mud only near the sea
         soil_w[3] += np.where(inland, soil_w[k], 0)
         soil_w[k] = np.where(inland, 0, soil_w[k])
@@ -665,6 +667,10 @@ def ground(ctx, cfg, rx, rz):
     usg = [uniform(x0, z0, n, f"group_{k}", [60, 20, 7]) for k in GROUPS]
     group = pick(list(gwn), usg)
     group = np.where(gw.sum(0) < 0.05, GROUPS.index("open"), group)
+    if ctx.get("coast_8m"):                                            # dune plants only behind the 8 m pass's beaches
+        cn8 = np.array(ctx["coast_names"] + ["none"] * (256 - len(ctx["coast_names"])))[coast]
+        no_dune = ~ndi.binary_dilation(np.isin(cn8, ["sand_beach"]), iterations=40)
+        group = np.where((group == GROUPS.index("dune")) & no_dune, GROUPS.index("open"), group)
     glade = uniform(x0, z0, n, "glade", [48, 18, 6]) < (1 - canopy)
     seadist = ndi.distance_transform_edt(~sea)
     landdist = ndi.distance_transform_edt(sea)                        # from each sea block to the nearest dry block
@@ -685,6 +691,22 @@ def ground(ctx, cfg, rx, rz):
     style[np.isin(rivcls, [2]) & ~water] = "shingle"                    # gravel bars
     # the shore: beach, shingle or boulders by the coast class, up to spring high water and a little above
     hw = WATER_TOP + int(np.ceil(ctx["tide_range"] / 2))
+    if ctx.get("coast_8m"):
+        _shore_8m(style, cname, water, sea, top, slope1, landdist, hw, gc)
+    else:
+        _shore_64m(style, cname, water, sea, top, slope1, slope8, seadist, landdist, beach_w, ocean_up, hw, gc)
+    style[chw] = np.where(is_river[chw], "river_bed", "creek_bed")
+    style[lkw] = "lake_bed"
+    style[water & (style == "")] = "lake_bed"
+    style[style == ""] = "open"
+    # grass, moss and podzol never under water
+    return dict(x0=x0, z0=z0, n=n, H=H, top=top, wtop=wtop, flow=flow, water=water, sea=sea, chan=chan, style=style,
+                kind=kind, unit=unit, sed=sed, soil_m=soil_m, reg_m=reg_m, seagrass=seagrass, w_ring=w_ring,
+                slope=slope1, e8=e8)
+
+
+def _shore_64m(style, cname, water, sea, top, slope1, slope8, seadist, landdist, beach_w, ocean_up, hw, gc):
+    """The shore from the 64 m coast types: a band by distance from the sea (the first test tile's rule)."""
     near_sea = seadist <= np.maximum(beach_w, 6)
     shore_kind = np.where(np.isin(cname, ["sand_beach", "skerry"]), "beach",
                           np.where(np.isin(cname, ["shingle"]), "shingle",
@@ -703,14 +725,32 @@ def ground(ctx, cfg, rx, rz):
     low_shore = sea & (depth <= 2) & (landdist <= np.where(shore_kind == "boulder", 5, np.maximum(beach_w, 8)))
     style[sea] = np.where(depth[sea] <= 8, "sea_shallow", "sea_deep")
     style[low_shore] = shore_kind[low_shore]
-    style[chw] = np.where(is_river[chw], "river_bed", "creek_bed")
-    style[lkw] = "lake_bed"
-    style[water & (style == "")] = "lake_bed"
-    style[style == ""] = "open"
-    # grass, moss and podzol never under water
-    return dict(x0=x0, z0=z0, n=n, H=H, top=top, wtop=wtop, flow=flow, water=water, sea=sea, chan=chan, style=style,
-                kind=kind, unit=unit, sed=sed, soil_m=soil_m, reg_m=reg_m, seagrass=seagrass, w_ring=w_ring,
-                slope=slope1, e8=e8)
+
+
+def _shore_8m(style, cname, water, sea, top, slope1, landdist, hw, gc):
+    """The shore from the 8 m coast pass (sim/coast_fine.py): each column takes the landform the pass built under it
+    (read on to 1 m with a jittered nearest cell), at its own height. Sand only on beaches, mud only on flats, marsh
+    on the marsh, boulders only at the foot of cliffs and on platforms; a column with no shore class keeps its soil
+    and plants. No band of fixed width."""
+    beach = cname == "sand_beach"
+    shingle = cname == "shingle"
+    mud = np.isin(cname, ["tidal_flat", "mangrove"])
+    marsh = cname == "salt_marsh"
+    rocky = np.isin(cname, ["cliff_hard", "cliff_soft", "platform", "boulder"])
+    dry = ~water
+    style[dry & beach & (top <= hw + 1)] = "beach"
+    style[dry & beach & (top > hw + 1) & (top <= hw + 3) & (slope1 < 20)] = "backshore"
+    style[dry & shingle & (top <= hw + 2)] = "shingle"
+    style[dry & mud] = "mud"
+    style[dry & marsh] = "wet"
+    style[dry & rocky & (top <= hw) & (slope1 < gc["bare_face_deg"])] = "boulder"
+    depth = WATER_TOP - top
+    style[sea] = np.where(depth[sea] <= 8, "sea_shallow", "sea_deep")
+    low = sea & (depth <= 3)
+    style[low & beach] = "beach"
+    style[low & shingle] = "shingle"
+    style[low & (mud | marsh)] = "mud"
+    style[low & rocky & (landdist <= 5)] = "boulder"
 
 
 # -------------------------------------------------------------------------------------------------- the columns

@@ -47,7 +47,7 @@ def sea_of(h, sea_hint=None, min_cells=2000):
     return np.isin(lab, np.flatnonzero(sz >= min_cells))
 
 
-def transects(h, sea, dx, mask=None, opt=None, low_water=None):
+def transects(h, sea, dx, mask=None, opt=None, low_water=None, zone=None, band=None):
     """Profiles from shore cells (land beside the sea; optionally only where `mask`). Returns a dict of arrays, one
     value per transect, plus the row and column of each start."""
     o = dict(DEF, **(opt or {}))
@@ -106,7 +106,26 @@ def transects(h, sea, dx, mask=None, opt=None, low_water=None):
         dry = S > lw
         first_wet = np.where((~dry).any(1), (~dry).argmax(1), S.shape[1])
         inter_w = np.r_[0.0, dist_out][first_wet]
-    return dict(r=rr, c=cc, inter_w=inter_w, face_deg=face, cliff_h=cliff_h, beach_w=beach_w, low_w=low_w,
+    # the shore zone's width across the shore: ground from low water up to high water plus run-up, joined to the
+    # waterline (zone = (lo, hi), heights above mean sea level), and the width of a class band (band: bool raster)
+    zone_w = np.full(n, np.nan)
+    if zone is not None:
+        lo, hi = zone
+        lo_ = None if lo is None else (lo if np.ndim(lo) == 0 else np.asarray(lo)[rr, cc][:, None])
+        hi_ = hi if np.ndim(hi) == 0 else np.asarray(hi)[rr, cc][:, None]
+        up = P <= hi_
+        wi = np.where((~up).any(1), (~up).argmax(1), P.shape[1] - 1)
+        if lo is not None:
+            dn = S >= lo_
+            wo = np.where((~dn).any(1), (~dn).argmax(1), S.shape[1])
+        zone_w = dist_in[wi] + (np.r_[0.0, dist_out][wo] if lo is not None else 0.0)
+    band_w = np.full(n, np.nan)
+    if band is not None:
+        bb = band.astype(np.float32)
+        Bi = _bilinear(bb, rr[:, None] - nr[:, None] * dist_in[None] / dx, cc[:, None] - nc[:, None] * dist_in[None] / dx) > 0.5
+        wi = np.where((~Bi).any(1), (~Bi).argmax(1), Bi.shape[1] - 1)
+        band_w = dist_in[wi]                                   # the landward part: mean sea level up (comparable with lidar)
+    return dict(r=rr, c=cc, inter_w=inter_w, zone_w=zone_w, band_w=band_w, face_deg=face, cliff_h=cliff_h, beach_w=beach_w, low_w=low_w,
                 depth_200=-S[:, i200], depth_500=-S[:, min(i500, S.shape[1] - 1)], top_300=P[:, :int(300 / st)].max(1))
 
 

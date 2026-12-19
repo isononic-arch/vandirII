@@ -286,7 +286,8 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     q = np.asarray(T["q"], np.float32) / YEAR
     h, ocean, isl_info = drown_islets(h0, ocean0, np.asarray(T["ocean64"], bool), R, W, cfg, ccfg, dx, log)
     h, ocean, cut_info = retreat(h, ocean, W, Td, R, cfg, ccfg, dx, log)
-    h, ocean, sm_info = smooth_shore(h, ocean, W, Td, R, q, Td["current_spring"], cfg, ccfg, dx, log)   # cleans the cut edges too
+    h, ocean, sm_info = smooth_shore(h, ocean, W, Td, R, q, Td["current_spring"], cfg, ccfg, dx, log,
+                                     ocean64=np.asarray(T["ocean64"], bool))   # cleans the cut edges too
     cut_info.update(isl_info, **sm_info)
     land = ~ocean
     ny, nx = h.shape
@@ -494,10 +495,52 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     target = wgt * h + (1 - wgt) * np.minimum(h, rock_floor)
     h = np.where(lower_zone, np.minimum(h, target), h).astype(np.float32)
     info["nearshore_lowered_km2"] = round(float((lower_zone & (target < h + 0.01) & (rock_floor < h)).sum() * dx * dx / 1e6), 3)
+    # ---- delta fronts at sheltered river mouths (Goldstream, Cowichan, Nanaimo, Squamish; the Skokomish in Hood
+    # Canal): the river's sediment builds a fan of bare flat from mean sea level down to low water, then a front
+    # sloping down to the basin floor, instead of a plain at +1 m standing over deep water. Narrow channels (a tidal
+    # river) are left as they are; the river's channel is carried across the flat by the creek routing below.
+    dl = ccfg["delta"]
+    rch = max(1, int(round(dl["channel_m"] / 2 / dx)))
+    wide = ndi.distance_transform_edt(~(ndi.distance_transform_edt(ocean) > rch)) <= rch
+    narrow = ocean & ~wide
+    qmax = ndi.maximum_filter(q, size=7)
+    # one source per river: the river's cells (land, flow over min_q) that touch the sea, grouped; each group's
+    # strongest cell is moved to the nearest wide water (the mouth of its estuary channel)
+    st4 = ndi.generate_binary_structure(2, 1)
+    riv_mouth = land & (q >= dl["min_q_m3s"]) & ndi.binary_dilation(ocean, structure=st4)
+    src = np.zeros((ny, nx), bool)
+    qsrc = np.zeros((ny, nx), np.float32)
+    n_src = 0
+    if riv_mouth.any():
+        labm, nm = ndi.label(riv_mouth, structure=np.ones((3, 3)))
+        _, (wr, wc) = ndi.distance_transform_edt(~wide, return_indices=True)
+        for k in range(1, nm + 1):
+            rr_, cc_ = np.nonzero(labm == k)
+            j = int(np.argmax(q[rr_, cc_]))
+            r1, c1 = wr[rr_[j], cc_[j]], wc[rr_[j], cc_[j]]
+            if expo[r1, c1] < dl["max_exposure"] and np.hypot(r1 - rr_[j], c1 - cc_[j]) * dx <= dl["max_channel_m"]:
+                src[r1, c1] = True
+                qsrc[r1, c1] = max(qsrc[r1, c1], float(q[rr_[j], cc_[j]]))
+                n_src += 1
+    info["delta_sources"] = n_src
+    delta_fill = np.zeros((ny, nx), bool)
+    if src.any():
+        D, (dr_, dc_) = ndi.distance_transform_edt(~src, return_indices=True)
+        D = D.astype(np.float32) * dx
+        qs = qsrc[dr_, dc_]
+        Rd = dl["radius_m"] * np.maximum(qs, 1e-3) ** dl["radius_exp"] * (1.0 + dl["lobe_wobble"] * vnoise(xi, zi, dl["lobe_scale_m"] / dx, 81))
+        fl = dl["flat_share"] * Rd
+        mlw_d = sp(mlw)
+        tgt = np.where(D <= fl, -0.05 + (mlw_d + 0.05) * np.clip(D / np.maximum(fl, dx), 0, 1) ** 0.7,
+                       mlw_d - (D - fl) * dl["front_slope"])
+        delta_fill = ocean & wide & (D <= 3 * Rd) & (tgt > h) & (tgt - h <= dl["max_fill_m"]) & (expo < dl["max_exposure"])
+        h = np.where(delta_fill, tgt, h).astype(np.float32)
+        del D, dr_, dc_, qs, Rd, fl, tgt
+    info["delta_km2"] = round(float(delta_fill.sum() * dx * dx / 1e6), 3)
     F = fc["max_fill_m"]
     mlw_s = sp(mlw)
     raise_by = np.clip(mlw_s - h, 0, F) * np.clip((h - (mlw_s - 2 * F)) / F, 0, 1) * wgt
-    zone = ocean & ~platform & ~stacks & ~built & (Td["current_spring"] < fc["scour_speed_ms"])
+    zone = ocean & ~platform & ~stacks & ~built & ~narrow & (Td["current_spring"] < fc["scour_speed_ms"])
     hn = np.where(zone, h + raise_by, h)
     # the intertidal floor between low water and mean sea level is evened a little (mud drapes it)
     inter = zone & (hn >= mlw_s) & (expo < fc["max_exposure"])        # any quiet floor above low water is a flat
@@ -518,11 +561,12 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     lab, nlab = ndi.label(low)
     tidal_land = np.zeros_like(low)
     if nlab:
-        here = (wgt > 0.3) | sp_lee
+        here = (wgt > 0.3) | sp_lee | delta_fill
         touch = np.unique(lab[low & (d_sea <= 1.5 * dx) & ndi.binary_dilation(here & ocean, iterations=2)])
         tidal_land = np.isin(lab, touch[touch > 0])
     hm = np.where(tidal_land, np.minimum(0.5 * h + 0.5 * hs5, pick(mhws) + 0.15), h)
-    marsh_zone = tidal_land & (hm >= pick(mhwn))
+    marsh_low = pick(mhwn) - fc["marsh_below_neaps_m"] + 0.15 * vnoise(xi, zi, 60 / dx, 73)      # pioneer marsh starts a little below neaps
+    marsh_zone = tidal_land & (hm >= marsh_low)
     upper_mud = tidal_land & ~marsh_zone
     h = np.where(tidal_land, hm, h)
     flat = flat | upper_mud
@@ -530,7 +574,8 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     creek = np.zeros((ny, nx), bool)
     tidal = flat | marsh_zone
     if tidal.sum() > 50:
-        creek, cdepth = creeks(h, tidal, ocean, xi, zi, pick(mlw), dx, fc)
+        inflow = np.where(tidal & ndi.binary_dilation(src | narrow, iterations=1), qmax * fc["inflow_km2_per_m3s"], 0)
+        creek, cdepth = creeks(h, tidal, ocean, xi, zi, pick(mlw), dx, fc, inflow=inflow)
         h = np.where(creek, h - cdepth, h)
     info["flat_km2"] = float(flat.sum() * dx * dx / 1e6)
     info["marsh_km2"] = float(marsh_zone.sum() * dx * dx / 1e6)
@@ -542,7 +587,20 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     info["new_land_km2"] = float(new_land_made.sum() * dx * dx / 1e6)
 
     # ---- class raster: the dominant smoothed type at the shore, landforms built here written over it
-    near_shore = (land & (d_sea <= 3 * dx)) | (ocean & (d_land <= 3 * dx))
+    # the shore zone: ground between low water and spring high water plus the waves' run-up, joined to the waterline.
+    # Its width is the slope across that height band, so it changes all the time: nothing under a face, a few metres
+    # on a steep rocky shore, hundreds of metres on a flat. (Not a band of fixed width.)
+    hb = ccfg["classes"]
+    runup = hb["runup_m"][0] + hb["runup_m"][1] * pick(W["hs_mean"]) * pick(expo)
+    zone_l = land & (h <= pick(mhws) + runup) & (d_sea <= hb["reach_m"])
+    zone_s = ocean & (h >= pick(mlw)) & (d_land <= hb["reach_m"])
+    zone = zone_l | zone_s
+    labz, nz = ndi.label(zone)
+    wl = (land & (d_sea <= 1.0 * dx)) | (ocean & (d_land <= 1.0 * dx))
+    if nz:
+        keepz = np.unique(labz[zone & wl])
+        zone = np.isin(labz, keepz[keepz > 0])
+    near_shore = zone
     base = pick(R["dominant"])
     # a cliff or platform class only where one was built here; elsewhere the shore is a low rocky one
     cliffy = np.isin(base, [ix["cliff_hard"], ix["cliff_soft"], ix["platform"]])
@@ -555,6 +613,8 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
         (ndi.maximum_filter(np.where(land, h, -1e9), size=7) - pick(np.zeros_like(h)) >= 5)
     base = np.where(face & (base == ix["rock_shore"]), np.where(hard >= 0.5, ix["cliff_hard"], ix["cliff_soft"]), base).astype(np.uint8)
     cls = np.where(near_shore, base, 255).astype(np.uint8)
+    fsel = face & (d_sea <= 2 * dx)                                # a face: its own cells only
+    cls[fsel] = np.where(hard >= 0.5, ix["cliff_hard"], ix["cliff_soft"])[fsel]
     bsel = beach_land | (sea_ok & (h > pick(mlw) - 0.5))
     cls[bsel] = np.where(pick(shingle), ix["shingle"], ix["sand_beach"])[bsel]
     csel = is_cliff & (d_sea <= 2 * dx)
@@ -564,7 +624,9 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     cls[marsh_zone] = ix["salt_marsh"]
     cls[(sp_mask > 0) | (tb_mask > 0)] = ix["sand_beach"]
     cls[stacks] = ix["cliff_hard"]
+    keep_none = cls == 255
     cls = majority(cls, ccfg["classes"]["majority_cells"])
+    cls[keep_none] = 255                                           # the filter cleans speckle, it does not widen the band
     out = dict(h=h.astype(np.float32), ocean=new_ocean, coast_class=cls, beach_width_m=beach_w,
                cliff_height_m=cliff_h_at, platform=platform, stacks=stacks, flat=flat, marsh=marsh_zone, creek=creek,
                spit=(sp_mask > 0) | (tb_mask > 0), exposure=expo.astype(np.float32), tide_range=Rng.astype(np.float32),
@@ -587,7 +649,7 @@ def majority(cls, k):
     return out
 
 
-def smooth_shore(h, ocean, W, Td, R, q, cur, cfg, ccfg, dx, log=print):
+def smooth_shore(h, ocean, W, Td, R, q, cur, cfg, ccfg, dx, log=print, ocean64=None):
     """Waves straighten an exposed shore: small headlands are cut back to platform, small inlets fill with beach.
     The radius grows with exposure (`smooth.radius_m`): an open shore loses every wiggle narrower than about twice
     it, a sheltered harbour keeps its drowned-valley raggedness. Opening and closing are done with distance
@@ -599,6 +661,11 @@ def smooth_shore(h, ocean, W, Td, R, q, cur, cfg, ccfg, dx, log=print):
                 np.log(cfg["coast"]["exposed_power_kw"][1]))
     radii = np.array(c["radius_m"], np.float32) / dx                     # [sheltered, exposed] in cells
     rcell = radii[0] + (radii[1] - radii[0]) * expo ** c["exposure_power"]
+    if ocean64 is not None:
+        # spur ridges of the 8 m relief that run out past the 64 m map's shore into its sea are planed harder: a thin
+        # finger of rock standing in the swell does not last (the "outer cliffs" spikes)
+        beyond = ndi.binary_dilation(ocean64, iterations=2)
+        rcell = np.where(beyond, np.maximum(rcell, c["beyond_64m_radius_m"] / dx * np.maximum(expo, 0.3) ** 0.5), rcell)
     # the signed distance to the waterline (cells; land positive), smoothed with a Gaussian whose width follows the
     # exposure, blended continuously between a few widths so there are no seams; the new waterline is its zero
     phi = (ndi.distance_transform_edt(land) - ndi.distance_transform_edt(ocean)).astype(np.float32)
@@ -734,7 +801,7 @@ def retreat(h, ocean, W, Td, R, cfg, ccfg, dx, log=print):
     return h2.astype(np.float32), oc2, info
 
 
-def creeks(h, tidal, ocean, xi, zi, mlw, dx, fc):
+def creeks(h, tidal, ocean, xi, zi, mlw, dx, fc, inflow=None):
     """Tidal creeks: route water on the flat and marsh (roughened, world-keyed) to the sea and cut a channel where the
     catchment passes `creek_area_km2`. Priority flood from the edge of the tidal area toward low water."""
     ny, nx = h.shape
@@ -770,6 +837,8 @@ def creeks(h, tidal, ocean, xi, zi, mlw, dx, fc):
                     recv[j] = i
                     heapq.heappush(hp, (max(float(z[rr, cc]), zz), int(j)))
     area = np.full(len(rows), dx * dx / 1e6)
+    if inflow is not None:                                   # a river entering the flat: its channel carries on across it
+        area += inflow[rows, cols]
     for i in reversed(order):
         if recv[i] >= 0:
             area[recv[i]] += area[i]

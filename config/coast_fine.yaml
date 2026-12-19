@@ -23,6 +23,7 @@ exposure:
 
 smooth:
   radius_m: [8, 120]         # waves smooth the shore at this radius, sheltered to exposed: wiggles narrower than twice it go
+  beyond_64m_radius_m: 80    # land past the 64 m map's shore (spur ends of the 8 m relief) is smoothed at least this hard
   exposure_power: 0.5        # radius = sheltered + (exposed - sheltered) x exposure^this: partly exposed shores are smoothed too
   river_q_m3s: 0.3           # river mouths stay open ...
   river_m: 120               # ... within this of such a stream
@@ -46,6 +47,8 @@ classes:
   spread_m: 120              # shore properties reach out to sea and inland as a Gaussian of this size (not the nearest shore cell)
   block_cells: 1200          # the 64 m recipe runs on blocks of this many 8 m cells ...
   margin_cells: 520          # ... with this margin (its widest window, river mouths within 4 km)
+  runup_m: [0.3, 0.8]        # the shore zone reaches spring high water plus this: a + b x mean wave height x exposure (storm swash)
+  reach_m: 600               # and no further than this from the waterline
   majority_cells: 5          # the class raster is cleaned with a majority filter this wide (no speckle)
   smooth_m: 60               # the coast type shares are smoothed along the shore over this distance before the dominant one is picked
 
@@ -101,11 +104,13 @@ flats:
   max_fill_m: 4              # flats fill shallow water only; deeper water stays (channels)
   max_width_m: 3000
   scour_speed_ms: 1.0        # no mud where the spring current is this fast
+  marsh_below_neaps_m: 0.25  # pioneer marsh (Salicornia, Spartina) starts this far below mean high water neaps; bare mud below
   marsh_tol_m: 1.0           # land up to spring high water plus this, near a flat shore, becomes salt marsh
   marsh_reach_m: 3000       # the furthest a marsh reaches inland up a low valley floor
   creek_area_km2: 0.01       # tidal creeks start at this catchment on the flat and marsh
   creek_depth: [0.8, 0.35]   # depth m = a * (area km2 / 0.01)^b, capped at the low-water level
   creek_noise_m: 0.25        # world-keyed roughness on the flat before routing, so creeks wander
+  inflow_km2_per_m3s: 2.0    # a river entering a flat counts as this much catchment per m3/s for the creek routing
 
 spits:                       # Dungeness (8 km, 30 to 150 m wide above high water, recurved tip, lagoon) and Sidney Spit (2 km)
   min_drift_m3yr: 20000      # supply-limited net drift to feed a spit
@@ -116,12 +121,12 @@ spits:                       # Dungeness (8 km, 30 to 150 m wide above high wate
   max_depth_m: 10            # ... no deeper than this, and the spit stops where the water ahead is deeper
   age_yr: 6000               # years of drift since the sea came near its present level
   trap: 0.5                  # share of the drift the spit keeps
-  width_m: [30, 160]         # crest width at the root and at the tip (narrow root, wide recurved tip)
+  width_m: [50, 120]         # crest width at the root and at the tip, set by overwash (Dungeness about 100 m, Ediz Hook 50 to 150)
   crest_m: [2.0, 4.0]        # crest above spring high water, sheltered to exposed (storm ridges, low dunes)
   flank_slope: 0.12          # its beach faces (1:8)
   max_area_km2: 2.0          # Nick's limit for new land
   max_len_m: 5000
-  min_len_m: 300
+  min_len_m: 1000           # shorter ones are not built: a shelf that only carries a few hundred metres makes a cuspate point, not a spit
   max_per_tile: 3
   spacing_m: 4000
   scour_speed_ms: 0.8        # no spit grows into water with a spring current this fast
@@ -133,6 +138,19 @@ spits:                       # Dungeness (8 km, 30 to 150 m wide above high wate
   recurve_share: 0.15        # the last share of its length hooks landward
   recurve_deg: 80
   lee_m: 500                 # the lagoon behind: quiet water within this of the spit, on its landward side
+
+delta:                       # delta fronts at sheltered river mouths (bay-head deltas: Goldstream, Cowichan, Nanaimo, Squamish, Skokomish)
+  min_q_m3s: 1.0             # rivers of this flow or more build a front
+  radius_m: 300              # its reach: radius_m x (flow in m3/s)^radius_exp (Cowichan, about 15 m3/s, about 1.5 to 2 km of flat; memory)
+  radius_exp: 0.5
+  flat_share: 0.7            # the inner share is flat, mean sea level to low water ...
+  front_slope: 0.06          # ... then the front slopes down at about 3 to 4 degrees (fine-grained bay-head deltas 2 to 10)
+  max_fill_m: 25
+  max_exposure: 0.5          # only where waves are small
+  channel_m: 80              # water narrower than this is a channel (a tidal river), left open
+  max_channel_m: 3000        # a river's mouth reaches wide water within this along its estuary channel
+  lobe_wobble: 0.3           # the front is lobed ...
+  lobe_scale_m: 250          # ... at about this length
 
 nearshore:                   # the floor off rocky and steep shores (not beaches, flats or platforms)
   toe_m: 0.5                 # depth at the waterline

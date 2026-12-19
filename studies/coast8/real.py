@@ -41,6 +41,13 @@ PLACES = [
          note="Vancouver Island's west coast: Carmanah to Pachena, under the coast range (CDEM, about 20 m)"),
     dict(name="paparoa", lat=-42.110, lon=171.335, km=8, expo="exposed", src="terrarium", msl=0.0,
          note="New Zealand: Paparoa coast at Punakaiki, limestone and granite under a range (LINZ, about 8 to 15 m)"),
+    # bay-head deltas at river mouths (the lead's yardsticks for New Vanton's river mouth; Canadian ones on CDEM)
+    dict(name="goldstream", lat=48.480, lon=-123.552, km=4, expo="sheltered", src="terrarium", msl=0.0, note="Goldstream estuary at the head of Saanich Inlet"),
+    dict(name="cowichan", lat=48.768, lon=-123.625, km=6, expo="sheltered", src="terrarium", msl=0.0, note="Cowichan Bay: the Cowichan and Koksilah delta"),
+    dict(name="nanaimo_estuary", lat=49.137, lon=-123.890, km=6, expo="sheltered", src="terrarium", msl=0.0, note="Nanaimo River estuary"),
+    dict(name="squamish", lat=49.690, lon=-123.165, km=6, expo="sheltered", src="terrarium", msl=0.0, note="Squamish estuary at the head of Howe Sound"),
+    dict(name="skokomish", lat=47.350, lon=-123.115, km=6, expo="sheltered", msl=1.2, note="Skokomish delta at the head of Hood Canal (lidar)"),
+    dict(name="nisqually", lat=47.090, lon=-122.705, km=6, expo="sheltered", msl=1.2, note="Nisqually delta, Puget Sound (lidar)"),
     # partly sheltered (strait of Juan de Fuca: swell much reduced, local wind sea)
     dict(name="dungeness", lat=48.160, lon=-123.140, km=10, expo="partly", note="Dungeness Spit, 8 km, under till bluffs 30 to 60 m"),
     # sheltered, with tide flats and marsh
