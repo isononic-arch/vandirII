@@ -431,8 +431,10 @@ def build(d, c=None, log=print, h64=None):
         code[motu] = SHORE["motu_sand"]
     shore = land & ~motu & (ndi.distance_transform_edt(land) * dx <= c["beach_width_m"])
     # exposure of the shore: open swell to windward, cut by the reef in front of it
-    reef_in_front = ndi.binary_dilation(P, iterations=int(200 / dx))
-    expo = np.where(reef_in_front, 0.35, 1.0) * (0.25 + 0.75 * ndi.gaussian_filter(wwd, 200 / dx))
+    # the swell breaks on the reef front; what reaches the shore falls off with the width of reef and lagoon in front of it
+    d_open = ndi.distance_transform_edt(~(sea & ~P)) * dx
+    facing = 0.25 + 0.75 * ndi.gaussian_filter(wwd, 200 / dx)
+    expo = facing * np.exp(-d_open / c["shelter_m"])
     gyh, gxh = np.gradient(h0, dx)
     slope = np.hypot(gxh, gyh)
     stream = ndi.binary_dilation(q > 0.05, iterations=int(300 / dx))
@@ -443,9 +445,13 @@ def build(d, c=None, log=print, h64=None):
     mshore = land & ~motu & (ndi.distance_transform_edt(land) * dx <= c["mangrove_width_m"])
     mang = mshore & sheltered & (slope < c["mangrove_slope"]) & (h0 < 3) & (stream | lowflat)
     rubble = shore & (expo > c["windward_rubble"]) & ~mang
+    # motu: a storm ridge of coral rubble on the windward edge, sand on the lagoon side (Tuamotu, Maldives)
+    motu_edge = motu & (ndi.distance_transform_edt(motu) * dx <= c["beach_width_m"])
+    motu_rubble = motu_edge & (facing > 0.6) & (d_open < c["shelter_m"] * 1.5)
     code[shore] = SHORE["coral_sand_beach"]
     code[rubble] = SHORE["boulder_shore"]
     code[mang] = SHORE["mangrove_mud"]
+    code[motu_rubble] = SHORE["boulder_shore"]
 
     # seagrass on sheltered lagoon sand 1 to 12 m down (turtle grass of the Bahamas, Posidonia's tropical cousins)
     grass = (code == SHORE["lagoon_sand"]) & (h < -1) & (h > -c["seagrass_max_m"]) & (expo < 0.45) & \
@@ -475,6 +481,18 @@ def main(argv):
     h, code, units, stats, P, sea = build(d, h64=l0_on_tile(d))
     sea = sea & ~(h > 0)                                         # motu raised above the water are land
     d["h"], d["units"], d["shore8"], d["reef_platform"], d["ocean"] = h, units, code, P, sea
+    # karst: on limestone in a dry or seasonal climate closed hollows drain underground and stay dry dolines, not lakes
+    # (Malta, Menorca and the Bahamas' interiors hold no natural lakes; the wet tropics keep some: Andros' blue holes)
+    c = load_cfg()
+    names = list(yaml.safe_load(open(ROOT / "config" / "planet.yaml"))["rock"]["units"].keys())
+    lime = np.isin(units, [names.index("limestone"), names.index("chalk"), names.index("reef")])
+    lime = ndi.maximum_filter(lime, size=9)                      # the hollow's floor may be fill over limestone
+    dry = lime & (d["surf"] > h + 0.1) & ~sea & (d["rain"] < c["karst_dry_rain_m"])
+    lab_k, nk = ndi.label((d["surf"] > h + 0.1) & ~sea)
+    if nk:                                                       # whole lakes, not parts of them
+        dry = np.concatenate([[False], ndi.maximum(dry, lab_k, np.arange(1, nk + 1)) > 0])[lab_k]
+    d["surf"] = np.where(dry, h, d["surf"])
+    stats["karst_lakes_dried_km2"] = round(float(dry.sum() * float(d["dx"]) ** 2 / 1e6), 3)
     changed = np.abs(h - h_old) > 1e-3                           # reshaped ground keeps no old lake or river surface
     d["surf"] = np.where(changed, h, np.maximum(d["surf"], h))
     d["surf"] = np.where(d["ocean"], np.maximum(h, 0.0), d["surf"])

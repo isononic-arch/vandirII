@@ -65,12 +65,14 @@ reef8:
   motu_gate: -0.1                 # ... and stand on this share of the windward rim (higher = fewer)
   # shore materials (codes in sim/reef8.py SHORE)
   beach_width_m: 24
-  windward_rubble: 0.35           # windward exposure above which a shore is boulders and rubble, below it coral sand
+  windward_rubble: 0.35           # exposure above which a shore is boulders and rubble, below it coral sand
+  shelter_m: 400                  # exposure falls by e over this much reef and lagoon between the shore and the open sea
   mangrove_max_exposure: 0.12     # mangrove on mud where the shore is this sheltered, warm, flat and near a stream
   mangrove_slope: 0.04
   mangrove_flat_m: 1.5            # ... or on tidal flats lower than this with no stream (low limestone shores)
   mangrove_width_m: 120           # ... in a fringe up to this wide
   seagrass_max_m: 12              # seagrass on sheltered lagoon sand from 1 m down to this
+  karst_dry_rain_m: 1.5           # on limestone under this much rain a year, closed hollows are dry dolines, not lakes
   # island age classes: the nearest point within 3 km names each island's class (x, y world km). Others: a high island
   # (over 150 m) is young, a low one over 0.5 km2 a barrier-reef remnant, the rest motu. Lagoons far from any island are atolls
   class_points:
