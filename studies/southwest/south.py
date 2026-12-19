@@ -94,13 +94,6 @@ def main(name, pairs, oblique_box):
     print(json.dumps(rep, indent=1, default=float))
 
 
-if __name__ == "__main__":
-    main(sys.argv[1], [(-66, 104, 5, "mulu", "the spine at (-66, 104)"), (-64, 103, 5, "tramuntana", "the spine at (-64, 103)"),
-                       (-62, 100, 5, "bemaraha", "pinnacle field at (-62, 100)"), (-68, 97, 5, "puerto_rico_karst", "lowland karst at (-68, 97)")],
-         (-70, -61, 97, 105))
-    stamp_picture(sys.argv[1])
-
-
 def stamp_picture(name="s_spine"):
     """One 200 m square of the pinnacle field at 1 m (PROPOSAL): map and close oblique."""
     import yaml
@@ -132,3 +125,10 @@ def stamp_picture(name="s_spine"):
     plt.close(fig)
     PI.shrink(p)
     print(p, D, sp)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], [(-66, 104, 5, "mulu", "the spine at (-66, 104)"), (-64, 103, 5, "tramuntana", "the spine at (-64, 103)"),
+                       (-62, 100, 5, "bemaraha", "pinnacle field at (-62, 100)"), (-68, 97, 5, "puerto_rico_karst", "lowland karst at (-68, 97)")],
+         (-70, -61, 97, 105))
+    stamp_picture(sys.argv[1])

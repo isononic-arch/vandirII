@@ -332,7 +332,13 @@ def run_crop(wdir: str, win, inner, out_path: str, fcfg_path: str = str(CONFIG))
     f.update(dx=int(dx), x0=int(x0), z0=int(z0))
     t0 = time.time()
     scfg = soil_cfg(fcfg)
-    cs = coast_on_crop(x0, z0, f["h"].shape, dx, fcfg) if (fcfg.get("coast_from_64") or {}).get("enabled") else None
+    cfc = fcfg.get("coast_from_64") or {}
+    cs = None
+    if cfc.get("enabled") and "land_id" in f:                       # only on lands with no 8 m coast pass of their own
+        ids, n_ = np.unique(f["land_id"][~f["ocean"]], return_counts=True)
+        main = str(f["lands"][ids[np.argmax(n_)]]) if len(ids) and ids[np.argmax(n_)] < len(f["lands"]) else ""
+        if main in cfc.get("lands", []):
+            cs = coast_on_crop(x0, z0, f["h"].shape, dx, fcfg)
     s_out = SO.build(f, cfg=scfg, coast=cs)
     t_soil = time.time() - t0
     vcfg = veg_cfg(fcfg)

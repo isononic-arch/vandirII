@@ -45,5 +45,6 @@ climate:
 #    waves 0.13 m, spring tide 0.85 m: sheltered behind the reefs), but the 8 m tile chain ran the soil stage without it,
 #    so the stand-in rule decided, and it counts any sea upwind as exposure (0.5 to 0.99 on that shore): beach sand won.
 #    With this the 8 m soil lays the coast stage's types by their widths from the 8 m waterline and the tide bands.
-coast_from_64:
-  enabled: true
+coast_from_64:              # only for lands with no 8 m coast pass of their own (West's comes from sim/coast_fine.py: two
+  enabled: true             # sources for the same shore classes would be a seam), and only where the crop's main land is listed
+  lands: [south, outer_ring, kostati, arc, middle_isles]

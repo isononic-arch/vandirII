@@ -7,10 +7,11 @@
 # peaks near 0.3 m of rain: Langbein and Schumm 1958); the kernel's stream power, tuned in 2 m of rain, misses that.
 # Trial on sw_dryflank: k_factor 30 gives 1.01 km/km2 and 3.5 % cut on 150 ka-1 Ma ground, summit and land unchanged.
 region_set: "region.relief.k_factor=30"
-south_region_over:         # South's overrides (TRIAL, 8 m only): the spine came out 6 to 10 degrees steeper than Mulu (median 31 to
-  sc_factor: 1.3           # 35 against 25) and the 8 m pass raised it about 7 degrees over the 64 m map's own 24 to 28; the 8 m
-  relief:                  # failure slope is set lower here (West: 1.5 x the rock's 64 m tangent, never under 1.15 x the 64 m
-    sc_floor_factor: 1.0   # ground's own slope)
+south_region_over:         # South's overrides (TRIAL, 8 m only). The spine came out 6 to 10 degrees steeper than Mulu and the
+  relief:                  # Cockpit Country (median 31 to 35 against 21 to 25) and the 8 m pass raised it about 7 degrees over
+    k_factor: 4            # the 64 m map's own 24 to 28. Trial 1 (sc_factor 1.3, sc_floor_factor 1.0): no change (35.5, 32.3):
+                           # the slope is cut by the relief stage's rivers in 1 to 4 m of rain, not set by failure. Trial 2:
+                           # less erosion speed-up on South's hillsides (West 10)
 tiles:                     # x0, x1, y0, y1 in world km (x east, y south)
   sw_dryflank: [-76, -60, 26, 40]   # fog coast, both salt lakes, the shield foot and its fans, the young field's vent
   s_spine: [-70, -56, 91, 105]      # South: the limestone spine's pinnacles down to the lowland and the swamp shore

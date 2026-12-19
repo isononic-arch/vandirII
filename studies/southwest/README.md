@@ -156,6 +156,22 @@ community fits (hot, 0.95 m of rain, steep karst) and near-circular patches 3 to
   class with spire height and spacing; `stamp_1m` and a 200 m picture at 1 m; plant proposals in
   config/proposals/south_plants.yaml (off unless VANDIR_FINE_OVER names the file).
 
+## Third round (after the lead's pass of 19 December, 15:20)
+
+- The old flank is built from flows: shield flows are long narrow tongues from the vents (220 m wide, about 7 km, 6 m
+  thick), the rest of each pile is older flow strips and lobes (no painted background), forms soften slowly
+  (4 m x age^0.3), and gullies follow lateral flow margins (sim/lava_age.py `margin_gullies`). The drawn streamline
+  ravines (`lava_age.ravines`) and the pre-relief seeds are kept in the code, switched off.
+- Yardsticks for this age: Mauna Kea's dry west 1.13 ravines per km, median 9 m, p90 17; Haleakala's dry south-west
+  2.1, 10, 27; Kohala's west 2.46, 12, 30. Ours, 150 ka-1 Ma: 2.07, 9.8, 32; 20-150 ka: 1.55; 2-20 ka: 0.88.
+- Fissure rows: en-echelon segments with ramparts, main cones stretched along them, spatter cones, breached cones
+  feeding flows (`lava_age.cones`).
+- Lake: old shorelines on one level (the spill) on the big lake, two on the playa, risers 1.6 m; one smooth lunette.
+- Pinnacles: straight joint sets on the map's own azimuths (planet.yaml rock.joints, 28 and -58 degrees).
+- South's lowland karst is cockpit and doline ground, not a mogote belt, by design.
+- `coast_from_64` (sim/tile_chain.py) stays off; when switched on for a trial it acts only on lands with no 8 m coast pass
+  of their own (config/proposals/south_plants.yaml lists them), never on West.
+
 ## Open flaws (honest)
 
 See the latest report to the lead in this README's history; kept current at the end of the session.
