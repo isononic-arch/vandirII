@@ -120,7 +120,10 @@ def rasterise(p, data):
                     dr.polygon(to_px(p, r), fill=0)
         elif el["type"] == "way" and tags.get("natural") == "coastline":
             coast.append(geom(el))
-    for r in rings(coast):
+    rs = rings(coast)
+    if any(len(r) > 2 and r[0] != r[-1] for r in rs):              # the coast runs out of the box: OSM land is not usable
+        return np.array(reef) > 0, np.zeros((n, n), bool)
+    for r in rs:
         if len(r) > 2 and r[0] == r[-1]:
             dl.polygon(to_px(p, r), fill=255)
     return np.array(reef) > 0, np.array(land) > 0

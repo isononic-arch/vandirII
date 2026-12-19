@@ -121,3 +121,36 @@ land), a channel about 200 m wide and 14 m deep between it and the south-west he
 
 Picture: `bottle_before_after.jpg` (8 m ground before the reef step). Open: whether Nick wants it; whether the rim
 should rather be a sand barrier (a lagoon-mouth bar, as at Cienfuegos' outer coast) than rock.
+
+## Third tile: the outer ring's low limestone islands (19 December)
+
+Box x 13 to 23, y 73 to 85 km: the low limestone island at (19.4, 77.5) and its neighbours on one shallow platform
+behind a barrier reef (the Andros and Grand Cayman kind). Island settings (`region8:`).
+
+- Island class by rock: limestone islands under 120 m sit on a carbonate bank (`bank`), whose lagoon keeps the regional
+  pass's own floor down to 45 m (the 64 m design holds a 30 to 40 m lagoon behind the ring's barrier reef here) and is
+  4 m deep where it has no plausible floor. A first try imposed 4 m everywhere and filled the 30 to 40 m lagoon: wrong,
+  undone.
+- Seagrass on sheltered lagoon sand 1 to 12 m down (checklist 1.29): 38 km2 on this tile. Mangrove on sheltered low
+  tidal flats with no stream, as on Andros' west side (1.03, 1.40): only 0.13 km2 here (the island's shores are steep
+  for mangrove; South's swamp shore is the main home).
+- A blue hole (2.60) on the bank north-west of the island: 300 m across, 110 m deep (Great Blue Hole 318 m and 124 m).
+
+Numbers: reef flat 182 m, lagoon median 3.3 m and deepest 36 m (Grand Cayman's North Sound 1 to 3 m, Andros' bank 2 to
+10 m, from memory), pass spacing 9.8 km. Pictures: `ring_8m.jpg`, `ring_64_vs_8.jpg`, `ring_section.jpg`.
+
+## Fourth tile: the middle island (19 December)
+
+Box x -35 to -25, y 41 to 48 km, West's 8 m settings (a dry limestone island, not tropical basalt). Against Malta and
+Menorca's south at 8 m (terrarium zoom 14, about 7 m native):
+
+| | median slope | p90 | valley depth (p90) m | valley spacing m | gully spacing m |
+|---|---|---|---|---|---|
+| ours, middle island | 4.6 | 15.5 | 28 (56) | 1,061 | 568 |
+| Malta | 3.3 | 10.3 | 33 (73) | 1,400 | 491 |
+| Menorca, south | 3.8 | 14.0 | 38 (96) | 1,545 | 649 |
+
+All inside or at the edge of the real range. Flaws: two small lakes stand on its limestone arm (closed hollows the 8 m
+pass left; on karst in 0.6 m of rain they should be dry dolines); its coast has no cliffs like Malta's Dingli (250 m)
+and no calas at the valley mouths like Menorca's; the table-mountain item (2.50) is not built. Pictures:
+`middle_64_vs_8.jpg`, `middle_vs_real.jpg` (Menorca's blue bands are gaps in the source), `middle_oblique.jpg`.
