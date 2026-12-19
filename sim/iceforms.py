@@ -942,6 +942,7 @@ def scour(t, h, sed, c, rep):
     # joint-guided rock basins: straight-sided, flat-floored hollows along the rock's joint sets (fixed bearings per rock
     # unit, as real joint systems are regional), broken into segments along their length, with small scarps at their sides
     jb = np.zeros(h.shape)
+    jb_m = None
     if c.get("basins", {}).get("depth_m", 0) > 0:
         bc = c["basins"]
         bear = bc["bearings_deg"]
@@ -953,7 +954,11 @@ def scour(t, h, sed, c, rep):
             n_ = noise(c_ / bc["spacing_m"] * 300.0, np.zeros_like(c_), 300.0, seed + 63 + k_)
             v = smooth01((n_ - bc["threshold"]) / bc["edge"])           # 1 inside a basin, steep sides
             seg = smooth01((noise(c_ / bc["spacing_m"] * 300.0, a_ / bc["length_m"] * 300.0, 300.0, seed + 65 + k_) - bc["gap"]) / 0.15)
-            jb[m] = np.maximum(jb[m], v * seg)
+            full = np.zeros(h.shape)
+            full[m] = v * seg
+            full = ndi.gaussian_filter(full, bc["min_width_m"] / dx / 2)     # thin slivers (where the noise only just
+            full = smooth01((full - 0.3) / 0.4)                               # crosses the threshold) blur away: they
+            jb = np.maximum(jb, np.where(m, full, 0.0))                       # drew thin curved creases
         jb *= bc["depth_m"]
     # two regional joint sets at fixed bearings, wandering a little
     J = c["joint_m"]

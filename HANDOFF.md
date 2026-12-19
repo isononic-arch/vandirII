@@ -321,11 +321,51 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   (trunk 7.86 against 6.39 m3/s); the worker measures how much is moved divides and how much runoff.
 - No more finish-rule changes until all six West tiles are eroded (order: west_4, west_5, west_3, west_6), then
   the strip joins and the mosaic.
-- Block test tile for Nick cut from west_1 final: `out/testtile_v4/` (script kept in the lead's scratchpad; the
-  steps are tile_chain, `render.tile write`, `verify`, `pictures`, then the Paper check).
+- Block test tile for Nick cut from west_1 final and SENT at 17:22 UTC: `out/testtile_v4/` (zip 303 MiB, README
+  with six places; decoder 19,200 of 19,200 columns right; Paper 26.3-277: 381 of 381 block checks, no chunk
+  errors). In the box, land under 5 degrees went from 11 to 22 % and median slope from 27 to 18 degrees against
+  the morning tile; the knob is 468 m (64 m summit 470). The mca files are under `regions/region/`. Rebuild steps
+  are in its README.
 - East (dada941): recipe C (our network kept whole, real hillside texture under 250 m faded near channels, 52 s)
   is East's working recipe, 10 of 11 measures. Not passed by eye: patchwork, two straight slots, a yardstick range
   too wide to mean much. All of East waits for the grid-grain work below.
+- NICK ON THE TEST TILE, about 17:40 UTC: the river mouth ("delta area") "looks bizarre"; he wants deeper
+  close-ups and "this isometric view as much as possible". New tool `studies/tile/iso.py` (block-by-block
+  isometric views of a written tile; its `iso()` function takes any raster). Views in `out/review/delta/`. What
+  they show at the trunk river's mouth (block x -83150, z -27650): the 8 m ground is a dead-level table 500 m
+  wide at 1.1 to 1.5 m over 30 to 80 m of fill, the river a 2 m trench of one width, an underwater wall of 6 to
+  7 m at the shoreline; the plant step paints mud by a height threshold (hard-edged fingers); the block writer
+  adds stone kerbs along the river, a shore ring of constant width, a sine-wave creek with a dead end, straight
+  riffle bars, a blunt cut-off loop. Assigned: the ground to West's water session (delta plain, distributaries,
+  creeks) and West's coast session (flats, delta front, shore band), with this mouth as their acceptance scene;
+  the block writer's own faults to a worker in `/tmp/work_writer` (branch `m3/writer`). Isometric views are now
+  asked of every session (`studies/sessions/COMMON.md`).
+- Nick, about 17:55 UTC, narrowed it: "the coastal mudflat and beach painting looks a little strange. That's all.
+  And the river has a few random squiggles not attached to anything near the bottom of the topdown. It's not one
+  contiguous line." Measured on the tile: 25 water bodies besides the sea-plus-trunk one (a cut-off loop of 16,705
+  blocks, a sine squiggle of 2,716, about ten creeks that stop a few blocks short of the river, a dozen shore
+  specks). These two points are the writer worker's first job; a detached-water count goes into
+  `render.tile verify`.
+- ISLANDS (75c2dbc, reviewed 17:45 UTC, not merged): the middle island's limestone step (`sim/lime8.py`) is not
+  passed by eye (panels at different scales, barrancs 805 m apart against Menorca's 300 to 600 m, a grey shore
+  band of one width round the whole island, crumpled sea floor); New Vincentia's settings accepted as the
+  proposal but a rectangular shelf east of the cone has to be traced; the bottle harbour reads but its rim is one
+  even arc and its gap a straight-sided channel (real: Deception Island, Molokini, Hanauma Bay), so it is not yet
+  shown to Nick. The session had not read that the lead's summit squash is merged; told again.
+- ROCK FABRIC (bf6c6c1): walls PASS as a proposal for steep rock only (`fabric.walls_only`, over 28 degrees);
+  North merges that with its rerun. Gentle ice-scoured ground failed three times (dashed grain, washboard,
+  outlined blocks) and is parked. A fresh side session takes it: `session_01Ejhtbwyzzq4WMKv6A5wDep`, branch
+  `claude/m3-scoured-ground` (started from the fabric branch), brief `studies/sessions/scoured_ground.md`.
+- SOUTH-WEST (b597c53, not passed): the flank built from flows reads as a field of short worm-shaped bumps
+  beside Haleakala's smooth dry flank; cones are low red flans (real: height 0.18 of base, 25 to 33 degree sides);
+  the lunette is a hard white crescent and two ruled lines sit by the lake; the 1 m pinnacle stamp is a street
+  grid of flat blocks. South: the 64 m spine matches Mulu (median slope 24 to 28 against 25) and the 8 m pass adds
+  7 degrees; a South-only `region_over` trial is running.
+- GRID GRAIN first results (17:27 UTC): real ground's diagonal over axis power is 0.8 to 1.25; our kernel gives
+  0.79 to 0.82 on a cone (not East's 0.29, which nobody reproduces). Cause: the nonlinear creep factor reads only
+  the edge-normal step. Fix `grain` bit 1 in `sim/lem.c`, off by default, +17 % run time, bit for bit the old
+  kernel when off. It does not block West. Real valleys hold a grid bearing over 400 m on 0.0 to 1.4 % of their
+  length (measured on a raster turned 22.5 degrees; plain eight-way tracing fakes straight runs on any ground).
 - GRID GRAIN, a new side session (`session_01Ejhtby5AacWW68r22KpPPo`, branch `claude/m3-grid-grain`, brief
   `studies/sessions/grid_grain.md`). Two things found by East: (A) the 8 m kernel favours the grid axes at 16 to
   160 m (diagonal over axis power 0.29 to 0.55 on a round cone); (B) valleys run in straight 45 and 90 degree
@@ -373,6 +413,13 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
   tiles would go stale. Nick, 17:05 UTC: the volcano is old and quiet (no steam, no
   melt pits), "maybe a rainier exploded a decade or two ago situation": the blast is a thought, asked back, and
   prepared as a design only. Its working label `cold_isle` stays; no name is asked for.
+- TRAP FOUND by the cold island session, 17:19 UTC, confirmed by the lead in `sim/lem.c` lines 129 to 132: in
+  whole-map runs the kernel's random salt comes from a sum of ground heights over the whole raster. So ANY change
+  to the 64 m layout, anywhere, re-rolls every land's random river routing (with the island on, 4.3 million cells
+  outside its box differ, by up to 188 m), and every 8 m tile would go stale. The same holds for every item in
+  Nick's 64 m batch. Ordered: a salt replay (record the agreed run's per-call salts in
+  `studies/planet/agreed_salts.json`, feed them back through one optional kernel argument, off by default,
+  fingerprint SAME as proof). Until it is merged, no 64 m layout change can be applied without redoing all tiles.
 - FOUND by the cold island session, 17:03 UTC: with North's calibrated snow model (f9f7bea, checked against Jan
   Mayen and Iceland's south coast) the island's snowline is about 1,220 m, not 614 m, and the cone tops out near
   1,050 m. Design A then carries snow patches and 0.3 to 0.5 km2 of glacier, not the 15 km2 ice cap Nick said yes
