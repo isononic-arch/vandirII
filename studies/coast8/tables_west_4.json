@@ -1,0 +1,353 @@
+{
+ "tile": "L1_west_4_coast.npz",
+ "64 m map": {
+  "sheltered": {
+   "shares": {
+    "all": {
+     "n": 4891,
+     "cliff": 0.032,
+     "steep": 0.182,
+     "low": 0.786,
+     "cliff_h_median": 260.2
+    },
+    "range front": {
+     "n": 2870,
+     "cliff": 0.054,
+     "steep": 0.237,
+     "low": 0.708,
+     "cliff_h_median": 260.2
+    },
+    "lowland": {
+     "n": 2021,
+     "cliff": 0.0,
+     "steep": 0.103,
+     "low": 0.897,
+     "cliff_h_median": null
+    }
+   },
+   "roughness": {
+    "n": 154,
+    "median": 1.047
+   }
+  },
+  "partly": {
+   "shares": {
+    "all": {
+     "n": 344,
+     "cliff": 0.142,
+     "steep": 0.16,
+     "low": 0.698,
+     "cliff_h_median": 266.5
+    },
+    "range front": {
+     "n": 145,
+     "cliff": 0.338,
+     "steep": 0.124,
+     "low": 0.538,
+     "cliff_h_median": 266.5
+    },
+    "lowland": {
+     "n": 199,
+     "cliff": 0.0,
+     "steep": 0.186,
+     "low": 0.814,
+     "cliff_h_median": null
+    }
+   },
+   "roughness": {
+    "n": 13,
+    "median": 1.049
+   }
+  },
+  "exposed": {
+   "shares": {
+    "all": {
+     "n": 21,
+     "cliff": 0.0,
+     "steep": 0.048,
+     "low": 0.952,
+     "cliff_h_median": null
+    },
+    "range front": {
+     "n": 4
+    },
+    "lowland": {
+     "n": 17,
+     "cliff": 0.0,
+     "steep": 0.0,
+     "low": 1.0,
+     "cliff_h_median": null
+    }
+   },
+   "roughness": {
+    "n": 1,
+    "median": 1.086
+   }
+  },
+  "open (partly + exposed)": {
+   "shares": {
+    "all": {
+     "n": 365,
+     "cliff": 0.134,
+     "steep": 0.153,
+     "low": 0.712,
+     "cliff_h_median": 266.5
+    },
+    "range front": {
+     "n": 149,
+     "cliff": 0.329,
+     "steep": 0.128,
+     "low": 0.544,
+     "cliff_h_median": 266.5
+    },
+    "lowland": {
+     "n": 216,
+     "cliff": 0.0,
+     "steep": 0.171,
+     "low": 0.829,
+     "cliff_h_median": null
+    }
+   },
+   "roughness": {
+    "n": 14,
+    "median": 1.05
+   }
+  }
+ },
+ "8 m ground": {
+  "sheltered": {
+   "shares": {
+    "all": {
+     "n": 5937,
+     "cliff": 0.095,
+     "steep": 0.201,
+     "low": 0.704,
+     "cliff_h_median": 97.8
+    },
+    "range front": {
+     "n": 3742,
+     "cliff": 0.144,
+     "steep": 0.239,
+     "low": 0.618,
+     "cliff_h_median": 102.0
+    },
+    "lowland": {
+     "n": 2195,
+     "cliff": 0.011,
+     "steep": 0.138,
+     "low": 0.851,
+     "cliff_h_median": 47.3
+    }
+   },
+   "roughness": {
+    "n": 217,
+    "median": 1.13
+   }
+  },
+  "partly": {
+   "shares": {
+    "all": {
+     "n": 487,
+     "cliff": 0.162,
+     "steep": 0.345,
+     "low": 0.493,
+     "cliff_h_median": 86.2
+    },
+    "range front": {
+     "n": 234,
+     "cliff": 0.295,
+     "steep": 0.389,
+     "low": 0.316,
+     "cliff_h_median": 108.2
+    },
+    "lowland": {
+     "n": 253,
+     "cliff": 0.04,
+     "steep": 0.304,
+     "low": 0.656,
+     "cliff_h_median": 37.9
+    }
+   },
+   "roughness": {
+    "n": 16,
+    "median": 1.11
+   }
+  },
+  "exposed": {
+   "shares": {
+    "all": {
+     "n": 54,
+     "cliff": 0.13,
+     "steep": 0.389,
+     "low": 0.481,
+     "cliff_h_median": 30.0
+    },
+    "range front": {
+     "n": 31,
+     "cliff": 0.226,
+     "steep": 0.677,
+     "low": 0.097,
+     "cliff_h_median": 30.0
+    },
+    "lowland": {
+     "n": 23,
+     "cliff": 0.0,
+     "steep": 0.0,
+     "low": 1.0,
+     "cliff_h_median": null
+    }
+   },
+   "roughness": {
+    "n": 2,
+    "median": 1.043
+   }
+  },
+  "open (partly + exposed)": {
+   "shares": {
+    "all": {
+     "n": 541,
+     "cliff": 0.159,
+     "steep": 0.349,
+     "low": 0.492,
+     "cliff_h_median": 77.6
+    },
+    "range front": {
+     "n": 265,
+     "cliff": 0.287,
+     "steep": 0.423,
+     "low": 0.291,
+     "cliff_h_median": 89.9
+    },
+    "lowland": {
+     "n": 276,
+     "cliff": 0.036,
+     "steep": 0.279,
+     "low": 0.685,
+     "cliff_h_median": 37.9
+    }
+   },
+   "roughness": {
+    "n": 18,
+    "median": 1.083
+   }
+  }
+ },
+ "8 m after the coast pass": {
+  "sheltered": {
+   "shares": {
+    "all": {
+     "n": 5749,
+     "cliff": 0.103,
+     "steep": 0.214,
+     "low": 0.682,
+     "cliff_h_median": 94.3
+    },
+    "range front": {
+     "n": 3599,
+     "cliff": 0.149,
+     "steep": 0.24,
+     "low": 0.611,
+     "cliff_h_median": 102.3
+    },
+    "lowland": {
+     "n": 2150,
+     "cliff": 0.027,
+     "steep": 0.171,
+     "low": 0.801,
+     "cliff_h_median": 33.9
+    }
+   },
+   "roughness": {
+    "n": 199,
+    "median": 1.091
+   }
+  },
+  "partly": {
+   "shares": {
+    "all": {
+     "n": 431,
+     "cliff": 0.364,
+     "steep": 0.248,
+     "low": 0.387,
+     "cliff_h_median": 42.4
+    },
+    "range front": {
+     "n": 223,
+     "cliff": 0.556,
+     "steep": 0.26,
+     "low": 0.184,
+     "cliff_h_median": 46.2
+    },
+    "lowland": {
+     "n": 208,
+     "cliff": 0.159,
+     "steep": 0.236,
+     "low": 0.606,
+     "cliff_h_median": 37.7
+    }
+   },
+   "roughness": {
+    "n": 16,
+    "median": 1.136
+   }
+  },
+  "exposed": {
+   "shares": {
+    "all": {
+     "n": 37,
+     "cliff": 0.216,
+     "steep": 0.081,
+     "low": 0.703,
+     "cliff_h_median": 28.1
+    },
+    "range front": {
+     "n": 20,
+     "cliff": 0.4,
+     "steep": 0.15,
+     "low": 0.45,
+     "cliff_h_median": 28.1
+    },
+    "lowland": {
+     "n": 17,
+     "cliff": 0.0,
+     "steep": 0.0,
+     "low": 1.0,
+     "cliff_h_median": null
+    }
+   },
+   "roughness": {
+    "n": 1,
+    "median": 1.228
+   }
+  },
+  "open (partly + exposed)": {
+   "shares": {
+    "all": {
+     "n": 468,
+     "cliff": 0.353,
+     "steep": 0.235,
+     "low": 0.412,
+     "cliff_h_median": 41.6
+    },
+    "range front": {
+     "n": 243,
+     "cliff": 0.543,
+     "steep": 0.251,
+     "low": 0.206,
+     "cliff_h_median": 44.5
+    },
+    "lowland": {
+     "n": 225,
+     "cliff": 0.147,
+     "steep": 0.218,
+     "low": 0.636,
+     "cliff_h_median": 37.7
+    }
+   },
+   "roughness": {
+    "n": 17,
+    "median": 1.155
+   }
+  }
+ }
+}

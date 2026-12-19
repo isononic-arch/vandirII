@@ -1,0 +1,44 @@
+{
+ "ours, sheltered": {
+  "n": 5749,
+  "median": 12.0,
+  "p10": 0.0,
+  "p90": 68.0,
+  "zero_share": 0.39
+ },
+ "ours, open": {
+  "n": 468,
+  "median": 8.0,
+  "p10": 0.0,
+  "p90": 44.0,
+  "zero_share": 0.444
+ },
+ "real, otter rock": {
+  "n": 325,
+  "median": 68.0,
+  "p10": 4.0,
+  "p90": 400.0,
+  "zero_share": 0.135
+ },
+ "real, kalaloch": {
+  "n": 182,
+  "median": 24.0,
+  "p10": 8.0,
+  "p90": 52.0,
+  "zero_share": 0.099
+ },
+ "real, acadia": {
+  "n": 453,
+  "median": 4.0,
+  "p10": 0.0,
+  "p90": 12.0,
+  "zero_share": 0.62
+ },
+ "real, skokomish": {
+  "n": 845,
+  "median": 288.0,
+  "p10": 12.0,
+  "p90": 400.0,
+  "zero_share": 0.008
+ }
+}
