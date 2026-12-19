@@ -446,6 +446,29 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   default; the 64 m cause goes to Nick's batch. West shows B less (the trunk curves, some tributaries run due
   north-south): `out/review/west_grain/`.
 
+- REVIEWS SENT 19:00 UTC, 19 December (none of these branches is merged):
+  - Scoured ground 0d4f528: 11 m scour is the default; trial of scour depth by local slope (deeper under 2 degrees);
+    the plateau tilt (3.3 against Lewis 1.5 degrees) is on Nick's 64 m list. Biggest gap by eye is rock ribs 10 to
+    30 m apart, then ragged lake edges with islands. Told to try the merged rock fabric as low ribs.
+  - Cold island: reuse the agreed tide file for the island's chain (open deep sea). The crater glacier cannot form
+    at our heights (the rim would need about 1,400 m), so the blast version has snow patches only: Nick must be told.
+    The session owes the two exact whole-map command lines and the blast pictures.
+  - South-west 526e3ca: `k_factor 4` accepted as South's own 8 m setting (PROPOSAL). Not passed by eye: flank
+    ravines are ruler-straight segments that stop in mid-slope; cones are lone, not in rows on a fissure; the salt
+    lake's bed is a deep bowl; the 1 m pinnacles read as a street grid of flat-topped blocks; the limestone spine
+    has no cliffs. Told not to edit `render/tile.py`.
+  - West's water 86c86aa: stage runs once on the joined West raster; the lake at (-72.16, -1.86) is South-west's
+    land; one channel at the mouth; its channels reach the block writer as arrays in the tile file (centre line,
+    width, bed, water surface, class), names to be proposed by the session.
+  - West's coast 0f8dcde: derivations accepted; mouth not passed by eye (stair-step creeks on 8 m cells, river a
+    straight trench, polygon patches, one round pan). Its `render/tile.py` change must be redone on top of the lead
+    as one step behind a setting, with the writer's own tide rule as the fallback.
+- WEST SEAMS: worker commit f470fa1 (not in the lead yet) hands a channel that crosses the cut, and the side
+  catchments draining to it, to one tile; W12 and W14 then join with 0 broken channels (99.9 % and 98.9 % of land
+  within 1 m). The old count of 6 of 64 counted channels of the discarded tile.
+- DISK at 19:00 UTC: 8.8 GB free; about 5 GB after west_5. Nothing has been deleted. west_3 and west_6 are to run
+  with a new switch that skips writing resume files (ordered from the worker, default unchanged).
+
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
