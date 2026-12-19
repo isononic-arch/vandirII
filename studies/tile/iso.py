@@ -54,7 +54,11 @@ def colours(a, B, mode):
         else:
             t = np.clip(0.45 + depth / 12.0, 0.45, 0.92)[..., None]      # shallow water lets its bed show
             rgb[wet] = (1 - t[wet]) * rgb[wet] + t[wet] * wc
-            rgb[(a["flow"] > 0) & wet] = (170, 205, 240)                # flowing water (a riffle or a step)
+            # flowing water below a one-block step: vanilla spreads it 7 blocks as a sheet thinning from 7/8 to 1/8
+            # of a block, so it is drawn pale where thick (just below the step) fading to the pool's colour
+            fm = (a["flow"] > 0) & wet
+            k = ((a["flow"][fm].astype(np.float32) - 1) / 6)[:, None]
+            rgb[fm] = (1 - k) * np.array([170, 205, 240], np.float32) + k * rgb[fm]
         surf_h = np.maximum(top, wtop)
     return rgb, surf_h, wet & (mode != "drained")
 
