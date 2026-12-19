@@ -71,25 +71,31 @@ fabric replaces them. Wall cells (over 30 degrees), 8 m:
 
 | Measure | 64 m map | 8 m before | 8 m with fabric | Real (Kartverket and 3DEP 1 m, at 8 m) |
 |---|---|---|---|---|
-| Spectral slope 16 to 256 m | -8.9 | -7.5 | -3.7 | -3.7 to -4.4 |
-| Relief 16 to 256 m, rms m | 10.8 | 12.4 | 16.7 | 14.7 to 48.7 |
-| Sharpness (share within 16 m of a 15 degree break) | 0.16 | 0.16 | 0.85 | 0.66 to 0.93 |
-| Steepest 48 m, 95th percentile, degrees | 53.8 | 56.8 | 59.9 | 59.2 to 71.4 |
-| Median wall slope, degrees | 38.5 | 40.3 | 43.3 | 38.9 to 46.6 |
-| Ledge spacing and step, m | 87, 108 | 77, 121 | 58, 74 | 21 to 44, 25 to 91 |
+| Spectral slope 16 to 256 m | -8.9 | -7.5 | -3.8 | -3.7 to -4.4 |
+| Relief 16 to 256 m, rms m | 10.8 | 12.4 | 17.4 | 14.7 to 48.7 |
+| Sharpness (share within 16 m of a 15 degree break) | 0.16 | 0.16 | 0.87 | 0.66 to 0.93 |
+| Steepest 48 m, 95th percentile, degrees | 53.8 | 56.8 | 60.1 | 59.2 to 71.4 |
+| Median wall slope, degrees | 38.5 | 40.3 | 43.6 | 38.9 to 46.6 |
+| Ledge spacing and step, m | 87, 108 | 77, 121 | 56, 63 | 21 to 44, 25 to 91 |
 
-What it moves: 19 summits by 0 m; trough floors 0 m; no land lowered into the sea; land next to water within 5.8 m
-(99th percentile); no lake newly spills; walls between -36 and +15 m (1st and 99th percentiles), deepest cut 108 m.
-Cost: 90 to 110 s and 2.0 GB for the 16 x 16 km tile (the ice-form base: 4 minutes, 5 GB).
+What it moves: 19 summits by 0 m; trough floors 0 m; no land lowered into the sea; land next to water within 11 m
+(99th percentile; raised or lowered, the shoreline itself does not move); no lake newly spills; walls between -39 and
++31 m (1st and 99th percentiles), deepest cut 141 m. Cost: 90 to 110 s and 2.0 GB for the 16 x 16 km tile (the
+ice-form base: 4 minutes, 5 GB).
+
+Second round (same day): the comb of evenly spaced gullies was broken up by rock-mass zones along the second joint
+set (buttresses and broad hollows 300 m across) and a larger channel-head area (8,000 m2); cliff bands come from the
+foliation, folded at outcrop scale (70 m over 700 m, a proposal: the map's own folds are 3.6 km long), so benches run
+obliquely and break off instead of following the contours like terraces.
 
 Pictures: `pictures/north_wall_2km_vs_real.jpg` (2 km squares, ours before and after beside Naeroy, Eidfjord, Romsdal,
 Aurland, Lofoten, Yosemite), `pictures/north_tile_64m_8m_fabric.jpg`, `pictures/north_wall_oblique.jpg`.
 
 ## Open flaws (a critic's list)
 
-- Gullies are too evenly spaced on long planar walls: a comb, not the few deep couloirs and broad buttresses of
-  Romsdal or Naeroy. Relief at 100 to 250 m is still 2 to 5 times below the real walls' power.
-- Too few cliff bands across walls: ledges are 58 m apart against 21 to 44 m real.
+- Some long planar walls still carry a comb of gullies; relief at 100 to 250 m is still 2 to 4 times below the
+  real walls' power (all three numbers sit at the low edge of the real range).
+- Ledges are 56 m apart against 21 to 44 m real.
 - Where the 64 m map carries its diagonal ripple (256 m), the cutting picks it up as a diagonal comb.
 - Gullies reach the lip of flat ground above walls and cut back into it a little.
 - Tiles agree exactly on a test wall; not yet tried on two real overlapping tiles.

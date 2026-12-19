@@ -49,11 +49,11 @@ incise:                         # gullies cut by a short run of channel cutting 
   enabled: true
   steps: 12
   route_sigma_cells: 1.0         # flow routed on the ground smoothed this much (single-cell pits between blocks do not stop it)
-  a_head_m2: 2500               # cutting starts at this drainage area (rock walls: channel heads 10^3 to 10^4 m2)
+  a_head_m2: 8000               # cutting starts at this drainage area (rock walls: channel heads 10^3 to 10^4 m2)
   a_full_m2: 60000              # cutting rate grows as area^0.5 up to here
   a_valley_m2: 300000           # and fades out above this: a valley's stream is the erosion kernel's, not the wall's
   weak_ref_m: 15                # quarry depth that counts as fully weak rock
-  weak_log: 1.0                 # erodibility x e^(weak_log) on fully weak rock, / on fully strong
+  weak_log: 2.0                 # erodibility x e^(weak_log) on fully weak rock, / on fully strong
   max_share: 1.3                # no cell cut more than this x the unit's gully_m
   recentre: true
   recentre_m: 300
@@ -82,10 +82,10 @@ units:
     hard_gain: 0.6               # how much the map's hard and soft units (by erodibility) add to the strength contrast
     trim_deg: 74                 # steepest face held at 8 m (real p95 over 48 m: 59 to 71)
     families:
-      - {kind: bedding, bed_m: [20, 60], share_hard: 0.4, contrast: 0.5, stagger: 0.0, warp_m: 8, warp_wl_m: 250, fade_wl_m: 500}
+      - {kind: bedding, bed_m: [15, 45], share_hard: 0.4, contrast: 1.1, stagger: 0.0, warp_m: 70, warp_wl_m: 700, fade_wl_m: 400}   # foliation, folded at outcrop scale (PROPOSAL: the map's folds are 3.6 km)
       - {kind: joint, turn_deg: 0, dip_deg: 82, spacing_m: [40, 120], stagger: 0.2, warp_m: 8, warp_wl_m: 400, weak: 0.2, slot_m: 12, slot_w_m: 12}
       - {kind: joint, turn_deg: 0, map_set: 1, dip_deg: 78, spacing_m: [60, 160], stagger: 0.25, warp_m: 10, warp_wl_m: 500, weak: 0.15, slot_m: 10, slot_w_m: 10}
-      - {kind: zone, map_set: 0, wl_m: 200, octaves: 2, stretch: 2.5, edge: 2.5, contrast: 1.5, rough: 0.6}
+      - {kind: zone, map_set: 1, wl_m: 300, octaves: 2, stretch: 1.0, edge: 2.0, contrast: 4.0, rough: 0.6}   # buttresses and broad hollows
       - {kind: joint, role: couloir, turn_deg: 8, dip_deg: 85, spacing_m: [150, 350], stagger: 0.0, warp_m: 25, warp_wl_m: 800, weak: 0.55, slot_m: 40, slot_w_m: 50, contrast: 0.0}
   north_gneiss: *gneiss
   granite:                       # Yosemite, Lofoten, Lysefjord, Squamish: sheeting and widely spaced vertical joints
