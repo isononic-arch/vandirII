@@ -706,7 +706,13 @@ def apply(t, h, sed, cfg, mark=lambda *a, **k: None):
         mark("fjords", t0, fjords=len(rep.get("fjords", [])))
     if cfg["cirques"]["enabled"]:
         t0 = time.time()
-        h, sed, keep["cirque_floor"], _ = cirques(t, h, sed, area, cfg["cirques"], rep)
+        if cfg["cirques"].get("method", "rule") == "stamp":
+            from sim import cirquestamp
+            c = cfg["cirques"]
+            sites = cirque_sites(t, h, area, ela_ice_age(t, c.get("ela_share", 0.7)), c)
+            h, sed, keep["cirque_floor"], _ = cirquestamp.stamp(t, h, sed, sites, c, rep, area=area)
+        else:
+            h, sed, keep["cirque_floor"], _ = cirques(t, h, sed, area, cfg["cirques"], rep)
         mark("cirques", t0, n=rep["cirque_n"])
     if cfg["hanging"]["enabled"]:
         t0 = time.time()

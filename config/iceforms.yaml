@@ -39,6 +39,26 @@ fjords:                           # a sill at each ice-cut inlet's mouth, the ba
 
 cirques:
   enabled: true
+  method: rule                    # rule: the parametric armchair (sim.iceforms.cirques); stamp: real cirques laid from a library (sim/cirquestamp.py, PROPOSAL)
+  stamp:                          # used when method is stamp. The library is cut once from real ground: python3 -m sim.cirquestamp build
+    height_weight: 1.0            # headwall height counts as much as catchment size in choosing windows
+    near: 12                      # a site draws its window (by hash of its position) from the 12 whose catchment is nearest its own in size
+    area_weight: 0.3              # catchment size counts this much (headwall height 1.0) in choosing windows: the 64 m ground under-reads small hollows
+    size_range: [0.85, 1.3]       # horizontal scale of the window, drawn by position
+    across_var: 0.15              # extra stretch across the valley, position-keyed, +/- this share
+    vert_clip: [0.7, 1.4]         # vertical scale fitting the window's headwall height to the ground behind the site
+    feather_m: 110                # the carve fades to nothing over this distance inside the window's own divide, so no outline shows
+    detect:                       # how windows are found in the real sources (Lyngen, Lofoten, Jostedal, Milford)
+      area_km2: [0.1, 3.5]        # catchment draining through the lip
+      rise_min_m: 300             # the headwall (95th percentile of the catchment) stands this much above the lip ...
+      rise_max_m: 1000            # ... and at most this much
+      arc_min: 0.72               # share of up-valley bearings (within 100 deg) rising 17 deg or more within 250 to 700 m
+      spacing_m: 500
+      solidity_min: 0.68          # catchment area over its convex hull: a bowl, not a strip
+      elong_max: 2.8
+      floor_share_min: 0.07       # share of the catchment gentler than 18 deg
+      straight_max: 0.3           # share of the catchment edge in straight 130 m runs (router artefacts on flat ground) at most this
+      flat_max: 0.3               # but no more than this share flat (under 4 deg): flat valley floors are not cirque floors
   ela_offset_m: [-250, 250]       # cirque floors between these heights about the ice-age snowline (real floors sit near the former ELA)
   area_km2: [0.15, 4.0]           # valley heads draining this much at the floor's lip
   spacing_m: 900                  # no two cirque floors closer than this
