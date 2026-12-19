@@ -338,7 +338,12 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
   Should the plant communities' European names (beech forest, Celtic rainforest, laurel forest) be renamed or
   re-cast for this land (default: kept)? The 64 m summers are wetter than the real dry-summer coasts (summer rain
   share about 0.40 against 0.20 to 0.27 at Victoria and the Willamette): a 64 m climate question for the batch.
-- The cold island proposal is ready for Nick (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
+- NICK SAID YES on 19 December (about 16:20 UTC) to the cold island as design A inside the present frame
+  (`DECISIONS.md`). A side session (`session_01EjhtbuRtQoX7knjmQEXzDd`, branch `claude/cold-island-proposal`)
+  runs a whole-map TRIAL with the island on and measures what changes on every other land. Nothing is merged and
+  the agreed fingerprint stands until the lead has seen that table: if another land's ground changes, today's 8 m
+  tiles would go stale. Still Nick's to say: its name, who goes there, whether the volcano is alive.
+- The proposal as it stood before the yes (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
   carries copies of the North session's `sim/snow.py` and `sim/iceforms.py`, so merge North first; README and
   pictures in `studies/layout/cold_island/`; switch `CI_PROPOSAL` off; whole map SAME with it off). Recommended
   variant A: an ice-capped volcano, 52 km2, summit 1,212 m, 15.4 km2 of ice with 0.6 km of ice front at the sea,

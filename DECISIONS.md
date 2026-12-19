@@ -104,6 +104,7 @@ efficient. Go for it"
 | Where to stop | First not answered; then, the same day, "Write test tile !" | One West test tile is written as blocks for the PC, beside the maps, views and drop reports. No blocks at scale |
 | North stays as warm as it is | "Yes keep Scotland." (asked: North with no icefield, as warm as Scotland, or a colder North that has one) | North's 64 m climate is not changed. No plateau icefield: late snow patches and the small summit glacier only. Checklist item 1.17 (an icefield) has no home on North |
 | A small cold island far to the north-west | "Make small island up northwest real distant that is cold maybe." | A proposal to prepare, not a build order ("maybe"): a small cold island in the map's far north-west as the home for ice today, shown to Nick on a region run before anything touches the whole map |
+| The cold island is built | "Yes" (asked on 19 December, about 16:20 UTC: "Shall I build the cold island as the ice-capped volcano inside today's map?") | Design A of `studies/layout/cold_island/README.md`: an ice-capped volcano of about 52 km2 and 1,212 m in the far north-west, inside the present frame, with a 3.5 C tongue of cold water round it. It goes onto the 64 m whole map through its builder. North's climate stays as it is. First a whole-map trial in a side session that measures what changes on every other land; the agreed fingerprint changes only when that is seen. Its name, who goes there and whether the volcano is alive are still Nick's to say |
 
 ## Proposals awaiting Nick
 
