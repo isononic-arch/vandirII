@@ -13,19 +13,31 @@
 # are PROPOSALS per rock type, chosen from the real places named beside them.
 
 seed_salt: rock_fabric
+walls_only: true                # steep rock only (see exposure.walls_min_deg): passed by the lead on 19 December; gentle ground is
+                                # ... parked (studies/fabric/README.md); sim/iceforms.py sets it from its own config
 
 exposure:                       # how much of the fabric shows
   smooth_m: 24                  # slope read on the ground smoothed over this (a single 8 m step is not a wall)
   slope_deg: [24, 38]           # none below the first, full above the second (real walls: 39 to 47 degrees median at 8 m)
   sed_m: 3.0                    # e-folding thickness of loose cover (till, scree, soil in the tile's sed) that buries it
   water_m: 16                   # none within this of the sea or a lake (the coast and lake shores stay where they are)
+  walls_min_deg: 28             # with walls_only: no fabric under this (the fade runs from here to slope_deg's upper end)
   bare_full: 0.5               # with --fine (bare rock from the 8 m soil step): full exposure where half the cell is bare rock
   bare_floor: 0.3               # where the tile marks bare rock (iceforms' `bare`), at least this share even on gentler ground
 
-scour:                          # gentle rock under thick ice at the glacial maximum: the same blocks give knock-and-lochan
-  enabled: true                 # ... (Sugden 1978; Lewisian of Assynt, Hardangervidda edge): strong blocks stand as knobs, smooth
-  max_deg: 22                   # ... up-ice and plucked down-ice, weak ones quarried into rock basins; read where sim/iceforms.py
-                                # ... scoured (its `scour` share), fading out by this slope
+scour:                          # gentle rock under thick ice at the glacial maximum: knock-and-lochan (sim.fabric.scour_relief)
+  enabled: false                # PARKED after three tries (README): reads as outlined blocks and grooves, not Lewis's knobs
+                                # ... (Sugden 1978; Lewis, Assynt, Hardangervidda's edge): blocks between three joint sets, each
+  max_deg: 22                   # ... abraded into a rounded knob or left as a rock basin; read where sim/iceforms.py scoured
+                                # ... (its `scour` share), fading out by this slope
+  spacing_m: [150, 230]         # joint spacing of the three sets (knobs 100 to 300 m across on Lewis)
+  bend_m: 80                    # joints wander sideways this much over 2 km
+  wander: 0.15                  # and their spacing this share
+  amp_m: 9                      # knob height (Lewis: knobs 5 to 25 m over their lochans)
+  knob_bias: 0.35               # share of the height range above zero: most blocks are knobs, some are basins
+  crest: 0.62                   # crest position down-ice across a block
+  pluck: 0.6                    # the down-ice side falls this much more steeply
+  round_m: 16                   # abraded round at this scale
 
 ice:                            # plucked lee faces are blocky, scoured stoss faces smooth (Sugden 1978; Glasser and Bennett 2004)
   min_ice_m: 80                 # where the ice record holds at least this much ice at the glacial maximum

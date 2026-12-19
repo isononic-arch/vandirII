@@ -263,3 +263,5 @@ snow:                             # today's snow and ice (sim/snow.py, module J)
 
 fabric:                           # rock fabric at 8 m on the haloed ground before the cut (sim/fabric.py, config/fabric.yaml; PROPOSAL)
   enabled: false                  # it needs about 1.5 km of halo for tiles to agree (the halo here is halo_km)
+  walls_only: true                # steep rock only (pre-fabric slope over config/fabric.yaml exposure.walls_min_deg, with its fade):
+                                  # ... the walls passed the lead's review on 19 December; gentle ground (knock-and-lochan) is not passed

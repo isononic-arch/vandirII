@@ -178,6 +178,10 @@ def exposure(h, sed, water, dx, c, bare=None, scour=None, ice_on=None, bare_shar
     hs = ndi.gaussian_filter(h, e["smooth_m"] / (2 * dx))
     s = slope_deg(hs, dx)
     a, b = e["slope_deg"]
+    if c.get("walls_only"):                          # steep rock only: nothing on ground gentler than walls_min_deg
+        a = max(a, e["walls_min_deg"])
+        b = max(b, a + 6)
+        bare, scour = None, None
     ww = smooth01((s - a) / (b - a))
     if bare is not None:
         ww = np.maximum(ww, e["bare_floor"] * bare.astype(float) * smooth01((s - 12) / 10))
@@ -213,6 +217,44 @@ def ice_factor(h, ice_max, h64, dx, c):
     f = ic["side"] + (ic["lee"] - ic["side"]) * np.clip(cosang, 0, 1) + (ic["stoss"] - ic["side"]) * np.clip(-cosang, 0, 1)
     on = smooth01(ice_max / ic["min_ice_m"] - 0.5)
     return 1 + (f - 1) * on, vx, vy, on
+
+
+# ---------------------------------------------------------------- knock-and-lochan on ice-scoured gentle rock
+
+def scour_relief(X, Y, vx, vy, joint_az, c, salt):
+    """Knobs and rock basins on gentle rock the ice scoured (Lewis, Assynt, Hardangervidda's edge): rock is cut by three
+    steep joint sets (the map's two and one between them) into blocks 100 to 300 m across; the ice quarried along the
+    joints (the troughs that hold the lochans) and abraded each block into a rounded knob, gentle on its up-ice side and
+    plucked steep on its down-ice side. Each block has its own height (some are basins) and its own roundness. Returns
+    the change of height (m) before the scour exposure is applied."""
+    g = c["scour"]
+    sets = [joint_az[0], joint_az[1], 0.5 * (joint_az[0] + joint_az[1]) + 90.0]
+    js, fs, dots = [], [], []
+    for i, az in enumerate(sets):
+        a = np.deg2rad(az)
+        sp = g["spacing_m"][0] + (g["spacing_m"][1] - g["spacing_m"][0]) * (i / 2.0)
+        acr = X * np.cos(a) + Y * np.sin(a) + g["bend_m"] * value_noise(X, Y, 2000.0, salt + np.uint64(300 + i), 2)
+        u = acr / sp + g["wander"] * value_noise(X, Y, 700.0, salt + np.uint64(310 + i), 2)
+        j = np.floor(u)
+        js.append(j.astype(np.int64))
+        fs.append(u - j)
+        dots.append(np.cos(a) * vx + np.sin(a) * vy)
+    # height and shape of each block (the cell of the three sets it lies in)
+    hgt = g["amp_m"] * (g["knob_bias"] + (1 - g["knob_bias"]) * (2 * hash01(salt + np.uint64(320), *js) - 1))
+    rnd = 0.4 + 0.8 * hash01(salt + np.uint64(321), *js)            # roundness exponent: domes to flat-topped knobs
+    # across each joint: a sine profile (zero on the joint: the quarried trough between blocks); along the joint set most
+    # nearly across the ice flow, the crest moves down-ice and the down-ice side is steep (plucked)
+    k = np.argmax(np.abs(np.stack(dots)), axis=0)
+    prof = np.ones(X.shape)
+    for i in range(3):
+        f = fs[i]
+        down = np.where(dots[i] > 0, f, 1 - f)                       # 0 at the up-ice joint, 1 at the down-ice joint
+        lee = g["crest"]                                              # crest position, as a share of the block
+        stoss = np.where(down < lee, np.sin(0.5 * np.pi * np.clip(down / lee, 0, 1)),
+                         np.clip(np.cos(0.5 * np.pi * np.clip((down - lee) / (1 - lee), 0, 1)), 0, 1) ** g["pluck"])
+        plain = np.sin(np.pi * f)
+        prof = prof * np.where(k == i, stoss, plain)
+    return hgt * np.clip(prof, 0, 1) ** (rnd / 3.0)               # geometric mean of the three profiles, then roundness
 
 
 # ---------------------------------------------------------------- the block search
@@ -593,7 +635,8 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
     else:
         ice, vx, vy, ice_on = np.ones(h.shape), np.zeros(h.shape), np.zeros(h.shape), np.zeros(h.shape)
     w, w_wall, w_scour, slope_s = exposure(h, sed, water, dx, c, bare, scour, ice_on, bare_share)
-    scour_share = np.where(w > 1e-6, w_scour / np.maximum(w_wall + w_scour, 1e-6), 0.0)
+    scour_share = np.zeros(h.shape)                    # the block step works on walls; scoured ground gets scour_relief
+    w = w_wall
     # the map's beds and joint azimuths
     if joint_az is None:
         from sim.tectonics import load_config
@@ -681,6 +724,11 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
             out = out + ndi.gaussian_filter(cutm, c["incise"]["recentre_m"] / dx / 2) * w
         lower = lower + cutm
         stats["incise"] = dict(mean_m=round(float(cutm[on].mean()), 2) if on.any() else 0.0, max_m=round(float(cutm.max()), 1))
+    if w_scour.any():
+        dzs = scour_relief(XX, YY, vx, vy, joint_az, c, salt)
+        dzs = ndi.gaussian_filter(dzs, c["scour"]["round_m"] / dx / 2)        # abraded: rounded at the ice's scale
+        out = out + w_scour * dzs
+        stats["scour"] = dict(km2=round(float((w_scour > 0.5).sum() * dx * dx / 1e6), 1), rms_m=round(float(dzs[w_scour > 0.5].std()), 2) if (w_scour > 0.5).any() else 0.0)
     if c.get("despeckle", True):                       # single-cell pits and spikes (block corners caught by the grid) go;
         med = ndi.median_filter(out, 3)                  # ... step edges, which a median keeps, stay
         out = np.where(on, med, out)
@@ -715,10 +763,12 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
     return out.astype(np.float32), sed2.astype(np.float32), dict(w=w.astype(np.float32), dep=dep.astype(np.float32), ice=ice.astype(np.float32), carve=lower.astype(np.float32)), stats
 
 
-def on_tile(t, h, sed, lake, scour, keep, cfg=None, log=print):
+def on_tile(t, h, sed, lake, scour, keep, cfg=None, walls_only=None, log=print):
     """For sim/iceforms.py: the fabric on a tile's haloed 8 m ground (t is iceforms' cut). Returns h, sed, keep (with the
     ground before the fabric and the fabric's fields added) and a short report."""
     names = list(t["world"].cfg["rock"]["units"])
+    if walls_only is not None:
+        cfg = dict(cfg or load_cfg(), walls_only=bool(walls_only))
     h2, sed2, f, stats = apply(h, sed, t["ocean"], t["units"], names, float(t["x0"]), float(t["z0"]), float(t["dx"]), cfg=cfg,
                                lake=lake if lake is not None else t.get("lake64"), ice_max=t.get("ice_max"), h64=t.get("h64"),
                                world=t["world"], scour=scour, log=log)

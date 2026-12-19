@@ -279,3 +279,25 @@ def couloirs(h, sea, dx=DX, n_lines=300, length_m=2000.0, smooth_m=150.0, min_de
                     sp.append((k - last) * step)
                 last = k
     return np.array(sp), np.array(dp)
+
+
+def knobs(h, sea, lake=None, dx=DX, win_m=150.0, trend_m=600.0, max_deg=8.0, min_area_km2=1.0):
+    """Knock-and-lochan relief that sees knobs, not long waves (the lead's measure): on gentle land (slope under max_deg
+    over 250 m), the relief inside a win_m window after taking out the trend_m trend (rms, m), and the count of closed
+    tops per km2 (cells highest within win_m, standing 3 m or more above the lowest point of that window)."""
+    land = ~sea if lake is None else ~sea & ~lake
+    z = np.where(sea, 0, h).astype(float)
+    zs = ndi.gaussian_filter(z, 250 / dx)
+    gy, gx = np.gradient(zs, dx)
+    gentle = land & (np.degrees(np.arctan(np.hypot(gx, gy))) < max_deg)
+    gentle &= ndi.binary_erosion(gentle, iterations=int(win_m / dx))
+    area = gentle.sum() * dx * dx / 1e6
+    if area < min_area_km2:
+        return dict(area_km2=round(float(area), 2))
+    d = z - ndi.gaussian_filter(z, trend_m / dx / 2)
+    n = int(win_m / dx) | 1
+    loc = ndi.maximum_filter(d, n) - ndi.minimum_filter(d, n)
+    tops = (z == ndi.maximum_filter(z, n)) & ((z - ndi.minimum_filter(z, n)) >= 3.0) & gentle
+    hp = z - ndi.gaussian_filter(z, 50 / dx)            # knob-scale relief (under about 300 m), free of local tilt
+    return dict(area_km2=round(float(area), 2), knob_rms_m=round(float(d[gentle].std()), 2), knob_hp_m=round(float(hp[gentle].std()), 2),
+                relief_150_m=round(float(np.median(loc[gentle])), 2), tops_per_km2=round(float(tops.sum() / area), 1))

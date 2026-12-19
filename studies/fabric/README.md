@@ -115,21 +115,36 @@ the 16 x 16 km tile alone; run inside `sim.iceforms` on its haloed ground, 8 min
 The foliation folded at outcrop scale (70 m over 700 m) is an 8 m texture only: it says nothing about the map's own
 folds (3.6 km long), which stay as they are.
 
-### Ice-scoured gentle ground (knock-and-lochan)
+### Walls only (the lead's pass, 19 December)
 
-Where `sim.iceforms` scoured gentle rock (its `scour` share) under at least 80 m of glacial-maximum ice, the blocks get
-a smaller amplitude (5 m), beds and weak-joint trenches are nearly silenced (they drew rings and strings of tiny lakes),
-and each joint block rises gently down-ice and breaks off at its down-ice joint (roches moutonnees), each block to its
-own height. Run through the hook, the rock basins hold lakes only where North's own `water` step finds them closed.
+The lead passed the walls as a proposal and did not pass gentle ground. `walls_only: true` (the default in
+`config/fabric.yaml`, and `fabric.walls_only` in `config/iceforms.yaml` for the hook) keeps the fabric to ground whose
+pre-fabric slope is over 28 degrees (`exposure.walls_min_deg`), fading in to 38 degrees; nothing changes on gentler
+ground. For North: build on its `pre_walls` ground and switch `fabric.enabled` on in `config/iceforms.yaml`.
 
-| Plateau measure (North's `studies.iceforms.measure.plateau`) | ours before | ours with fabric | Lewis (Scottish lidar 50 cm) | Hardangervidda edge (Kartverket 1 m) |
-|---|---|---|---|---|
-| Lakes per km2 | 1.8 | 4.0 | 3.0 | 3.1 |
-| Lake share | 0.053 | 0.060 | 0.062 | 0.035 |
-| Knob relief, rms m (150 m detrended) | 8.9 | 8.8 | 7.2 | 5.4 |
+### Ice-scoured gentle ground (knock-and-lochan): PARKED
 
-(Hooked run of the second round of this work; the last round changed only how blocks are ordered on scoured ground.)
-Picture: `pictures/north_plateau_vs_real.jpg`.
+Not passed. Three tries, each measured against Lewis (Scottish public lidar, Outer Hebrides 2019, 50 cm, Lewisian
+gneiss) and Hardangervidda's western edge (Kartverket 1 m), both at 8 m:
+
+| Measure on gentle ground | Lewis | Hardangervidda edge | ours, ice forms only | try 2 (blocks with stoss ramps) | try 3 (knob field) |
+|---|---|---|---|---|---|
+| Lakes per km2 (North's plateau measure) | 3.0 | 3.1 | 1.8 | 4.0 | - |
+| Knob relief under ~300 m, rms m (`measure.knobs`, knob_hp) | 2.5 | 1.5 | 1.3 to 1.7 | 1.8 | 1.6 |
+| Closed tops per km2 (150 m window, 3 m) | 8.4 | 1.9 | 2.1 to 2.6 | 6.0 | 44 to 65 |
+
+1. The wall blocks with a smaller amplitude: folded beds crossing near-flat rock drew bull's-eye rings and weak joints
+   drew strings of tiny lakes; silencing them left a faint streak.
+2. Each joint block rising gently down-ice and breaking off at its down-ice joint (roches moutonnees): a washboard of
+   straight ramps, then a lattice of dashed ones; the lead saw outlined boxes on benches and a smooth sheet beside Lewis.
+3. A knob field (`scour_relief`): blocks between three joint sets, each abraded into its own rounded knob or basin.
+   Straight joint grooves outline every block and the closed tops are far too many.
+
+What Lewis shows that none of these make: rounded knobs 100 to 300 m across, each its own shape, with no visible
+joint lines between them, and smooth lobed lochs in the hollows. The next try should not draw joints on gentle ground
+at all: knobs from rock strength varying in patches (not along planes), abraded by a short run of ice erosion that
+works faster on weak rock (as `sim.iceforms` scour does at 64 m), then the lochs from North's lake code. A fresh agent
+should take it, starting from the measures and yardsticks here (`studies.fabric.measure.knobs`, places `lewis`, `vidda`).
 
 ## Do tiles agree?
 
@@ -139,6 +154,10 @@ and compares them. On North's fjord tile, land in the overlap more than 1.5 km f
 and the scree runs up to 1.3 km, so the fabric needs a halo of about 1.5 km. Hence the hook: `sim/iceforms.py` runs it
 on its haloed ground (3.5 km) before cutting the tile, when `fabric.enabled` is true in `config/iceforms.yaml` (off by
 default). The few cells that still differ (max 51 m) are single gullies whose head lies beyond one window.
+More than 3.5 km from either window's edge (North's halo), the two runs are identical: 100 % of land, largest
+difference 0.0 m (8 km overlap). At 1.5 km: 99.3 %, the differing cells a median 1.9 km from the nearer edge, the
+largest (46 m) at (-70.07, -58.34). Nothing is keyed to the window: the differences are only the reach of the gully
+cutting uphill and the scree downhill.
 
 ## Open flaws (a critic's list)
 

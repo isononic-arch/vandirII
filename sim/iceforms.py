@@ -1162,7 +1162,7 @@ def apply(t, h, sed, cfg, mark=lambda *a, **k: None):
     if cfg.get("fabric", {}).get("enabled"):        # rock fabric (sim/fabric.py; PROPOSAL): on the haloed ground, before the water
         from sim import fabric                       # ... step, so the rock basins it digs hold lakes only where they close
         t0 = time.time()
-        h, sed, keep, rep["fabric"] = fabric.on_tile(t, h, sed, None, sw, keep)
+        h, sed, keep, rep["fabric"] = fabric.on_tile(t, h, sed, None, sw, keep, walls_only=cfg["fabric"].get("walls_only"))
         mark("fabric", t0)
     t0 = time.time()
     h, surf, lake = water(t, h, cfg["water"], rep)

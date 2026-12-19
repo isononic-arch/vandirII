@@ -15,6 +15,8 @@ import numpy as np
 
 from sim import fabric
 
+OUT_DIFF = fabric.OUT / "seam_diff.npy"
+
 
 def main(path, overlap_km=3.2, margin_km=0.8):
     d = np.load(path)
@@ -41,6 +43,17 @@ def main(path, overlap_km=3.2, margin_km=0.8):
     diff = np.abs(A - B)[land]
     r = dict(cells=int(land.sum()), within_1m=round(float((diff <= 1).mean()), 4), within_0_1m=round(float((diff <= 0.1).mean()), 4),
              p99_m=round(float(np.percentile(diff, 99)), 2), max_m=round(float(diff.max()), 1))
+    # where the differences are: distance from the nearer window edge, and the largest one's place
+    bad = np.zeros(land.shape, bool)
+    bad[land] = diff > 1
+    rows, cols = np.nonzero(bad)
+    if len(rows):
+        edge_km = np.minimum(np.minimum(cols, bad.shape[1] - 1 - cols) * dx + m * dx, 1e9) / 1000
+        r["bad_edge_km_p50"] = round(float(np.median(edge_km)), 2)
+        k = np.argmax(np.abs(A - B))
+        i, j = np.unravel_index(k, A.shape)
+        r["max_at_km"] = [round((float(d["x0"]) + (a0 + j + 0.5) * dx) / 1000, 2), round((float(d["z0"]) + (m + i + 0.5) * dx) / 1000, 2)]
+        np.save(str(OUT_DIFF), np.abs(A - B))
     print(json.dumps(r))
     return r
 
