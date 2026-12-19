@@ -30,9 +30,12 @@ channel:
     enabled: true
     min_width_m: 6         # rivers from this wide
     wl_widths: 11
-    amp_widths: 2.0        # amplitude at most this many widths (sinuosity about 1.3 where there is room)
+    amp_widths: 2.0        # amplitude at most this many widths: sinuosity about 1.3 where the floor has room (measured over
+                           # 20 widths: lower Cowichan median 1.17, p90 1.47; Nanaimo 1.16, 1.29; Siuslaw 1.05, 1.20; Chemainus 1.06, 1.33)
     room_share: 0.6        # ... and at most this share of the room to the valley wall
     wall_m: 3.0            # the wall: ground standing this far over the river's water
+    oxbow_min_width_m: 15  # abandoned loops (oxbow lakes) beside rivers from this wide
+    oxbow_every: 3         # ... at every this-many-th full bend
 
 profile:
   # The water surface along each channel never rises downstream. Where the bed steps down over rock the water steps too.
@@ -76,6 +79,12 @@ floors:
   toe_rise_m: 6.0          # ... the next this-many metres blend into the valley wall; spurs above stay as they are
   max_cut_m: 12            # never more than this in one place
   min_flow: 0.5            # life-size flow (m3/s) from which a river makes a floor at all
+  belt:                    # rivers from min_width_m wide sweep a meander belt (the lead's review: on open flats sinuosity
+    min_width_m: 15        # 1.3 to 1.8, measured on the lower Cowichan, Nanaimo and Siuslaw)
+    widths: 8              # ... a floor at least this many widths wide
+    max_m: 400
+    levee_m: 0.7           # natural levees this high at the bank
+    levee_widths: 1.5      # ... fading over this many widths
 
 lakes:
   # The lead's ruling (19 December): the 64 m LEVEL wins; the outline is what the 8 m ground gives at that level, within

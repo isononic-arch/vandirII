@@ -27,6 +27,8 @@ PLACES = [
          note="Cowichan River from Skutz Falls to Duncan: mean flow about 50 m3/s (Water Survey of Canada 08HA011)"),
     dict(name="nanaimo", lat=49.10, lon=-123.97, width_km=16, height_km=12, cell_m=8,
          note="Nanaimo River canyon and its flat lower valley to the delta: mean flow about 38 m3/s (08HB034)"),
+    dict(name="chemainus", lat=48.90, lon=-123.75, width_km=12, height_km=10, cell_m=8,
+         note="Chemainus River's lower valley and delta, Vancouver Island: mean flow about 20 m3/s"),
     dict(name="campbell", lat=50.03, lon=-125.30, width_km=12, height_km=10, cell_m=8,
          note="Campbell River and Elk Falls (about 25 m) at a volcanic rock step: mean flow about 100 m3/s (regulated)"),
     # Oregon Coast Range: Tyee sandstone and siltstone, flat alluvial floors in the lower valleys, tidal reaches

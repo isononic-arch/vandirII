@@ -638,7 +638,23 @@ def bend(P, t, V, b):
     tx, ty = np.gradient(P[:, 0]), np.gradient(P[:, 1])
     tn = np.hypot(tx, ty) + 1e-9
     off = amp * np.sin(2 * np.pi * t / lam + phase)
-    return np.c_[P[:, 0] - ty / tn * off, P[:, 1] + tx / tn * off]
+    Q2 = np.c_[P[:, 0] - ty / tn * off, P[:, 1] + tx / tn * off]
+    if b.get("oxbows") is not None and w >= b["oxbow_min_width_m"]:
+        # abandoned loops: at every oxbow_every-th apex where the bend is full, a crescent cut off just outside it
+        ph = (2 * np.pi * t / lam + phase) % (2 * np.pi)
+        apex = np.flatnonzero((np.abs(ph - np.pi / 2) < np.pi / lam) | (np.abs(ph - 3 * np.pi / 2) < np.pi / lam))
+        apex = apex[np.r_[True, np.diff(apex) > 2]] if len(apex) else apex
+        for k, i in enumerate(apex):
+            if k % b["oxbow_every"] != 1 or amp[i] < 1.5 * w:
+                continue
+            sgn = np.sign(off[i])
+            nx_, ny_ = -ty[i] / tn[i] * sgn, tx[i] / tn[i] * sgn
+            r = lam / 4.0
+            cx, cy = Q2[i, 0] + nx_ * (r + 1.5 * w), Q2[i, 1] + ny_ * (r + 1.5 * w)
+            ang0 = np.arctan2(-ny_, -nx_)
+            a = ang0 + np.linspace(-2.0, 2.0, 60)
+            b["oxbows"].append((np.c_[cx + r * np.cos(a), cy + r * np.sin(a)], w * 0.8, float(V[min(i, len(V) - 1), 4])))
+    return Q2
 
 
 def densify(vecs, passes, round_widths=1.5, bends=None):
@@ -663,6 +679,16 @@ def densify(vecs, passes, round_widths=1.5, bends=None):
                 D[:, k] = (1 - ramp) * D[:, k] + ramp * sm
         if bends is not None and len(D) > 16:
             D[:, :2] = bend(D[:, :2], t, V, bends)
+            wv = 2.0 * float(np.median(V[:, 2]))
+            if wv >= bends.get("sinu_min_width_m", 15) and t[-1] > 20 * wv:
+                # sinuosity over windows of 20 widths along the chain
+                step = max(int(20 * wv), 2)
+                for i0 in range(0, len(D) - step, step):
+                    seg = D[i0:i0 + step + 1, :2]
+                    arc = float(np.hypot(*np.diff(seg, axis=0).T).sum())
+                    chord = float(np.hypot(*(seg[-1] - seg[0])))
+                    if chord > 0:
+                        bends.setdefault("sinu", []).append((wv, arc / chord))
         # the level: a step stays a step (no smoothing across a fall): take the vertex level, monotone
         sv = np.r_[0, np.cumsum(np.hypot(np.diff(V[:, 0]), np.diff(V[:, 1])))]
         sv = sv * (s[-1] / max(sv[-1], 1e-6))
@@ -676,7 +702,8 @@ def densify(vecs, passes, round_widths=1.5, bends=None):
 
 # ------------------------------------------------------------------------------------------------ valley floors
 def floors(T, h, level, Q, W, Db, chan, lake, sea, units, unit_names, cfg, log=print):
-    """Lower the ground beside each river to a floor whose width follows the river and the rock. Never raises ground."""
+    """Lower the ground beside each river to a floor whose width follows the river and the rock; big rivers get a meander
+    belt floor and low natural levees (the only ground raised here, by at most levee_m)."""
     fc = cfg["floors"]
     if not fc.get("enabled", True):
         return h, np.zeros(h.shape, np.float32)
@@ -688,6 +715,10 @@ def floors(T, h, level, Q, W, Db, chan, lake, sea, units, unit_names, cfg, log=p
     src = chan & np.isfinite(level) & (Q >= fc["min_flow"])
     if not src.any():
         return h, np.zeros(h.shape, np.float32)
+    bc = fc.get("belt") or {}
+    if bc:                                                          # big rivers sweep a meander belt several widths wide
+        coef = np.where(W >= bc["min_width_m"], np.maximum(coef, bc["widths"]), coef)
+        fmax = np.where(W >= bc["min_width_m"], np.maximum(fmax, bc["max_m"]), fmax)
     half = np.where(src, np.minimum(coef * W, fmax) / 2.0, 0.0)   # floor half width at each channel cell, by its rock
     dist, (ir, ic) = ndi.distance_transform_edt(~src, return_indices=True)
     dist = dist * dx
@@ -705,6 +736,13 @@ def floors(T, h, level, Q, W, Db, chan, lake, sea, units, unit_names, cfg, log=p
     dz = ndi.gaussian_filter(h - new, 1.0)                                    # no sharp steps where neighbours differ
     new = np.where(inside | (dz > 0.05), h - np.minimum(dz, fc["max_cut_m"]), h)
     new = np.where(sea | lake, h, np.minimum(new, h))
+    if bc:
+        # natural levees where the floor is wide: the bank built a little over the floor by overbank sand, highest at the
+        # bank and gone within a few channel widths (the lower Cowichan's and the Nisqually's are 0.5 to 1 m)
+        wide = (hw_ >= 2 * W[ir, ic]) & (W[ir, ic] >= bc["min_width_m"])
+        e = dist - W[ir, ic] / 2.0
+        lev_h = bc["levee_m"] * np.clip(1 - e / (bc["levee_widths"] * W[ir, ic]), 0, 1) * (e > 0)
+        new = np.where(wide & inside & ~sea & ~lake, new + lev_h, new)
     cut = (h - new).astype(np.float32)
     log(f"floors: {float((cut > 0.5).sum()) * dx * dx / 1e6:.2f} km2 lowered, mean {float(cut[cut > 0.5].mean()) if (cut > 0.5).any() else 0:.1f} m")
     return new, cut
@@ -1227,7 +1265,36 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
         wall = (h2 > lvl_near + bc["wall_m"]) | lake
         room = (ndi.distance_transform_edt(~wall) * float(T["dx"])).astype(np.float32)
         bends = dict(bc, room=room, dx=float(T["dx"]), x0=float(T["x0"]), z0=float(T["z0"]))
+    if bends is not None:
+        bends["oxbows"] = []
     V = densify(vecs, cfg["channel"]["smooth_passes"], cfg["channel"]["round_widths"], bends)
+    n_ox = 0
+    if bends is not None and bends["oxbows"]:
+        dxx = float(T["dx"])
+        for pts, ww, lv in bends["oxbows"]:
+            ri = ((pts[:, 1] - float(T["z0"])) // dxx).astype(int)
+            ci = ((pts[:, 0] - float(T["x0"])) // dxx).astype(int)
+            ok = (ri >= 1) & (ri < h2.shape[0] - 1) & (ci >= 1) & (ci < h2.shape[1] - 1)
+            if ok.mean() < 1 or sea[ri, ci].any() or lake[ri, ci].any() or (h2[ri, ci] > lv + bc["wall_m"]).any():
+                continue                                           # only on the open floor
+            m = np.zeros(h2.shape, bool)
+            m[ri, ci] = True
+            if ww > 1.5 * dxx:
+                m = ndi.binary_dilation(m, iterations=int(ww // (2 * dxx)))
+            ox_lv = lv + 0.3                                        # the floodplain's water table
+            h2 = np.where(m, np.minimum(h2, ox_lv - 1.0), h2)
+            lake = lake | m
+            lake_level = np.where(m, ox_lv, lake_level)
+            n_ox += 1
+    stats["oxbows"] = n_ox
+    if bends is not None and bends.get("sinu"):
+        sv = np.array([v for _, v in bends["sinu"]])
+        stats["sinuosity_rivers_15m_up"] = dict(n=int(len(sv)), median=round(float(np.median(sv)), 2),
+                                                p10=round(float(np.percentile(sv, 10)), 2), p90=round(float(np.percentile(sv, 90)), 2))
+    if n_ox:
+        wl = np.where(lake, lake_level, wl)
+        kind = np.where(lake & (kind != KIND["sea"]), KIND["lake"], kind)
+        bed = np.where(lake & ~chan, h2, bed)
     name = Path(tile).stem.replace("L1_", "")
     out = Path(out or OUT / "water" / f"{name}_water.npz")
     out.parent.mkdir(parents=True, exist_ok=True)
