@@ -59,12 +59,12 @@ def paint(h, dx, surface, ocean, lake=None, salt=None, mud=None, gyp=None):
     return np.clip(img, 0, 1)
 
 
-def relief_plain(h, dx, ocean, top=None):
-    """Height tints with hillshade, the same for ours and real places."""
+def relief_plain(h, dx, ocean, top=None, bright=0.0):
+    """Height tints with hillshade, the same for ours and real places. bright lifts dark low ground (0 to 0.3)."""
     top = top or max(float(np.nanpercentile(h[~ocean], 99.5)), 100)
     cm = plt.get_cmap("gist_earth")
-    t = np.clip(0.25 + 0.7 * np.nan_to_num(h) / top, 0, 1)
-    img = cm(t)[..., :3] * (0.35 + 0.85 * shade(np.nan_to_num(h), dx)[..., None])
+    t = np.clip(0.25 + bright + (0.7 - bright) * np.nan_to_num(h) / top, 0, 1)
+    img = cm(t)[..., :3] * (0.45 + 0.75 * shade(np.nan_to_num(h), dx)[..., None] + 0.5 * bright)
     img[ocean] = rgb(SEA)
     return np.clip(img, 0, 1)
 

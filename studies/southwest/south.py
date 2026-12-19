@@ -75,13 +75,13 @@ def main(name, pairs, oblique_box):
         rr, cc = (hr.shape[0] - m) // 2, (hr.shape[1] - m) // 2
         hr, sr = hr[rr:rr + m, cc:cc + m], sr[rr:rr + m, cc:cc + m]
         span = max(np.ptp(a[~o]), np.ptp(hr[~sr]))
-        ax[0, j].imshow(PI.relief_plain(a - a[~o].min(), dx, o, span))
+        ax[0, j].imshow(PI.relief_plain(a - a[~o].min(), dx, o, span, bright=0.2))
         ax[0, j].set_title(f"ours: {label}", fontsize=9)
-        ax[1, j].imshow(PI.relief_plain(hr - hr[~sr].min(), 8, sr, span))
+        ax[1, j].imshow(PI.relief_plain(hr - hr[~sr].min(), 8, sr, span, bright=0.2))
         ax[1, j].set_title(f"real: {real} ({BY_NAME[real]['note'][:55]}...)", fontsize=7)
         for a_ in ax[:, j]:
             a_.set_xticks([]); a_.set_yticks([])
-        rep["ours"][label] = dict(at_8m=measures(a, o, dx), as_40m=measures(a, o, dx, smooth_m=16.0))
+        rep["ours"][label] = dict(at_8m=measures(a, o, dx), as_real=measures(a, o, dx, smooth_m=12.0))
         rep["real"][real] = measures(hr, sr, 8.0)
     fig.suptitle(f"PROPOSAL - ours (top) beside real karst (bottom), each {pairs[0][2]:g} km across at 8 m, same colour scale per pair")
     fig.tight_layout()
@@ -95,8 +95,10 @@ def main(name, pairs, oblique_box):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], [(-66, 104, 3, "mulu", "spine at (-66, 104)"), (-62, 100, 3, "bemaraha", "limestone at (-62, 100)"),
-                       (-68, 97, 3, "seram_north", "lowland karst at (-68, 97)")], (-70, -61, 97, 105))
+    main(sys.argv[1], [(-66, 104, 5, "mulu", "the spine at (-66, 104)"), (-64, 103, 5, "tramuntana", "the spine at (-64, 103)"),
+                       (-62, 100, 5, "bemaraha", "pinnacle field at (-62, 100)"), (-68, 97, 5, "puerto_rico_karst", "lowland karst at (-68, 97)")],
+         (-70, -61, 97, 105))
+    stamp_picture(sys.argv[1])
 
 
 def stamp_picture(name="s_spine"):

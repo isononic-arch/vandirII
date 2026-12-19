@@ -252,6 +252,31 @@ def dist_sea_64(x0, z0, shape, dx, l0, reach_km):
     return out
 
 
+def coast_on_crop(x0, z0, shape, dx, fcfg):
+    """PROPOSAL, off by default (`coast_from_64` in a proposal file): the 64 m coast stage's shore types, widths and tide
+    (out/coast/coast_64.npz, written by python3 -m sim.chain) read onto an 8 m crop, so the soil stage lays beaches,
+    tidal flats, marsh and mangrove where the coast stage found them (sheltered by fetch and reefs, with the tide),
+    instead of its stand-in rules, which count any sea upwind as exposure. Shares and widths are read on smoothly; the
+    soil stage places each type by its width from the 8 m waterline and the tide's height bands."""
+    path = Path(os.environ.get("VANDIR_OUT") or ROOT / "out") / "coast" / "coast_64.npz"
+    d = np.load(path)
+    d0 = int(d["dx"])
+    ny, nx = shape
+    rr = (z0 + (np.arange(ny) + 0.5) * dx - int(d["z0"])) / d0 - 0.5
+    cc = (x0 + (np.arange(nx) + 0.5) * dx - int(d["x0"])) / d0 - 0.5
+    RR, CC = np.meshgrid(rr, cc, indexing="ij")
+    rd = lambda a, o: ndi.map_coordinates(np.asarray(a, np.float32), [RR, CC], order=o, mode="nearest")
+    out = {"class_names": d["class_names"]}
+    out["shares"] = np.stack([rd(a, 1) for a in d["shares"]]).astype(np.float32) / (250.0 if d["shares"].dtype == np.uint8 else 1.0)
+    out["shore"] = rd(d["shore"], 0) > 0.5
+    for k in ("beach_width_m", "tidal_flat_width_m", "tide_range_spring", "tide_high_water"):
+        out[k] = rd(np.nan_to_num(d[k]), 1)
+    for k in ("dune", "raised_beach"):
+        a = d[k]
+        out[k] = rd(a, 1) / (250.0 if a.dtype == np.uint8 else 1.0)
+    return out
+
+
 def coast_pre(ocean, h, lat, x0, z0, dx, l0, vcfg, fcfg):
     """Distance to the sea and the nearest shore's openness and salt, once over the whole work area (as the water
     fields), so crops agree at their seams; the distance also reads the whole map's sea beyond the work area."""
@@ -307,7 +332,8 @@ def run_crop(wdir: str, win, inner, out_path: str, fcfg_path: str = str(CONFIG))
     f.update(dx=int(dx), x0=int(x0), z0=int(z0))
     t0 = time.time()
     scfg = soil_cfg(fcfg)
-    s_out = SO.build(f, cfg=scfg)
+    cs = coast_on_crop(x0, z0, f["h"].shape, dx, fcfg) if (fcfg.get("coast_from_64") or {}).get("enabled") else None
+    s_out = SO.build(f, cfg=scfg, coast=cs)
     t_soil = time.time() - t0
     vcfg = veg_cfg(fcfg)
     vf = {k: f[k] for k in ("h", "ocean", "rain", "temp", "runoff", "q", "surf", "sed", "units", "riv_class", "riv_lake", "lat")}

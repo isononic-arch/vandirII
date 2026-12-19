@@ -10,7 +10,7 @@ veg:
     #    s_spine tile had no community. Real tropical moist forest grows there (Puerto Rico's lower Luquillo slopes at
     #    1.5 m, Trinidad's semi-evergreen forest). Seasonal forest is opened upward to alpha 1.
     tropical_seasonal_forest:
-      when: {tc: [16, 18, null, null], alpha: [0.64, 0.74, null, null]}
+      when: {tc: [16, 18, null, null], alpha: [0.64, 0.74, null, null], pe: [null, null, 1.6, 2.0]}   # only the gap: wetter is rainforest
     # 2. Tropical limestone forest: on wet-season limestone with thin soil and outcrop, a lower, semi-evergreen forest
     #    with many endemics stands on the karst towers and pinnacles; it takes the pinnacle fields and steep limestone.
     tropical_karst_forest:
@@ -36,11 +36,14 @@ climate:
     km: 2.0
     gain_per_100m: 0.08
     clip_100m: 3.0
-# 4. Mangrove on sheltered warm shores. On South's swamp shore the soil stand-in put beach sand on 12.6 km2 of low shore
-#    (below 3 m, within 300 m of the sea) at wave exposure 0.24 to 0.40 and 24.6 C, mangrove mud on almost none: the
-#    stand-in let mangrove grow only where exposure is under about 0.2. Real Caribbean and Banda mangroves line every
-#    shore sheltered by reef or barrier where waves stay under about half a metre (Guadeloupe's Grand Cul-de-Sac Marin,
-#    Seram Bay). Here mangrove holds to exposure 0.45, fading out by 0.6; beaches keep the open, wave-beaten shores.
-soil:
-  coast:
-    mangrove: {expo: [0.6, 0.15]}
+# 4. Mangrove (NOT here): on 8 m tiles the soil stage lays down the 64 m coast stage's shore types, which replace its own
+#    stand-in rules, and South's swamp shore is typed as beach at 64 m (12.6 km2 of low shore under 3 m within 300 m of
+#    the sea: beach sand 97 of 255, mangrove mud 4, at wave exposure 0.29 to 0.42 and 24.6 C). A mangrove rule has to
+#    go into the coast stage (sim/coast.py, shared with the 64 m map) or an 8 m coast step: held as a finding for the
+#    lead. The stand-in's exposure limit is now configurable (soil.coast.mangrove.expo, default unchanged).
+# 5. Mangrove, the fix that works: the 64 m coast stage already types South's swamp shore as mangrove (1,142 cells, mean
+#    waves 0.13 m, spring tide 0.85 m: sheltered behind the reefs), but the 8 m tile chain ran the soil stage without it,
+#    so the stand-in rule decided, and it counts any sea upwind as exposure (0.5 to 0.99 on that shore): beach sand won.
+#    With this the 8 m soil lays the coast stage's types by their widths from the 8 m waterline and the tide bands.
+coast_from_64:
+  enabled: true
