@@ -114,6 +114,7 @@ estuary:
   channel_depth_m: 2.5     # ... cut this far under mean sea level on its axis (the Deben holds 2 to 4 m at low water)
   bend_channel_widths: 10  # the low-water channel bends at about this many of its widths (Leopold and Wolman: 10 to 14)
   bend_amp: 0.35           # ... swinging this share of the half width either side of the axis
+  channel_width_var: 0.35  # its width varies by this share (pools in the bends, shallows on the crossings)
   edge_noise: 0.08         # the marsh edge and high-water line wander by this share of the half width
   edge_noise_m: 64         # ... over about this length
   marsh_from: 0.8          # salt marsh from this share of the half width out to the high-water line

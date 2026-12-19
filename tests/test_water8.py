@@ -43,3 +43,26 @@ def test_no_fall_on_loose_sediment_or_a_steady_steep_creek():
     zb[50:] -= 12.0
     _, kind = W.profile_levels(zb, s, np.full(len(s), 0.5), np.full(len(s), 6.0), np.zeros(len(s), bool), pc)
     assert not (kind == W.KIND["fall"]).any()
+
+
+def test_drowned_valley_only_lowers_and_has_channel_flats_and_marsh():
+    ec = yaml.safe_load(open(W.CONFIG))["estuary"]
+    dx = 8.0
+    ny, nx = 160, 400
+    x = np.arange(nx) * dx
+    y = (np.arange(ny) - ny // 2) * dx
+    X, Y = np.meshgrid(x, y)
+    h = 0.004 * X + 0.12 * np.abs(Y) + 0.5          # a valley rising inland at 4 m a km, sides at about 7 degrees
+    hw = np.full(h.shape, 1.15)
+    pr = np.full(nx, ny // 2)
+    pc = np.arange(nx)
+    sd = pc * dx
+    path = pr * nx + pc
+    Wx, n = W._reach(h, path, sd, 400.0, 10.0, hw, ec, dx)
+    assert 50 < n < nx
+    new = W._drown(h, hw, pr, pc, sd, Wx, n, ec, 0.0, -ny // 2 * dx, dx, 0.3)
+    assert np.all(new <= h + 1e-9)
+    lowest = new[:, 5: n // 2].min(axis=0)           # the low-water channel swings, so take each section's lowest point
+    assert (lowest < 0).mean() > 0.9                # ... it lies under mean sea level
+    band = new[:, 40]
+    assert ((band > 0) & (band <= 1.2)).sum() * dx > 60    # flats and marsh between mean sea level and high water

@@ -743,6 +743,10 @@ def _drown(h, hw, pr, pc, sd, Wx, n, ec, x0, z0, dx, phase):
     lam = ec["bend_channel_widths"] * 2 * ch * np.maximum(B, 1.0)
     off = ec["bend_amp"] * B * np.sin(2 * np.pi * s_al / np.maximum(lam, 1.0) + phase)
     uc = np.abs(lat - off) / np.maximum(B, 1.0)
+    # the low-water channel widens in the bends' pools and narrows on the crossings between them, and wanders in width
+    # over longer reaches (two waves of unrelated length, keyed on position along the axis and on the mouth's place)
+    ch = ch * (1 + ec["channel_width_var"] * (0.6 * np.cos(4 * np.pi * s_al / np.maximum(lam, 1.0) + phase)
+                                              + 0.4 * np.sin(2 * np.pi * s_al / 1900.0 + 2.1 * phase)))
     from render.testworld import value_noise
     noise = value_noise(int(x0 // dx) + clo, int(z0 // dx) + rlo, max(gy.shape), max(int(ec["edge_noise_m"] / dx), 2),
                         4242)[:gy.shape[0], :gy.shape[1]]
