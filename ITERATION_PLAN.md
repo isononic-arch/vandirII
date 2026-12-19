@@ -1,7 +1,7 @@
 # Iteration plan: the regional pass (M3), run with Nick away
 
-Drafted 19 December 2026 for Nick to review. Nothing below starts until Nick says go, except the 8 m third cut,
-which is already running. Where the work stands is in `HANDOFF.md`; the full item list is
+Approved by Nick on 19 December 2026 ("Yes. Go for it."); his answers to the questions at the end are in
+`DECISIONS.md` under that date. Where the work stands is in `HANDOFF.md`; the full item list is
 `studies/layout/world_checklist.md` (168 items, 42 ticked, 111 first built at 8 m) with homes and test tiles in
 `studies/layout/interest_plan.md`.
 
@@ -58,7 +58,7 @@ Known flaws that get closed inside these iterations:
 - Anything at 8 m that is on the checklist, shown as a labelled proposal with pictures.
 - Settings in the `region`, vegetation, soil and coast blocks that leave the 64 m map unchanged.
 - Bug fixes, tests, measurements against real places, studies.
-- Starting, checking and closing extra cloud sessions (cap in question 4).
+- Starting, checking and closing extra cloud sessions.
 - Commits and pushes to the working branch, the draft pull request, `HANDOFF.md`, `DECISIONS.md` rows for rulings
   already given.
 
@@ -90,7 +90,10 @@ work does not stop, and show both when Nick is back. Switching later costs compu
 - `HANDOFF.md` kept current, so any new session can pick up.
 - A running list of questions for Nick at the end of each report, each with the default I used.
 
-## Questions for Nick before leaving (my default in bold)
+## Questions put to Nick (my default in bold)
+
+Answered on 19 December: 1 North and East next; 2 yes to both; 3 hold the batch; 4 as many sessions as needed;
+5 not answered, so the default stands.
 
 1. **After West's ground is done, which lands next?** **North and East at the same time, each in its own cloud
    session**; or one at a time; or a different order.

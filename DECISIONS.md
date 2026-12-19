@@ -87,6 +87,22 @@ Rulings from the layout review and this session. The pieces themselves stay prop
 | The map frame is not grown north | Found while preparing the rebuild | Dropped from the owed list. North's shelf does reach the top edge, but as a flat floor 100 to 130 m deep with no slope towards the edge, and the generated sea beyond the map has its floor about 113 m down (y -50), so the two meet at the same depth. Growing the frame would add cells and a re-check for nothing visible |
 | West's dry-side river stays as it is | Shown the trunk river trial re-run with no strait (13 to 14 m at the mouth, the basin-head river down from 20.8 to 18.9 m) and asked whether to leave the river and give it a proper estuary at 8 m: "Yes I think so. Describe the original problem but I think it's fine." | No trunk river. West's dry side keeps its own small rivers (the biggest is 11 m wide on the whole map, from a 130 km2 basin) and gets a real estuary at its mouth in the 8 m pass. The grain land is rain-fed (0.49 m a year, 130 km2 prime and 229 km2 good cropland on West) and its grain goes to New Vanton by sea. The trial stays in `studies/layout/west_trunk_river/` as the record, switched off |
 
+## Settled by Nick, 19 December 2026
+
+Nick's answers to the five questions in `ITERATION_PLAN.md`: "Yes. Go for it. North and east go next. East- true North-
+yes, ice forms not sure exactly what you mean. Ok. As many cloud sessions as you want. Keep the machine running if more
+efficient. Go for it"
+
+| Topic | Nick's words | What it means |
+| --- | --- | --- |
+| The iteration plan runs | "Yes. Go for it." | `ITERATION_PLAN.md` is the order of work, with its lists of what runs without asking and what is prepared but not applied |
+| North and East follow West | "North and east go next." | Each in its own cloud session, at the same time as West's later iterations |
+| East's fine relief | "East- true" | The collage of real detail from several dry places is used for now (provisional), while our engine is taught rare desert floods beside it |
+| North's fine relief | "North- yes" | The 64 m ice-carved ground is kept and ice forms are added on top. Nick was not sure what "ice forms" means: explained to him the same day, and his yes stands unless he says otherwise once he has seen the first tile |
+| Changes that need the 64 m whole map | "Ok." | Held as one batch with before and after pictures; not applied without Nick |
+| Cloud sessions | "As many cloud sessions as you want." | No cap |
+| Where to stop | Not answered | The plan's default applies until Nick says otherwise: maps, oblique views and drop reports; no blocks |
+
 ## Proposals awaiting Nick
 
 - The block writer and the sea generator: `render/README.md` (our own numpy writer; the datapack that replaces the overworld generator). The generated floor in it is still flat; the noisy floor Nick ruled is owed.
