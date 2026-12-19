@@ -309,6 +309,31 @@ Third round, 15:00 to 16:05 UTC on 19 December (none merged):
   its queue, even when sent with priority next. Answer such a report with one line naming the times of the unread
   messages.
 
+Fourth round, 16:20 to 17:00 UTC on 19 December:
+- MERGED (0f9a3ec, 214 tests): the West worker's last finish rules. The summit clip now squashes a spire into the
+  last 10 m under its cap, so it stays a peak (`summit_clip_band_m`). Off gentle ground a hollow with no cause (no
+  64 m lake, not dug by ice) holds no water (`clean_nocause_depth_m`): west_1 had a 6 m pond under a crest, west_2
+  two ponds 16 and 19 m deep on hillsides. `studies/region/crest_lakes.py` lists lakes over 200 m with their cause.
+- west_1 is FINAL: `out/region/L1_west_1_v4.npz` (16:40 UTC). Do not overwrite it. Inside the block test box only
+  38 cells moved more than 1 m (the granite knob's top, 482.6 to 467.6 m against a 64 m summit of 470 m).
+- west_2 is eroded and checked: summits -0.1 to +0.8 %, inflow total 1.0 m3/s (no re-run needed), lake 34.0 m
+  against 34.0 m, long-wave difference 0.15 m, 89 min, 7.9 GB. Open: its flows run 1.11 to 1.31 of the 64 m map
+  (trunk 7.86 against 6.39 m3/s); the worker measures how much is moved divides and how much runoff.
+- No more finish-rule changes until all six West tiles are eroded (order: west_4, west_5, west_3, west_6), then
+  the strip joins and the mosaic.
+- Block test tile for Nick cut from west_1 final: `out/testtile_v4/` (script kept in the lead's scratchpad; the
+  steps are tile_chain, `render.tile write`, `verify`, `pictures`, then the Paper check).
+- East (dada941): recipe C (our network kept whole, real hillside texture under 250 m faded near channels, 52 s)
+  is East's working recipe, 10 of 11 measures. Not passed by eye: patchwork, two straight slots, a yardstick range
+  too wide to mean much. All of East waits for the grid-grain work below.
+- GRID GRAIN, a new side session (`session_01Ejhtby5AacWW68r22KpPPo`, branch `claude/m3-grid-grain`, brief
+  `studies/sessions/grid_grain.md`). Two things found by East: (A) the 8 m kernel favours the grid axes at 16 to
+  160 m (diagonal over axis power 0.29 to 0.55 on a round cone); (B) valleys run in straight 45 and 90 degree
+  lines 1 to 4 km long, inherited from the 64 m map's eight-way routing through the pins. The lead's reading is
+  that the diagonal grain East saw growing back at 256 to 640 m is B, not A. Fixes are 8 m only and off by
+  default; the 64 m cause goes to Nick's batch. West shows B less (the trunk curves, some tributaries run due
+  north-south): `out/review/west_grain/`.
+
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
