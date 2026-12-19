@@ -1900,6 +1900,9 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
       wander_m: 30                # ... beds follow the design's dip wander
       thickness_wander: 0.6       # iteration 1: each bed's hard share x (1 +- this) and hard beds pinch out sideways into lenses
       lens_m: 600                 # ... this long, so faces show uneven ledges, not evenly ruled stripes
+  inflow_steps: 4                 # iteration 1 (PROPOSAL): a river entering the box puts its water on the 8 m ground 4 64 m cells
+                                  # ... down its 64 m course, where it runs in its own valley (the first cell's lowest point can drain
+                                  # ... to another valley: on West's dry side a river lost 91 to 96 % of its flow that way)
   pin_as_uplift: true             # the long-wavelength pin applied as slow uplift or sinking over each chunk of steps, not at once
   pin_memory: 0.5                 # ... with memory: the uplift also keeps up with the erosion it met in earlier chunks (0 = plain relaxation)
   pin_years: 5000                 # ... recomputed this often in the sea-level cycle (the relief stage: every relief.nudge_every steps)

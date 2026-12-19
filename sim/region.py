@@ -369,7 +369,26 @@ class Whole:
         into = inside.ravel()[rc]
         qn = self.natural_q().ravel()
         out = np.zeros((r1 - r0, c1 - c0))
-        rr, cc = rc[into] // nx - r0, rc[into] % nx - c0
+        tgt = rc[into]
+        # Iteration 1 (the West water session's find): the 8 m inflow goes on the lowest fine cell of its 64 m cell, and
+        # in the first 64 m cell inside the edge that cell may drain to another valley (on the dry side it sent a river
+        # 12 km south to another mouth). So each inflow follows the 64 m receivers `inflow_steps` cells into the box,
+        # staying a cell clear of the edge and out of the sea, where the river runs in its own valley.
+        n_in = int((self.cfg.get("region") or {}).get("inflow_steps", 0))
+        if n_in > 0:
+            sea_f = sea.ravel()
+            for k in range(tgt.size):
+                t = tgt[k]
+                for _ in range(n_in):
+                    j = recv.ravel()[t]
+                    if j < 0 or sea_f[j]:
+                        break
+                    jr, jc = divmod(int(j), nx)
+                    if not (r0 + 1 <= jr < r1 - 1 and c0 + 1 <= jc < c1 - 1):
+                        break
+                    t = j
+                tgt[k] = t
+        rr, cc = tgt // nx - r0, tgt % nx - c0
         np.add.at(out, (rr, cc), qn[cells[into]])
         return out
 

@@ -567,3 +567,36 @@ def test_ice_stage_clips_its_context_at_the_map_edge():
     h2, sed2, ice_max, lake, rec = region.ice_stage(W, h, sed, box, 8, cfg, rg)
     assert h2.shape == h.shape and ice_max.shape == h.shape and np.isfinite(h2).all()
     assert np.abs(h2 - h).max() < 200.0                        # its own ground came back, not a neighbour's
+
+
+def test_an_inflow_is_placed_down_its_own_64m_course_not_on_the_first_cells_low_point():
+    """Iteration 1: a river entering the box across its west edge runs east along row 5 at 64 m. In the first 64 m cell
+    inside the box, the lowest 8 m cell is a hollow in its corner that drains north (to another valley). The inflow must
+    go on the 64 m cell four steps down the river's course, on its lowest fine cell, which lies on the river."""
+    n = 14
+    W = region.Whole.__new__(region.Whole)
+    W.dx, W.x0, W.z0 = 64, 0, 0
+    W.cfg = {"run": {}, "region": {"inflow_steps": 4}}
+    recv = np.full((n, n), -1, np.int64)
+    for r in range(n):
+        for c in range(n):
+            recv[r, c] = r * n + c + 1 if (r == 5 and c < n - 1) else -1
+    q = np.zeros((n, n))
+    q[5, :] = 3.156e7 * (1.0 + 0.01 * np.arange(n))             # 1 m3/s on the river
+    W.l0 = dict(recv=recv, ocean=np.zeros((n, n), bool), q=q)
+    box = (2 * 64, 12 * 64, 0, n * 64)                           # the box starts at column 2; the river crosses its west edge
+    qin = W.inflow(box)
+    r, c = np.argwhere(qin > 0)[0]
+    assert (r, c) == (5, 4) and np.isclose(qin.sum(), q[5, 1])  # four cells down the course (box column 0 + 4)
+    f = 8
+    h = np.full((n * f, 10 * f), 50.0)
+    h[5 * f + f // 2, :] = 10.0 - 0.01 * np.arange(10 * f)       # the river's 8 m line along the middle of row 5
+    h[5 * f + 2, 2] = 0.0                                        # the hollow in the first cell's corner, draining away
+    P = np.zeros(h.shape, np.float32)
+    region.place_inflow(P, qin, h, 8, f)
+    i, j = np.argwhere(P > 0)[0]
+    assert i == 5 * f + f // 2 and 4 * f <= j < 5 * f           # on the river line, inside the 64 m cell four steps in
+    W.cfg["region"]["inflow_steps"] = 0                          # the old rule put it in the hollow
+    P0 = np.zeros(h.shape, np.float32)
+    region.place_inflow(P0, W.inflow(box), h, 8, f)
+    assert tuple(np.argwhere(P0 > 0)[0]) == (5 * f + 2, 2)
