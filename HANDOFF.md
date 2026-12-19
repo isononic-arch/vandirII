@@ -185,6 +185,7 @@ Still running when this was written (check before starting any of them again):
 | West's coast at 8 m (iteration 3), started 19 December | cloud session `session_01EjhtbyH5vwFAVFdGhM8Au8` | `claude/m3-west-coast` |
 | South-west and South at 8 m (iteration 8), started 19 December | cloud session `session_01EjhtbuuhUWS8ZcKctTr68q` | `claude/m3-southwest` |
 | The Kostati chain, outer ring, middle island and New Vincentia at 8 m (iteration 8), started 19 December | cloud session `session_01EjhtbyHgf6quMPutSbmLPp` | `claude/m3-islands` |
+| Rock fabric at 8 m: structure-controlled relief on bare rock (beds, joints, ledges), a fresh approach after three failed rule-based tries at North's fjord walls; started 13:15 UTC on 19 December, brief `studies/sessions/rock_fabric.md` | cloud session `session_01EjhtbtsHbB83WQy3zNXVSh` | `claude/m3-rock-fabric` |
 
 North's state on 19 December, 10:30 UTC: its first all-of-North run (commit 32f4892 on `claude/m3-north`) was made
 on the off-base map and before the lead's review reached it. It is development only: do not show or merge it.
@@ -210,6 +211,26 @@ ragged lakes, trough numbers and the seam (99.94 %); does not pass on soft walls
 no cliff bands), diagonal streaks south of the long lake, 64 m staircases on one lake shore, too many deltas (51).
 Ordered: gullies along true fall lines (rule against a short kernel run), a sharpness number against real 10 m
 ground, the notch, then the plateau tile; a draft of all of North is allowed after that (3 minutes a tile).
+
+Side sessions' first tiles, reviewed by the lead by 13:35 UTC on 19 December (none merged yet):
+- North (1249bd5): shores, deltas (5 a tile), cirques pass; walls fail by eye a third time (clean chutes on a smooth
+  wall; a 12,000-year kernel run softens them: sharpness 0.10 against the rule's 0.22 and real 0.22 to 0.37), so
+  wall texture went to the rock fabric session. North keeps: plateau (lakes 1.8 per km2 against real 2.2 to 3.8,
+  knobs 6.7 m against 8.7), the draft of all North. The diagonal streaks at (-74, -62) are broad-band (150 to 700 m)
+  in the 64 m ground; two 8 m filters moved summits 5 to 10 m and are parked (`sim.iceforms.notch64`).
+- South-west and South (361d01a): keep the salt lake water balance (big lake 3.08 km2, 29 m deep, 11.7 m below
+  its 64 m spill; the small lake is a playa), lava ages flow by flow, `region.relief.k_factor=30` for South-west
+  (Langbein and Schumm), cones in fissure rows, fans 5.5 degrees. Fails: the old shield flank is smooth beside
+  Kohala and Tenerife south; cones merge into lumps; age units are blobs. Fresh lava is 50 km2 on one tile (plan:
+  20 to 40 for the land): kept, noted for Nick. The session also has South's plant faults (no community for hot
+  steep karst, round patches 3 to 4 km across, mangrove 0.08 km2) as switched-off proposals, and fixed a fog seam
+  in `sim/tile_chain.py` and `sim/veg.py` (check on merge).
+- Islands (0034bca): the high island passes above water with island settings (erosion speed-up 4, creep 0.01:
+  median slope 23.7 against Moorea 20.2, Tahiti 24.6, Kauai 27.0). Reef (`sim/reef8.py`) needs one round: smooth
+  arcs for the rim, patch reefs under water, a sandy lagoon floor, lagoon depths checked against charts. The
+  barrier lagoon goes from 100 to 250 m deep at 64 m to 27 to 36 m. The regional pass leaves 14 to 37 m hills on
+  reef flats; the reef step corrects it and must be the last step on every reef land.
+- West's water and West's coast: no first tile yet (harbour tile on the fourth cut takes 95 minutes).
 
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
