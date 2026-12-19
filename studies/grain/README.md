@@ -108,8 +108,13 @@ bearings. Real ground: diagonal over axis 0.79 to 1.25, straight 0.0 to 1.4 %.
 The East re-roll (failure noise 0.15 -> 0.1501 on the iso run) came out identical to three decimals: failure slopes
 do not act on East's gentle ground, so it gives no noise floor there.
 
-West's warp with more short waves moved creeks and ponds on the low flat at the harbour head (shore p90 102 m). Since
-then the warp and the jiggle also fade out on low ground (`low_m: [5, 20]`: none where the 64 m ground is under 5 m).
+West's warp with more short waves moved creeks and ponds on the low flat at the harbour head (shore p90 102 m). Every
+warp run also closed a drowned valley on the box's south shore that the 64 m map holds open: sea share in a 0.7 km
+window 0.36 in the base, 0.34 with iso creep, 0.00 to 0.02 with any warp; the 64 m map has 0.16.
+- The first fix faded the shift on low ground by height (`low_m: [5, 20]`). It made things worse: a height fade
+  shears a valley's walls, 15 to 30 m up and shifted 30 to 60 m, into its unshifted floor one 64 m cell away.
+- The fade is now by distance: none on 64 m ground under 5 m, in full 500 m from it (`low_m: 5`,
+  `low_fade_m: [0, 500]`). The West box is being re-run with it.
 
 Coast: the box's shore moved by a median 8 m (one cell) in every West run, the re-roll included (p90 29 m re-roll, 40 m
 iso, 51 m warp). Any change to the kernel re-rolls a run's details, coast included: 46 % of the base's shoreline cells
@@ -145,6 +150,32 @@ What the numbers say:
   straight, sharp diagonal creases, crests and planar diagonal facets carried from the 64 m map (and its 256 m ripple).
   A shift on 64 m cells cannot bend them below about 300 m. The spectral ratio on one 6 km box also swings from run to
   run (the 100 m warp read 6.1 / 7.7 where the 60 m warp read 4.9 / 5.7), because a handful of big creases dominate it.
+
+### Seam: two neighbouring boxes
+
+East box A (x 28..34) and box B (x 31..37), y -9..-3, overlapping 3 km (18 km2), each run alone with its own 4 km margin
+(`python3 -m studies.region.seam`; pictures `pictures/seam_gg_east_*.jpg`):
+
+| | land within 1 m | p99 | max | sea disagreeing | big-river cells shared |
+|---|---|---|---|---|---|
+| options off | 100.0 % | 0.06 m | 2.1 m | 0 | 100 % |
+| iso creep + warp + jiggle | 99.8 % | 0.37 m | 5.6 m | 0 | 100 % |
+
+Slightly worse than today, well above the project's pass mark (98.8 %). The shift fields are the same in the overlap.
+The differences come from each box's kernel running on its own margin.
+
+### Cost (6 km box, 14 km work box with its margin, 3.1 million cells at 8 m, on a shared 4-core machine)
+
+| run | minutes | relief | sea cycle | peak GB |
+|---|---|---|---|---|
+| East base | 14.9 | 6.8 | 6.3 | 2.34 |
+| East iso | 15.2 | 6.8 | 6.5 | 2.32 |
+| East iso + warp | 16.2 | 7.2 | 7.0 | 2.36 |
+| East iso + warp + jiggle | 18.0 | 8.5 | 7.2 | 2.41 |
+| East B base / with the options | 15.9 / 16.9 | | | 2.36 / 2.37 |
+
+About +5 to +15 % time (the machine was shared, so the spread is wide) and under 0.1 GB. The warp and jiggle
+themselves cost seconds; the rest is the isotropic creep's extra arithmetic.
 
 ## The cause at 64 m (for Nick's 64 m batch: written up, not applied)
 
