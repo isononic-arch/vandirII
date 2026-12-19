@@ -203,6 +203,56 @@ of rim agree). Ours stands on hilly ground, so its rim is measured against the g
   (0.6 m of rain) and Lonar (0.75 m) keep salt lakes.
 - Still to judge by eye: the rim stands less proud than Meteor's because ours sits among hills of 100 to 300 m.
 
+## Round 3 (after the lead's review of 771ba4a): recipe C, sharp yardsticks, the fourth cut
+
+Merged the fourth cut of the 8 m pass. Tile 1 run three ways from one sea-level state, notch on; scored against the
+eight sharp (USGS 3DEP 10 m) dry places only: Diablo, John Day, Badlands of South Dakota, Painted Desert, Mecca
+Hills, Book Cliffs (Woodside), Panamint fans, Zabriskie badlands. Spain's 5 m lidar model is not reachable from this
+session (centrodedescargas.cnig.es gives an empty reply; its download is an interactive form).
+
+| | C (default) | B | A |
+|---|---|---|---|
+| Inside the sharp real range (of 11) | **10** | 8 | 6 |
+| 64 m channels kept as 8 m valley bottoms (pass mark 95 %) | 97.6 % | 95.6 % | 97.7 % |
+| Fine drainage, km/km2 (real 5.3 to 15.8) | 6.4 | 5.7 | 3.3 |
+| River concavity (real 0.12 to 0.50) | 0.59 | 0.58 | 0.53 |
+
+- **Recipe C** (`transfer.recipe: C`): our kernel's own 8 m network is kept whole as the skeleton; the real band under
+  about 250 m is added on top (x 0.8) only as hillside texture, fading in from 8 to 40 m away from every channel of
+  0.03 km2 or more; no unifying pass (it would cut a second network). 52 s per tile against 6 min for B.
+- A on the fourth cut is too smooth in dry country (fine drainage 3.3, hilltops nearly flat): the fourth cut fades
+  fine incision on gentle 64 m ground, and East's lee hills are mostly gentle at 64 m.
+- By eye (`pictures/lineup_east_dry.jpg`): C and B read as organised valleys with gullied slopes, closer to Diablo and
+  John Day than to the 10 m badlands, which are far more finely cut than anything we make. C inherits the kernel's
+  straight narrow trenches (spot 2): the same window of A has 510 cells cut over 4 m into narrow trenches, C 867.
+- Ponds: none inside tile 1. Off the limestone a hollow that cannot keep 1 ha of water is silted to its spill level;
+  on the limestone it is a dry doline.
+- Dolines are soft bowls, (1 - q^2)^2, depth 0.04 to 0.12 of the width (the funnel's sunlit wall read as a crater rim);
+  blurred to 25 m their depth/width is 0.031, inside the real 0.011 to 0.039.
+- Crater (fourth cut): 1,270 m, depth/width 0.124, rim 40 m above the old ground, walls 32.5 degrees, floor 253 m; the
+  seasonal pond is a mask on a dry playa; the apron's hummocks scale with the ejecta and its edge follows the lobes.
+  Still wrong: the valleys the apron blocked are silted into a broad flat east of the rim; they should be cut through.
+- Cones (picture only): a little oval, horseshoe breaches, flows that widen into lobed fronts, fill low ground,
+  levees and ragged edges.
+- Seam on the fourth cut with C: 97.5 % within 1 m (bar 98.8 %): C keeps the whole of our kernel's box-to-box
+  difference (no unifying pass to blur it); the real detail itself matches to the bit. The lead's catchment-cut join
+  (`python3 -m sim.region join`) is the cure; not yet tried.
+
+### The 256 m diagonal ripple and the kernel's streaks
+
+- The whole map carries a diagonal ripple of exactly 4 cells of 64 m (256 m), 4.1 times the background power there.
+- `sim/finetools.notch_ripple` (a local Gabor notch, overlapping windows agree to 1e-13) takes it to 0.35 on the
+  map. Notching only the 8 m pass's starting ground left it at 1.36 after refinement but the relief stage regrew it
+  (3.75) and the sea-level cycle doubled it (7.0): the pass reads the un-notched map for its slope floors, pins and
+  targets. With both whole-map surfaces notched (`region.notch_ripple`, one marked block, off by default): 1.36 after
+  refinement, 1.75 and 2.9 during the relief stage, 3.5 at the end. The 8 m kernel regrows diagonal grain at 256 to
+  640 m by itself; the tile's hillsides face every way equally.
+- The 45 degree streaks are not flow routing: on planar slopes the kernel's small channels are no more grid-aligned
+  than chance (24 % within 5 degrees of a grid direction against 22 %; diagonals 8 % against 11 %). On a round cone the
+  kernel's short waves favour the grid axes (diagonal over axis power 0.29 at 16 to 40 m, 0.39 at 40 to 80 m, 0.55 at
+  80 to 160 m) while slope directions show none (0.98): an anisotropy in its four-neighbour steps (nonlinear creep
+  fluxes or facet slope failure). Handed to the lead (the kernel is theirs).
+
 ## East's missing puy cones (`pictures/cones.jpg`, `cones_oblique.jpg`): a proposal for the 64 m batch
 
 The design puts four young scoria cones with six vents in East's graben (`puy_1` to `puy_4` in `config/planet.yaml`), but
@@ -240,4 +290,5 @@ picture only; nothing is written back.
   east of its rim.
 - The desert-flood engine closes half the drainage gap; it stays a study (not in `sim/lem.c`).
 - The cones are a picture only until Nick's 64 m batch.
-- `sim/transfer.py` borrows helpers from `studies/relief/`; they belong in `sim/` once B is confirmed.
+- Seam 97.5 % on the fourth cut with C: needs the catchment-cut join.
+- Our dry hills are less finely cut than real 10 m badlands; the kernel regrows a diagonal grain the notch cannot stop.
