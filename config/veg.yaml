@@ -66,6 +66,11 @@ wobble:                   # no belt edge may be a straight line (the 64 m rain h
   belt_deg: 0.35          # climate belts (seasons, wind) wobble by this many degrees of latitude (about 1.5 km)
   belt_scale_m: 14000
 
+land_rules:               # per-land limits on what grows (sim/veg.py, land_rules). A land not on the map changes nothing
+  cold_isle:              # the cold north-west island (PROPOSAL, studies/layout/cold_island). THE LEAD'S CALL, default on:
+    no_trees: true        # no woodland on it. Jan Mayen, Heard, Bear Island and the Faroes are treeless in the wind and salt spray,
+    tree_canopy_min: 0.4  # though the summer is warm enough for birch scrub on the Faroes. Willow and dwarf-birch scrub (canopy 0.3) stays
+
 cold_current:             # Nick, 18 December: a cold current along South-west's south-west coast only (California and Canary
                           # currents; the Namib and Baja as the look). PROPOSAL: path, widths and effects are first estimates
   path_km: [[-97, 8], [-93, 19], [-85, 27], [-80, 36], [-75, 43], [-68, 48]]   # offshore, about 3 to 6 km from the coast

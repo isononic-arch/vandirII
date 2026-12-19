@@ -74,13 +74,14 @@ incise:                         # gullies cut by a short run of channel cutting 
   weak_thr_m: 6                 # ... quarry depth: gullies follow crush zones and weak joints, not every fall line
   k_base: 0.1
   min_deg: 28                   # no gully cutting on ground gentler than this (smoothed over 24 m): no slots across plateau lips
-  max_share: 1.3                # no cell cut more than this x the unit's gully_m
+  max_share: 0.8                # no cell cut more than this x the unit's gully_m
   recentre: true
   recentre_m: 300
 
 quarry_share: 1.0
 quarry_recentre_m: 300          # the block step's mean change over this is taken back out (the wall keeps its place)               # block quarry amplitude after the gullies are cut
 despeckle: true                 # 3 x 3 median on the exposed cells after the block step
+no_steepen_over_deg: null       # set (for example 46 on West) to trim no face steeper than before where it already passed this
 summit_guard_m: 1000            # no ground raised above the highest point of the ground before within this
 search_m: 1.0                   # vertical step of the block search (m)
 failure_trim: true              # trim faces steeper than the rock holds at 8 m
@@ -108,7 +109,8 @@ units:
                                  # ... beds, weak joints and the ramps, not from every block)
     scour_slot_cut: 0.95         # weak-joint trenches nearly gone on scoured ground (they closed into strings of tiny lakes)
     scour_bed_cut: 0.9           # beds nearly silent on scoured ground (folded beds crossing near-flat rock drew bull's-eye rings)
-    gully_m: 80                  # depth of a full gully on bare wall (real fjord-wall couloirs: 20 to 80 m)
+    gully_m: 150                 # cutting rate of a full gully on bare wall (gives couloirs 15 m or deeper with a 95th percentile near
+                                 # ... 50 to 60 m, as on Romsdal and Lysefjord; the cap below holds the deepest)
     hard_gain: 0.6               # how much the map's hard and soft units (by erodibility) add to the strength contrast
     trim_deg: 74                 # steepest face held at 8 m (real p95 over 48 m: 59 to 71)
     families:

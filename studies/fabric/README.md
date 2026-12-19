@@ -115,6 +115,15 @@ the 16 x 16 km tile alone; run inside `sim.iceforms` on its haloed ground, 8 min
 The foliation folded at outcrop scale (70 m over 700 m) is an 8 m texture only: it says nothing about the map's own
 folds (3.6 km long), which stay as they are.
 
+### Fourth round: the low side raised (walls only)
+
+Crush-zone gullies cut faster (gully_m 150, capped at 0.8 x that x the ice factor): on the whole tile, walls only,
+spectral slope -4.04, sharpness 0.74, steepest 48 m 60.6; bands 0.52, 0.56, 0.61, 0.37 of the real median
+(16-32 to 128-256 m); couloirs 5 m or deeper: median spacing 48 m, depth median 7.8 m, 95th percentile 37 m (real 48,
+8.9, 40); 15 m or deeper every 194 m, median 28 m, 95th percentile 76 m. Moves: summits and trough floors 0 m (walls
+only leaves gentle ground alone), no new sea, shore land within 22 m (99th percentile), walls -41 to +39 m, deepest
+cut 142 m; land slope 90th percentile 44.7 to 49.6 degrees. The table above is the third round.
+
 ### Walls only (the lead's pass, 19 December)
 
 The lead passed the walls as a proposal and did not pass gentle ground. `walls_only: true` (the default in
@@ -145,6 +154,35 @@ joint lines between them, and smooth lobed lochs in the hollows. The next try sh
 at all: knobs from rock strength varying in patches (not along planes), abraded by a short run of ice erosion that
 works faster on weak rock (as `sim.iceforms` scour does at 64 m), then the lochs from North's lake code. A fresh agent
 should take it, starting from the measures and yardsticks here (`studies.fabric.measure.knobs`, places `lewis`, `vidda`).
+
+## Second tile: West's harbour tile (the granite knob and a range face)
+
+West is wet, forested and soil-mantled (the Oregon Coast Range kind), so here the fabric acts only where the 8 m soil
+step (`sim.tile_chain`) maps bare rock, and never leaves a face steeper than it was where it was already steeper than
+46 degrees (about Mount Finlayson's steepest 48 m):
+
+```bash
+python3 -m sim.region west harbour                 # on the lead's ground (dc30102: summit squash, ponds without a cause drained)
+python3 -m sim.tile_chain out/region/L1_harbour.npz
+python3 -m sim.fabric out/region/L1_harbour.npz out/fabric/L1_harbour_fabric.npz --fine out/fine/harbour_fine.npz --set no_steepen_over_deg=46
+python3 -m studies.fabric.west out/fabric/L1_harbour_fabric.npz out/fine/harbour_fine.npz -81.8,-28.4,2 -77.6,-37.3,2
+```
+
+Slopes in degrees at 8 m, before and after the fabric (bare rock: cells the soil step maps as at least a quarter bare):
+
+| Place (2 km square) | land median | land 90 % | bare rock median | bare rock 90 % | median wall | steepest 48 m | sharpness |
+|---|---|---|---|---|---|---|---|
+| Whole tile (inner 22 km) | 25.5 / 25.2 | 44.1 / 44.1 | 47.3 / 47.1 | 55.5 / 56.7 | 38.8 / 38.2 | 50.1 / 50.9 | 0.46 / 0.57 |
+| The knob (-81.8, -28.4) | 41.0 / 39.5 | 51.9 / 52.4 | 48.2 / 47.8 | 58.0 / 58.1 | 42.5 / 41.4 | 53.9 / 53.6 | 0.46 / 0.62 |
+| Range face (-77.6, -37.3) | 43.3 / 42.0 | 54.4 / 54.9 | 50.4 / 49.5 | 57.9 / 58.5 | 44.7 / 44.2 | 55.6 / 55.6 | 0.37 / 0.52 |
+| Mount Finlayson (HRDEM 1 m) | 17.7 | 33.4 | | | 34.3 | 40.6 | 0.79 |
+| Stawamus Chief (HRDEM 1 m) | 32.0 | 61.2 | | | 42.6 | 71.1 | 0.78 |
+
+The fabric sharpens bare rock (0.46 to 0.62 on the knob) without steepening it. The knob itself is far steeper than
+Mount Finlayson (median wall 42.5 against 34.3, steepest 48 m 53.9 against 40.6): that is the 64 m ground (already
+35.5 degrees at 64 m), a question for Nick's 64 m batch, not something the 8 m pass can undo. Knob summit 467.4 m (the
+lead's final ground: 468). Cost: soil step 11 minutes, fabric 9 minutes on the 30 km tile with its margin.
+Picture: `pictures/west_knob_iso_vs_real.jpg` (isometric from the south, true height, beside Finlayson and the Chief).
 
 ## Do tiles agree?
 

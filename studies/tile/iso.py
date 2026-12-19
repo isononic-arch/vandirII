@@ -59,10 +59,13 @@ def colours(a, B, mode):
     return rgb, surf_h, wet & (mode != "drained")
 
 
-def iso(h, rgb, wet, px=2, elev_deg=35.0, exag=1.0, angle=0, haze=(214, 222, 232)):
+def iso(h, rgb, wet, px=2, elev_deg=35.0, exag=1.0, angle=0, haze=(214, 222, 232), shade="blocks"):
     """Paint columns of height h (blocks) and top colour rgb as blocks: top faces in their colour (lit by a hillshade),
     vertical faces darker. `angle` turns the map first (degrees, scipy's sense), so the viewer stands at the bottom."""
-    sh = hillshade(h.astype(np.float64), az=315, alt=50)
+    # blocks: shade from the block heights (every one-block step lights up as a line); smooth: from the ground's
+    # smoothed shape, closer to the game, which lights every top face alike and darkens only the step faces
+    hs = h.astype(np.float64) if shade == "blocks" else ndi.gaussian_filter(h.astype(np.float64), 2.5)
+    sh = hillshade(hs, az=315, alt=50)
     rgb = rgb * (0.62 + 0.5 * sh[..., None])
     rgb[wet] = rgb[wet] * 0 + (rgb[wet] / (0.62 + 0.5 * sh[wet][..., None])) * 0.95     # water is not hill-shaded
     ok = np.ones(h.shape, bool)
@@ -120,7 +123,7 @@ def iso(h, rgb, wet, px=2, elev_deg=35.0, exag=1.0, angle=0, haze=(214, 222, 232
     return np.clip(img, 0, 255).astype(np.uint8)
 
 
-def render(out_dir, at, size, view="se", px=2, exag=1.0, mode="surface", elev=35.0, cfg=None):
+def render(out_dir, at, size, view="se", px=2, exag=1.0, mode="surface", elev=35.0, cfg=None, shade="blocks"):
     cfg = cfg or load_cfg()
     B = Blocks(cfg)
     a, X0, Z0 = assemble(out_dir, cfg, ring=True)
@@ -131,7 +134,7 @@ def render(out_dir, at, size, view="se", px=2, exag=1.0, mode="surface", elev=35
     c0, c1 = max(cx - half - pad, 0), min(cx + half + pad, a["top"].shape[1])
     sub = {k: a[k][r0:r1, c0:c1] for k in ("top", "wtop", "flow", "surf", "plant")}
     rgb, h, wet = colours(sub, B, mode)
-    img = iso(h, rgb, wet, px=px, elev_deg=elev, exag=exag, angle=ANGLE[view])
+    img = iso(h, rgb, wet, px=px, elev_deg=elev, exag=exag, angle=ANGLE[view], shade=shade)
     if pad:                                                          # crop the turned picture to the asked width
         w = int(size * px * 1.2)
         mid = img.shape[1] // 2
@@ -166,8 +169,9 @@ def main():
     ap.add_argument("--exag", type=float, default=1.0)
     ap.add_argument("--mode", default="surface", choices=["surface", "drained", "relief"])
     ap.add_argument("--title", default=None)
+    ap.add_argument("--shade", default="blocks", choices=["blocks", "smooth"])
     g = ap.parse_args()
-    img = render(g.out_dir, g.at, g.size, g.view, g.px, g.exag, g.mode)
+    img = render(g.out_dir, g.at, g.size, g.view, g.px, g.exag, g.mode, shade=g.shade)
     what = {"surface": "blocks with water", "drained": "water taken off", "relief": "coloured by height"}[g.mode]
     t = g.title or (f"PROPOSAL  {g.size} m across at x {g.at[0]}, z {g.at[1]}, seen from the {NAME[g.view]}, {what}, "
                     f"heights x{g.exag:g}")

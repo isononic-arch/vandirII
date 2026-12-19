@@ -712,6 +712,8 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
         for ui, name in enumerate(unit_names):
             if c["units"].get(name):
                 tan_i[units == ui] = np.tan(np.deg2rad(c["units"][name]["trim_deg"]))
+        if c.get("no_steepen_over_deg"):
+            tan_i = np.minimum(tan_i, np.tan(np.deg2rad(np.maximum(c["no_steepen_over_deg"], slope_deg(h, dx) + 2.0))))
         gi = c["incise"]
         # gullies only on crush zones and weak lines (rock breaking along them, not running water rilling a smooth wall),
         # and only on walls: none under min_deg
@@ -742,6 +744,9 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
             spec = c["units"].get(name)
             if spec:
                 tan[units == ui] = np.tan(np.deg2rad(spec["trim_deg"]))
+        if c.get("no_steepen_over_deg"):             # (West) no face left steeper than it was where it was already steeper than
+            s0_ = slope_deg(h, dx)                    # ... this (Mount Finlayson: steepest 48 m 45.7 deg)
+            tan = np.minimum(tan, np.tan(np.deg2rad(np.maximum(c["no_steepen_over_deg"], s0_ + 2.0))))
         keep = ~on
         tr = trim(out, tan, dx, keep)
         removed += out - tr
@@ -776,21 +781,33 @@ def on_tile(t, h, sed, lake, scour, keep, cfg=None, walls_only=None, log=print):
     return h2.astype(np.float64), sed2.astype(np.float64), keep, dict(seconds=stats["seconds"], exposed_share=stats["exposed_share"])
 
 
-def bare_from_fine(path):
-    """The bare-rock share (0..1) from sim/tile_chain.py's output (surface material shares)."""
+def bare_from_fine(path, like=None):
+    """The bare-rock share (0..1) from sim/tile_chain.py's output (its surface material shares), placed on the grid of
+    the tile `like` (a dict with h, x0, z0, dx) by world position; 0 where the fine file does not reach."""
     f = np.load(path, allow_pickle=False)
-    names = [str(n) for n in f["class_names"]]
-    sh = f["shares"]
-    return sum(sh[names.index(n)].astype(np.float32) for n in ("bare_rock",) if n in names) / 250.0
+    names = [str(n) for n in (f["soil_names"] if "soil_names" in f else f["class_names"])]
+    sh = f["soil_shares"] if "soil_shares" in f else f["shares"]
+    b = sh[names.index("bare_rock")].astype(np.float32) / 250.0
+    if like is None:
+        return b
+    out = np.zeros(like["h"].shape, np.float32)
+    dx = float(like["dx"])
+    r = int(round((float(f["z0"]) - float(like["z0"])) / dx))
+    c = int(round((float(f["x0"]) - float(like["x0"])) / dx))
+    ny, nx = out.shape
+    r0, c0 = max(r, 0), max(c, 0)
+    r1, c1 = min(r + b.shape[0], ny), min(c + b.shape[1], nx)
+    out[r0:r1, c0:c1] = b[r0 - r:r1 - r, c0 - c:c1 - c]
+    return out
 
 
-def run_file(src, dst=None, log=print, fine=None):
+def run_file(src, dst=None, log=print, fine=None, cfg=None):
     d = dict(np.load(src, allow_pickle=False))
-    bare_share = bare_from_fine(fine) if fine else None
+    bare_share = bare_from_fine(fine, d) if fine else None
     from sim.tectonics import load_config
     names = list(load_config()["rock"]["units"])
     h, sed, f, stats = apply(d["h"].astype(np.float64), d.get("sed", np.zeros(d["h"].shape)), d["ocean"].astype(bool), d["units"], names,
-                             float(d["x0"]), float(d["z0"]), float(d["dx"]), lake=d.get("lake"), ice_max=d.get("ice_max"),
+                             float(d["x0"]), float(d["z0"]), float(d["dx"]), cfg=cfg, lake=d.get("lake"), ice_max=d.get("ice_max"),
                              h64=d.get("h64"), bare=d.get("bare"), scour=d.get("scour"), bare_share=bare_share, log=log)
     d["h_before_fabric"] = d["h"]
     d["h"], d["sed"] = h, sed
@@ -813,4 +830,14 @@ if __name__ == "__main__":
         i = a.index("--fine")
         fine = a[i + 1]
         del a[i:i + 2]
-    run_file(a[0], a[1] if len(a) > 1 else None, fine=fine)
+    cfg = load_cfg()
+    while "--set" in a:                                 # --set key.sub=value (YAML value), e.g. --set no_steepen_over_deg=46
+        i = a.index("--set")
+        k, v = a[i + 1].split("=", 1)
+        o = cfg
+        ks = k.split(".")
+        for q in ks[:-1]:
+            o = o[q]
+        o[ks[-1]] = yaml.safe_load(v)
+        del a[i:i + 2]
+    run_file(a[0], a[1] if len(a) > 1 else None, fine=fine, cfg=cfg)

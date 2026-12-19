@@ -69,3 +69,66 @@ def test_neighbouring_regions_agree():
     wa = a["wtop"][H:H + 512, H + 512:H + 512 + H // 2]
     wb = b["wtop"][H:H + 512, H:H + H // 2]
     assert (wa == wb).mean() > 0.995
+
+
+def test_detached_water_counts_bodies_off_the_network():
+    top = np.full((40, 40), 70)
+    wtop = top.copy()
+    top[:, :5] = 60
+    wtop[:, :5] = 62                       # the sea along one edge
+    top[10:13, 20:30] = 68
+    wtop[10:13, 20:30] = 69                # a pool off the network
+    top[30:33, 20:30] = 68
+    wtop[30:33, 20:30] = 69                # an old loop, allowed
+    allowed = np.zeros(top.shape, bool)
+    allowed[30:33, 20:30] = True
+    d = T.detached_water(wtop, top, allowed=allowed)
+    assert len(d) == 1 and d[0][0] == 30 and d[0][2] == 69
+    assert len(T.detached_water(wtop, top)) == 2
+
+
+def test_breach_joins_a_creek_stopped_short_of_its_river():
+    top = np.full((60, 60), 75)
+    wtop = top.copy()
+    top[:, 0:10] = 70
+    wtop[:, 0:10] = 72                     # river along the edge, water y 72
+    top[29:31, 14:50] = 72
+    wtop[29:31, 14:50] = 73                # creek ending 4 blocks short, water y 73
+    none = np.zeros(top.shape, bool)
+    notch = T._breach(top, wtop, none, none, 8)
+    assert notch.any() and not T.detached_water(wtop, top)
+    assert (wtop[notch] == 72).all() and (top[notch] < 72).all()
+    # a pool beyond the reach is left alone
+    top2 = np.full((60, 60), 75); wtop2 = top2.copy()
+    top2[:, 0:10] = 70; wtop2[:, 0:10] = 72
+    top2[29:31, 30:50] = 72; wtop2[29:31, 30:50] = 73
+    assert not T._breach(top2, wtop2, none, none, 8).any()
+
+
+def test_creek_lines_wander_but_keep_their_ends():
+    cfg = T.load_cfg()
+    x = np.arange(0, 400, 8.0)
+    P = np.c_[x, 4 * (np.arange(len(x)) % 2), np.full(len(x), 2.0), np.full(len(x), 1.0), np.full(len(x), 1.0)]
+    D = T._wander(P, len(P), cfg["water"], 1.0, None, None)
+    assert np.allclose(D[0, :2], P[0, :2]) and np.hypot(*(D[-1, :2] - P[-1, :2])) < 1.5
+    z = D[:, 1]
+    assert np.ptp(z) > 2.0                                     # it bends
+    k = np.fft.rfft(z - z.mean())                              # but not as a regular wave of the 8 m zigzag (16 m)
+    f16 = int(round(len(z) / 16))
+    assert np.abs(k[f16 - 1:f16 + 2]).max() < 0.5 * np.abs(k[1:]).max()
+
+
+def test_river_runs_on_to_the_sea_widening_with_its_bed_under_sea_level():
+    cfg = T.load_cfg()
+    wc = cfg["water"]
+    # 8 m grid: land for x < 400, sea getting deeper beyond
+    nx, ny = 100, 10
+    h = np.where(np.arange(nx) * 8 < 400, 1.0, -(np.arange(nx) * 8 - 400) / 50.0)[None].repeat(ny, 0)
+    ctx = {"h": h, "ocean": h < 0, "x0": 0, "z0": 0}
+    x = np.arange(0, 700, 1.0)
+    P = np.c_[x, np.full(len(x), 40.0), np.full(len(x), 10.0), np.full(len(x), 1.0), np.maximum(2.0 - x / 200, 0.0)]
+    Q, mouth = T._river_mouth(P, ctx, wc)
+    assert mouth is not None and mouth[-1] == 1.0 and mouth[0] == 0.0
+    assert Q[-1, 0] < 700 and h[4, int(Q[-1, 0] // 8)] <= -wc["mouth_depth_m"] + 0.2      # stops once the sea is deep
+    assert np.isclose(Q[-1, 2], 10.0 * wc["mouth_flare"]) and np.all(np.diff(Q[:, 2]) >= -1e-9)
+    assert Q[-1, 4] == 0.0 and Q[-1, 4] - Q[-1, 3] <= -wc["mouth_depth_m"]
