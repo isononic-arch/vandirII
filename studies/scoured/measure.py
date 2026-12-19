@@ -183,13 +183,13 @@ def main(args):
         dx = float(d["dx"])
         h, sea = d["h"].astype(float), d["ocean"].astype(bool)
         lake = d["lake"].astype(bool) if "lake" in d else np.zeros(h.shape, bool)
-        mask = None
-        if len(args) > 2:
+        if len(args) > 2:                      # crop to the box (a mask would put false cliffs at its edge)
             x0, x1, y0, y1 = [float(v) * 1000 for v in args[2].split(",")]
-            xc = float(d["x0"]) + (np.arange(h.shape[1]) + 0.5) * dx
-            zc = float(d["z0"]) + (np.arange(h.shape[0]) + 0.5) * dx
-            mask = (zc[:, None] >= y0) & (zc[:, None] < y1) & (xc[None, :] >= x0) & (xc[None, :] < x1)
-        r = all_measures(h, sea, lake, dx, mask=mask)
+            c0, c1 = (int(round((v - float(d["x0"])) / dx)) for v in (x0, x1))
+            r0, r1 = (int(round((v - float(d["z0"])) / dx)) for v in (y0, y1))
+            sl = np.s_[max(r0, 0):r1, max(c0, 0):c1]
+            h, sea, lake = h[sl], sea[sl], lake[sl]
+        r = all_measures(h, sea, lake, dx)
         table({Path(args[1]).stem: r})
         print(json.dumps(r))
         return r

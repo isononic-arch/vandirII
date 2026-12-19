@@ -1098,6 +1098,9 @@ def apply(t, h, sed, cfg, mark=lambda *a, **k: None):
     surface, the lake mask, the bare-rock share, each form's raster and the report."""
     dx = t["dx"]
     rep, keep = {}, {}
+    if cfg.get("scoured", {}).get("enabled"):       # the scoured step takes over the short knobs from the scour (PROPOSAL)
+        from sim import scoured
+        cfg = scoured.adjust_iceforms(cfg)
     t0 = time.time()
     recv, area, _ = flow(h, t["ocean"], dx)
     mark("flow", t0)

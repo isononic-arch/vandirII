@@ -57,14 +57,19 @@ def slope_deg(h, dx):
 
 # ---------------------------------------------------------------- where it acts
 
-def weight(h, sed, ocean, lake64, ice_max, dx, c):
-    """0..1: ice-covered, gentle, thin-till ground away from water (see the module note)."""
+def weight(h, sed, ocean, lake64, ice_max, dx, c, upland=None):
+    """0..1: ice-covered, gentle, thin-till ground away from water, not on a trough floor (see the module note).
+    upland: the level of the high ground beside each trough (sim.iceforms' cut); ground more than trough_m below it
+    is a trough floor and is left alone."""
     s = slope_deg(ndi.gaussian_filter(h, c["slope_smooth_m"] / dx), dx)
     lo, hi = c["slope_deg"]
     w = smooth01((hi - s) / (hi - lo))
     w *= smooth01((ice_max - c["ice_min_m"]) / c["ice_ramp_m"])
     a, b = c["till_m"]
     w *= smooth01((b - sed) / (b - a))
+    if upland is not None:
+        a, b = c["trough_m"]
+        w *= smooth01((b - (upland - h)) / (b - a))
     water = ocean | lake64
     if water.any():
         dw = ndi.distance_transform_edt(~water) * dx
@@ -134,7 +139,6 @@ def fbm(X, Y, wl_max, wl_min, gain, salt):
 def strength(X, Y, c, salt):
     """Rock strength in patches (unit spread, + strong, - weak): fBm from patch_m[1] down to patch_m[0], the frame turned
     to the regional grain and stretched along it by `stretch`, warped by `warp_m` so no lattice or line shows."""
-    th = np.radians(90.0 - c["grain_deg"])                 # compass bearing -> angle from the x (east) axis
     wx = c["warp_m"] * fbm(X, Y, 4 * c["patch_m"][1], 2 * c["patch_m"][1], 0.5, salt + 1)
     wy = c["warp_m"] * fbm(X, Y, 4 * c["patch_m"][1], 2 * c["patch_m"][1], 0.5, salt + 2)
     Xw, Yw = X + wx, Y + wy
@@ -142,18 +146,32 @@ def strength(X, Y, c, salt):
     ex, ey = np.sin(np.radians(c["grain_deg"])), -np.cos(np.radians(c["grain_deg"]))
     a = Xw * ex + Yw * ey                                    # along the grain
     q = -Xw * ey + Yw * ex                                   # across it
-    del th
     s = fbm(a / c["stretch"], q, c["patch_m"][1], c["patch_m"][0], c["gain"], salt + 3)
-    return (s - s.mean()) / (s.std() + 1e-9) if c.get("renorm_tile", False) else s
+    return s
 
 
-def erode(h, w, S, fx, fy, dx, c, log=print):
+_NORM = {}
+
+
+def _norms(cs, ce, salt):
+    """Mean erodibility for abrasion and plucking over a fixed 10 km sample of the strength field at the world origin:
+    the same constants in every tile (a tile's own mean made overlapping tiles differ by up to 0.25 m)."""
+    key = (repr(cs), repr(ce), salt)
+    if key not in _NORM:
+        X, Y = np.meshgrid(np.arange(0, 10000, 25.0), np.arange(0, 10000, 25.0))
+        Sx = np.tanh(strength(X, Y, cs, salt) / ce["contrast"]) if ce.get("contrast", 0) > 0 else strength(X, Y, cs, salt)
+        _NORM[key] = (float(np.exp(-ce["weak_log"] * Sx).mean()), float(np.exp(-ce["pluck_weak_log"] * Sx).mean()))
+    return _NORM[key]
+
+
+def erode(h, w, S, fx, fy, dx, c, log=print, norms=(1.0, 1.0)):
     """A short ice-erosion run on h where w > 0: abrasion (faster on weak rock and stoss faces), plucking of steep lee
     faces and polishing. Rates in m per thousand years, run for `years`. Returns the change."""
     z = h.copy()
-    E = np.exp(-c["weak_log"] * S)                           # erodibility: weak rock (S < 0) wears faster
-    E /= np.exp(0.5 * c["weak_log"] ** 2)                    # mean 1 for unit-normal S
-    Ep = np.exp(-c["pluck_weak_log"] * S) / np.exp(0.5 * c["pluck_weak_log"] ** 2)
+    sharp = float(c.get("contrast", 0.0))
+    Sx = np.tanh(S / sharp) if sharp > 0 else S              # rock is mostly sound or mostly broken, not every shade between
+    E = np.exp(-c["weak_log"] * Sx) / norms[0]               # erodibility: weak rock (S < 0) wears faster; mean 1
+    Ep = np.exp(-c["pluck_weak_log"] * Sx) / norms[1]
     kyr = c["years"] / 1000.0
     n = int(c["steps"])
     dt = kyr / n
@@ -173,7 +191,7 @@ def erode(h, w, S, fx, fy, dx, c, log=print):
 
 def process(h, w, X, Y, fx, fy, dx, c, salt, log=print):
     S = strength(X, Y, c["strength"], salt)
-    dz = erode(h, w, S, fx, fy, dx, c["erosion"], log)
+    dz = erode(h, w, S, fx, fy, dx, c["erosion"], log, norms=_norms(c["strength"], c["erosion"], salt))
     return dz, dict(S=S.astype(np.float32))
 
 
@@ -278,12 +296,12 @@ def texture(X, Y, flow_bearing, dx, c, salt, log=print):
 
 # ---------------------------------------------------------------- apply
 
-def apply(h, sed, ocean, lake64, ice_max, fx, fy, X, Y, dx, cfg=None, log=print):
+def apply(h, sed, ocean, lake64, ice_max, fx, fy, X, Y, dx, cfg=None, log=print, upland=None):
     """The scoured relief on 8 m ground h (haloed). fx, fy: unit ice flow (east, south). X, Y: world positions (m).
     Returns new h, new sed, fields, stats."""
     c = cfg or load_cfg()
     T0 = time.time()
-    w = weight(h, sed, ocean, lake64, ice_max, dx, c["where"])
+    w = weight(h, sed, ocean, lake64, ice_max, dx, c["where"], upland)
     salt = seed_of(c["seed"], "scoured")
     fields = dict(scoured_w=w.astype(np.float32))
     if c["method"] == "process":
@@ -307,10 +325,23 @@ def apply(h, sed, ocean, lake64, ice_max, fx, fy, X, Y, dx, cfg=None, log=print)
     return h2, sed2, fields, stats
 
 
+def adjust_iceforms(icecfg, cfg=None):
+    """With this step on, North's scour (sim.iceforms.scour: noise knobs 180 by 450 m) keeps only `scour_amp_m` of its
+    relief: at its full 15 m it digs smooth oval lakes that the short knobs cannot break up. Returns a copy."""
+    c = cfg or load_cfg()
+    amp = c.get("iceforms_scour_amp_m")
+    if amp is None:
+        return icecfg
+    out = dict(icecfg)
+    out["scour"] = dict(icecfg["scour"], amp_m=float(amp))
+    return out
+
+
 def on_tile(t, h, sed, keep, cfg=None, log=print):
     """For sim/iceforms.py: on the tile's haloed ground (t is iceforms' cut), just before its water step."""
     from sim.iceforms import ice_flow
     fx, fy = ice_flow(t)
-    h2, sed2, f, stats = apply(h, sed, t["ocean"], t["lake64"], t["ice_max"], fx, fy, t["XX"], t["YY"], float(t["dx"]), cfg, log)
+    h2, sed2, f, stats = apply(h, sed, t["ocean"], t["lake64"], t["ice_max"], fx, fy, t["XX"], t["YY"], float(t["dx"]), cfg, log,
+                               upland=t.get("upland"))
     keep = dict(keep, h_before_scoured=np.asarray(h, np.float32), **f)
     return h2, sed2, keep, stats

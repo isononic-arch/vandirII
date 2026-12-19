@@ -4,6 +4,8 @@
 # Shield inland of Parry Sound and south of Sudbury (studies/scoured/places.py, lidar at 8 m).
 
 seed: 20261219
+iceforms_scour_amp_m: 7           # with this step on, North's scour keeps this much of its knob relief (15 m alone; at 15 m its
+                                  # ... smooth oval lakes stay whole)
 method: process                   # process (strength patches and an ice-erosion run) or texture (real short-wave band)
 
 where:                            # where it acts (weights fade smoothly between the pairs)
@@ -12,6 +14,7 @@ where:                            # where it acts (weights fade smoothly between
   ice_min_m: 80                   # under at least this much ice at the glacial maximum (ice_max of the whole map)
   ice_ramp_m: 80
   till_m: [1.0, 3.0]              # full on till thinner than the first, none on fill thicker than the second (valley floors stay smooth)
+  trough_m: [100, 150]            # none on ground more than 150 m below the upland beside it (North's trough floors), full above 100 m
   water_m: 24                     # none within this of the sea or a 64 m lake (their shores are North's)
   edge_smooth_m: 40
   till_after_m: 0.5               # where it acts fully, loose cover is thinned to this (scoured rock is bare or nearly)
@@ -21,27 +24,29 @@ where:                            # where it acts (weights fade smoothly between
 
 process:
   strength:                       # rock strength in patches, not planes
-    patch_m: [100, 400]           # from the largest patch down to the smallest (fBm of gradient noise)
-    gain: 0.6                     # share of each smaller patch size
+    patch_m: [40, 400]            # from the smallest patch up to the largest (fBm of gradient noise)
+    gain: 0.9                     # share of each smaller patch size (0.6 left the ground between basins smooth)
     grain_deg: 40                 # regional grain (compass bearing) the patches stretch along a little: North's gneiss
                                   # ... joints run at 28 and -58 deg from the x axis (config/planet.yaml), foliation unknown;
                                   # ... real knobs line up along a regional bearing (strength 0.5 to 0.8) that need not be the ice flow
-    stretch: 1.6                  # patches this much longer along the grain (real knobs: long axis about 2 x the short)
+    stretch: 1.2                  # patches this much longer along the grain (real knobs: long axis about 2 x the short)
     warp_m: 60                    # the patch frame warped by this (no lattice, no straight lines)
   erosion:                        # a short run of ice erosion (Boulton 1979; Sugden 1978; rates in m per thousand years)
     years: 20000                  # the length of erosion that made the relief (several glaciations' worth, compressed)
     steps: 200
-    abrasion_m_kyr: 0.3           # mean abrasion
-    weak_log: 1.2                 # abrasion is exp(-weak_log x strength): weak patches wear about 3 x faster than strong
+    abrasion_m_kyr: 0.15          # mean abrasion (0.4 dug 20 lakes per km2)
+    weak_log: 0.8                 # abrasion is exp(-weak_log x strength): weak patches (one spread down) wear 2.2 x faster than mean
+                                  # ... (1.2 dug isolated pits in a smooth sheet)
+    contrast: 0.4                 # strength is tanh(S / contrast): rock mostly sound or mostly broken (knobs with steep sides)
     stoss_gain: 1.5               # faces turned up-ice wear this much faster ...
     stoss_slope: 0.15             # ... at this gradient and above
-    pluck_m_kyr: 1.0              # plucking of lee faces ...
+    pluck_m_kyr: 3.0              # plucking of lee faces ...
     lee_slope: [0.10, 0.30]       # ... from this gradient (6 deg) to full at this one (17 deg)
     pluck_weak_log: 0.5           # jointed weaker rock plucks a little faster
-    polish_m2_kyr: 60             # polishing (diffusion): rounds the knobs
+    polish_m2_kyr: 3              # polishing (diffusion): rounds the knobs (spreads about sqrt(2 K t) = 11 m; 60 smoothed 1.5 km)
 
 texture:
-  sources: [lewis, seaforth, vidda, parry, french]
+  sources: [lewis, erisort, vidda, french]   # not parry: a highway and a railway cross it
   band_m: 150                     # the band taken from each place: ground minus its Gaussian of sigma band_m/2
   cell_m: 1200                    # lattice cell: each lattice point draws one place, offset, turn and mirror
   turn_jitter_deg: 20             # extra turn either way
