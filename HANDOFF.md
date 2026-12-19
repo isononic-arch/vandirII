@@ -376,8 +376,8 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
 - FOUND by the cold island session, 17:03 UTC: with North's calibrated snow model (f9f7bea, checked against Jan
   Mayen and Iceland's south coast) the island's snowline is about 1,220 m, not 614 m, and the cone tops out near
   1,050 m. Design A then carries snow patches and 0.3 to 0.5 km2 of glacier, not the 15 km2 ice cap Nick said yes
-  to. The trial runs on as approved (the other lands' table does not depend on ice). Nick has been told and asked;
-  nothing is made colder, taller or bigger without his word. On paper only: a blast version with a small glacier
+  to. The trial runs on as approved (the other lands' table does not depend on ice). Nick, about 17:07 UTC: "Yes that's fine" to less ice
+  (`DECISIONS.md`); nothing is made colder, taller or bigger. On paper only: a blast version with a small glacier
   in a shaded crater. Island moved 1.2 km east and 3.0 km south (4 km from both frame edges); `cold_isle` is land
   id 10, no other id changes.
 - The proposal as it stood before the yes (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
