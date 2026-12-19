@@ -1,0 +1,88 @@
+# The islands at 8 m (iteration 8): PROPOSAL
+
+Side session on branch `claude/m3-islands`, 19 December 2026. Everything here is a proposal; every picture says so.
+Lands: the Kostati chain and its atoll trail, the outer ring, the middle island, New Vincentia. The 64 m whole map is
+not touched (fingerprint SAME before any work).
+
+## Run it
+
+```bash
+VANDIR_CHECKPOINT=1 python3 -m sim.planet full                      # once
+VANDIR_SET="region.ice_context_km=3" python3 -m sim.region west 59,73,106,124 trail_high
+python3 -m sim.reef8 out/region/L1_trail_high.npz                    # -> L1_trail_high_reef8.npz (+ .json), about 1.5 min
+python3 -m studies.islands.real                                      # real yardsticks -> out/islands/real/
+python3 -m studies.islands.report out/region/L1_trail_high_reef8.npz high:59,70,112,124:high peak:64,73,105,113.2:high
+python3 -m studies.islands.pictures map OUT.jpg TITLE FILE[:label] ... [--box x0,x1,y0,y1] [--span km]
+python3 -m studies.islands.pictures section OUT.jpg FILE x0,y0,x1,y1 [FILE ...]
+```
+
+`region.ice_context_km=3`: the south edge of the map frame is y 133 km, and the ice step's context box (12 km beyond
+the 4 km margin) runs off it for tiles south of y 117 (an assertion in `sim/region.py` `ice_stage`). No ice reached the
+tropics, so 3 km of context changes nothing there. Reported to the lead; no code changed in `sim/region.py`.
+
+## The reef step (`sim/reef8.py`, settings `reef8:` in `config/islands.yaml`)
+
+It runs on a finished 8 m tile, so it never touches the erosion kernel or the 64 m map. The regional pass grows coral
+with the 64 m rule (`sim/reef.py`: flat banks at -1.6 m). That fixes where the reef platforms are; this step builds
+their inside the way real reefs are built:
+
+| Part | Rule | Real reference |
+|---|---|---|
+| Platform | the regional pass's reef plus shallow sea joined to it; the ring closed at 600 m so lagoons with gaps count; holes filled; the outline moved in and out by up to about 90 m at 50 m to 1.2 km (fbm) | |
+| Reef flat | at -1 m (one block of water; the south's tide is 0.8 m), 160 m wide to leeward to 420 m to windward, wandering by 35 %; crest at -0.5 m; rubble thrown up on the windward flat | Moorea 280 m, Raiatea 490, Bora Bora 510, Palau 240 (OSM, measured) |
+| Front | spurs and grooves 40 m apart and 2.5 m deep down to a terrace at -14 m (40 to 160 m wide, only where the flank is shallow), then 42 degrees down until it meets the flank; talus thins out over 500 m | fore-reef 30 to 45 degrees; 10 to 20 m terrace off Moorea and Tahiti |
+| Lagoon | depth by the island's age class (young 9 m, barrier 30 m, atoll 38 m), full only where the lagoon is 900 m wide, with sand waves; a sand apron of 160 m behind the flat; a fringing flat of 40 to 140 m along the island's shore, broken at stream mouths; small hollows inside a wide flat are moats 2 to 3 m deep | Moorea 1 to 3 m back-reef, 20 to 35 m in the bays; Bora Bora and Raiatea 20 to 50 m; Tuamotu 20 to 60 m |
+| Patch reefs | 5 % of the lagoon floor, in fields thickest behind the flat, tops 1 to 4 m down | Tuamotu karena; Bora Bora's coral heads |
+| Passes | one opposite every stream of 0.15 m3/s or more (the bigger stream keeps it within 1.8 km), a straight channel to the nearest open sea, 90 to 260 m wide and 10 to 28 m deep; one in the lee of any reef left more than 6 km without one | Moorea's Avaroa and Tareu face Cook's and Opunohu bays; 12 passes, 3 to 6 km apart |
+| Motu | islets 1 to 3.5 m high along the middle of the windward flat of barrier reefs and atolls, drawn out along the reef (about 900 m) and parted by shallow channels; storm ridge to windward | Bora Bora's eastern motu; Tuamotu rims |
+| Shores | coral sand in the lee, boulders and rubble to windward where no reef shelters the shore, mangrove on sheltered flat mud near streams | |
+| Labels | `shore8` codes (in the .json), `reef_platform`; units: coral as `reef`, lagoon sand as `sea_floor` | |
+
+Island age classes come from `class_points` in the config (the trail's high island young, the barrier-reef peak and its
+twin barrier).
+
+### A flaw of the regional pass on reef platforms, corrected here
+
+The 64 m map holds the reef flat round the trail's high island at -1 to -2 m. The 8 m pass leaves hills of 14 to 37 m
+standing on it: it erodes the ground from before the coral grew, then pins only the long wavelengths to the finished 64 m
+ground, and the coral rule only raises ground. The reef step returns land the 64 m map holds as reef-flat sea (more than
+100 m from its shore) to the lagoon: 4.9 km2 on the first tile.
+
+## Real yardsticks (`studies/islands/places.py`, `real.py`)
+
+Heights: Mapzen terrarium tiles at zoom 15 resampled to 8 m (Hawaii from USGS 3DEP 1/3 arc-second, about 10 m; French
+Polynesia, Mauritius and Palau about 15 to 45 m measured from the spectrum, `native~` in the logs). Reef outlines:
+OpenStreetMap `natural=reef` (ODbL), mapped from imagery. Lagoon depths: not in either source; published figures in
+`LITERATURE` (from memory, to be checked against charts).
+
+Numbers: `trail_high_numbers.csv` (made by `report.py`).
+
+## First tile: the trail's high island and the barrier-reef peak (19 December)
+
+Box x 59 to 73, y 106 to 124 km (stops 8 and 9 of the atoll trail: the Moorea and Bora Bora kinds). Island settings
+(`region8:`): erosion speed-up x4 and creep 0.01 m2/yr instead of West's x10 and 0.005.
+
+| | median slope | p90 slope | valley depth (p90) m | valley spacing m | gully spacing m | ridge side angle | reef flat m | lagoon width m | pass spacing km | lagoon depth median / deepest m |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ours, high island, West's settings | 34.3 | 50.7 | 430 (560) | 3,577 | 749 | 45.6 | | | | |
+| **ours, high island, islands' settings** | **23.7** | **45.4** | **397 (534)** | **3,277** | **699** | **36.4** | **137** | **261** | **3.9** | **6 / 31** |
+| **ours, barrier-reef peak** | 10.9 | 24.3 | 201 (222) | | 478 | 9.6 | **152** | **349** | 8.2 | **27 / 36** |
+| 64 m map, high island (interpolated) | 19.1 | 36.7 | 407 (512) | | 637 | 20.4 | | | | |
+| Moorea | 20.2 | 40.0 | 261 (431) | 3,848 | 564 | 31.5 | 283 | 405 | 4.5 | 1-3 back-reef, 20-35 bays |
+| Tahiti (Papenoo side) | 24.6 | 48.4 | 292 (526) | 1,211 | 371 | 21.8 | 208 | 392 | 3.2 | |
+| Raiatea and Tahaa | 14.7 | 31.8 | 202 (332) | 2,375 | 645 | 20.3 | 508 | 817 | 4.9 | 20-40 |
+| Bora Bora | | 21.8 | 260 (416) | | 814 | 27.0 | 336 | 534 | one pass | 15-50 |
+| Kauai, Na Pali | 27.0 | 50.0 | 194 (511) | 812 | 347 | 22.7 | | | | |
+| Oahu, windward Koolau | 19.5 | 44.2 | 206 (348) | 1,397 | 375 | 38.4 | 145 | 680 | 1.3 | |
+| Mauritius, south-west | 7.4 | 24.2 | 75 (221) | 1,092 | 396 | 6.3 | 112 | 1,216 | 2.1 | |
+| Palau, Koror and Rock Islands | 25.1 | 46.1 | 121 (156) | | 1,254 | 30.5 | 244 | 876 | 6.2 | |
+
+Inside the real range: slope, p90 slope, ridge angle (with the islands' settings), valley spacing, reef flat (at the low
+end), lagoon width, pass spacing on the high island, lagoon depths. Outside: valley depth for the island's height (397 m
+in a 680 m island; the 64 m shape already has 407), gully spacing 699 m against 347 to 645 (fine valleys too far apart).
+
+Cost: regional pass 27 min (relief 8 min, sea cycle 10 min; the machine shared with the tide solve), 4.3 GB peak;
+reef step 115 s, 5.9 GB peak; tile file 135 MB.
+
+Pictures (`pictures/`): `trail_64_vs_8.jpg`, `trail_oblique.jpg`, `trail_vs_real.jpg` (one scale, 20 km),
+`trail_section.jpg`, `trail_settings.jpg` (West's settings beside the islands').

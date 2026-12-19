@@ -23,7 +23,7 @@ from sim import maps
 
 DEPTH = LinearSegmentedColormap.from_list("depth", [(0.0, "#d9fbf2"), (0.03, "#9fe8e0"), (0.12, "#45c4d0"), (0.3, "#1f8fbf"),
                                                      (0.6, "#155c96"), (1.0, "#0b2a55")])
-CODE_COL = {4: "#f4eee0", 5: "#e8d9b0", 12: "#e3dcc0", 7: "#c9a36a", 8: "#a98a5a", 9: None, 10: "#f6efd2", 1: "#fff4c8", 2: "#8a8478", 3: "#5b6b2f"}
+CODE_COL = {4: "#f4eee0", 5: "#e8d9b0", 12: "#e3dcc0", 7: "#c9a36a", 8: "#a98a5a", 9: None, 10: "#d8cf8a", 1: "#fff4c8", 2: "#8a8478", 3: "#5b6b2f"}
 
 
 def load(path):
@@ -72,6 +72,11 @@ def cmd_map(argv):
         i = argv.index("--box")
         box = tuple(float(v) * 1000 for v in argv[i + 1].split(","))
         argv = argv[:i] + argv[i + 2:]
+    span = None
+    if "--span" in argv:
+        i = argv.index("--span")
+        span = float(argv[i + 1])
+        argv = argv[:i] + argv[i + 2:]
     files = argv[2:]
     fig, ax = plt.subplots(1, len(files), figsize=(7.2 * len(files), 7.6), dpi=110, squeeze=False)
     for a, f in zip(ax[0], files):
@@ -86,6 +91,11 @@ def cmd_map(argv):
         a.imshow(img, extent=(0, nx * dx / 1000, ny * dx / 1000, 0), interpolation="lanczos")
         a.set_title(f"{label or path.split('/')[-1]}  ({nx * dx / 1000:.0f} x {ny * dx / 1000:.0f} km)", fontsize=10)
         a.set_xlabel("km")
+        if span:                                            # every panel at the same scale
+            cx, cy = nx * dx / 2000, ny * dx / 2000
+            a.set_xlim(cx - span / 2, cx + span / 2)
+            a.set_ylim(cy + span / 2, cy - span / 2)
+            a.set_facecolor("#0b2a55")
     fig.suptitle(f"PROPOSAL - {title}. Sea: depth 0 to 60 m on one scale. Reef flat buff, patch reefs and front brown, "
                  f"beaches cream, boulder shores grey, mangrove olive", fontsize=10)
     fig.tight_layout()

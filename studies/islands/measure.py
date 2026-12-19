@@ -100,9 +100,15 @@ def reefs(h, sea, reef, dx=8.0, depth_known=True, lagoon_mask=None):
     if reef.sum() < 50:
         return out
     reef = ndi.binary_closing(reef, np.ones((3, 3))) & ~land
-    edt = ndi.distance_transform_edt(reef) * dx
+    # width on a mask smoothed at about 50 m, the same for mapped and simulated reefs (ragged edges would add spurs to
+    # the middle line and halve the median)
+    k = max(1, int(round(24 / dx)))
+    smooth = ndi.binary_opening(ndi.binary_closing(reef | land, np.ones((2 * k + 1,) * 2)), np.ones((2 * k + 1,) * 2)) & ~land
+    edt = ndi.distance_transform_edt(smooth | land) * dx
+    edt = np.where(smooth, np.minimum(edt, ndi.distance_transform_edt(smooth) * dx * 10), 0)
+    edt = ndi.distance_transform_edt(smooth) * dx
     from skimage.morphology import skeletonize
-    sk = skeletonize(reef) & (edt > dx)
+    sk = skeletonize(smooth) & (edt > 2 * dx)
     out["reef_flat_m"] = float(np.median(2 * edt[sk])) if sk.sum() > 20 else np.nan
     out["reef_flat_p90_m"] = float(np.percentile(2 * edt[sk], 90)) if sk.sum() > 20 else np.nan
     dland = ndi.distance_transform_edt(~land) * dx

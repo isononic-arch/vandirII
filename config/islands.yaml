@@ -11,19 +11,23 @@ reef8:
   # the reef flat: the crest and the flat behind it, at low-tide level (the south's tide is about 0.8 m)
   flat_m: -1.0                    # one block of water over the flat
   crest_m: -0.5                   # the algal ridge on the crest: awash at low tide (rounds to the flat or 0 in blocks)
-  flat_width_m: [160, 420]        # lee .. windward (Moorea's measured median 280 m, Bora Bora 510, Palau 240)
+  flat_width_m: [210, 500]        # lee .. windward (Moorea's measured median 280 m, Bora Bora 510, Palau 240)
   flat_width_jitter: 0.35         # share of the width that wanders along the reef (position-keyed noise)
   emergent_share: 0.04            # share of the windward flat thrown up as rubble just above the water (0 m)
+  front_rag_m: 90                 # the reef's outline wanders in and out by about this much, at 50 m to 1.2 km
   # the reef front: spur-and-groove to the terrace, then the drop to deep water
   groove_spacing_m: 40            # spurs and grooves, at right angles to the front (real 10 to 50 m apart)
   groove_depth_m: 2.5
   spur_zone_m: 90                 # width of the spur-and-groove zone, from the crest out to the terrace
   terrace_m: -14                  # a fore-reef terrace at this depth (Moorea's and Tahiti's 10 to 20 m terrace)
   terrace_width_m: [40, 160]      # lee .. windward
+  terrace_floor_m: 50             # the terrace forms only where the floor below it is within about this of it
+  talus_m: 500                    # reef talus thins out over this distance beyond the terrace
   front_deg: 42                   # below the terrace the front falls at this angle (real 30 to 45, walls to 70)
   # the lagoon, by island age (sinking): depth where it is wide; narrow lagoons are shallow boat channels
   lagoon_depth_m: {young: 9, barrier: 30, atoll: 38}
   lagoon_full_width_m: 900        # a lagoon this wide (reef to shore) reaches its full depth; narrower ones scale down
+  pool_max_m2: 80000             # a hollow inside the reef flat smaller than this is a moat or pool on the flat, not lagoon
   backreef_m: 160                 # sand apron behind the flat, sloping from the flat to the lagoon floor
   shore_flat_m: [40, 140]         # the fringing reef flat along the island's own shore inside the lagoon (none at river mouths)
   lagoon_roll_m: 3.0              # gentle relief of the lagoon floor (sand waves and hollows), m
@@ -41,6 +45,9 @@ reef8:
   coastal_flat_m: 250             # ... unless within this of ground above it (a coastal flat) or on the reef rim (a motu)
   # motu: sand and rubble islets on the windward reef flat (kept where the regional pass made them, reshaped)
   motu_top_m: [1.0, 3.5]
+  motu_windward: 0.55             # new motu only where the reef faces the trade wind this squarely (0 lee .. 1 windward)
+  motu_length_m: 900              # motu are drawn out along the reef about this long ...
+  motu_gate: -0.1                 # ... and stand on this share of the windward rim (higher = fewer)
   # shore materials (codes in sim/reef8.py SHORE)
   beach_width_m: 24
   windward_rubble: 0.35           # windward exposure above which a shore is boulders and rubble, below it coral sand
@@ -53,3 +60,13 @@ reef8:
     - [63.9, 125.4, young]        # the live cone (stop 10)
     - [67.8, 110.2, barrier]      # the peak in its lagoon (stop 8, Bora Bora's kind)
     - [71.0, 107.6, barrier]      # its twin in the same lagoon (Tahaa beside Raiatea)
+
+# 8 m regional-pass settings for the tropical volcanic islands (PROPOSAL), laid over `region:` in config/planet.yaml by
+# `python3 -m sim.islands_region` (as VANDIR_SET does). Measured on the trail's high island (studies/islands/README.md):
+# West's settings (k x10, creep 0.005) gave median slope 34 degrees and ridges at 46 against 20 to 27 and 20 to 38 on
+# Moorea, Tahiti, Kauai and Oahu, and lifted the barrier-reef peak 27 % above its 64 m summit; these give 23.7 and 36,
+# and the peak within 1 %. Faster creep is honest for deep tropical regolith on basalt.
+region8:
+  region.relief.k_factor: 4
+  region.relief.kd: 0.01
+  region.ice_context_km: 3        # no ice in the tropics; the default 12 km runs off the map's south edge (y 133)

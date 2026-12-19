@@ -129,6 +129,14 @@ def build(d, c=None, log=print, h64=None):
     closed = np.repeat(np.repeat(closed, f4, 0), f4, 1)[:ny, :nx]
     P = (ndi.binary_fill_holes(P | land) | (closed & (h0 > -c["lagoon_max_m"]))) & sea
     P = ndi.binary_opening(P, np.ones((3, 3))) | (P & ndi.binary_dilation(land, np.ones((3, 3))))
+    # the reef's outline is ragged at every scale (buttresses, embayments, scalloped fronts): move the edge in and out
+    Pl = P | land
+    sd = ndi.distance_transform_edt(Pl) * dx - ndi.distance_transform_edt(~Pl) * dx
+    from studies.relief.common import fbm
+    rag = c["front_rag_m"] * fbm(X, Y, 1200.0, 48.0, 3.0, 31)
+    P = (sd + rag > 0) & sea | (P & ndi.binary_dilation(land, iterations=3))
+    P = ndi.binary_opening(P, np.ones((3, 3))) | (P & ndi.binary_dilation(land, np.ones((3, 3))))
+    P = ndi.binary_fill_holes(P | land) & sea                    # no pockets of open sea inside a reef
     opensea = sea & ~P
     e, (oy, ox) = ndi.distance_transform_edt(~opensea, return_indices=True)
     e = e * dx                                                   # distance in from the reef front
@@ -208,6 +216,13 @@ def build(d, c=None, log=print, h64=None):
     h[inP] = z[inP]
     code[inP] = SHORE["lagoon_sand"]
     flat = inP & (e < wf)
+    # small hollows left inside a wide flat are moats and pools a metre or two deep, not lagoon
+    lab_p, n_p = ndi.label(inP & ~flat & (s >= sf))
+    if n_p:
+        a_p = ndi.sum(np.ones_like(h0), lab_p, np.arange(1, n_p + 1)) * dx * dx
+        pool = np.concatenate([[False], a_p < c["pool_max_m2"]])[lab_p]
+        h[pool] = c["flat_m"] - 1.0 - 0.8 * smoothstep(0.5 + 0.5 * noise(X, Y, 90.0, 35))[pool]
+        flat |= pool
     code[flat] = SHORE["reef_flat"]
     code[inP & (s < sf) & (s > 0) & (e >= wf)] = SHORE["shore_flat"]
     crest = inP & (e < 24)
@@ -322,8 +337,9 @@ def build(d, c=None, log=print, h64=None):
 
     # ------------------------------------------------------------- the reef front
     f = ndi.distance_transform_edt(~P) * dx                       # distance out from the platform
-    front = opensea & (f < 600)
+    front = opensea & (f < 3000)
     tw = c["terrace_width_m"][0] + (c["terrace_width_m"][1] - c["terrace_width_m"][0]) * wwd
+    tw = tw * smoothstep((h0 - c["terrace_m"] + c["terrace_floor_m"]) / 40.0)   # no terrace where the flank is already deep: a wall
     sz = c["spur_zone_m"]
     prof = np.where(f < sz, c["crest_m"] + (c["terrace_m"] - c["crest_m"]) * smoothstep(f / sz) ** 0.8,
                     np.where(f < sz + tw, c["terrace_m"], c["terrace_m"] - (f - sz - tw) * np.tan(np.deg2rad(c["front_deg"]))))
@@ -333,7 +349,9 @@ def build(d, c=None, log=print, h64=None):
     groove = c["groove_depth_m"] * (0.5 + 0.5 * np.cos(2 * np.pi * phase)) * smoothstep(1 - np.abs(f - sz * 0.45) / (sz * 0.6))
     zf = prof - groove
     nopass = ~ndi.binary_dilation(passmask, iterations=int(40 / dx))
-    h = np.where(front & nopass, np.maximum(h0, zf), h)        # the reef builds out over a gentler flank, never cuts a steeper one
+    # the reef and its talus build out over a gentler flank, never cut a steeper one; the build thins away from the reef
+    build = np.maximum(zf - h0, 0) * smoothstep(1 - (f - sz - tw) / c["talus_m"])
+    h = np.where(front & nopass, h0 + build, h)
     rim = inP & (e < 40) & nopass
     h = np.where(rim, np.minimum(h, c["crest_m"] - groove * smoothstep(1 - e / 40)), h)
     code[front & (f < sz + tw) & nopass] = SHORE["reef_front"]
@@ -345,6 +363,19 @@ def build(d, c=None, log=print, h64=None):
         if k == "motu" or (iarea[i - 1] < 0.8 and itop[i - 1] < 20):
             m = ilab == i
             motu |= m
+    # new motu on the windward reef flat of barrier reefs and atolls: storms pile rubble and sand on the inner flat, in
+    # islets drawn out along the reef and parted by shallow channels (hoa) (Tuamotu, Bora Bora's eastern motu)
+    barrier_like = (lag_d >= depth_of["barrier"]) | (sb > 6000)
+    zone = inP & barrier_like & (wwd > c["motu_windward"]) & (wf > 150) & ~ndi.binary_dilation(passmask, iterations=int(150 / dx))
+    mid = zone & (np.abs(e - 0.6 * wf) < 0.75 * dx)                 # the middle line of the windward flat
+    seg = mid & (noise(X, Y, c["motu_length_m"], 33) > c["motu_gate"])
+    dseg = ndi.distance_transform_edt(~seg) * dx
+    half = (0.22 + 0.12 * (0.5 + 0.5 * noise(X, Y, 300.0, 34))) * wf
+    new_motu = zone & (dseg < half) & (e > 0.15 * wf) & (e < 0.95 * wf)
+    log(f"motu: windward flat {int(zone.sum())}, middle line {int(mid.sum())}, kept {int(seg.sum())}, islets {int(new_motu.sum())}")
+    new_motu = ndi.binary_opening(new_motu, np.ones((3, 3)))
+    motu |= new_motu
+    land = land | new_motu
     if motu.any():
         dm = ndi.distance_transform_edt(motu) * dx
         tm = c["motu_top_m"][0] + (c["motu_top_m"][1] - c["motu_top_m"][0]) * (0.5 + 0.5 * noise(X, Y, 400.0, 19))
@@ -367,6 +398,9 @@ def build(d, c=None, log=print, h64=None):
     units = units.copy()
     coral = np.isin(code, [SHORE["reef_crest"], SHORE["reef_flat"], SHORE["patch_reef"], SHORE["reef_front"], SHORE["shore_flat"]])
     units[coral] = reef_id
+    soft = np.isin(code, [SHORE["lagoon_sand"], SHORE["pass"], SHORE["fore_reef_sand"]]) | (P & ~coral)
+    units[soft & (units == reef_id)] = names.index("sea_floor")       # lagoon sand, not the 64 m rule's reef blocks
+    units[motu] = reef_id
     stats = dict(seconds=round(time.time() - t0, 1), platform_km2=round(float(P.sum() * dx * dx / 1e6), 2),
                  low_flats_drowned_km2=round(drowned_km2, 2),
                  passes_river=sum(1 for p in passes if p[3] == "river"), passes_lee=added,
@@ -381,10 +415,12 @@ def main(argv):
         sys.exit(__doc__)
     path = Path(argv[0])
     d = dict(np.load(path))
+    h_old = d["h"].copy()
     h, code, units, stats, P, sea = build(d, h64=l0_on_tile(d))
     sea = sea & ~(h > 0)                                         # motu raised above the water are land
     d["h"], d["units"], d["shore8"], d["reef_platform"], d["ocean"] = h, units, code, P, sea
-    d["surf"] = np.maximum(d["surf"], h)
+    changed = np.abs(h - h_old) > 1e-3                           # reshaped ground keeps no old lake or river surface
+    d["surf"] = np.where(changed, h, np.maximum(d["surf"], h))
     d["surf"] = np.where(d["ocean"], np.maximum(h, 0.0), d["surf"])
     out = path.with_name(path.stem + "_reef8.npz")
     np.savez_compressed(out, **d)
