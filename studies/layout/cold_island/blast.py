@@ -52,14 +52,28 @@ def carve(d: dict, c: dict) -> dict:
     back = c["back_km"]
     vc = (v + back) / L                                               # 0 at the back wall, 1 at the opening
     # a horseshoe: an ellipse whose back is round and whose front is open (straight sides toward the breach)
-    ell = (u / (W / 2)) ** 2 + np.clip((0.5 - vc) / 0.5, 0, None) ** 2 <= 1.0
+    th = np.arctan2(u, (0.5 - vc) * L / (W / 2) * (W / 2))             # angle about the crater's middle
+    lobes = 1 + c.get("lobes", 0.12) * np.sin(3 * th + 0.9) + 0.6 * c.get("lobes", 0.12) * np.sin(5 * th + 2.3)
+    ell = (u / (W / 2)) ** 2 + np.clip((0.5 - vc) / 0.5, 0, None) ** 2 <= lobes ** 2      # a ragged outline, not an oval
     crater = ell & (vc >= 0) & (vc <= 1)
     floor = c["floor_m"] - c["floor_fall"] * 1000 * np.clip(vc * L, 0, None)
     new = h.copy()
     kind = np.zeros(h.shape, np.uint8)
-    m = crater & (h > floor)
-    new[m] = floor[m]
+    # the floor lies inside the outline; the walls rise from it at the wall angle until they meet the old ground, so the rim
+    # stands where the walls run out, as fallen-back crater walls do (St Helens' walls: 35 to 45 degrees above talus)
+    inset = max(1, int(round(c.get("wall_inset_km", 0.08) * 1000 / dx)))
+    fl = ndi.binary_erosion(crater, iterations=inset) if crater.sum() > 4 * inset * inset else crater
+    tw = np.tan(np.radians(c.get("wall_deg", 42)))
+    dist, (ir, ic) = ndi.distance_transform_edt(~fl, return_indices=True)
+    cap = floor[ir, ic] + tw * dist * dx
+    m = (cap < h) & (dist * dx < 1000)
+    new[m] = cap[m]
     kind[m] = 1
+    rng0 = np.random.default_rng(c.get("seed", 5))
+    rough = ndi.gaussian_filter(rng0.standard_normal(h.shape), max(1.0, 60 / dx))
+    rough /= rough[m].std() + 1e-9 if m.any() else 1.0
+    talus = c.get("talus_m", 18) * np.clip(1 - dist * dx / c.get("talus_km", 0.12) / 1000, 0, 1) * fl   # aprons at the wall feet
+    new = np.where(m, new + talus + c.get("floor_rough_m", 6) * np.clip(rough, -2, 2) * fl, new)
     # the breach channel down the north flank, fading to nothing at the coast
     br = (np.abs(u) <= c["breach_km"] / 2) & (vc > 1) & ~ocean
     if br.any():
@@ -121,14 +135,21 @@ def carve(d: dict, c: dict) -> dict:
             break
     flat = new.ravel()                                                # views: changes land in new and kind
     kflat = kind.ravel()
-    wid = int(round(lh.get("fill_width_m", dx) / dx / 2))              # the fill's half-width in cells (0 on 64 m cells)
+    half = lh.get("fill_width_m", dx) / 2.0                             # the fill's half-width in metres, as on the 64 m design
     for path in paths:
         idx = np.array(path)
-        if wid > 0:                                                   # as wide as on the 64 m design, whatever the cell size
-            mk = np.zeros(h.size, bool)
-            mk[idx] = True
-            mk = ndi.binary_dilation(mk.reshape(h.shape), iterations=wid).ravel() & ~ocean.ravel()
-            idx = np.flatnonzero(mk)
+        if half > dx:                                                  # finer than the design: a fill that widens downstream and
+            pm = np.zeros(h.shape, bool)                               # thins to nothing at its edges, as a valley-floor deposit does
+            pm.ravel()[idx] = True
+            pos = np.zeros(h.shape)
+            pos.ravel()[idx] = np.linspace(0, 1, idx.size)
+            dd, (pr, pc) = ndi.distance_transform_edt(~pm, return_indices=True)
+            tt = pos[pr, pc]
+            hw = half * (0.4 + 0.6 * tt)
+            th = lh["fill_m"] * (0.5 + 0.5 * tt) * np.clip(1 - (dd * dx / hw) ** 2, 0, 1) * ~ocean
+            new += th
+            kind[(th > 0.3) & (kind == 0)] = 4
+            continue
         flat[idx] += lh["fill_m"]
         kflat[idx[kflat[idx] == 0]] = 4
         r, cc = divmod(int(idx[-1]), nx)

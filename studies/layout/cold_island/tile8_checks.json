@@ -1,0 +1,134 @@
+{
+ "land_km2": {
+  "at_8m": 48.56,
+  "at_64m": 47.15
+ },
+ "summit_m": {
+  "at_8m": 992.9,
+  "at_64m": 1029.6
+ },
+ "slope_deg_median_p90": {
+  "at_8m": [
+   33.3,
+   57.3
+  ],
+  "at_64m": [
+   27.8,
+   42.3
+  ]
+ },
+ "lakes_km2": {
+  "at_8m": 1.392,
+  "at_64m": 0.184
+ },
+ "inflow": "none: the box holds only the island and open sea; no 64 m river crosses its edge",
+ "temperature_fix_c": {
+  "sea_level_before": 4.56,
+  "sea_level_after": 3.61
+ },
+ "snow_quiet": {
+  "ela_regional_m": [
+   1056,
+   1226,
+   1377
+  ],
+  "glacier_km2": 0.29,
+  "perennial_km2": 1.342,
+  "late_snow_km2": 0.86,
+  "glacier_n": 1
+ },
+ "snow_blast": {
+  "ela_regional_m": [
+   1054,
+   1226,
+   1377
+  ],
+  "glacier_km2": 0.29,
+  "perennial_km2": 1.299,
+  "late_snow_km2": 0.85,
+  "glacier_n": 1
+ },
+ "blast": {
+  "old_summit_m": 993,
+  "new_summit_m": 933,
+  "crater_cells": 5640,
+  "crater_floor_m": [
+   609,
+   876
+  ],
+  "removed_km3": 0.0459,
+  "slide_on_land_km3": 0.0253,
+  "new_land_km2": 0.123,
+  "land_km2_before": 48.56,
+  "land_km2_after": 48.69,
+  "lahar_valleys": 3
+ },
+ "crater_snow": {
+  "perennial_km2": 0.0262,
+  "glacier_cells": 0,
+  "note": "after the crater rework (walls at 42 degrees, talus, rough floor)"
+ },
+ "crater_wall_slope_deg_p50_p90_p99": [
+  18.4,
+  42.6,
+  54.0
+ ],
+ "shore_height_within_150m": {
+  "cold_isle_median_p75_p90_m": [
+   48,
+   74,
+   104
+  ],
+  "share_over_50m_pct": 48.4,
+  "augustine": [
+   [
+    13,
+    23,
+    42
+   ],
+   5.7
+  ],
+  "jan_mayen_south": [
+   [
+    28,
+    103,
+    184
+   ],
+   40.1
+  ],
+  "kanaga": [
+   [
+    98,
+    143,
+    172
+   ],
+   66.7
+  ]
+ },
+ "real_slopes_30m_median_p90": {
+  "augustine": [
+   6.9,
+   18.7
+  ],
+  "jan_mayen_south": [
+   15.3,
+   32.2
+  ],
+  "kanaga": [
+   10.2,
+   32.7
+  ],
+  "cold_isle_at_32m": [
+   33.5,
+   54.3
+  ]
+ },
+ "lakes_flaw": "1.50 km2 in 645 bodies (largest 0.16 km2): every hollow counts as ice-dug on an island the ice covered; real cold volcanic islands hold almost none",
+ "cost": {
+  "region_run_s": 1249,
+  "peak_gb": 7.0,
+  "finish_s": 82,
+  "tile_mb": 125,
+  "resume_states_gb": 1.2
+ }
+}

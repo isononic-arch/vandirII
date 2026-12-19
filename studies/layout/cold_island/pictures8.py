@@ -27,9 +27,9 @@ REAL = {
     "kanaga": (51.92, -177.16, "Kanaga, Aleutians (1,307 m)"),
     "st_helens": (46.200, -122.189, "Mount St Helens, 1980 crater, open to the north"),
     "bezymianny": (55.972, 160.595, "Bezymianny, 1956 crater, open to the east"),
-    "drift": (60.60, -152.17, "Drift River fan below Redoubt (lahars 1989-90, 2009)"),
-    "jm_cliffs": (70.86, -8.98, "Jan Mayen's south-west sea cliffs"),
-    "kanaga_coast": (51.90, -177.30, "Kanaga's west coast"),
+    "aug_north": (59.405, -153.43, "Augustine's north shore: the 1883 slide's hummocks and later mudflow fans"),
+    "jm_cliffs": (70.90, -8.95, "Jan Mayen's west coast"),
+    "kanaga_coast": (51.92, -177.25, "Kanaga's west coast"),
 }
 
 
@@ -63,6 +63,23 @@ def real_window(dem: Path, lat0, lon0, win_km, cell_m):
             c = (lon[m] - lo) * (nx - 1)
             out[m] = ndi.map_coordinates(a, [r, c], order=1, mode="nearest")
     return np.maximum(out, 0.0)
+
+
+def coast_point(dem: Path, lat0, lon0, search_km, want="steep", cell_m=30.0):
+    """The coastal land cell nearest the asked kind within search_km of (lat0, lon0): the steepest (a cliff) or the
+    gentlest (a fan or beach), so a real window is centred on the coast, not on a guessed coordinate."""
+    h = real_window(dem, lat0, lon0, search_km, cell_m)
+    land = h > 2
+    coast = land & ndi.binary_dilation(~land, iterations=2)
+    if not coast.any():
+        return lat0, lon0
+    rel = ndi.maximum_filter(h, size=int(300 / cell_m)) - h.min()
+    score = rel if want == "steep" else -rel
+    score = np.where(coast, score, -1e9)
+    r, c = np.unravel_index(np.argmax(score), h.shape)
+    n = h.shape[0]
+    dy, dxm = ((n - 1) / 2 - r) * cell_m, (c - (n - 1) / 2) * cell_m
+    return lat0 + dy / 111320.0, lon0 + dxm / (111320.0 * np.cos(np.radians(lat0)))
 
 
 def real_rgb(h, cell_m):
@@ -189,10 +206,11 @@ def main(argv):
         fr, fc = (fr[near], fc[near]) if near.any() else (fr, fc)
         fx, fy = (float(B["x0"]) + fc.mean() * dx) / 1000, (float(B["z0"]) + fr.mean() * dx) / 1000
         P = [panel(*ours(B, Bs, window(B, fx, fy, 2.0), 8.0), 8.0, 2, "cold_isle after the blast: a mudflow fan at the sea (8 m)")]
-        hr = real_window(dem, REAL["drift"][0], REAL["drift"][1], 2.0, 8.0)
-        P.append(panel(hr, *real_rgb(hr, 8.0), 8.0, 2, REAL["drift"][2]))
-        out.append(sheet(P, "a mudflow fan at 8 m beside the Drift River's, 2 km windows, true height", "blast_8m_mudflow_fan.jpg",
-                         "The Drift River fan is far larger: Redoubt's lahars ran 35 km; ours run 4 to 7 km of real ground."))
+        la, lo = coast_point(dem, REAL["aug_north"][0], REAL["aug_north"][1], 4.0, want="flat")
+        hr = real_window(dem, la, lo, 2.0, 8.0)
+        P.append(panel(hr, *real_rgb(hr, 8.0), 8.0, 2, REAL["aug_north"][2]))
+        out.append(sheet(P, "a mudflow fan at 8 m beside Augustine's north shore, 2 km windows, true height", "blast_8m_mudflow_fan.jpg",
+                         "Real ground at real size; Redoubt's mudflows ran 35 km to the Drift River fan, ours run 4 to 7 km of real ground."))
     # 4. the old summit crater and its glacier (today), 2 km windows, beside Augustine's and Kanaga's summits
     P = [panel(*ours(Q, Qs, window(Q, sx, sy, 2.0), 8.0), 8.0, 2, "cold_isle today: the old summit and its small glacier (8 m)")]
     for kk in ("augustine", "kanaga"):
@@ -203,15 +221,17 @@ def main(argv):
     # 5. a sea-cliff stretch on the exposed north-west, 2 km windows, beside Jan Mayen's and Kanaga's cliffs
     land = ~Q["ocean"] & isl
     coast = land & ndi.binary_dilation(Q["ocean"])
-    gy, gx = np.gradient(Q["h"], dx)
-    steep = coast & (np.hypot(gx, gy) > 0.8)
-    cr, ccl = np.nonzero(steep if steep.any() else coast)
-    score = -(cr * 0.0) + (cc.mean() - ccl) + (rr.mean() - cr)          # towards the north-west
+    k = int(round(150 / dx))                                          # the highest ground within 150 m of the shore: the tallest cliffs
+    rel = ndi.maximum_filter(np.where(land, Q["h"], 0), size=2 * k + 1)
+    cr, ccl = np.nonzero(coast)
+    nw = ((cc.mean() - ccl) + (rr.mean() - cr)) > 0                   # on the north-west side
+    score = np.where(nw, rel[cr, ccl], -1e9)
     i = int(np.argmax(score))
     kx, ky = (float(Q["x0"]) + ccl[i] * dx) / 1000, (float(Q["z0"]) + cr[i] * dx) / 1000
     P = [panel(*ours(Q, Qs, window(Q, kx, ky, 2.0), 8.0), 8.0, 2, "cold_isle: sea cliffs on the north-west (8 m)", angle=135)]
     for kk in ("jm_cliffs", "kanaga_coast"):
-        hr = real_window(dem, REAL[kk][0], REAL[kk][1], 2.0, 8.0)
+        la, lo = coast_point(dem, REAL[kk][0], REAL[kk][1], 10.0, want="steep")
+        hr = real_window(dem, la, lo, 2.0, 8.0)
         P.append(panel(hr, *real_rgb(hr, 8.0), 8.0, 2, REAL[kk][2], angle=135))
     out.append(sheet(P, "a sea-cliff stretch at 8 m beside two real ones, 2 km windows, true height, from the north-west",
                      "island_8m_cliffs.jpg", ""))

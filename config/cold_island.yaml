@@ -10,7 +10,14 @@ blast:
   floor_fall: 0.18            # the floor's fall per km toward the breach (rise over run)
   breach_km: 0.45             # width of the breach channel cut down the north flank
   breach_depth_m: 60          # how deep the breach channel is cut below the old flank, fading to nothing at the coast
-  wall_cells: 1               # the crater's walls are left as steep as one 64 m cell allows
+  wall_deg: 42                # the crater's walls rise from its floor at this angle until they meet the old ground (St Helens'
+                              # walls stand at 35 to 45 degrees above their talus); on 64 m cells a wall is one or two cells
+  wall_inset_km: 0.08         # the floor lies this far inside the outline, so the walls fall back to it
+  lobes: 0.12                 # a ragged outline: the rim wanders in and out by about this share of its radius
+  talus_m: 18                 # talus aprons at the wall feet, this thick at the wall ...
+  talus_km: 0.12              # ... thinning to nothing this far out across the floor
+  floor_rough_m: 6            # a rough floor of fallen blocks and old dome rubble
+  seed: 5
   avalanche:                  # the slid mass: hummocks at the north foot and out under the sea (Augustine 1883, Ritter 1888)
     share_on_land: 0.55       # share of the removed volume laid down within the fan (the rest went into deep water or as the blast)
     fan_deg: 70               # full spread of the fan about the bearing

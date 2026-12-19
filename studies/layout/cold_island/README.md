@@ -344,6 +344,57 @@ composed outputs keep the agreed values). One line per stage:
 | Soil | about 3,000 cells (South-west 1,166, North 933, West 749) | follows the coast's beaches and platforms | as above |
 | Plants | canopy on 806,000 land cells, but by up to 0.15 on North, 0.27 on West and 0.21 on South-west, and under 0.0002 on East and South | more land in the vegetation stage's wide view: continentality (up to 0.05), sea upwind (0.08), salt spray, and through them the seasons (warmest and coldest month up to 0.09 C) | real in kind, tiny in size; reach exaggerated by map distances |
 
+## The island at 8 m (PROPOSAL; the lead's order of 19 December, from the island map, not the agreed one)
+
+![whole](pictures/island_8m_whole.jpg)
+![summit](pictures/island_8m_summit.jpg)
+![cliffs](pictures/island_8m_cliffs.jpg)
+![crater](pictures/blast_8m_crater_twins.jpg)
+![fan](pictures/blast_8m_mudflow_fan.jpg)
+
+**How it was made.**
+- One 8 m tile holds the whole island and a sea margin: x -119.5 to -107, y -94 to -79.
+- It was run by the lead's regional pass, in a copy with the island switched on, from the island map
+  (`VANDIR_L0`, `VANDIR_L0_PRESEA`).
+- North's ice forms were on, with the cirque library built from real ground; rock fabric was on, walls only.
+- Then `tile8.py` finished it. It moves the whole map's temperature (cold tongue included) to the 8 m ground, because
+  `sim/region.py` uses the old latitude line, 4.56 C at sea level against the map's 3.61 C. It then runs today's
+  snow and carves the blast at 8 m by rule from the 64 m design.
+- Cost: 1,249 s and 7.0 GB peak, then 82 s. The tile is 125 MB on disk, plus 1.2 GB of resume states while it runs.
+
+**Checks against the 64 m island** (`tile8_checks.json`):
+
+| | 8 m | 64 m | Real islands |
+|---|---|---|---|
+| Land | 48.6 km2 | 47.2 km2 | |
+| Summit | 993 m | 1,030 m | |
+| Slope median and 90th percentile | 33.3 and 57.3 degrees | 27.8 and 42.3 | at real size (30 m data): Augustine 6.9 and 18.7, Jan Mayen's south end 15.3 and 32.2, Kanaga 10.2 and 32.7. Steepened 4.2 times, as the map draws them, their medians become about 27, 49 and 37 |
+| Height within 150 m of the shore (median, 75th, 90th percentile) | 48, 74, 104 m; 48% of the shore over 50 m | | Augustine 13, 23, 42 (6%); Jan Mayen's south end 28, 103, 184 (40%); Kanaga 98, 143, 172 (67%) |
+| Lakes | 1.50 km2 in 645 bodies | 0.18 km2 | almost none (Augustine none; Jan Mayen two lagoons) |
+| Flow entering the box | none | | |
+| Snowline (median) | 1,226 m | 1,219 m | |
+| Ice today | one 0.29 km2 glacier, 1.34 km2 of lasting snow | 0.5 km2 and 0.5 km2 | |
+
+- **Flaw: lakes.** The ice ages covered the whole island, so the clean-up counts every hollow as ice-dug and keeps it,
+  eight cirque tarns among them. Porous young volcanic ground drains most hollows. The candidate fix is to fill
+  hollows on young volcanic rock; it is not made.
+- **Cliffs and scree:** 40% on the 64 m vegetation map, against bare and sparse ground of 34% on Augustine, 31% on
+  Jan Mayen's south end and 25% on all of Jan Mayen (ESA WorldCover, 10 m; Kanaga reads 1.5% because WorldCover counts
+  sparse Aleutian tundra as grass). That is 6 to 9 points high, which fits slopes made steeper by the map's squeeze.
+
+**The blast at 8 m**, carved by rule from the 64 m design, not upsampled:
+- the summit falls from 993 to 933 m;
+- the crater's walls rise from its floor at 42 degrees until they meet the old ground, so the rim stands where the
+  walls run out. Wall slopes: median 18, 90th percentile 43, 99th percentile 54 degrees;
+- talus aprons at the wall feet, a rough floor (609 to 876 m with its talus), and a ragged outline;
+- the slide's hummocks (0.025 km3, 0.12 km2 of new land);
+- three mudflow fills that widen downstream and thin to their edges, ending in fans at the sea;
+- in the crater: 0.026 km2 of lasting snow, no glacier.
+
+**What still looks wrong.**
+- The crater floor is smoother than St Helens' or Bezymianny's, which hold domes, slump blocks and gullied walls.
+- The mudflow fills still read as even grey strips in steep valleys.
+- The real windows are coloured by a simple slope rule, not by real cover.
 ## What caps the cone, and real twins for an island without an ice cap
 
 **What caps it.**
