@@ -173,7 +173,7 @@ scour:                            # knock-and-lochan on gentle scoured hard rock
   octaves: 2                      # knobs and half-size knobs (lead's review: the plateau was too smooth, knobs 6.7 m against 8.7)
   joint_m: 420                    # joint spacing of the two fracture sets
   joint_deg: [40, 125]            # bearings (east of the x axis) of the two joint sets: fixed across a region, as real gneiss joints are
-  joint_amp: 0.08                 # share of the relief in joint-guided trenches
+  joint_amp: 0.0                  # the old |sin| joint trenches: OFF (they drew thin curved creases; the joint basins above replace them)
   basins:                         # joint-guided rock basins (lead's review: Hardangervidda's and Assynt's lakes line up on the joints)
     bearings_deg: [40, 125, 165]  # joint sets of North's gneiss (east of the x axis; fixed regionally, PROPOSAL)
     spacing_m: 380                # basins along each set this far apart across it
@@ -182,6 +182,7 @@ scour:                            # knock-and-lochan on gentle scoured hard rock
     length_m: 260                 # segments along the joint (500 drew long scratches)
     gap: 0.35                      # higher: more gaps between segments
     wander_m: 40
+    min_width_m: 40               # basins narrower than about this blur away (slivers drew thin curved creases)
     depth_m: 5
   joint_patch_m: 900              # joint trenches show in patches about this size
   flow_slope: 0.05                # knobs are stretched along the ice flow only where its surface slopes this much (not at divides)

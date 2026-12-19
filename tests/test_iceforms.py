@@ -90,6 +90,7 @@ def test_region_hook_is_off_by_default():
 
 
 @pytest.mark.skipif(not (ROOT / "out" / "planet" / "L0_64.npz").exists(), reason="needs the whole map (python3 -m sim.planet full)")
+@pytest.mark.skipif(not (ROOT / "out" / "iceforms" / "cirque_library.npz").exists(), reason="needs the cirque library (python3 -m studies.iceforms.real lyngen lofoten jostedal milford; python3 -m sim.cirquestamp build)")
 def test_overlapping_tiles_agree(tmp_path, monkeypatch):
     """Two 6 km tiles overlapping by 3 km: at least 98.8 % of land cells in the overlap within 1 m."""
     monkeypatch.setattr(IF, "OUT", tmp_path)
