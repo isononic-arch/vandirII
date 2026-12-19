@@ -121,8 +121,14 @@ def carve(d: dict, c: dict) -> dict:
             break
     flat = new.ravel()                                                # views: changes land in new and kind
     kflat = kind.ravel()
+    wid = int(round(lh.get("fill_width_m", dx) / dx / 2))              # the fill's half-width in cells (0 on 64 m cells)
     for path in paths:
         idx = np.array(path)
+        if wid > 0:                                                   # as wide as on the 64 m design, whatever the cell size
+            mk = np.zeros(h.size, bool)
+            mk[idx] = True
+            mk = ndi.binary_dilation(mk.reshape(h.shape), iterations=wid).ravel() & ~ocean.ravel()
+            idx = np.flatnonzero(mk)
         flat[idx] += lh["fill_m"]
         kflat[idx[kflat[idx] == 0]] = 4
         r, cc = divmod(int(idx[-1]), nx)

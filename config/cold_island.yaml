@@ -23,5 +23,6 @@ blast:
     reach_km: 1.2
     start_share: 0.55         # they start high on the cone: above this share of the summit's height
     fill_m: 3.0               # mud left along the valley floors
+    fill_width_m: 64          # ... over this width of map (one 64 m cell; about 270 m of real valley floor), at any cell size
     fan_km: 0.35              # fans at the shore
     fan_m: 5.0
