@@ -32,11 +32,11 @@ change to the East steps costs minutes, not half an hour.
 
 | Step | Module | What it does | Keyed on |
 |---|---|---|---|
-| Real detail (B) | `sim/transfer.py` | The band under about 600 m of five real dry places (Temblor Range, Coalinga, Painted Hills, Ciervo and Panoche Hills, Caineville's Mancos Shale) or three dry limestone ones (Edwards Plateau, Devils River, Carlsbad) laid on our ground in 1.3 km patches on a 1 km world lattice: turned so the real downhill follows ours, mirrored by a coin, rescaled by slope, faded on our valley floors and at the coast. Then one unifying erosion pass (20,000 model years), flat gravel beds in dry channels (ramblas, 20 x sqrt(area km2) m wide) and every closed hollow filled | the 64 m map: node, window, turn, mirror, amplitude, damping, weight; kernel draws by `origin` |
+| Real detail (B) | `sim/transfer.py` | The band under about 250 m (gullies and hillside texture; the 64 m map keeps its own valleys) of five real dry places (Temblor Range, Coalinga, Painted Hills, Ciervo and Panoche Hills, Caineville's Mancos Shale) or three dry limestone ones (Edwards Plateau, Devils River, Carlsbad) laid on our ground in 1.3 km patches on a 1 km world lattice: turned so the real downhill follows ours, mirrored by a coin, rescaled by slope, faded on our valley floors and at the coast. Then one unifying erosion pass (20,000 model years, with the slow creep of bare dry ground, 0.004 m2/yr), flat gravel beds in dry channels (ramblas, 20 x sqrt(area km2) m wide) and every closed hollow filled | the 64 m map: node, window, turn, mirror, amplitude, damping, weight; kernel draws by `origin` |
 | Which recipe where | `transfer.recipe_weight` | Weight of B = dry(runoff, 0.08 to 0.30 m/yr) x rock fit, blurred 400 m: our kernel (A) on the wet range, B on dry soft rock, a band between | 64 m runoff and rock |
 | Karst | `sim/karst.py` | Dolines on gentle limestone (density by rain, size log-uniform 40 to 250 m, depth 0.10 to 0.30 of the width, soil floors), a swallow hole and blind hollow where a stream of 1 km2 or more runs off shale onto limestone, dry valleys, poljes only where a closed basin of 1 km2 exists | a 50 m world lattice, 64 m fields |
 | The crater | `sim/crater.py` | Pike's simple crater at spot B: 1.2 km, fresh depth 0.20 D, rim 0.036 D, a third filled with breccia at once; a squarish outline from two joint sets, ejecta falling as (r/R)^-3 in 7 lobes; aged 100,000 years (creep, 14 gullies of varied depth and course, ledges, playa silt); its pond from the water balance | its own name |
-| Dry lakes | `east8.dry_lakes` | After the water is routed: a closed hollow on limestone stays dry (the water goes down the joints); elsewhere in dry country it holds only the area its inflow can keep against evaporation | |
+| Dry lakes | `east8.dry_lakes` | After the water is routed: a closed hollow on limestone stays dry (the water goes down the joints); elsewhere in dry country it holds only the area its inflow can keep against evaporation and 0.5 m/yr of seepage, and one that cannot keep a hectare is a dry pan (`east_pan`, a clay floor for the soil step). Every surviving pond is listed in the tile's json | |
 | Puy cones | `sim/cones.py` | Four scoria cones and their lava flows in the graben, for a picture on a region run only: they belong in the 64 m map | the design's vents |
 
 The same real window comes back no closer than 25 km (dry pool, 1,125 windows in two slope classes) or 27 km
@@ -47,45 +47,74 @@ The same real window comes back no closer than 25 km (dry pool, 1,125 windows in
 On all of East (3,439 km2 at 64 m): real detail 1,002 km2, our kernel 1,748 km2, the band between them 690 km2. The
 band follows the rain gradient from the wet range down to the lee basin, several kilometres wide, and the rock contacts
 (the basalt mesa round x 21, y 1 sits in it: basalt fits the dry sources less well). It is never a line.
+`pictures/blend_close_east_crater.jpg` is a 4 km close-up across it (round x 16, y -1) with the weight's 0.1, 0.5 and
+0.9 lines: the valleys run straight through, and no seam shows between our kernel's relief and the real detail.
+
+For the 64 m batch (the lead's question): the diagonal hatching on the 64 m map is a strict ripple of exactly 4 cells
+(256 m) on the diagonal, about 100 times the background power at that scale, already in the checkpoint before the
+sea-level cycle. 256 m is the first stage's cell, so it is most likely that stage's diagonal facets carried through the
+cubic refinements.
 
 ## Tile 1: East's dry hills (x 24..40, y -12..4)
 
-Measured on the tile itself (not its 4 km margin), at 8 m, against six real dry places. B = everything on; A = the same
-run with the East switches off (our kernel's own 8 m relief, the second cut of the 8 m pass).
+Final run: the agreed map, the 8 m third cut (our kernel's relief stage everywhere), then the East steps. Measured on the
+tile itself, not its 4 km margin. B = everything on; A = the same run with the East switches off.
 
-| | ours: B real detail | ours: A our kernel | real: tabernas | real: bardenas | real: gebas | real: negev | real: diablo | real: john_day | real range |
-|---|---|---|---|---|---|---|---|---|---|
-| Median slope, deg | 11.3 | 12.2 | 8.34 | 2.42 | 4.49 | 6.25 | 20.2 | 12.8 | 2.42 to 20.2 |
-| 90th pct slope, deg | 23.6 | 21.9 | 20.5 | 9.99 | 14.9 | 16.5 | 31.5 | 25.7 | 9.99 to 31.5 |
-| Share over 35 deg | 0.013 | 0.0155 | 0.00357 | 0.000267 | 0.002 | 0.00621 | 0.0461 | 0.0135 | 0.000267 to 0.0461 |
-| Spectral slope 0.2-10 km | 3.47 | 3.61 | 3.46 | 3.34 | 3.52 | 3.39 | 3.24 | 3.37 | 3.24 to 3.52 |
-| Spectral slope 40-600 m | 4.82 | 4.5 | 5.67 | 5.71 | 5.24 | 4.8 | 4.27 | 4.78 | 4.27 to 5.71 |
-| Fine drainage, km/km2 | 5.63 | 6.09 | 6.43 | 6.22 | 7.04 | 6.26 | 6.2 | 5.34 | 5.34 to 7.04 |
-| Hilltop curvature, 1/m | -0.00776 | -0.0056 | -0.0045 | -0.00263 | -0.00302 | -0.00493 | -0.0155 | -0.00746 | -0.0155 to -0.00263 |
-| Valley shape b | 1.1 | 0.88 | 1.56 | 1.42 | 1.54 | 1.12 | 0.901 | 1.12 | 0.901 to 1.56 |
-| Valley floor width, m | 48 | 32 | 96 | 208 | 112 | 96 | 32 | 48 | 32 to 208 |
-| Channel steepness ksn, m^0.9 | 21.7 | 29.6 | 38.5 | 8.89 | 24 | 18.7 | 27.5 | 43 | 8.89 to 43 |
-| River concavity | 0.533 | 0.574 | 0.286 | 0.264 | 0.176 | 0.147 | 0.497 | 0.251 | 0.147 to 0.497 |
-| Inside the real range | 10 of 11 | 8 of 11 |  |  |  |  |  |  | |
+Following the lead's review, fine measures are judged only against the six places with 10 m data (USGS 3DEP: Diablo
+Range, John Day, Badlands of South Dakota, Painted Desert, Mecca Hills, the Book Cliffs near Woodside); the Spanish and
+Negev places (EU-DEM, SRTM, 25 to 30 m) count for the long-wave spectrum only. (By the spectral test their data is not
+in fact coarser than the US places': Tabernas and Gebas keep detail to 22 m, the US places 27 to 41 m.)
 
-Real places: Tabernas badlands (Almeria), Bardenas Reales (Navarra), the Murcia badlands at Gebas, the Negev highlands
-round Nahal Zin, the Diablo Range east of San Jose, John Day country (Oregon). Heights from the Mapzen terrarium tiles:
-EU-DEM about 25 m under Spain (native detail measured 22 to 41 m), SRTM 30 m under Israel (27 m), USGS 3DEP 10 m in the
-United States. Licences: EU-DEM Copernicus (free with attribution), SRTM and 3DEP public domain.
+| | ours: B real detail | ours: A our kernel | real: tabernas | real: bardenas | real: gebas | real: negev | real: diablo | real: john_day | real: badlands_sd | real: painted_desert | real: mecca_hills | real: book_cliffs | real range |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Median slope, deg | 13 | 13.8 | 8.34 | 2.42 | 4.49 | 6.25 | 20.2 | 12.8 | 1.98 | 1.74 | 9.34 | 5.3 | 1.74 to 20.2 |
+| 90th pct slope, deg | 25.2 | 29.7 | 20.5 | 9.99 | 14.9 | 16.5 | 31.5 | 25.7 | 16.8 | 9.66 | 30.3 | 23 | 9.66 to 31.5 |
+| Share over 35 deg | 0.0166 | 0.0399 | 0.00357 | 0.000267 | 0.002 | 0.00621 | 0.0461 | 0.0135 | 0.0155 | 0.00111 | 0.0559 | 0.0374 | 0.00111 to 0.0559 |
+| Spectral slope 0.2-10 km | 3.5 | 3.3 | 3.46 | 3.34 | 3.52 | 3.39 | 3.24 | 3.37 | 3.09 | 3.42 | 2.92 | 3.23 | 2.92 to 3.52 |
+| Spectral slope 40-600 m | 4.43 | 4.77 | 5.67 | 5.71 | 5.24 | 4.8 | 4.27 | 4.78 | 3.15 | 3.48 | 3.53 | 4.15 | 3.15 to 4.78 |
+| Fine drainage, km/km2 | 5.34 | 3.88 | 6.43 | 6.22 | 7.04 | 6.26 | 6.2 | 5.34 | 6.87 | 7.78 | 8.28 | 6.83 | 5.34 to 8.28 |
+| Hilltop curvature, 1/m | -0.00831 | -0.00582 | -0.0045 | -0.00263 | -0.00302 | -0.00493 | -0.0155 | -0.00746 | -0.00955 | -0.006 | -0.0188 | -0.00875 | -0.0188 to -0.006 |
+| Valley shape b | 0.889 | 0.887 | 1.56 | 1.42 | 1.54 | 1.12 | 0.901 | 1.12 | 0.94 | 1.05 | 0.991 | 0.929 | 0.901 to 1.12 |
+| Valley floor width, m | 32 | 32 | 96 | 208 | 112 | 96 | 32 | 48 | 128 | 240 | 64 | 64 | 32 to 240 |
+| Channel steepness ksn, m^0.9 | 26.7 | 29.3 | 38.5 | 8.89 | 24 | 18.7 | 27.5 | 43 | 3.31 | 6.75 | 26.2 | 15.5 | 3.31 to 43 |
+| River concavity | 0.547 | 0.532 | 0.286 | 0.264 | 0.176 | 0.147 | 0.497 | 0.251 | 0.346 | 0.298 | 0.118 | 0.323 | 0.118 to 0.497 |
+| (range: fine measures from the 10 m places only: badlands_sd, book_cliffs, diablo, john_day, mecca_hills, painted_desert) |  |  |  |  |  |  |  |  |  |  |  |  | |
+| Inside the real range | 9 of 11 | 7 of 11 |  |  |  |  |  |  |  |  |  |  | |
 
-What the tile showed and what changed (pictures `pictures/lineup_east_dry.jpg`, `east_dry_64_vs_8.jpg`, `east_dry_oblique.jpg`):
+**Real detail: 9 of 11. Our kernel: 7 of 11.** B misses valley shape by a hair (0.889 against 0.901) and river
+concavity (0.55 against at most 0.50), which A shares (0.53): that comes from the 8 m pass, not the detail.
 
-- The first run kept 2.8 km2 of ponds in closed hollows the transferred detail made on shale. In 0.3 m of rain such a
-  hollow fills with silt; the clean-up now fills every one (dolines and the crater are laid afterwards).
-- Valley floors were V-shaped (b 0.85). Ramblas 20 x sqrt(area) m wide gave 1.10, inside the real 0.90 to 1.56.
-- Damping the detail on every 64 m valley from 0.5 km2 left broad featureless patches; now from 2 km2, to half.
-- Still wrong: B's rivers are a little too hollow (concavity 0.53 against at most 0.50); about 0.4 km2 of small ponds
-  stay where the water balance allows them.
-- Our kernel's own relief is better on this tile than the fine-relief study found (8 of 11, fine drainage 6.1): the 8 m
-  pass's sea-level cycle gives it 200,000 years at 8 m. It misses on long-wave smoothness, valley shape and concavity.
+### Does the detail hang on the 64 m skeleton? (`skeleton.py`, `pictures/drainage_east_dry.jpg`)
 
-Cost, measured (one tile at a time, other light jobs beside it): 30 min wall, 5.7 GB peak; the sea-level cycle 20 min,
-the East steps 7 min (transfer 6 min, karst 20 s, crater under 1 s, dry lakes 1 s). `--resume sea`: 9 min.
+| | B (first cut: bands under 600 m) | B (final: under 250 m) | A | real places |
+|---|---|---|---|---|
+| 64 m channels over 1 km2 still 8 m valley bottoms within 75 m | 82 % | 95.4 % | 97.4 % | 95.5 to 99.8 % |
+| Horton bifurcation ratio | 4.25 | 4.54 | 4.40 | 4.2 to 4.6 |
+| Horton length ratio | 2.25 | 2.21 | 2.23 | 2.0 to 2.5 |
+
+The lead saw the 64 m valley skeleton muddied into lumps; the first measure confirmed it. The cause: the first cut took
+everything under about 600 m from the real places, but the 64 m map's own side valleys are 300 to 600 m apart, so it
+erased them and laid unaligned real ones in their place. The split is now a 55 m Gaussian (bands under about 250 m:
+gullies and hillside texture) with stronger damping on 64 m valleys (from 0.25 km2). That alone made the ground too
+smooth under 600 m and too thinly drained (7 of 11): the unifying pass's creep, set for wet ranges (0.01 m2/yr), wore
+the short waves away; with bare dry ground's 0.004 (the flood trial's finding) it reached 10 of 11 on a trial and 9 of
+11 in the final run. The share of ground reaching a trunk without a hollow cannot separate anything: real elevation
+models are full of small pits (0.2 to 0.8 against our 0.99).
+
+### Ponds and dry pans
+
+A closed hollow in dry country is a dry pan (`east_pan`, a clay floor for the soil step) unless its water balance keeps
+at least a hectare of water against evaporation, less rain, plus 0.5 m a year of seepage; on limestone it is always dry.
+First run: 2.8 km2 of ponds; final run: none inside tile 1. Three seasonal ponds survive in its western margin (x 20 to
+22, 0.6 to 1.0 ha, fed by 0.7 to 2.4 l/s, where the rain is wetter); each is listed in `out/region/L1_east_dry.json`.
+Pans: 0.07 km2 in the box.
+
+Pictures: `lineup_east_dry.jpg` (ours beside all twelve places), `east_dry_64_vs_8.jpg`, `east_dry_oblique.jpg`,
+`drainage_east_dry.jpg`. By eye the 10 m badlands (South Dakota, Painted Desert, Mecca Hills) are still far more finely
+dissected than ours at the shortest scales; none of our five sources is as finely cut.
+
+Cost, measured on the third cut: 62 min wall and 6.3 GB peak for a full tile (relief stage 25 min, sea-level cycle 25
+min, East steps 8 min); `--resume sea` 9 to 10 min.
 
 ## The engine track: rare desert floods (`studies/east/floods.py`)
 
@@ -121,45 +150,43 @@ parameters that are off by default only if the lead wants to carry the track on 
 
 ### Seam with tile 1
 
-The two tiles overlap over 42 km2 (x 24..30, y -3..4), all dry country where the real detail and its unifying pass act.
-Each was computed alone with its own 4 km margin. `python3 -m studies.region.seam`: 99.4 % of land within 1 m (the
-plan's bar is 98.8 %), 90th percentile 0.01 m, 99th 0.57 m, largest 32 m (one channel cut in one tile and not the
-other); the sea agrees everywhere; 83 % of the biggest-flow cells are the same cells. The world keying holds through the
-erosion pass because the kernel's draws are keyed on world position and the overlap lies 4 km from either box's edge.
+The two tiles overlap over 42 km2 (x 24..30, y -3..4), all dry country. Each was computed alone with its own 4 km
+margin.
+
+- Second cut of the 8 m pass: 99.4 % of land within 1 m (the plan's bar 98.8 %).
+- Third cut (final): 98.5 %, just under the bar; 90th percentile 0.18 m, 99th 1.3 m, largest 12 m; the sea agrees;
+  84 % of the biggest-flow cells are shared. Within 1 m rises from 26 % next to a tile edge to 99 % far inside.
+- The transferred detail and the recipe weight are identical to the bit in the overlap (largest difference 0.0 m). What
+  differs is the ground under them: the third cut's relief stage (our kernel) runs everywhere first and, as the lead
+  measured on West, does not match between boxes; the short unifying pass keeps part of that difference. The fourth
+  cut's join along the 64 m map's divides is the cure for both.
 
 ### Karst (`pictures/karst_east_crater.jpg`)
 
-Measured on the tile's limestone (about 73 km2 of it at 8 m), after blurring ours to the 25 m detail of the real data,
-with one detector for all (closed hollows at least 1.5 m deep and 1,500 m2 to 0.5 km2):
+Doline density and size are set from the literature, not from the yardsticks: 25 m data cannot tell a doline from noise
+(one detector finds 0.9 closed hollows per km2 on the Tabernas badlands, which have none, and 0.5 to 0.7 on the Causse
+Mejean and Gador). Published counts: about 13 depressions per km2 in the Sierra Gorda (Granada, about 1 m of rain;
+Pardo-Iguzquiza and others), 10 to 35 per km2 from lidar on Croatian karst plateaus (doi 10.3390/rs16050737); scaled by
+rain for East's 0.33 m, about 2 per km2 of gentle limestone. They are relict and soil-floored: shallow bowls, depth
+0.05 to 0.15 of the width (the first setting, 0.10 to 0.30, made 250 m dolines 25 to 75 m deep). Since the review a
+doline needs limestone in the 8 m rock as well as on the 64 m map.
 
-| | ours, blurred to 25 m | Causse Mejean | Alta Murgia | Sierra de Gador | real range |
-|---|---|---|---|---|---|
-| Hollows per km2 | 0.21 | 0.50 | 0.18 | 0.69 | 0.18 to 0.69 |
-| ... per km2 of gentle ground | 0.86 | 0.78 | 0.19 | 1.98 | 0.19 to 1.98 |
-| Median width, m | 116 | 168 | 248 | 98 | 98 to 248 |
-| Median depth, m | 2.3 | 4.4 | 2.4 | 3.8 | 2.4 to 4.4 |
-| Depth / width | 0.021 | 0.024 | 0.011 | 0.039 | 0.011 to 0.039 |
-
-Ours sits inside the real range on all five, but this yardstick is weak: 25 m data cannot tell a doline from noise (the
-same detector finds 0.9 hollows per km2 on the Tabernas badlands, which have none), and it misses every doline under
-about 50 m. The density was therefore set from the literature, not from these counts: about 13 depressions per km2 in
-the Sierra Gorda (Granada, about 1 m of rain, Pardo-Iguzquiza and others), 10 to 35 per km2 from lidar on Croatian karst
-plateaus (doi 10.3390/rs16050737), scaled down for East's 0.33 m of rain to about 2 per km2 of gentle limestone. At 8 m,
-without blurring, our dolines are 70 to 200 m wide and 0.15 of that deep, bowls with soil floors. 82 dolines, 57
-swallow holes and 123 km of dry valleys in the tile's 24 km box; no closed basin of 1 km2, so no polje (none forced).
-The density is a PROPOSAL; real lidar of a dry karst (Gador or the Negev's limestone) would settle it.
+Final crater-tile box: 65 dolines, 44 swallow holes, about 120 km of dry valleys, no closed basin of 1 km2 (no polje,
+none forced). The detector, after blurring ours to 25 m, now finds only 4 hollows on the tile's limestone, 8 % as deep
+as wide: most likely the 6 m swallow-hole hollows, not dolines. **Unverified**: real dry-karst lidar (Gador, or the
+Negev's limestone) is needed to judge the dolines.
 
 ### The crater (`pictures/crater_east_crater.jpg`, `crater_close_east_crater.jpg`)
 
 | | ours (PROPOSAL) | Meteor Crater | Tswaing | Wolfe Creek | Lonar |
 |---|---|---|---|---|---|
 | Age, thousand years | 100 (proposed) | about 50 | about 220 | about 120 | about 570 |
-| Diameter rim to rim, m | 1,290 | 1,160 | 1,110 | 930 | 1,770 |
-| Depth rim to floor, m | 162 | 170 | 99 (to its lake) | 47 | 176 (to its lake) |
+| Diameter rim to rim, m | 1,240 | 1,160 | 1,110 | 930 | 1,770 |
+| Depth rim to floor, m | 157 | 170 | 99 (to its lake) | 47 | 176 (to its lake) |
 | Depth / diameter | 0.126 | 0.147 | 0.089 | 0.050 | 0.100 |
-| Rim above the old ground, m | 42 | 50 | 33 | 22 | 27 |
-| Steepest inner wall, deg | 33 | 45 | 27 | 25 | 31 |
-| Flat floor, m | 251 | 233 | (lake) | 228 | (lake) |
+| Rim above the old ground, m | 44 | 50 | 33 | 22 | 27 |
+| Steepest inner wall, deg | 32 | 45 | 27 | 25 | 31 |
+| Flat floor, m | 252 | 233 | (lake) | 228 | (lake) |
 
 Real values measured here from the elevation data with the same code (Meteor's published 1.19 km, 170 m and 45 to 60 m
 of rim agree). Ours stands on hilly ground, so its rim is measured against the ground before the crater, not a plain.
@@ -171,7 +198,7 @@ of rim agree). Ours stands on hilly ground, so its rim is measured against the g
   apron survives on spurs and ridges and is washed off valley floors and hollows (the first run let it dam the small
   valleys round the crater into ponds of up to 20 ha); what small hollows remain are filled with silt.
 - The floor: about 1.2 km2 inside the rim, 0.34 m of rain, an eighth of it running to the floor in storms, against
-  1.4 m of evaporation and 0.5 m of seepage into the breccia: the balance keeps a shallow pond of about 2.3 ha on
+  1.4 m of evaporation and 0.5 m of seepage into the breccia: the balance keeps a shallow pond of about 2.5 ha on
   average on a 4 ha playa, dry in summer. Real dry craters agree: Meteor and Wolfe Creek have dry floors, Tswaing
   (0.6 m of rain) and Lonar (0.75 m) keep salt lakes.
 - Still to judge by eye: the rim stands less proud than Meteor's because ours sits among hills of 100 to 300 m.
@@ -193,27 +220,24 @@ picture only; nothing is written back.
   old, younger than every erosion stage), and the graben's river re-routed round them and over the flows; in the
   picture the river still runs where the region run put it, so its water is left off the cones.
 
-## Plan for all of East (measured on the two tiles)
+## Plan for all of East (measured)
 
-- 31 tiles of 16 km hold East's land (24 with more than 20 km2). Each is a 24 km box with its margin: 30 to 35 min
-  wall and 5.5 to 5.9 GB at peak, one at a time with light jobs beside it (the sea-level cycle 19 to 20 min, the East
-  steps 7 to 9 min). One at a time: about 16 h. Two at once fit in 12 GB of the 15: about 8 to 9 h, if the lead allows.
-- Every tile is resumable after its sea-level cycle (`--resume sea`, 9 min), so a change to the East steps re-runs all
-  of East in about 5 h.
-- Neighbouring tiles need no overlap beyond the 4 km margin: the seam test was run on overlapping tiles and agreed to
-  99.4 % within 1 m.
-- The third cut of the 8 m pass (the lead's) changes what A is on the wet range and may change the time per tile.
+- 31 tiles of 16 km hold East's land (24 with more than 20 km2). Each is a 24 km box with its margin: on the third
+  cut 61 to 62 min wall and 6.2 to 6.3 GB at peak. One at a time: about 32 h; two at once (12.6 GB of 15): about 16 h.
+- Every tile is resumable after its sea-level cycle (`--resume sea`, 9 to 10 min), so a change to the East steps
+  re-runs all of East in about 5 h.
+- Not started: it waits on the lead's go and on the fourth cut's join (the seam is 98.5 % on the third cut).
 
 ## What is still wrong
 
-- B's rivers are a little too hollow in their long profile (concavity 0.53 against at most 0.50).
-- Doline density and size rest on the literature, not on a real dry-karst measurement: free data is too coarse.
-- The desert-flood engine closes only half the drainage gap; it stays a study.
-- The crater's rim stands less proud than Meteor's, because it sits among hills; a flat patch of silt-filled hollows lies just
-  east of its rim, and three ponds under 1 ha stay on the apron. Otherwise it is inside the real range.
+- The seam with the third cut: 98.5 % within 1 m against the 98.8 % bar. The real detail matches exactly; the ground
+  under it does not (the fourth cut's join).
+- River concavity 0.55 against at most 0.50 real, in both recipes: the 8 m pass's long profiles.
+- Valley shape 0.889, a hair under the real 0.901; the 64 m skeleton kept at 95.4 %, a hair under 95.5 %.
+- Ours is less finely dissected than the 10 m badlands at the shortest scales.
+- Dolines are unverified against real dry karst; the detected hollows on our limestone are mostly swallow holes.
+- The crater's rim stands less proud than Meteor's, because it sits among hills; a flat patch of silt-filled hollows
+  east of its rim.
+- The desert-flood engine closes half the drainage gap; it stays a study (not in `sim/lem.c`).
 - The cones are a picture only until Nick's 64 m batch.
-- `sim/transfer.py` borrows the fine-relief study's helpers (`studies/relief/common.py`, `candidates.open_rim`): once B is
-  confirmed they belong in `sim/`.
-
-
-
+- `sim/transfer.py` borrows helpers from `studies/relief/`; they belong in `sim/` once B is confirmed.

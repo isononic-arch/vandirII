@@ -300,7 +300,9 @@ def unify(h_start, sed, ocean, K, Sc, P, area64, dx, years, origin, salt, log=pr
     from studies.relief.candidates import open_rim
     from studies.relief.common import CFG as RCFG
 
-    pc = RCFG["process"]
+    pc = dict(RCFG["process"])
+    if CFG["transfer"].get("unify_kd") is not None:                 # creep on bare dry ground is slower than on wet ranges
+        pc["kd"] = float(CFG["transfer"]["unify_kd"])
     h = np.asarray(h_start, np.float64).copy()
     sed = np.asarray(sed, np.float32).copy()
     fixed = ocean.copy()
@@ -374,8 +376,10 @@ def rambla_floors(h, sed, ocean, weight, dx, origin):
     floor = np.isfinite(level) & (level < h) & ~ocean
     dz = np.where(floor, (level + 0.15 - h) * weight, 0.0)        # a gravel bed a little above the low-water line
     dz = np.minimum(dz, 0.0)
-    dz = np.minimum(ndi.gaussian_filter(dz, 1.0), 0.0)               # banks steep but not sheer (a cut wall one cell high read
-    h = h + dz                                                      # as a black line in hillshade)
+    # the level steps down where the lowest channel cell in reach changes: smoothed over about 20 m so the floor falls
+    # evenly (one cell of smoothing left a ladder of cross steps along trunk floors), and the banks are steep, not sheer
+    dz = np.minimum(ndi.gaussian_filter(dz, 2.5), 0.0)
+    h = h + dz
     sed = np.maximum(sed, np.where(floor, 1.5 * weight, 0.0)).astype(np.float32)
     return h, sed, floor & (dz < -0.05)
 

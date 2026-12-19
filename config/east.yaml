@@ -52,8 +52,10 @@ transfer:
   valley_km2: 0.25            # detail damped on 64 m valley floors from this drainage area (km2) ...
   valley_keep: 0.28           # ... to this share at ten times it, so the 64 m valleys stay valleys (with the 120 m split this
                               # left featureless patches; with the shorter band it does not)
-  unify_years: 20000          # the short unifying erosion pass (same kernel settings as the fine-relief study's A)
-  unify_margin_km: 1.5        # the pass runs on the tile plus this, not on the whole 4 km margin (time, memory)
+  unify_years: 20000          # the short unifying erosion pass (same kernel settings as the fine-relief study's A) ...
+  unify_kd: 0.004             # ... and its soil creep, m2/yr: bare dry ground creeps slower than wet ranges (the flood trial's
+                              # 0.004). On tile 1 with the 55 m split: 0.01 gave 7 of 11 (too smooth under 600 m, too few fine
+                              # valleys), 0.004 gave 10 of 11 with 95.7 % of the 64 m channels kept
   lake_min_depth_m: 1.0e+9    # the clean-up after the pass fills every closed hollow: in 0.3 m of rain a hollow on shale fills
   lake_min_area_m2: 1.0e+12   # with silt (tile 1 kept 2.8 km2 of false ponds); dolines and the crater are added after it
   # rambla floors: dry-country channels get the flat gravel bed of flash floods (Rambla de Tabernas, the Negev's wadis):
@@ -84,7 +86,8 @@ karst:
   rain_none_m: 0.15
   slope_max_deg: 12           # dolines on ground gentler than this (fading from 8)
   diam_m: [40, 250]           # log-uniform diameters (Causses 20 to 300 m; Murge 30 to 250 m)
-  depth_ratio: [0.10, 0.30]   # depth / diameter (bowls 0.1 to 0.2, funnels to 0.3)
+  depth_ratio: [0.05, 0.15]   # depth / diameter: fresh solution dolines in wet karst 0.1 to 0.3 (funnels), but East's are relict
+                              # and soil-floored in a dry climate: shallow bowls (0.10 to 0.30 made 250 m dolines 25 to 75 m deep)
   min_spacing_m: 60
   ponor_min_km2: 1.0          # ... and drain at least this much (a blind valley worth the name)
   ponor_max_m3s: 0.5          # streams smaller than this sink where they cross onto limestone (a ponor at a blind valley's head)

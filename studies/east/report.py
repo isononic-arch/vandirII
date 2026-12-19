@@ -270,7 +270,7 @@ def blend(tile, km=4.0):
     img = dr.panel(d["h"][win], d["ocean"][win], 8.0)
     w = wgt[win]
     for lev, col in ((0.1, (0.1, 0.3, 0.9)), (0.5, (1.0, 1.0, 0.2)), (0.9, (0.9, 0.4, 0.1))):
-        edge = (w >= lev) & ~ndi.binary_erosion(w >= lev)
+        edge = (w >= lev) & ~ndi.binary_erosion(w >= lev, border_value=1)
         img[edge] = col
     out = OUT / f"blend_close_{tile}.jpg"
     x_km = (float(d["x0"]) + c * 8) / 1000
