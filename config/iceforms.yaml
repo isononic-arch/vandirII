@@ -166,7 +166,7 @@ scour:                            # knock-and-lochan on gentle scoured hard rock
   enabled: true
   ice_min_m: 120                  # under at least this much ice
   slope_max_deg: [8, 16]          # knobs fade out between these slopes (64 m ground)
-  amp_m: 20                       # knob relief rms, m (measured on real plateaus: Hardangervidda 8.7, Eidfjord 10.6, Aurland 10.9;
+  amp_m: 15                       # knob relief rms, m (measured on real plateaus: Hardangervidda 8.7, Eidfjord 10.6, Aurland 10.9;
                                   # the 64 m ground already carries some, and real plateaus stay gentle: median slope 5.6 to 7.4 deg)
   knob_m: [180, 450]              # knob sizes across and along the ice flow: rock basins and their lakes long along the flow
   knob_gain: 0.3                  # the half-size knobs at this share (0.5 made 5 lakes per km2 against Hardangervidda's 3)
