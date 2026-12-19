@@ -1887,7 +1887,8 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
                                   # (real lowlands: 80 to 99 % of 8 m ground under 5 degrees, studies/region/lowland.py)
     gentle_rough_share: 0.15
     ach_by_slope:                 # channel heads move with slope (Montgomery and Dietrich 1988, A tan^2 = const): a_ch_m2 at
-      ref_deg: 25                 # ... this 64 m slope, larger on gentler ground,
+      ref_deg: 18                 # ... this 64 m slope, larger on gentler ground (iteration 1: was 25; small tiles: 15 gave drainage
+                                  # ... density +11 %, 20 gave +5 %, the share of gentle ground under 5 degrees -1.7 and -0.7 points),
       max_m2: 500000              # ... at most this (lowland channel heads: 0.1 to 1 km2)
     sc_noise: 0.15                # spread of the 8 m failure slope from place to place (the study's 0.25 put whole faces at 52 degrees)
     strata:                       # hard and soft beds step the failure slope: cliff bands over gentler soft beds, not whole faces
@@ -1897,6 +1898,8 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
                                   # ... stands at about 0.96 x the rock's angle on average
       period_m: [50, 150]         # ... bed thickness (hard plus soft), varying from place to place
       wander_m: 30                # ... beds follow the design's dip wander
+      thickness_wander: 0.6       # iteration 1: each bed's hard share x (1 +- this) and hard beds pinch out sideways into lenses
+      lens_m: 600                 # ... this long, so faces show uneven ledges, not evenly ruled stripes
   pin_as_uplift: true             # the long-wavelength pin applied as slow uplift or sinking over each chunk of steps, not at once
   pin_memory: 0.5                 # ... with memory: the uplift also keeps up with the erosion it met in earlier chunks (0 = plain relaxation)
   pin_years: 5000                 # ... recomputed this often in the sea-level cycle (the relief stage: every relief.nudge_every steps)

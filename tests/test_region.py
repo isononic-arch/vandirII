@@ -441,6 +441,33 @@ def test_strata_step_the_failure_slope_in_bands():
     assert 0.2 < (b > 1).mean() < 0.4
 
 
+def test_hard_beds_vary_in_thickness_bed_by_bed_when_asked():
+    """Iteration 1: with thickness_wander the hard share differs from bed to bed (no evenly ruled stripes), and the
+    average share stays near the set one."""
+    class W:
+        pass
+    yy, xx = np.mgrid[0:200, 0:200]
+    h = np.tile(np.linspace(0, 1000, 200), (200, 1))
+    widths = {}
+    for tw in (0.0, 0.6):
+        w = W()
+        w.X, w.Y, w.dip_wander = xx * 0.008, yy * 0.008, np.zeros((200, 200), np.float32)
+        rl = {"strata": {"share_hard": 0.25, "hard": 1.6, "soft": 0.8, "period_m": [100, 100], "wander_m": 0,
+                         "thickness_wander": tw}}
+        hard = region.strata_band(w, h, rl) > 1
+        runs = []                                       # hard-bed widths along one row, in cells
+        row, n = hard[100], 0
+        for v in row:
+            if v:
+                n += 1
+            elif n:
+                runs.append(n)
+                n = 0
+        widths[tw] = (np.std(runs), hard.mean())
+    assert widths[0.0][0] < 0.6 and widths[0.6][0] > 1.0
+    assert 0.15 < widths[0.6][1] < 0.35
+
+
 def test_catchment_units_split_at_the_trunk_and_never_span_it():
     """Fourth cut: small catchments for the join come from the 64 m map's drainage; the two banks of a trunk river are
     different units, so a seam along the trunk never cuts a catchment."""
@@ -484,3 +511,38 @@ def test_clean_up_fills_deep_hollows_on_gentle_ground_and_keeps_a_lake_to_its_ca
     filled, lake, _ = region.clean_up(h, sed, ocean, cause, dx, gentle=gentle, gentle_depth_m=15.0)
     assert filled[60, 40] and not lake[60, 40]
     assert lake[95, 60] and not lake[95, 70] and filled[95, 70]
+
+
+def test_mosaic_takes_each_cell_from_its_layer_and_ramps_only_on_the_edges(tmp_path):
+    """Two tiles overlapping by 1 km and a join over the overlap: the mosaic is each tile's ground well inside it, the
+    join's in the overlap, classes from the stronger layer, river points from the layer holding their cell."""
+    import json
+    dx = 8
+
+    def put(name, x0, z0, ny, nx, h, box_km, joined=False, rx=None):
+        d = dict(h=np.full((ny, nx), h, np.float32), ocean=np.zeros((ny, nx), bool), units=np.full((ny, nx), int(h), np.uint8),
+                 recv=np.zeros((ny, nx), np.int32), dx=np.int64(dx), x0=np.int64(x0), z0=np.int64(z0))
+        if rx is not None:
+            d.update(riv_x=np.array(rx, np.float32), riv_y=np.full(len(rx), z0 + 1000.0, np.float32),
+                     riv_line=np.zeros(len(rx), np.int32), **{k: np.ones(len(rx), np.float32) for k in
+                     ("riv_width", "riv_outer", "riv_depth", "riv_bank", "riv_level", "riv_q")}, riv_kind=np.zeros(len(rx), np.int32))
+        np.savez_compressed(tmp_path / f"L1_{name}.npz", **d)
+        st = dict(box_km=box_km, **({"joined": ["a", "b"]} if joined else {}))
+        (tmp_path / f"L1_{name}.json").write_text(json.dumps(st))
+
+    put("a", 0, 0, 250, 375, 10.0, [0.5, 2.5, 0.5, 1.5], rx=[1000.0, 2400.0])     # ground 0..3 km, inner 0.5..2.5
+    put("b", 1500, 0, 250, 375, 20.0, [2.0, 4.0, 0.5, 1.5], rx=[2400.0, 3500.0])  # ground 1.5..4.5 km, inner 2..4
+    put("ab", 1500, 0, 250, 188, 15.0, [1.5, 3.0, 0.5, 1.5], joined=True)          # the join over 1.5..3 km
+    region.mosaic(["a", "b", "ab"], "m", (0.5, 4.0, 0.5, 1.5), feather_m=200.0, out_dir=tmp_path, log=lambda *a: None)
+    m = np.load(tmp_path / "L1_m.npz")
+    assert int(m["x0"]) == 496 and m["h"].shape == (126, 438) and "recv" not in m.files
+    x = 496 + (np.arange(m["h"].shape[1]) + 0.5) * dx
+    row = m["h"][60]
+    assert np.allclose(row[x < 1400], 10.0) and np.allclose(row[(x > 1800) & (x < 2700)], 15.0)
+    assert np.allclose(row[x > 3100], 20.0)
+    ramp = row[(x > 1400) & (x < 1800)]
+    assert np.all(np.diff(ramp) >= -1e-4) and 10.0 < ramp.mean() < 15.0          # a smooth hand-over, no step
+    assert set(np.unique(m["units"][60])) <= {10, 15, 20}                          # classes are never blended
+    assert sorted(m["riv_x"].tolist()) == [1000.0, 3500.0]                         # 2400 m lies in the join, which has no rivers
+    js = json.loads((tmp_path / "L1_m.json").read_text())
+    assert js["uncovered_share"] == 0.0
