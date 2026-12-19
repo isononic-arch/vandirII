@@ -24,8 +24,9 @@ def row(name):
         r["relief_min"] = round(st.get("relief", {}).get("seconds", 0) / 60, 1)
         r["sea_min"] = round(st.get("sea_cycle", {}).get("seconds", 0) / 60, 1)
         r["peak_gb"] = round(js.get("peak_mb", max([v.get("peak_mb", 0) for v in st.values()] or [0])) / 1024, 1)
-    if (d / "measure.json").exists():
-        m = json.loads((d / "measure.json").read_text())
+    mf = d / "measure_r2.json" if (d / "measure_r2.json").exists() else d / "measure.json"   # r2: measure rerun after the
+    if mf.exists():                                                                          # ... flow reading was fixed
+        m = json.loads(mf.read_text())
         r["land_km2"] = m["land_km2"]["l1"]
         r["lakes_km2_64_8"] = [m["lake_km2"]["l0"], m["lake_km2"]["l1"]]
         r["coast_off_m"] = [m["coast_offset_m"]["median"], m["coast_offset_m"]["p90"]]

@@ -642,3 +642,63 @@ def test_a_pond_with_no_cause_drains_on_steep_ground_too():
         h, sed = h0.copy(), np.zeros(h0.shape, np.float32)
         _, lake, _ = region.clean_up(h, sed, ocean, keep, 8.0, 3.0, 5000.0, nocause_depth_m=nd)
         assert lake[35, 45] == kept
+
+
+def test_a_channel_crossing_the_cut_onto_ground_with_no_channel_is_handed_back_to_its_tile():
+    """Iteration 1: the joined river crosses the cut at column 20 on to tile 1's ground, but tile 1's own river there
+    runs elsewhere and only reaches row 20 at column 30. The stretch from the crossing to column 30 (and what drains
+    into it on tile 0's ground) goes to tile 0, and the crossing is counted broken."""
+    n = 40
+    own = np.zeros((n, n), np.int16)
+    own[:, 20:] = 1
+    idx = np.arange(n * n).reshape(n, n)
+    right = np.where(np.arange(n)[None, :] < n - 1, idx + 1, -1)          # all water runs east along its row
+    q = np.zeros((n, n), np.float32)
+    q[20] = 3.156e7
+    t0 = q.copy()
+    t1 = np.zeros((n, n), np.float32)
+    t1[20, 30:] = 3.156e7
+    ocean = np.zeros((n, n), bool)
+    nb, new, rows = region.cut_crossings(own, q, right, ocean, [t0, t1], [right, right], 8.0)
+    assert nb == 1 and len(rows) == 1 and rows[0]["broken"]
+    assert new[20, 25] == 0 and new[20, 29] == 0 and new[10, 25] == 1 and new[20, 35] == 1
+    nb2, _, rows2 = region.cut_crossings(new, q, right, ocean, [t0, t1], [right, right], 8.0, fix=False)
+    assert nb2 == 0                                                       # it now crosses where tile 1 has the river
+
+
+# ------------------------------------------------------------------------------------------------ no resume files
+@pytest.mark.skipif(not (planet.OUT / "L0_64.npz").exists(), reason="needs the 64 m whole-map file")
+def test_no_state_gives_the_same_tile_and_join_copy(tmp_path, monkeypatch):
+    """Iteration 1: a run with --no-state (VANDIR_NO_STATE=1) writes no _state_ files, and its finished tile is bit for
+    bit the one a normal run gives. Its own join copy (_ice) is bit for bit what `--resume sea --stop ice` gives."""
+    cfg = load_config()
+    rg = cfg["region"]
+    rg["margin_km"] = 0.5
+    rg["levels"] = [[32, 2500, 1], [16, 1000, 1], [8, 500, 1]]
+    rg["relief"]["years"] = 4 * float(rg["relief"]["dt"])        # 4 relief steps
+    box = (-80.0, -79.0, -30.0, -29.0)                            # 1 km of hills in west_1
+    W = region.Whole(cfg, region.Grid.load())
+    quiet = lambda *a, **k: None
+    a, b = tmp_path / "a", tmp_path / "b"
+    monkeypatch.delenv("VANDIR_NO_STATE", raising=False)
+    monkeypatch.delenv("VANDIR_TAG", raising=False)
+    region.run("t", box, copy.deepcopy(cfg), log=quiet, whole=W, out_dir=a)                 # the usual two calls
+    monkeypatch.setenv("VANDIR_TAG", "_ice")
+    region.run("t", box, copy.deepcopy(cfg), log=quiet, whole=W, out_dir=a, resume="sea", stop="ice")
+    monkeypatch.delenv("VANDIR_TAG")
+    monkeypatch.setenv("VANDIR_NO_STATE", "1")
+    region.run("t", box, copy.deepcopy(cfg), log=quiet, whole=W, out_dir=b)                 # one call, no states
+    assert list(a.glob("_state_*")) and not list(b.glob("_state_*"))
+    for f in ("L1_t.npz", "L1_t_ice.npz"):
+        x, y = np.load(a / f), np.load(b / f)
+        assert sorted(x.files) == sorted(y.files), f
+        for k in x.files:
+            assert np.array_equal(x[k], y[k]), (f, k)
+
+
+def test_drainage_area_from_receivers():
+    """Iteration 1: the check rivers are matched by drainage area. A line of four cells into a fifth, with a side donor."""
+    from studies.region.measure import drainage_km2
+    r = np.array([1, 2, 3, 4, -1, 1, -1, -1, -1, 9]).reshape(2, 5)     # the last cell is its own receiver (a pit)
+    a = drainage_km2(r, 1000.0)
+    assert a.tolist() == [[1, 3, 4, 5, 6], [1, 1, 1, 1, 1]]

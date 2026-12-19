@@ -1,0 +1,92 @@
+# Ice-scoured gentle ground at 8 m: knock-and-lochan (PROPOSAL, scoured-ground study). Read by sim/scoured.py.
+# Acts only on 8 m tiles, through the hook in sim/iceforms.py (scoured.enabled in config/iceforms.yaml, off by default).
+# Real places it is judged against: Lewis, south-east Lewis (for Assynt), Hardangervidda's western edge, the Canadian
+# Shield inland of Parry Sound and south of Sudbury (studies/scoured/places.py, lidar at 8 m).
+
+seed: 20261219
+iceforms_scour_amp_m: 7           # with this step on, North's scour keeps this much of its knob relief (15 m alone; at 15 m its
+                                  # ... smooth oval lakes stay whole)
+iceforms_basins_depth_m: 0         # with this step on, North's joint-guided basins are off (they drew pointed lens lakes on fixed
+                                  # ... bearings: lead's review, 19 December)
+# iceforms_scour_by_slope: {deg: [2, 4], amp_m: [15, 7]}   # trial (lead, 19:05): North's scour depth by the 64 m slope;
+                                  # ... with iceforms_scour_amp_m 15. Lost to the flat settings (lakes 12.5 %, knob spacing 400 m): off
+method: process                   # process (strength patches and an ice-erosion run) or texture (real short-wave band)
+
+where:                            # where it acts (weights fade smoothly between the pairs)
+  slope_smooth_m: 64              # slope read on the ground smoothed over this
+  slope_deg: [11, 15]             # full below the first, none above the second (brief: gentler than about 15 degrees)
+  ice_min_m: 80                   # under at least this much ice at the glacial maximum (ice_max of the whole map)
+  ice_ramp_m: 80
+  till_m: [1.0, 3.0]              # full on till thinner than the first, none on fill thicker than the second (valley floors stay smooth)
+  trough_m: [100, 150]            # none on ground more than 150 m below the upland beside it (North's trough floors), full above 100 m
+  water_m: 24                     # none within this of the sea or a 64 m lake (their shores are North's)
+  edge_smooth_m: 40
+  till_after_m: 0.5               # where it acts fully, loose cover is thinned to this (scoured rock is bare or nearly)
+  groove_smooth_m: 24            # North's thin curved grooves are smoothed over this where the step acts
+  peat_fill_m2: 16000             # closed hollows smaller than this hold peat, not water (0 = off; North's own limit is 2,000 m2;
+                                  # ... 8,000 left 5.1 lochans per km2 on gentle ground, 16,000 3.4)
+  peat_narrow_m: 24               # ... and so do hollows narrower than this (slivers and crescents round knobs)
+  long_m: 600                     # the change keeps no part longer than this (the 64 m ground's shape stays)
+  summit_window_m: 1000           # summits: highest ground within this window ...
+  summit_reach_m: 150             # ... are left alone, the change fading in over this distance
+
+process:
+  strength:                       # rock strength: patches, not planes (sim.scoured.strength)
+    grain:                        # ONE regional grain for North's basement (PROPOSAL), from the 64 m map's own structure: the
+                                  # ... trend of its fjords and ridges (structure tensor, 0.5 to 3 km band) is 76 deg in the west
+                                  # ... (x -84..-72), 84 in the middle, 99 in the east (x -60..-48), coherence 0.3 to 0.4; not the
+                                  # ... ice flow (121 deg on the plateau). Lewis's knobs follow its gneiss grain the same way.
+      bearings_deg: [76, 99]      # compass bearings of the grain at the two x positions below, blended between them
+      x_km: [-78, -54]
+    patch_m: [40, 250]            # rough patches: from the smallest up to the largest (fBm of gradient noise)
+    gain: 1.0                     # share of each smaller patch size (0.6 left the ground between basins smooth)
+    stretch: 2.0                  # rough patches this much longer along the grain (real knobs: long axis about 2 x the short,
+                                  # ... lined up at strength 0.5 to 0.8)
+    warp_m: 60                    # the frames warped by this (no lattice, no straight lines)
+    whalebacks:                   # sound rock 200 to 500 m long along the grain: smooth, polished whalebacks beside rough ground
+      share: 1
+      m: [250, 600]               # patch sizes of the field that picks them
+      stretch: 2.5
+      threshold: 0.8              # field above this is sound (about a sixth of the ground) ...
+      edge: 0.5                   # ... fading in over this
+      strength: 1.5               # sound rock is this strong ...
+      rough_share: 0.5            # ... and keeps this share of the small patches
+    zones:                        # broad weak zones (crushed or deeply weathered rock) the ice digs into loch basins
+      flat_deg: [3, 5]            # only on ground gentler than this over 250 m (lochs where the ice slowed on the flat)
+      m: [150, 500]               # several per km2 (300 to 1,200 m put all the water in one cluster)
+      stretch: 1.6
+      threshold: 0.6              # field below minus this is weak (about a quarter of the ground) ...
+      edge: 0.6
+  ribs:                           # low rock ribs along the grain, steep face down-ice (PROPOSAL trial, lead's review 19:32)
+    height_m: 1.2                 # step height; 0 = off. Lewis, Parry Sound, Sudbury on 2 m lidar: 1.2 to 1.5 m, 30 to 48 m apart
+    spacing_m: 40
+    wander_m: 12
+    patch_threshold: -0.3         # ribs show in patches (higher: fewer)
+    rough_share: 0.5              # on rough rock at this share of the whalebacks' height; none in weak zones
+  erosion:                        # a short run of ice erosion (Boulton 1979; Sugden 1978; rates in m per thousand years)
+    years: 20000                  # the length of erosion that made the relief (several glaciations' worth, compressed)
+    steps: 200
+    abrasion_m_kyr: 0.25          # mean abrasion (0.4 dug 20 lakes per km2)
+    weak_log: 1.1                 # abrasion is exp(-weak_log x strength): weak patches (one spread down) wear 2.2 x faster than mean
+                                  # ... (1.2 dug isolated pits in a smooth sheet)
+    bias: 0.5                     # strength shifted down by this: most rock wears and sound knobs stand proud (0 dug pits: too
+                                  # ... many small lakes once the knobs had real relief)
+    contrast: 0.4                 # strength is tanh(S / contrast): rock mostly sound or mostly broken (knobs with steep sides)
+    stoss_gain: 0.8               # faces turned up-ice wear this much faster ...
+    stoss_slope: 0.15             # ... at this gradient and above
+    pluck_m_kyr: 3.0              # plucking of lee faces ...
+    lee_slope: [0.10, 0.30]       # ... from this gradient (6 deg) to full at this one (17 deg)
+    pluck_weak_log: 0.5           # jointed weaker rock plucks a little faster
+    zone_gain: 2.0                # weak zones wear this much faster again (3 x): loch basins
+    polish_sound: 2               # sound rock is polished this much more (whalebacks)
+    polish_m2_kyr: 3              # polishing (diffusion): rounds the knobs (spreads about sqrt(2 K t) = 11 m; 60 smoothed 1.5 km)
+
+texture:
+  sources: [lewis, erisort, vidda, french]   # not parry: a highway and a railway cross it
+  band_m: 150                     # the band taken from each place: ground minus its Gaussian of sigma band_m/2
+  cell_m: 1200                    # lattice cell: each lattice point draws one place, offset, turn and mirror
+  turn_jitter_deg: 20             # extra turn either way
+  amp_m: 3.0                      # rms of the laid band (unit spread x this; 5 doubled the lakes)
+  lake_bowl_m: 6                  # real lakes are flat water in lidar: a bowl this deep at most ...
+  lake_floor_slope: 0.06          # ... deepening this much per metre from the shore ...
+  lake_step_m: 1.0                # ... plus this step at the shore

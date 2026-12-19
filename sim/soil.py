@@ -495,7 +495,8 @@ def build(f: dict, cfg: dict | None = None, planet_cfg: dict | None = None, diag
 
     coastal = np.clip((c["beach_width_m"] + dx - dsea) / dx, 0, 1)
     warm = up(temp, co["mangrove"]["temp_c"][0], co["mangrove"]["temp_c"][1])
-    mangrove = 0.9 * warm * down(ex, 0.5, 0.3) * down(dsea, co["mangrove"]["reach_m"] + dx, co["mangrove"]["reach_m"]) \
+    mex = co["mangrove"].get("expo", [0.5, 0.3])                         # wave exposure where mangrove gives way to beach
+    mangrove = 0.9 * warm * down(ex, mex[0], mex[1]) * down(dsea, co["mangrove"]["reach_m"] + dx, co["mangrove"]["reach_m"]) \
         * down(hh, co["mangrove"]["height_m"], 2.0) * gentle(0.05, 0.04)
     beach_pot = coastal * gentle(0.25, 0.2) * down(hh, c["beach_height_m"], 6.0) * (0.5 + 0.5 * ex) * (1 - 0.5 * hard * up(S, 0.08, 0.1))
     beach = beach_pot * (1 - mangrove)
@@ -790,7 +791,7 @@ def capability(temp, rain, sdeg, soil, stony, ph, fert, drain, sh, names, water,
     rank = np.where(peatb > 0.5, np.maximum(rank, 5), rank)
     rank = np.where((wetl > 0.5) | (drain > 0.85), 7, rank)
     rank = np.where(barren > 0.6, 8, rank)
-    rank = np.where((soil < 0.15) & (rank < 8) & (rank != 7), np.where(trees | (temp > 3), 5, 8), rank)
+    rank = np.where((soil < 0.15) & (rank < 8) & (rank != 7), np.where(trees | (temp > cap_cfg.get("thin_barren_below_c", 3.0)), 5, 8), rank)
     rank = np.where(water, 0, rank)
     if rivc is not None:
         rank = np.where(rivc == 1, 0, rank)
