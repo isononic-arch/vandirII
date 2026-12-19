@@ -83,7 +83,45 @@ the cone. One cone holds only a few dozen large valleys, so its spectrum is nois
 - West's box: x -84..-78, y -37..-31, inside `west_1`, the hills east of the harbour.
 - Each run: 21 minutes and 2.4 GB at peak, on a shared machine.
 
-(Results table: see "Before and after" below; filled as the runs finish.)
+### Before and after (each against the run before it in the chain: base, then isotropic creep, then a B option on top)
+
+Diagonal over axis at 40-80 / 80-160 / 160-256 / 256-640 m. Straight: share of channel length in straight runs on grid
+bearings. Real ground: diagonal over axis 0.79 to 1.25, straight 0.0 to 1.4 %.
+
+| run | 40-80 | 80-160 | 160-256 | 256-640 | straight on grid | land vs base | summits vs 64 m | slope p50 / p90 |
+|---|---|---|---|---|---|---|---|---|
+| East base (options off) | 5.32 | 6.70 | 5.12 | 3.45 | 16.9 % | | -0.6 % | 9.2 / 16.6 |
+| East iso creep | 4.73 | 5.88 | 4.89 | 3.45 | 17.4 % | 0 | -0.6 % | 9.2 / 16.0 |
+| East iso + warp 60 m, 0.4-3 km, beta 4 | 4.93 | 5.71 | 3.73 | 2.08 | 8.7 % | 0 | -0.6 % | 9.3 / 16.1 |
+| East iso + warp 100 m, 0.4-4 km | 6.07 | 7.70 | 6.10 | 3.13 | 4.7 % | 0 | -0.6 % | 9.2 / 16.1 |
+| **East iso + warp 60 m, 0.35-3 km, beta 3** | 5.84 | 6.74 | 4.26 | 1.77 | **2.7 %** | 0 | -0.6 % | 9.3 / 16.3 |
+| East iso + corridor | 3.32 | 3.53 | 1.84 | 3.14 | 13.0 % | 0 | -0.6 % | 8.6 / 13.8 |
+| West base (options off) | 0.75 | 0.71 | 0.73 | 1.04 | 3.0 % | | +0.7, +0.7 % | 19.8 / 42.4 |
+| West re-roll (base, failure noise 0.15 -> 0.1501) | 0.74 | 0.73 | 0.74 | 1.07 | 3.3 % | +0.09 % | +0.6, +0.7 % | 19.8 / 42.4 |
+| **West iso creep** | 1.05 | 0.84 | 0.92 | 0.90 | 3.0 % | +0.16 % | +0.8, +0.7 % | 18.9 / 41.2 |
+| West iso + warp 60 m, 0.4-3 km | 0.91 | 0.94 | 0.90 | 0.77 | 2.9 % | +0.25 % (vs iso) | +0.8, +0.7 % | 18.0 / 41.2 |
+| West iso + corridor | 1.05 | 0.86 | 0.88 | 0.99 | 1.6 % | -0.04 % (vs iso) | +0.8, +0.8 % | 16.9 / 41.0 |
+
+Coast: the box's shore moved by a median 8 m (one cell) in every West run, the re-roll included (p90 29 m re-roll, 40 m
+iso, 51 m warp). Any change to the kernel re-rolls a run's details, coast included: 46 % of the base's shoreline cells
+change side in the re-roll, which changes nothing physical. The warp itself is zero at the coast by construction.
+Flows: `studies.region.inflow_check` gives the same one fault (ratio 0.45) on West's base, re-roll, iso and warp runs.
+The first corridor run lost one more inflow (0.0), because the corridor was not faded at the work box's edge; it is now.
+East's box has no inflow over 0.1 m3/s; its five trunk check points stay at 1.02 to 1.11 of the 64 m flow in every run.
+
+What the numbers say:
+
+- **West's grain is A** (the creep's axis lean: 0.71 to 0.75, the same in the re-roll). Isotropic creep brings it to
+  0.84 to 1.05, inside the real wet range.
+- **East's grain is B**, inherited from the 64 m map: the 64 m map read at 8 m is already 2.6 to 3.9 diagonal and 22.8 %
+  straight on grid bearings. Isotropic creep does not change it.
+  - The warp bends the long runs. The warp with more short waves (0.35 to 3 km, beta 3) cuts straight valleys from
+    17.4 % to 2.7 % and the 256 to 640 m band from 3.45 to 1.77.
+  - The corridor softens the creases, so the short bands fall, but it bends little and flattens slopes.
+- **Not fixed: East's short bands (40 to 160 m) stay at 4 to 7.** Their power is a sharp X in the spectrum: long,
+  straight, sharp diagonal creases, crests and planar diagonal facets carried from the 64 m map (and its 256 m ripple).
+  A shift on 64 m cells cannot bend them below about 300 m. The spectral ratio on one 6 km box also swings from run to
+  run (the 100 m warp read 6.1 / 7.7 where the 60 m warp read 4.9 / 5.7), because a handful of big creases dominate it.
 
 ## The cause at 64 m (for Nick's 64 m batch: written up, not applied)
 

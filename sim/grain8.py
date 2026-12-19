@@ -14,7 +14,8 @@ and 90 degrees. The 8 m pass is pinned to that ground and keeps the runs.
 2. The corridor (`CorridorWhole`): along every 64 m channel the whole-map surfaces the 8 m pass reads are smoothed
    across a band (a Gaussian of `sigma_m`, blended in over `half_m` either side of the channel), so the straight 64 m
    trench becomes a broad trough and the pins no longer hold the river to the 64 m line: the 8 m river picks its own line
-   inside the trough. Fades out at the coast and round the 64 m lakes, as the warp does. Masks are read unchanged.
+   inside the trough. Fades out at the coast, round the 64 m lakes and in the work box's edge band, as the warp does.
+   Masks are read unchanged.
 """
 
 from __future__ import annotations
@@ -127,7 +128,14 @@ class CorridorWhole(WarpedWhole):
         if lake.any():
             a, b = (float(t) for t in c.get("lake_m", (100, 600)))
             f *= _smooth((ndi.distance_transform_edt(~lake) * d - a) / max(b - a, 1.0))
-        out = (f[E:-E, E:-E], E)
+        f = f[E:-E, E:-E]
+        # the work box's edge band, as for the warp: the inflow points must land in the 64 m valley they were found in
+        r0, c0 = (box[2] - W.z0) // d - pad, (box[0] - W.x0) // d - pad
+        X = (W.x0 + (np.arange(c0, c0 + f.shape[1]) + 0.5) * d)[None, :]
+        Y = (W.z0 + (np.arange(r0, r0 + f.shape[0]) + 0.5) * d)[:, None]
+        a, b = (float(t) * 1000.0 for t in c.get("edge_km", (0.5, 2.0)))
+        f = f * _smooth((np.minimum(np.minimum(X - box[0], box[1] - X), np.minimum(Y - box[2], box[3] - Y)) - a) / max(b - a, 1.0))
+        out = (f, E)
         self._cache[key] = out
         return out
 

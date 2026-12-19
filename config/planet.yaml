@@ -1953,6 +1953,7 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
       sigma_m: 60                 # ... smoothing spread across the trough
       coast_m: [0, 600]
       lake_m: [100, 600]
+      edge_km: [0.5, 2.0]
   tiles:                          # x0, x1, y0, y1 in world km
     harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin
     range_coast: [-82, -66, -21, -5]    # West's highest summit down to the north-west (windward) coast
