@@ -62,3 +62,12 @@ def test_composite_water_lays_the_tile_into_the_map():
     big, (r0, c0), f = CF.composite_water(T, L, 32.0)
     assert big.shape == (20, 20) and f == 4 and (r0, c0) == (4, 4)
     assert not big[4:8, 4:8].any() and big[:4].all()
+
+
+def test_majority_removes_speckle_and_keeps_no_class():
+    c = np.full((20, 20), 3, np.uint8)
+    c[10, 10] = 7
+    c[:, :5] = 255
+    m = CF.majority(c, 5)
+    assert m[10, 10] == 3
+    assert (m[:, :5] == 255).all()

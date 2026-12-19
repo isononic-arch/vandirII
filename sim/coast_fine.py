@@ -266,14 +266,14 @@ def classes(T, W, Td, cfg, ccfg, log=print):
         F["rain"] = np.asarray(T["rain"], np.float32)
     R = recipe_tiled(F, W, Td, float(T["dx"]), float(T["x0"]), float(T["z0"]), cfg, ccfg["classes"]["block_cells"],
                      ccfg["classes"]["margin_cells"], log)
-    sh = R["shares"]
+    sh = R.pop("shares")                                      # smoothed in place, class by class (memory)
     s = ccfg["classes"]["smooth_m"] / float(T["dx"]) / 2.0
     shore = R["shore"]
-    wsum = ndi.gaussian_filter(shore.astype(np.float32), s)
-    sm = np.stack([ndi.gaussian_filter(x, s) / np.maximum(wsum, 1e-6) for x in sh])
-    sm = np.where(shore[None], sm, 0)
-    R["shares_s"] = sm.astype(np.float32)
-    R["dominant"] = np.where(shore, np.argmax(sm, 0), 255).astype(np.uint8)
+    wsum = np.maximum(ndi.gaussian_filter(shore.astype(np.float32), s), 1e-6)
+    for i in range(sh.shape[0]):
+        sh[i] = np.where(shore, ndi.gaussian_filter(sh[i], s) / wsum, 0)
+    R["shares_s"] = sh
+    R["dominant"] = np.where(shore, np.argmax(sh, 0), 255).astype(np.uint8)
     return R
 
 
@@ -287,8 +287,8 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     land = ~ocean
     ny, nx = h.shape
     q = np.asarray(T["q"], np.float32) / YEAR
-    xi = (float(T["x0"]) / dx + np.arange(nx)).astype(np.int64)[None, :] + np.zeros((ny, 1), np.int64)
-    zi = (float(T["z0"]) / dx + np.arange(ny)).astype(np.int64)[:, None] + np.zeros((1, nx), np.int64)
+    xi = (float(T["x0"]) / dx + np.arange(nx)).astype(np.int32)[None, :] + np.zeros((ny, 1), np.int32)
+    zi = (float(T["z0"]) / dx + np.arange(ny)).astype(np.int32)[:, None] + np.zeros((1, nx), np.int32)
     Rng = Td["range_spring"]
     mhw = ccfg["tide"]["mhw_share"] * Rng
     mhws = ccfg["tide"]["mhws_share"] * Rng
@@ -319,8 +319,8 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
 
     def flag(a):
         return sp(np.asarray(a, np.float32)) > 0.5 + jitter
-    rpick = np.where(land, sr, lr)
-    cpick = np.where(land, sc, lc)
+    rpick = np.where(land, sr, lr).astype(np.int32)
+    cpick = np.where(land, sc, lc).astype(np.int32)
     del sr, sc, lr, lc
 
     def pick(a):                                               # property of the waterline in front / behind
@@ -495,7 +495,7 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     # ---- 7. spits and tombolos
     sp_mask, sp_info = spits(h, ocean, W, R, berm, Td["current_spring"], xi, zi, dx, ccfg, log)
     h = np.where(sp_mask > 0, np.maximum(h, sp_mask), h)
-    tb_mask, tb_info = tombolos(h, ocean, berm, dx, ccfg, log)
+    tb_mask, tb_info = tombolos(h, ocean, berm, expo, R["sand_supply"], dx, ccfg, log)
     h = np.where(tb_mask > 0, np.maximum(h, tb_mask), h)
     info["spits"] = sp_info
     info["tombolos"] = tb_info
@@ -519,11 +519,27 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     cls[marsh_zone] = ix["salt_marsh"]
     cls[(sp_mask > 0) | (tb_mask > 0)] = ix["sand_beach"]
     cls[stacks] = ix["cliff_hard"]
+    cls = majority(cls, ccfg["classes"]["majority_cells"])
     out = dict(h=h.astype(np.float32), ocean=new_ocean, coast_class=cls, beach_width_m=beach_w,
                cliff_height_m=cliff_h_at, platform=platform, stacks=stacks, flat=flat, marsh=marsh_zone, creek=creek,
                spit=(sp_mask > 0) | (tb_mask > 0), exposure=expo.astype(np.float32), tide_range=Rng.astype(np.float32),
                cliff=is_cliff, beach=beach_land)
     return out, info
+
+
+def majority(cls, k):
+    """The most common shore class in a k x k window (255, no class, is left alone)."""
+    if k <= 1:
+        return cls
+    ids = np.unique(cls[cls != 255])
+    best = np.zeros(cls.shape, np.float32)
+    out = cls.copy()
+    for i in ids:
+        f = ndi.uniform_filter((cls == i).astype(np.float32), k)
+        take = (f > best) & (cls != 255)
+        out[take] = i
+        best = np.maximum(best, f)
+    return out
 
 
 def retreat(h, ocean, W, Td, R, cfg, ccfg, dx, log=print):
@@ -754,8 +770,9 @@ def spits(h, ocean, W, R, berm, cur, xi, zi, dx, ccfg, log=print):
     return out, spit_list
 
 
-def tombolos(h, ocean, berm, dx, ccfg, log=print):
-    """Tombolos (and salients) behind small islands close to the shore."""
+def tombolos(h, ocean, berm, expo, sand, dx, ccfg, log=print):
+    """Tombolos (and salients) behind small islands close to the shore, where waves bend round the island into its
+    shadow and sand is there to move: the gap must face waves (`min_exposure`) and have sand (`min_sand`)."""
     tc = ccfg["tombolo"]
     ny, nx = h.shape
     out = np.zeros((ny, nx), np.float32)
@@ -776,6 +793,10 @@ def tombolos(h, ocean, berm, dx, ccfg, log=print):
         j = np.argmin(d_main[rr, cc])
         gap = float(d_main[rr[j], cc[j]])
         if gap > tc["max_gap_m"] or gap < 2 * dx:
+            continue
+        rm, cm = mr[rr[j], cc[j]], mc[rr[j], cc[j]]
+        rg, cg = (rr[j] + rm) // 2, (cc[j] + cm) // 2
+        if expo[rg, cg] < tc["min_exposure"] or ndi.maximum_filter(sand, 9)[rg, cg] < tc["min_sand"]:
             continue
         # island width across the line to the mainland
         vy, vx = mr[rr[j], cc[j]] - rr[j], mc[rr[j], cc[j]] - cc[j]

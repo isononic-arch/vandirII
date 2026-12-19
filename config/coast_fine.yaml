@@ -26,6 +26,7 @@ classes:
   spread_m: 120              # shore properties reach out to sea and inland as a Gaussian of this size (not the nearest shore cell)
   block_cells: 1200          # the 64 m recipe runs on blocks of this many 8 m cells ...
   margin_cells: 520          # ... with this margin (its widest window, river mouths within 4 km)
+  majority_cells: 5          # the class raster is cleaned with a majority filter this wide (no speckle)
   smooth_m: 60               # the coast type shares are smoothed along the shore over this distance before the dominant one is picked
 
 cliff:
@@ -41,7 +42,7 @@ platform:
   width_m: {hard: [20, 140], soft: [60, 260]}   # sheltered to exposed (Sunamura; Cape Perpetua's basalt benches 100 to 400 m)
   max_fill_m: 6              # deeper water at the cliff foot: a plunging cliff, no platform
   outer_drop: 0.08
-  cut_share: 0.6             # where the foot is deeper than max_fill_m, the cliff retreats over up to this share of the full width ...
+  cut_share: 0.8             # where the foot is deeper than max_fill_m, the cliff retreats over up to this share of the full width ...
   cut_exposure: [0.3, 0.8]   # ... on shores this exposed (0 to 1), fully above the second
   keep_body: 3.0             # land bodies narrower than this many cut widths are not cut (no neck of the mainland is cut through)           # gradient of the step from the platform's edge down to the old floor
 
@@ -87,7 +88,7 @@ flats:
 spits:
   min_drift_m3yr: 4000       # net longshore drift to feed a spit (Dungeness gets about 10^4 to 10^5 m3/yr; memory)
   probe_m: 240               # the shore 'falls away' if the ground this far down-drift is water further than ...
-  away_m: 120                # ... this from land
+  away_m: 160                # ... this from land (the coast turns away by about 40 degrees or more)
   age_yr: 6000               # years of drift since the sea came near its present level
   trap: 0.5                  # share of the drift the spit keeps
   width_m: [30, 90]          # crest width, young tip to old root (Dungeness 30 to 150 m above high water)
@@ -107,7 +108,9 @@ spits:
   recurve_deg: 70
 
 tombolo:
-  island_km2: [0.002, 2.0]
+  island_km2: [0.01, 2.0]   # islets smaller than this are rocks: waves wash round them without building a bar
+  min_exposure: 0.25
+  min_sand: 0.3
   max_gap_m: 1500
   ratio: 1.0                 # gap / island width below this: tombolo; below salient_ratio: a salient only (Sunamura and Mizuno 1987, memory)
   salient_ratio: 2.0
