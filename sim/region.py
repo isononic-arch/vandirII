@@ -7,6 +7,9 @@
                                                             out/region/_state_harbour_sea.npz), to try the later stages
     python3 -m sim.region west harbour --resume auto    ->  after a crash: start again after the last stage saved (refine,
                                                             relief, each part of the sea-level cycle, sea)
+    python3 -m sim.region west harbour --no-state       ->  write no _state_ resume files (or VANDIR_NO_STATE=1); the
+                                                            same tile, plus its join copy L1_harbour_ice; a cut means
+                                                            starting the tile again
     python3 -m sim.region join OUT A B [--feather 3] [--box x0,x1,y0,y1]  ->  tiles run with --stop ice, feathered over their
                                                             overlaps, then rivers, reefs and climate on the joined raster
 
@@ -39,6 +42,7 @@ The erosion engine is called in one place only, `erode()`, so another engine can
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import resource
@@ -447,6 +451,13 @@ def place_inflow(P, qin64, h, dx, f):
 STAGES = ("refine", "relief", "seg0", "seg1", "seg2", "seg3", "seg4", "seg5", "seg6", "seg7", "sea")
 
 
+def no_state():
+    """--no-state or VANDIR_NO_STATE=1: write no _state_ resume files. The finished tile is the same; a run cut short
+    starts again from the beginning. With no states there is no `--resume sea`, so the run also writes its copy for
+    the joins (L1_<name>_ice, what `--stop ice` gives) itself on the way through the finish."""
+    return os.environ.get("VANDIR_NO_STATE", "") not in ("", "0")
+
+
 def state_path(out_dir, name, stage):
     return Path(out_dir or OUT) / f"_state_{name}_{stage}.npz"
 
@@ -502,6 +513,8 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
         return finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, cfg, rg, stop, mark, t_all, log)
 
     def save_state(stage, **kw):
+        if no_state():                                           # --no-state: no resume files (a crash restarts the tile)
+            return
         p = state_path(out_dir, name, stage)
         p.parent.mkdir(parents=True, exist_ok=True)
         np.savez(p, dx=dx, origin=np.array(origin), salt=salt, stats=json.dumps(stats), **kw)
@@ -861,6 +874,8 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     riv = {}
     if stop == "ice":
         return save(name, w, W, h, sed, q, surf, ocean, recv, kept, icerec, lake_level, stats, out_dir, cfg)
+    if stop is None and no_state():                              # the join copy, as `--resume sea --stop ice` would give it
+        save(name, w, W, h, sed, q, surf, ocean, recv, kept, icerec, lake_level, copy.deepcopy(stats), out_dir, cfg, tag="_ice")
     t1 = time.time()
     if (cfg.get("rivers") or {}).get("enabled", False):
         from sim import rivers
@@ -1223,7 +1238,7 @@ def sea_exposure(W, h, box, dx, sea, rc):
     return np.clip(up(e, f, 1)[pad * f: -pad * f, pad * f: -pad * f], 0, 1).astype(np.float32)
 
 
-def save(name, w, W, h, sed, q, surf, ocean, recv, kept, riv, lake_level, stats, out_dir, cfg, coral=False):
+def save(name, w, W, h, sed, q, surf, ocean, recv, kept, riv, lake_level, stats, out_dir, cfg, coral=False, tag=None):
     t1 = time.time()
     dx = w.dx
     box = (w.x0, w.x1, w.z0, w.z1)
@@ -1244,7 +1259,7 @@ def save(name, w, W, h, sed, q, surf, ocean, recv, kept, riv, lake_level, stats,
     ocean = sea_mask(h, ocean)
     out = Path(out_dir or OUT)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"L1_{name}{os.environ.get('VANDIR_TAG', '')}.npz"
+    path = out / f"L1_{name}{os.environ.get('VANDIR_TAG', '') if tag is None else tag}.npz"
     np.savez_compressed(path, h=h.astype(np.float32), sed=np.asarray(sed, np.float32), q=q.astype(np.float32), surf=surf.astype(np.float32),
                         ocean=ocean, recv=recv.astype(np.int32), units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32),
                         dx=dx, x0=w.x0, z0=w.z0, land_id=w.land_id, lands=np.array(w.lands), kept=kept, **riv)
@@ -1748,6 +1763,9 @@ if __name__ == "__main__":
         i = args.index("--resume")
         resume = args[i + 1]
         del args[i: i + 2]
+    if "--no-state" in args:                                    # no _state_ resume files (see no_state)
+        os.environ["VANDIR_NO_STATE"] = "1"
+        args.remove("--no-state")
     if "--stop" in args:
         i = args.index("--stop")
         stop = args[i + 1]

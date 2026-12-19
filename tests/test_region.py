@@ -664,3 +664,33 @@ def test_a_channel_crossing_the_cut_onto_ground_with_no_channel_is_handed_back_t
     assert new[20, 25] == 0 and new[20, 29] == 0 and new[10, 25] == 1 and new[20, 35] == 1
     nb2, _, rows2 = region.cut_crossings(new, q, right, ocean, [t0, t1], [right, right], 8.0, fix=False)
     assert nb2 == 0                                                       # it now crosses where tile 1 has the river
+
+
+# ------------------------------------------------------------------------------------------------ no resume files
+@pytest.mark.skipif(not (planet.OUT / "L0_64.npz").exists(), reason="needs the 64 m whole-map file")
+def test_no_state_gives_the_same_tile_and_join_copy(tmp_path, monkeypatch):
+    """Iteration 1: a run with --no-state (VANDIR_NO_STATE=1) writes no _state_ files, and its finished tile is bit for
+    bit the one a normal run gives. Its own join copy (_ice) is bit for bit what `--resume sea --stop ice` gives."""
+    cfg = load_config()
+    rg = cfg["region"]
+    rg["margin_km"] = 0.5
+    rg["levels"] = [[32, 2500, 1], [16, 1000, 1], [8, 500, 1]]
+    rg["relief"]["years"] = 4 * float(rg["relief"]["dt"])        # 4 relief steps
+    box = (-80.0, -79.0, -30.0, -29.0)                            # 1 km of hills in west_1
+    W = region.Whole(cfg, region.Grid.load())
+    quiet = lambda *a, **k: None
+    a, b = tmp_path / "a", tmp_path / "b"
+    monkeypatch.delenv("VANDIR_NO_STATE", raising=False)
+    monkeypatch.delenv("VANDIR_TAG", raising=False)
+    region.run("t", box, copy.deepcopy(cfg), log=quiet, whole=W, out_dir=a)                 # the usual two calls
+    monkeypatch.setenv("VANDIR_TAG", "_ice")
+    region.run("t", box, copy.deepcopy(cfg), log=quiet, whole=W, out_dir=a, resume="sea", stop="ice")
+    monkeypatch.delenv("VANDIR_TAG")
+    monkeypatch.setenv("VANDIR_NO_STATE", "1")
+    region.run("t", box, copy.deepcopy(cfg), log=quiet, whole=W, out_dir=b)                 # one call, no states
+    assert list(a.glob("_state_*")) and not list(b.glob("_state_*"))
+    for f in ("L1_t.npz", "L1_t_ice.npz"):
+        x, y = np.load(a / f), np.load(b / f)
+        assert sorted(x.files) == sorted(y.files), f
+        for k in x.files:
+            assert np.array_equal(x[k], y[k]), (f, k)
