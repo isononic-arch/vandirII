@@ -1,0 +1,63 @@
+{
+ "arrays": {
+  "h": "5af2a0042c40a6cb",
+  "sed": "99dcaeb8ecf01817",
+  "units": "346317a59b11b996",
+  "rain": "0f6d37deeb4afec4",
+  "temp": "175bdc703fef3d9a",
+  "ocean": "36ac6bc364e97c25",
+  "land_id": "971f209baa34dee8"
+ },
+ "shape": [
+  3584,
+  3600
+ ],
+ "land_km2": 8083.9,
+ "lands": {
+  "north": [
+   1129.4,
+   1617.2
+  ],
+  "west": [
+   1065.8,
+   1599.6
+  ],
+  "vincentia": [
+   12.6,
+   401.2
+  ],
+  "east": [
+   3441.5,
+   1811.2
+  ],
+  "southwest": [
+   1238.3,
+   1829.0
+  ],
+  "arc": [
+   119.2,
+   618.2
+  ],
+  "kostati": [
+   101.1,
+   710.0
+  ],
+  "south": [
+   627.0,
+   1254.6
+  ],
+  "outer_ring": [
+   143.4,
+   277.8
+  ],
+  "middle_isles": [
+   19.2,
+   108.9
+  ],
+  "cold_isle": [
+   46.4,
+   1012.9
+  ]
+ },
+ "note": "PROPOSAL, not the agreed map: the first whole-map build with the cold island (design A, CI_PROPOSAL=1, cool 3.5 C), 19 December 2026. base_fingerprint.json is unchanged. Outside the island's box this build is NOT the agreed map: the kernel's random draws are salted by a sum of ground height over the whole raster (sim/lem.c), so the island re-rolls every river's routing (studies/layout/cold_island/README.md, 'Whole-map trial')."
+}

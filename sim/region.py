@@ -7,6 +7,9 @@
                                                             out/region/_state_harbour_sea.npz), to try the later stages
     python3 -m sim.region west harbour --resume auto    ->  after a crash: start again after the last stage saved (refine,
                                                             relief, each part of the sea-level cycle, sea)
+    python3 -m sim.region west harbour --no-state       ->  write no _state_ resume files (or VANDIR_NO_STATE=1); the
+                                                            same tile, plus its join copy L1_harbour_ice; a cut means
+                                                            starting the tile again
     python3 -m sim.region join OUT A B [--feather 3] [--box x0,x1,y0,y1]  ->  tiles run with --stop ice, feathered over their
                                                             overlaps, then rivers, reefs and climate on the joined raster
 
@@ -39,6 +42,7 @@ The erosion engine is called in one place only, `erode()`, so another engine can
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import resource
@@ -447,6 +451,13 @@ def place_inflow(P, qin64, h, dx, f):
 STAGES = ("refine", "relief", "seg0", "seg1", "seg2", "seg3", "seg4", "seg5", "seg6", "seg7", "sea")
 
 
+def no_state():
+    """--no-state or VANDIR_NO_STATE=1: write no _state_ resume files. The finished tile is the same; a run cut short
+    starts again from the beginning. With no states there is no `--resume sea`, so the run also writes its copy for
+    the joins (L1_<name>_ice, what `--stop ice` gives) itself on the way through the finish."""
+    return os.environ.get("VANDIR_NO_STATE", "") not in ("", "0")
+
+
 def state_path(out_dir, name, stage):
     return Path(out_dir or OUT) / f"_state_{name}_{stage}.npz"
 
@@ -508,6 +519,8 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
         return finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, cfg, rg, stop, mark, t_all, log)
 
     def save_state(stage, **kw):
+        if no_state():                                           # --no-state: no resume files (a crash restarts the tile)
+            return
         p = state_path(out_dir, name, stage)
         p.parent.mkdir(parents=True, exist_ok=True)
         np.savez(p, dx=dx, origin=np.array(origin), salt=salt, stats=json.dumps(stats), **kw)
@@ -843,6 +856,8 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
         surf = np.where(filled, h, surf)
         mark("fill_hollows", t2, filled_km2=round(float(filled.sum()) * dx * dx / 1e6, 2), on_loose_km2=round(float(on_sed) * dx * dx / 1e6, 2))
         del keep, l0lake, filled
+    if (rg.get("iceforms") or {}).get("enabled", False):        # ICE FORMS HOOK (PROPOSAL, North, iteration 6): sim/iceforms.py
+        from sim import iceforms; t2 = time.time(); h, sed, surf_i, lake_i = iceforms.on_region(h, sed, ocean, w.x0, w.z0, dx, rg["iceforms"], log); surf = np.where(lake_i, surf_i, surf); lake_level = np.where(lake_i, surf_i, lake_level if lake_level is not None else np.nan); mark("iceforms", t2)  # noqa: E702
     t1 = time.time()
     h_was = h.copy()
     for _ in range(2):
@@ -871,6 +886,8 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     riv = {}
     if stop == "ice":
         return save(name, w, W, h, sed, q, surf, ocean, recv, kept, icerec, lake_level, stats, out_dir, cfg)
+    if stop is None and no_state():                              # the join copy, as `--resume sea --stop ice` would give it
+        save(name, w, W, h, sed, q, surf, ocean, recv, kept, icerec, lake_level, copy.deepcopy(stats), out_dir, cfg, tag="_ice")
     t1 = time.time()
     if (cfg.get("rivers") or {}).get("enabled", False):
         from sim import rivers
@@ -1233,7 +1250,7 @@ def sea_exposure(W, h, box, dx, sea, rc):
     return np.clip(up(e, f, 1)[pad * f: -pad * f, pad * f: -pad * f], 0, 1).astype(np.float32)
 
 
-def save(name, w, W, h, sed, q, surf, ocean, recv, kept, riv, lake_level, stats, out_dir, cfg, coral=False):
+def save(name, w, W, h, sed, q, surf, ocean, recv, kept, riv, lake_level, stats, out_dir, cfg, coral=False, tag=None):
     t1 = time.time()
     dx = w.dx
     box = (w.x0, w.x1, w.z0, w.z1)
@@ -1254,7 +1271,7 @@ def save(name, w, W, h, sed, q, surf, ocean, recv, kept, riv, lake_level, stats,
     ocean = sea_mask(h, ocean)
     out = Path(out_dir or OUT)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"L1_{name}{os.environ.get('VANDIR_TAG', '')}.npz"
+    path = out / f"L1_{name}{os.environ.get('VANDIR_TAG', '') if tag is None else tag}.npz"
     np.savez_compressed(path, h=h.astype(np.float32), sed=np.asarray(sed, np.float32), q=q.astype(np.float32), surf=surf.astype(np.float32),
                         ocean=ocean, recv=recv.astype(np.int32), units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32),
                         dx=dx, x0=w.x0, z0=w.z0, land_id=w.land_id, lands=np.array(w.lands), kept=kept, **riv)
@@ -1383,9 +1400,102 @@ def cut_weights(W, box, dx, tiles_inner, tiles_ext, rg, log=print):
     oh = [ndi.gaussian_filter((own8 == i).astype(np.float32), sr) for i in range(nt)]
     own8 = np.where(own8 >= 0, np.argmax(np.stack(oh), 0), -1).astype(np.int16)
     del oh
+    return owner_weights(own8, nt, sf), own8
+
+
+def owner_weights(own8, nt, sf):
+    """Each tile's join weight from the 8 m owner map, feathered over a Gaussian of sf cells across the cut only."""
     ws = [ndi.gaussian_filter((own8 == i).astype(np.float32), sf) for i in range(nt)]
     tot = np.maximum(sum(ws), 1e-6)
-    return [w_ / tot * (own8 >= 0) for w_ in ws], own8
+    return [w_ / tot * (own8 >= 0) for w_ in ws]
+
+
+def upstream_of(recv_flat, cells, block=-1):
+    """Cells whose water reaches any of `cells` along the receivers recv_flat (flat indices, -1 for none), not passing
+    through `block`. Breadth-first over the reversed graph from a virtual node joined to every start cell."""
+    from scipy.sparse import csr_matrix
+    from scipy.sparse.csgraph import breadth_first_order
+    r = np.asarray(recv_flat).ravel().astype(np.int64)
+    n = r.size
+    ok = (r >= 0) & (r != np.arange(n)) & (np.arange(n) != block) & (r != block)
+    src, dst = np.flatnonzero(ok), r[ok]
+    cells = cells[(cells >= 0) & (cells < n)]
+    rows = np.concatenate([dst, np.full(cells.size, n)])
+    cols = np.concatenate([src, cells])
+    g = csr_matrix((np.ones(rows.size, np.int8), (rows, cols)), shape=(n + 1, n + 1))
+    order = breadth_first_order(g, n, directed=True, return_predecessors=False)
+    m = np.zeros(n + 1, bool)
+    m[order] = True
+    return m[:n]
+
+
+def cut_crossings(own8, q, recv, ocean, tq, trecv, dx, qmin=0.02, fix=True, tcov=None):
+    """Iteration 1 (PROPOSAL): channels that cross the join's cut. The cut follows the 64 m map's divides and trunk
+    rivers, but the 8 m channels of the two tiles do not sit exactly on the 64 m lines, so a joined channel can pass
+    from one tile's ground on to the other's where that tile has no channel (a river 'not one contiguous line'). A
+    crossing of the joined flow (q, recv: m3/yr and flat receivers on the joined grid) from owner U to owner D is broken
+    when either tile's own flow there (tq, most within 2 cells) is under half the joined flow. With fix, the channel
+    keeps to one tile: tile U's own channel, from the crossing down to where tile D's own channel carries the same
+    water, is handed to U with every side catchment of tile U that drains into that stretch; where tile U has no such
+    channel, the joined channel's stretch on U's ground is handed to D the same way. Returns (broken crossings, the new owner
+    map, a list of the crossings)."""
+    ny, nx = own8.shape
+    n = own8.size
+    qj = q.ravel() / 3.156e7
+    rj = recv.ravel().astype(np.int64)
+    ow = own8.ravel()
+    tqm = [ndi.maximum_filter(t / 3.156e7, 5).ravel() for t in tq]
+    ch = (qj >= qmin) & ~ocean.ravel() & (rj >= 0) & (rj < n) & (rj != np.arange(n))
+    cand = np.flatnonzero(ch)
+    cand = cand[(ow[cand] >= 0) & (ow[np.clip(rj[cand], 0, n - 1)] >= 0) & (ow[cand] != ow[np.clip(rj[cand], 0, n - 1)])]
+    new = own8.copy()
+    rows, bad = [], 0
+    donors = None
+    for i in cand:
+        t = rj[i]
+        U, D = int(ow[i]), int(ow[t])
+        qU, qD, qq = float(tqm[U][i]), float(tqm[D][t]), float(qj[i])
+        broken = qD < 0.5 * qq or qU < 0.5 * qq
+        r, c = divmod(int(i), nx)
+        rows.append(dict(r=r, c=c, q_join=round(qq, 3), q_up_tile=round(qU, 3), q_down_tile=round(qD, 3), broken=bool(broken)))
+        if not (broken and fix):
+            bad += int(broken)
+            continue
+        bad += 1
+        path = []
+        if qU >= 0.5 * qq:                                       # walk tile U's own channel down until tile D has it too
+            k, tr = int(i), trecv[U].ravel()
+            for _ in range(4000):
+                path.append(k)
+                if ow[k] == D and tqm[D][k] >= 0.5 * tqm[U][k] and len(path) > 12:
+                    break
+                k2 = int(tr[k])
+                if k2 < 0 or k2 == k or ocean.ravel()[k2]:
+                    break
+                k = k2
+            owner_to = U
+        else:                                                    # the joined channel's stretch on U's ground goes to D
+            if donors is None:                                   # the biggest donor of each cell, to walk upstream
+                donors = np.full(n, -1, np.int64)
+                src = np.flatnonzero((rj >= 0) & (rj < n))
+                o = np.argsort(qj[src], kind="stable")
+                donors[rj[src[o]]] = src[o]
+            k = int(i)
+            for _ in range(4000):
+                path.append(k)
+                k2 = int(donors[k])
+                if k2 < 0 or ow[k2] != U:
+                    break
+                k = k2
+            owner_to = D
+        # the stretch and every 8 m side catchment of the receiving tile that drains into it (not what drains into its
+        # first cell: that already comes from the right tile), so the cut follows that tile's own 8 m divides
+        pm = upstream_of(trecv[owner_to], np.array(path[1:] or path, np.int64), block=path[0]).reshape(ny, nx)
+        pm = ndi.binary_dilation(pm, iterations=2)
+        if tcov is not None:
+            pm &= tcov[owner_to]                                 # only where that tile has ground
+        new = np.where(pm & (new >= 0), owner_to, new).astype(np.int16)
+    return bad, new, rows
 
 
 def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box_km=None, mode="feather"):
@@ -1419,71 +1529,111 @@ def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box
              max(min(b[2] for _, b in tiles), Z0), min(max(b[3] for _, b in tiles), Z1)]
     stats["box_km"] = [v / 1000 for v in inner]
     stats["work_box_m"] = list(map(int, box))
-    shape = w.X.shape
-    wsum = np.zeros(shape, np.float32)
-    wbest = np.zeros(shape, np.float32)
-    acc = {k: np.zeros(shape) for k in ("h", "sed", "ice_max", "ice_till")}
-    disc = {k: np.zeros(shape, bool) for k in ("ocean", "ice_limit", "ice_fjord")}
     cutw = owner = None
     if mode == "cut":                                            # PROPOSAL (fourth cut): whole catchments from one tile
         ext = [(int(d["x0"]), int(d["x0"]) + d["h"].shape[1] * dx, int(d["z0"]), int(d["z0"]) + d["h"].shape[0] * dx) for d, _ in tiles]
         cutw, owner = cut_weights(W, box, dx, [b for _, b in tiles], ext, rg, log)
         stats["stages"]["cut_weights"] = dict(seconds=round(time.time() - t0, 1), peak_mb=round(peak_mb()))
-    for ti, (d, b) in enumerate(tiles):
-        ny, nx = d["h"].shape
-        r0, c0 = (int(d["z0"]) - Z0) // dx, (int(d["x0"]) - X0) // dx
-        a0, a1, b0, b1 = max(r0, 0), min(r0 + ny, shape[0]), max(c0, 0), min(c0 + nx, shape[1])
-        if a1 <= a0 or b1 <= b0:
-            continue
-        sl, tl = (slice(a0, a1), slice(b0, b1)), (slice(a0 - r0, a1 - r0), slice(b0 - c0, b1 - c0))
-        if cutw is not None:
-            wt = cutw[ti][sl]
-        else:
-            wt = feather_weight((ny, nx), int(d["x0"]), int(d["z0"]), dx, b, feather_km * 1000.0)[tl]
-        wsum[sl] += wt
-        for k in acc:
-            if k in d.files:
-                acc[k][sl] += wt * d[k][tl]
-        best = wt > wbest[sl]
-        for k in disc:
-            if k in d.files:
-                disc[k][sl] = np.where(best, d[k][tl], disc[k][sl])
-        wbest[sl] = np.maximum(wbest[sl], wt)
-    bg = np.clip(1.0 - wsum, 0.0, 1.0)                            # the 64 m map where the tiles fade out
-    if bg.any():
-        acc["h"] += bg * W.fine(W.l0["h"], box, dx)
-        acc["sed"] += bg * np.clip(W.fine(W.l0["sed"], box, dx, 1), 0, None)
-        disc["ocean"] = np.where(bg > wbest, W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5, disc["ocean"])
-    wsum += bg
-    stats["share_from_64m"] = round(float((bg > 0.5).mean()), 3)
-    h = acc["h"] / wsum
-    sed = (acc["sed"] / wsum).astype(np.float32)
-    ocean = sea_mask(h, disc["ocean"] & (h < 0))
-    icerec = dict(ice_max=(acc["ice_max"] / wsum).astype(np.float32), ice_till=(acc["ice_till"] / wsum).astype(np.float32),
-                  ice_limit=disc["ice_limit"], ice_fjord=disc["ice_fjord"] & (h < 0))
-    if owner is not None:
-        icerec["join_owner"] = owner
-    del cutw
-    del acc, disc, wbest, bg
-    stats["stages"]["blend"] = dict(seconds=round(time.time() - t0, 1), peak_mb=round(peak_mb()), cells=int(h.size))
-    log(f"[blend] {time.time() - t0:.0f} s, {h.size} cells, peak {peak_mb():.0f} MB")
-
     def mark(stage, t1, **kw):
         stats["stages"][stage] = dict(seconds=round(time.time() - t1, 1), peak_mb=round(peak_mb()), **kw)
         log(f"[{stage}] {time.time() - t1:.0f} s, peak {peak_mb():.0f} MB " + " ".join(f"{k}={v}" for k, v in kw.items()))
 
-    if rg.get("clean_up", False):
-        h = clean_stage(h, sed, ocean, None, W, box, dx, rg, stats, mark)
-    t1 = time.time()
-    kept = kept_share(w)
-    origin = (int((w.z0 - grid.z0) // dx), int((w.x0 - grid.x0) // dx))
-    P = W.fine(W.runoff(0.0, final=True), box, dx, 1).astype(np.float32) * w.runoff_share
-    place_inflow(P, W.inflow(box), h, dx, W.dx // dx)
-    q, surf_k, ocean_k, recv = route_only(h, P, dx, kept, origin, cfg)
-    ocean = sea_mask(h, ocean | ocean_k)
-    surf = np.where(ocean, 0.0, np.maximum(surf_k, h))
-    del P, surf_k, ocean_k
-    mark("route", t1)
+    shape = w.X.shape
+    tq, trecv, tcov = [], [], []                                 # each tile's own flow and receivers on the joined grid
+    if mode == "cut":
+        for d, _ in tiles:
+            ny_, nx_ = d["h"].shape
+            r0_, c0_ = (int(d["z0"]) - Z0) // dx, (int(d["x0"]) - X0) // dx
+            a0, a1, b0, b1 = max(r0_, 0), min(r0_ + ny_, shape[0]), max(c0_, 0), min(c0_ + nx_, shape[1])
+            qq_ = np.zeros(shape, np.float32)
+            rr_ = np.full(shape, -1, np.int64)
+            if a1 > a0 and b1 > b0:
+                tl_ = (slice(a0 - r0_, a1 - r0_), slice(b0 - c0_, b1 - c0_))
+                qq_[a0:a1, b0:b1] = d["q"][tl_]
+                rt = d["recv"][tl_].astype(np.int64)
+                rr0, cc0 = np.divmod(np.where(rt >= 0, rt, 0), nx_)
+                rr0, cc0 = rr0 + r0_, cc0 + c0_
+                okr = (rt >= 0) & (rr0 >= 0) & (rr0 < shape[0]) & (cc0 >= 0) & (cc0 < shape[1])
+                rr_[a0:a1, b0:b1] = np.where(okr, rr0 * shape[1] + cc0, -1)
+            cv = np.zeros(shape, bool)
+            cv[a0:a1, b0:b1] = True
+            tq.append(qq_)
+            trecv.append(rr_)
+            tcov.append(cv)
+    n_iter = int(rg.get("join_fix_iterations", 3)) if mode == "cut" else 0
+    stats["crossings"] = []
+    for it in range(n_iter + 1):
+        wsum = np.zeros(shape, np.float32)
+        wbest = np.zeros(shape, np.float32)
+        acc = {k: np.zeros(shape) for k in ("h", "sed", "ice_max", "ice_till")}
+        disc = {k: np.zeros(shape, bool) for k in ("ocean", "ice_limit", "ice_fjord")}
+        for ti, (d, b) in enumerate(tiles):
+            ny, nx = d["h"].shape
+            r0, c0 = (int(d["z0"]) - Z0) // dx, (int(d["x0"]) - X0) // dx
+            a0, a1, b0, b1 = max(r0, 0), min(r0 + ny, shape[0]), max(c0, 0), min(c0 + nx, shape[1])
+            if a1 <= a0 or b1 <= b0:
+                continue
+            sl, tl = (slice(a0, a1), slice(b0, b1)), (slice(a0 - r0, a1 - r0), slice(b0 - c0, b1 - c0))
+            if cutw is not None:
+                wt = cutw[ti][sl]
+            else:
+                wt = feather_weight((ny, nx), int(d["x0"]), int(d["z0"]), dx, b, feather_km * 1000.0)[tl]
+            wsum[sl] += wt
+            for k in acc:
+                if k in d.files:
+                    acc[k][sl] += wt * d[k][tl]
+            best = wt > wbest[sl]
+            for k in disc:
+                if k in d.files:
+                    disc[k][sl] = np.where(best, d[k][tl], disc[k][sl])
+            wbest[sl] = np.maximum(wbest[sl], wt)
+        bg = np.clip(1.0 - wsum, 0.0, 1.0)                            # the 64 m map where the tiles fade out
+        if bg.any():
+            acc["h"] += bg * W.fine(W.l0["h"], box, dx)
+            acc["sed"] += bg * np.clip(W.fine(W.l0["sed"], box, dx, 1), 0, None)
+            disc["ocean"] = np.where(bg > wbest, W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5, disc["ocean"])
+        wsum += bg
+        stats["share_from_64m"] = round(float((bg > 0.5).mean()), 3)
+        h = acc["h"] / wsum
+        sed = (acc["sed"] / wsum).astype(np.float32)
+        ocean = sea_mask(h, disc["ocean"] & (h < 0))
+        icerec = dict(ice_max=(acc["ice_max"] / wsum).astype(np.float32), ice_till=(acc["ice_till"] / wsum).astype(np.float32),
+                      ice_limit=disc["ice_limit"], ice_fjord=disc["ice_fjord"] & (h < 0))
+        if owner is not None:
+            icerec["join_owner"] = owner
+        del acc, disc, wbest, bg
+        stats["stages"]["blend"] = dict(seconds=round(time.time() - t0, 1), peak_mb=round(peak_mb()), cells=int(h.size))
+        log(f"[blend] {time.time() - t0:.0f} s, {h.size} cells, peak {peak_mb():.0f} MB")
+
+        if rg.get("clean_up", False):
+            h = clean_stage(h, sed, ocean, None, W, box, dx, rg, stats, mark)
+        t1 = time.time()
+        kept = kept_share(w)
+        origin = (int((w.z0 - grid.z0) // dx), int((w.x0 - grid.x0) // dx))
+        P = W.fine(W.runoff(0.0, final=True), box, dx, 1).astype(np.float32) * w.runoff_share
+        place_inflow(P, W.inflow(box), h, dx, W.dx // dx)
+        q, surf_k, ocean_k, recv = route_only(h, P, dx, kept, origin, cfg)
+        ocean = sea_mask(h, ocean | ocean_k)
+        surf = np.where(ocean, 0.0, np.maximum(surf_k, h))
+        del P, surf_k, ocean_k
+        mark("route", t1)
+        if it == n_iter:
+            break
+        nb, own_new, rows = cut_crossings(owner, q, recv, ocean, tq, trecv, dx, tcov=tcov)
+        stats["crossings"].append(dict(round=it, crossings=len(rows), broken=nb))
+        log(f"[cut_crossings] round {it}: {len(rows)} channels cross the cut, {nb} broken")
+        if nb == 0:
+            break
+        owner = own_new
+        cutw = owner_weights(owner, len(tiles), float(rg.get("join_feather_m", 40.0)) / 2.5 / dx)
+    if mode == "cut":
+        nb, _, rows = cut_crossings(owner, q, recv, ocean, tq, trecv, dx, fix=False)
+        stats["channels_crossing_cut"], stats["channels_broken_at_cut"] = len(rows), nb
+        stats["broken_crossings"] = [r_ for r_ in rows if r_["broken"]][:50]
+        if nb:
+            log(f"FAILURE: {nb} of {len(rows)} channels broken at the cut after {n_iter} rounds")
+        icerec["join_owner"] = owner
+        del tq, trecv, tcov
     riv = {}
     t1 = time.time()
     if (cfg.get("rivers") or {}).get("enabled", False):
@@ -1625,6 +1775,9 @@ if __name__ == "__main__":
         i = args.index("--resume")
         resume = args[i + 1]
         del args[i: i + 2]
+    if "--no-state" in args:                                    # no _state_ resume files (see no_state)
+        os.environ["VANDIR_NO_STATE"] = "1"
+        args.remove("--no-state")
     if "--stop" in args:
         i = args.index("--stop")
         stop = args[i + 1]

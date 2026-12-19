@@ -309,6 +309,166 @@ Third round, 15:00 to 16:05 UTC on 19 December (none merged):
   its queue, even when sent with priority next. Answer such a report with one line naming the times of the unread
   messages.
 
+Fourth round, 16:20 to 17:00 UTC on 19 December:
+- MERGED (0f9a3ec, 214 tests): the West worker's last finish rules. The summit clip now squashes a spire into the
+  last 10 m under its cap, so it stays a peak (`summit_clip_band_m`). Off gentle ground a hollow with no cause (no
+  64 m lake, not dug by ice) holds no water (`clean_nocause_depth_m`): west_1 had a 6 m pond under a crest, west_2
+  two ponds 16 and 19 m deep on hillsides. `studies/region/crest_lakes.py` lists lakes over 200 m with their cause.
+- west_1 is FINAL: `out/region/L1_west_1_v4.npz` (16:40 UTC). Do not overwrite it. Inside the block test box only
+  38 cells moved more than 1 m (the granite knob's top, 482.6 to 467.6 m against a 64 m summit of 470 m).
+- west_2 is eroded and checked: summits -0.1 to +0.8 %, inflow total 1.0 m3/s (no re-run needed), lake 34.0 m
+  against 34.0 m, long-wave difference 0.15 m, 89 min, 7.9 GB. Open: its flows run 1.11 to 1.31 of the 64 m map
+  (trunk 7.86 against 6.39 m3/s); the worker measures how much is moved divides and how much runoff.
+- No more finish-rule changes until all six West tiles are eroded (order: west_4, west_5, west_3, west_6), then
+  the strip joins and the mosaic.
+- Block test tile for Nick cut from west_1 final and SENT at 17:22 UTC: `out/testtile_v4/` (zip 303 MiB, README
+  with six places; decoder 19,200 of 19,200 columns right; Paper 26.3-277: 381 of 381 block checks, no chunk
+  errors). In the box, land under 5 degrees went from 11 to 22 % and median slope from 27 to 18 degrees against
+  the morning tile; the knob is 468 m (64 m summit 470). The mca files are under `regions/region/`. Rebuild steps
+  are in its README.
+- East (dada941): recipe C (our network kept whole, real hillside texture under 250 m faded near channels, 52 s)
+  is East's working recipe, 10 of 11 measures. Not passed by eye: patchwork, two straight slots, a yardstick range
+  too wide to mean much. All of East waits for the grid-grain work below.
+- NICK ON THE TEST TILE, about 17:40 UTC: the river mouth ("delta area") "looks bizarre"; he wants deeper
+  close-ups and "this isometric view as much as possible". New tool `studies/tile/iso.py` (block-by-block
+  isometric views of a written tile; its `iso()` function takes any raster). Views in `out/review/delta/`. What
+  they show at the trunk river's mouth (block x -83150, z -27650): the 8 m ground is a dead-level table 500 m
+  wide at 1.1 to 1.5 m over 30 to 80 m of fill, the river a 2 m trench of one width, an underwater wall of 6 to
+  7 m at the shoreline; the plant step paints mud by a height threshold (hard-edged fingers); the block writer
+  adds stone kerbs along the river, a shore ring of constant width, a sine-wave creek with a dead end, straight
+  riffle bars, a blunt cut-off loop. Assigned: the ground to West's water session (delta plain, distributaries,
+  creeks) and West's coast session (flats, delta front, shore band), with this mouth as their acceptance scene;
+  the block writer's own faults to a worker in `/tmp/work_writer` (branch `m3/writer`). Isometric views are now
+  asked of every session (`studies/sessions/COMMON.md`).
+- Nick, about 17:55 UTC, narrowed it: "the coastal mudflat and beach painting looks a little strange. That's all.
+  And the river has a few random squiggles not attached to anything near the bottom of the topdown. It's not one
+  contiguous line." Measured on the tile: 25 water bodies besides the sea-plus-trunk one (a cut-off loop of 16,705
+  blocks, a sine squiggle of 2,716, about ten creeks that stop a few blocks short of the river, a dozen shore
+  specks). These two points are the writer worker's first job; a detached-water count goes into
+  `render.tile verify`.
+- NORTH MERGED (cf31d97, 17:57 UTC; 230 passed, 2 skipped): `sim/iceforms.py`, `sim/cirquestamp.py`,
+  `sim/snow.py`, `config/iceforms.yaml`, `studies/iceforms/`. A PROPOSAL; the hook in `sim/region.py` is off and
+  North's tiles are built by `sim/iceforms.py` on the 64 m ground (12 tiles, 42 min, 6.4 GB; seams within 1 m on
+  99.98 % of overlap cells). The whole-map path is untouched. On a clean machine first run
+  `python3 -m studies.iceforms.real lyngen lofoten jostedal milford` and `python3 -m sim.cirquestamp build`
+  (about 90 s; real cirque shapes from four places, native detail 16 to 62 m, so shape, not 8 m texture); without
+  them the overlap test skips. Draft of all North passed as a draft: 1,148 km2, lakes 80 km2 (64 m map: 48),
+  54 cirques, one 0.38 km2 glacieret today. Not passed by eye: the plateau (jigsaw outline strokes, smooth
+  ground between pointed lakes; now the scoured-ground session's) and the fjord walls (soft; the fabric
+  session's). Two lowland lakes near (-40, -57) and (-45, -55) need a cause or go.
+  The merge also changed `config/soil.yaml` for EVERY land (a call Nick may overrule): bare wall angle 48/54
+  degrees (was 42/48; calibrated on 12 real places, error 5.6 -> 1.5 points), and thin soil counts as rough
+  ground, not barren, unless the year's mean is below -2 C. West's soil and plant maps shift a little on their
+  next run.
+- COLD ISLAND whole-map trial (1ff7439, 829023a; not merged): with the island on, ground and rivers change on
+  EVERY land, by as much as a plain seed change does (the kernel-salt trap), and the island's rain lee reaches
+  North and West (West +1.1 % rain) because the rain model works in map distances, 4.2 times too long. The
+  lead's ruling: with the island on every other land must be bit for bit the agreed map in every stage, or all
+  8 m tiles go stale. Three answers ordered: salt replay; other lands keep the agreed rain and temperature (a
+  stated simplification; the nearest land is 92 km real away); whole-grid solves (tides, waves) keep the agreed
+  fields outside the island's box, with the neglected effect reported once. Suggested mechanism: the island as
+  an overlay box feathered on deep open sea. Proofs before any merge: switch off = SAME; switch on =
+  `studies/planet/fingerprint_outside.py` SAME and the island within a few per cent of the trial (46.5 km2,
+  summit 1,013 m, a 0.79 km2 summit glacier, snowline 1,177 m). The rain model's over-long reach is a finding
+  for Nick's 64 m list.
+- EAST round 3 (6874ae6, 92c160e; not merged): crater at spot B 1,270 m across, depth over width 0.124, rim
+  40 m, walls 32.5 degrees (between Meteor Crater and Wolfe Creek); accepted as the crater proposal once the
+  valleys its apron blocked are cut through (now a silted flat) and the seam with tile 1 (97.5 % within 1 m,
+  bar 98.8 %) is retried with the catchment-cut join. East's cone test is a file now
+  (`studies/east/cone_test.py`, 0.29 to 0.55) and disagrees with grid grain's 0.79 to 0.82; grid grain is to
+  name the difference. Badlands: proposed for East's soft rock only, after the grid-grain fix.
+- WEST'S COAST (edd16d3; not merged): derivations accepted (flats by floor height and tide levels, marsh
+  between neap and spring high water, cliffs only where a face exists; cliffed share of open range-front
+  shore 59 % against Olympic north 50, Lost Coast 65). Not passed by eye: a shore band of one width on every
+  shore (the fault Nick named on the block tile), spits as blunt 430 to 620 m lozenges, finger spikes on the
+  outer cliffs. It builds the lead's `west_4` box for the exposed coast. The river mouth scene is still owed.
+- ROCK FABRIC MERGED (e232011) and COLD ISLAND CODE MERGED (72a8e04), 18:55 UTC, both off by default; 245
+  passed, 2 skipped. Fabric: walls only, on in `config/iceforms.yaml` `fabric.enabled`; North's fjord wall
+  passes by eye (steepest 48 m 60.6 degrees against Aurland 64.7, Naeroy 68.5; couloir spacing 48 m against 48);
+  North is told to turn it on for the all-North draft. Cold island: `sim/lem.c` has one marked salt-replay block
+  (`VANDIR_SALT_RECORD`, `VANDIR_SALT_REPLAY`, off; `studies/planet/agreed_salts.json`, 103 salts); the island
+  is an overlay box (`run.boxes.cold_island`, switch `CI_PROPOSAL` in `studies/layout/cold_island/build.py`)
+  laid into the agreed build over sea deeper than 100 m. The side session's four proofs pass (off: SAME, every
+  array; on: SAME outside the box; island 47.1 km2, 1,030 m). OWED BY THE LEAD before the island becomes the
+  agreed map: the same two whole-map runs on this machine (7 GB each, so in a gap between West tiles), the
+  chain table, and pictures to Nick. The map file here still prints SAME.
+  For Nick's 64 m list from this work: the rain model works in map distances (a lee reaches 4.2 times too far;
+  read in real distances the top fifth of the ground would get 20 to 45 % more rain).
+- TRAP: `python3 -m render.tile verify` without `--tile` checks against `L1_harbour_v3` and reports nonsense
+  (sea at y 62 in 75 %). Always pass `--tile out/region/L1_west_1_v4.npz` (a guard is ordered).
+- BLOCK WRITER MERGED (a023124, 18:38 UTC; 234 passed, 2 skipped) and TEST TILE v5 SENT to Nick (18:50 UTC):
+  `out/testtile_v5/` (`west_test_tile_v5_regions.zip` 305 MiB, README, pictures; the write itself was the
+  worker's `/tmp/work_writer/out/tt_A`). Same box and same 8 m ground as v4; only the writer changed. Detached
+  water 23 bodies -> 0 (the oxbow is the one allowed; `render.tile verify` now fails on any other over 50
+  blocks); water faces open to air 82 -> 2; decoder 19,200 of 19,200; Paper 26.3-277: 382 of 382, no chunk
+  errors. Shore: mud along tidal water, marsh above, sand only on exposed points; the river widens to the sea as
+  one channel. Before/after isometric views in `out/review/v5/`. Still open with the worker: beaches now too
+  rare (place 5 is grass to the waterline), riffles drawn as ruled bars, hill contour stripes
+  (`detail.step_break_m`, off), the oxbow's fringe. Nick's "squiggles near the bottom of the topdown" are the
+  creeks and the oxbow by the southern bends (the top-down map has north up).
+- WEST 8 m: `west_4` done and checked (84 min, 7.1 GB; flows 1.07 to 1.17 of 64 m; lake 34.0 against 34.0 m).
+  The flow excess is runoff (4 to 7 % above what the 64 m run routed), raised by the river ladder's exponent;
+  catchment areas agree to 1.00 to 1.03. A rescale of `q` in the mosaic is to be proposed, not applied. Seam
+  W12: 99.9 % within 1 m, but 6 of 64 channels broken across the cut: now a hard fault, to be 0. `west_5` runs.
+  West's land (1,066.5 km2, x -92.7 to -39.5, y -45.1 to -4.3) lies wholly inside the six tiles (checked;
+  `land_id` also marks each land's shallow sea, so do not measure land with it alone).
+- DISK: 11 GB free of this session's allowance; `out/region` holds 29 GB, 20.6 GB of it `_state_*` resume
+  files, most from earlier cuts. Nothing is deleted without Nick's word (asked 18:55 UTC). The West worker
+  pauses its queue under 6 GB free.
+- BLOCK WRITER, try 2 seen at 18:02 UTC (`out/review/writer/`): kerbs and mud fingers gone, the squiggle
+  joined; still camouflage blobs on the flat, a beach rim of one width round the sheltered bay head, sand
+  fields with straight edges by the river, rectangles in the river bed. Told to zone the flat by tide height.
+- ISLANDS (75c2dbc, reviewed 17:45 UTC, not merged): the middle island's limestone step (`sim/lime8.py`) is not
+  passed by eye (panels at different scales, barrancs 805 m apart against Menorca's 300 to 600 m, a grey shore
+  band of one width round the whole island, crumpled sea floor); New Vincentia's settings accepted as the
+  proposal but a rectangular shelf east of the cone has to be traced; the bottle harbour reads but its rim is one
+  even arc and its gap a straight-sided channel (real: Deception Island, Molokini, Hanauma Bay), so it is not yet
+  shown to Nick. The session had not read that the lead's summit squash is merged; told again.
+- ROCK FABRIC (bf6c6c1): walls PASS as a proposal for steep rock only (`fabric.walls_only`, over 28 degrees);
+  North merges that with its rerun. Gentle ice-scoured ground failed three times (dashed grain, washboard,
+  outlined blocks) and is parked. A fresh side session takes it: `session_01Ejhtbwyzzq4WMKv6A5wDep`, branch
+  `claude/m3-scoured-ground` (started from the fabric branch), brief `studies/sessions/scoured_ground.md`.
+- SOUTH-WEST (b597c53, not passed): the flank built from flows reads as a field of short worm-shaped bumps
+  beside Haleakala's smooth dry flank; cones are low red flans (real: height 0.18 of base, 25 to 33 degree sides);
+  the lunette is a hard white crescent and two ruled lines sit by the lake; the 1 m pinnacle stamp is a street
+  grid of flat blocks. South: the 64 m spine matches Mulu (median slope 24 to 28 against 25) and the 8 m pass adds
+  7 degrees; a South-only `region_over` trial is running.
+- GRID GRAIN first results (17:27 UTC): real ground's diagonal over axis power is 0.8 to 1.25; our kernel gives
+  0.79 to 0.82 on a cone (not East's 0.29, which nobody reproduces). Cause: the nonlinear creep factor reads only
+  the edge-normal step. Fix `grain` bit 1 in `sim/lem.c`, off by default, +17 % run time, bit for bit the old
+  kernel when off. It does not block West. Real valleys hold a grid bearing over 400 m on 0.0 to 1.4 % of their
+  length (measured on a raster turned 22.5 degrees; plain eight-way tracing fakes straight runs on any ground).
+- GRID GRAIN, a new side session (`session_01Ejhtby5AacWW68r22KpPPo`, branch `claude/m3-grid-grain`, brief
+  `studies/sessions/grid_grain.md`). Two things found by East: (A) the 8 m kernel favours the grid axes at 16 to
+  160 m (diagonal over axis power 0.29 to 0.55 on a round cone); (B) valleys run in straight 45 and 90 degree
+  lines 1 to 4 km long, inherited from the 64 m map's eight-way routing through the pins. The lead's reading is
+  that the diagonal grain East saw growing back at 256 to 640 m is B, not A. Fixes are 8 m only and off by
+  default; the 64 m cause goes to Nick's batch. West shows B less (the trunk curves, some tributaries run due
+  north-south): `out/review/west_grain/`.
+
+- REVIEWS SENT 19:00 UTC, 19 December (none of these branches is merged):
+  - Scoured ground 0d4f528: 11 m scour is the default; trial of scour depth by local slope (deeper under 2 degrees);
+    the plateau tilt (3.3 against Lewis 1.5 degrees) is on Nick's 64 m list. Biggest gap by eye is rock ribs 10 to
+    30 m apart, then ragged lake edges with islands. Told to try the merged rock fabric as low ribs.
+  - Cold island: reuse the agreed tide file for the island's chain (open deep sea). The crater glacier cannot form
+    at our heights (the rim would need about 1,400 m), so the blast version has snow patches only: Nick must be told.
+    The session owes the two exact whole-map command lines and the blast pictures.
+  - South-west 526e3ca: `k_factor 4` accepted as South's own 8 m setting (PROPOSAL). Not passed by eye: flank
+    ravines are ruler-straight segments that stop in mid-slope; cones are lone, not in rows on a fissure; the salt
+    lake's bed is a deep bowl; the 1 m pinnacles read as a street grid of flat-topped blocks; the limestone spine
+    has no cliffs. Told not to edit `render/tile.py`.
+  - West's water 86c86aa: stage runs once on the joined West raster; the lake at (-72.16, -1.86) is South-west's
+    land; one channel at the mouth; its channels reach the block writer as arrays in the tile file (centre line,
+    width, bed, water surface, class), names to be proposed by the session.
+  - West's coast 0f8dcde: derivations accepted; mouth not passed by eye (stair-step creeks on 8 m cells, river a
+    straight trench, polygon patches, one round pan). Its `render/tile.py` change must be redone on top of the lead
+    as one step behind a setting, with the writer's own tide rule as the fallback.
+- WEST SEAMS: worker commit f470fa1 (not in the lead yet) hands a channel that crosses the cut, and the side
+  catchments draining to it, to one tile; W12 and W14 then join with 0 broken channels (99.9 % and 98.9 % of land
+  within 1 m). The old count of 6 of 64 counted channels of the discarded tile.
+- DISK at 19:00 UTC: 8.8 GB free; about 5 GB after west_5. Nothing has been deleted. west_3 and west_6 are to run
+  with a new switch that skips writing resume files (ordered from the worker, default unchanged).
+
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
@@ -333,6 +493,9 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
      North is as warm as Scotland, with late snow and one small summit glacier. His idea for ice today, "Make small
      island up northwest real distant that is cold maybe", is being prepared as a proposal on a region run (the
      far north-west corner is open sea 930 to 1,340 m deep at 60 to 63.6 N, about 7.5 C at sea level).
+- Nick, 19 December: "euro plant names kept"; and "We don't need names yet. And no human influence. Use your
+  placeholder names, you're deviating." So: West's prairies are open by nature alone (as built), no human effect
+  is modelled anywhere, and nobody asks Nick for names or lore until he raises them. Working labels stay.
 - Questions from the 8 m soil-and-plants work (defaults in use until Nick answers): were West's prairies and oak
   savannas kept open by people burning, as on the Willamette and Saanich (lore; default: natural openings only)?
   Should the plant communities' European names (beech forest, Celtic rainforest, laurel forest) be renamed or
@@ -342,7 +505,23 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
   (`DECISIONS.md`). A side session (`session_01EjhtbuRtQoX7knjmQEXzDd`, branch `claude/cold-island-proposal`)
   runs a whole-map TRIAL with the island on and measures what changes on every other land. Nothing is merged and
   the agreed fingerprint stands until the lead has seen that table: if another land's ground changes, today's 8 m
-  tiles would go stale. Still Nick's to say: its name, who goes there, whether the volcano is alive.
+  tiles would go stale. Nick, 17:05 UTC: the volcano is old and quiet (no steam, no
+  melt pits), "maybe a rainier exploded a decade or two ago situation": the blast is a thought, asked back, and
+  prepared as a design only. Its working label `cold_isle` stays; no name is asked for.
+- TRAP FOUND by the cold island session, 17:19 UTC, confirmed by the lead in `sim/lem.c` lines 129 to 132: in
+  whole-map runs the kernel's random salt comes from a sum of ground heights over the whole raster. So ANY change
+  to the 64 m layout, anywhere, re-rolls every land's random river routing (with the island on, 4.3 million cells
+  outside its box differ, by up to 188 m), and every 8 m tile would go stale. The same holds for every item in
+  Nick's 64 m batch. Ordered: a salt replay (record the agreed run's per-call salts in
+  `studies/planet/agreed_salts.json`, feed them back through one optional kernel argument, off by default,
+  fingerprint SAME as proof). Until it is merged, no 64 m layout change can be applied without redoing all tiles.
+- FOUND by the cold island session, 17:03 UTC: with North's calibrated snow model (f9f7bea, checked against Jan
+  Mayen and Iceland's south coast) the island's snowline is about 1,220 m, not 614 m, and the cone tops out near
+  1,050 m. Design A then carries snow patches and 0.3 to 0.5 km2 of glacier, not the 15 km2 ice cap Nick said yes
+  to. The trial runs on as approved (the other lands' table does not depend on ice). Nick, about 17:07 UTC: "Yes that's fine" to less ice
+  (`DECISIONS.md`); nothing is made colder, taller or bigger. On paper only: a blast version with a small glacier
+  in a shaded crater. Island moved 1.2 km east and 3.0 km south (4 km from both frame edges); `cold_isle` is land
+  id 10, no other id changes.
 - The proposal as it stood before the yes (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
   carries copies of the North session's `sim/snow.py` and `sim/iceforms.py`, so merge North first; README and
   pictures in `studies/layout/cold_island/`; switch `CI_PROPOSAL` off; whole map SAME with it off). Recommended

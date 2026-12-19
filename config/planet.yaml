@@ -1793,6 +1793,7 @@ run:
     outer_ring: [-38, 46, 28, 108]     # the outer ring's east and south (PROPOSAL)
     ring_west: [-102, -74, 52, 82]     # the outer ring west of South (PROPOSAL)
     middle_isles: [-38, -8, -2, 52]     # the middle island of the inner sea (PROPOSAL; the northern one was removed on 18 December)
+    cold_island: [-121, -100, -96, -72]  # the cold north-west island (PROPOSAL, studies/layout/cold_island; switch CI_PROPOSAL, off)
   base_level_m: -30               # the long-term average sea level the rivers cut down to; today's sea drowns their lower valleys
   kept_long: 0.06                 # share of river sand kept at the mouth during the long run (provinces scale it by kept_share)
   levels:                         # cell size in m, years per step, steps
@@ -1910,6 +1911,8 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   summit_clip: true              # iteration 1 (PROPOSAL): after the last pin, no 8 m ground above the guard's height anywhere within
                                   # ... a kilometre of a 64 m summit, not only on its dome (west_1: a spire stood 2.2 % above its summit)
   summit_clip_band_m: 10.0       # ... ground over the cap is squashed into the last 10 m under it, so a spire stays a peak, not a table
+  join_fix_iterations: 3          # iteration 1 (PROPOSAL): rounds of the join's fix of channels broken at the cut (a joined channel passing
+                                  # ... on to ground where either tile has no such channel is handed, with its 8 m side catchments, to one tile)
   nudge_sigma_m: 250              # ... wavelengths over about 1.3 km (a 250 m Gaussian) are pinned in the relief stage and the cycle
   open_rim: true                  # the box's outer cells follow the cell inside them (no fixed edge damming rivers)
   clean_up: true                  # last drainage clean-up instead of the graded fill: hollows under clean_depth_m deep or
@@ -1962,6 +1965,9 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
       coast_m: [0, 600]
       lake_m: [100, 600]
       edge_km: [0.5, 2.0]
+  iceforms:                       # ice forms laid on the 8 m ground after the ice ages (sim/iceforms.py; PROPOSAL, North, iteration 6)
+    enabled: false                # off: North's tiles are run by sim/iceforms.py on the 64 m ground itself (Nick, 19 December)
+    config: config/iceforms.yaml
   tiles:                          # x0, x1, y0, y1 in world km
     harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin
     range_coast: [-82, -66, -21, -5]    # West's highest summit down to the north-west (windward) coast

@@ -65,12 +65,12 @@ def test_grain_off_is_base_kernel(kw):
     with tempfile.TemporaryDirectory() as tmp:
         base = _base_lib(tmp)
 
-        class Shim:                       # the base kernel has no `grain` argument: drop it
+        class Shim:                       # the base kernel has no salt replay (salt_fix, salt_used) nor `grain`: drop them
             def __init__(self, lib):
                 self.lib = lib
 
             def lem(self, *a):
-                return self.lib.lem(*a[:-1])
+                return self.lib.lem(*a[:-3])
 
         h0 = _ground()
         par = Params(**kw)
