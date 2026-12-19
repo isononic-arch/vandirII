@@ -321,8 +321,11 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   (trunk 7.86 against 6.39 m3/s); the worker measures how much is moved divides and how much runoff.
 - No more finish-rule changes until all six West tiles are eroded (order: west_4, west_5, west_3, west_6), then
   the strip joins and the mosaic.
-- Block test tile for Nick cut from west_1 final: `out/testtile_v4/` (script kept in the lead's scratchpad; the
-  steps are tile_chain, `render.tile write`, `verify`, `pictures`, then the Paper check).
+- Block test tile for Nick cut from west_1 final and SENT at 17:22 UTC: `out/testtile_v4/` (zip 303 MiB, README
+  with six places; decoder 19,200 of 19,200 columns right; Paper 26.3-277: 381 of 381 block checks, no chunk
+  errors). In the box, land under 5 degrees went from 11 to 22 % and median slope from 27 to 18 degrees against
+  the morning tile; the knob is 468 m (64 m summit 470). The mca files are under `regions/region/`. Rebuild steps
+  are in its README.
 - East (dada941): recipe C (our network kept whole, real hillside texture under 250 m faded near channels, 52 s)
   is East's working recipe, 10 of 11 measures. Not passed by eye: patchwork, two straight slots, a yardstick range
   too wide to mean much. All of East waits for the grid-grain work below.
@@ -373,6 +376,13 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
   tiles would go stale. Nick, 17:05 UTC: the volcano is old and quiet (no steam, no
   melt pits), "maybe a rainier exploded a decade or two ago situation": the blast is a thought, asked back, and
   prepared as a design only. Its working label `cold_isle` stays; no name is asked for.
+- TRAP FOUND by the cold island session, 17:19 UTC, confirmed by the lead in `sim/lem.c` lines 129 to 132: in
+  whole-map runs the kernel's random salt comes from a sum of ground heights over the whole raster. So ANY change
+  to the 64 m layout, anywhere, re-rolls every land's random river routing (with the island on, 4.3 million cells
+  outside its box differ, by up to 188 m), and every 8 m tile would go stale. The same holds for every item in
+  Nick's 64 m batch. Ordered: a salt replay (record the agreed run's per-call salts in
+  `studies/planet/agreed_salts.json`, feed them back through one optional kernel argument, off by default,
+  fingerprint SAME as proof). Until it is merged, no 64 m layout change can be applied without redoing all tiles.
 - FOUND by the cold island session, 17:03 UTC: with North's calibrated snow model (f9f7bea, checked against Jan
   Mayen and Iceland's south coast) the island's snowline is about 1,220 m, not 614 m, and the cone tops out near
   1,050 m. Design A then carries snow patches and 0.3 to 0.5 km2 of glacier, not the 15 km2 ice cap Nick said yes
