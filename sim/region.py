@@ -5,6 +5,10 @@
     python3 -m sim.region west harbour --stop refine    ->  stop after a stage (refine, sea, ice), for trials
     python3 -m sim.region west harbour --resume sea     ->  start again after the sea-level cycle (saved on every run as
                                                             out/region/_state_harbour_sea.npz), to try the later stages
+    python3 -m sim.region west harbour --resume auto    ->  after a crash: start again after the last stage saved (refine,
+                                                            relief, each part of the sea-level cycle, sea)
+    python3 -m sim.region join OUT A B [--feather 3] [--box x0,x1,y0,y1]  ->  tiles run with --stop ice, feathered over their
+                                                            overlaps, then rivers, reefs and climate on the joined raster
 
 Tile names are under `region.tiles` in config/planet.yaml. The output holds the same keys as the whole-map file
 (out/planet/L0_64.npz) with dx = 8, so studies/planet/closeup.py, atlas, metrics and oblique work on it unchanged.
@@ -97,6 +101,128 @@ def edge_weight(shape, dx, band_km):
                    np.minimum(np.arange(ny)[:, None], np.arange(ny)[::-1, None])) * dx / 1000.0
     t = np.clip(1 - e / band_km, 0, 1)
     return (t * t * (3 - 2 * t)).astype(np.float32)
+
+
+def lowpass_long(a, dx, sigma_m):
+    """Gaussian low-pass of spread sigma_m, done on 4 x coarser blocks when the spread is wide (the field it makes is
+    smooth, and a 250 m Gaussian on 14 million 8 m cells costs seconds each call). Boxes are whole 1024 m steps, so the
+    blocks fit."""
+    s = sigma_m / dx
+    ny, nx = a.shape
+    if s < 8 or ny % 4 or nx % 4:
+        return lowpass(a, s)
+    b = np.asarray(a, np.float64).reshape(ny // 4, 4, nx // 4, 4).mean(axis=(1, 3))
+    return up(lowpass(b, s / 4), 4, 1)
+
+
+def pin_uplift(h, target, dx, sigma_m, years):
+    """The pin as slow uplift (or sinking): the long-wavelength gap between the ground and the target, as a rate (m/yr)
+    that closes it over the next `years`. Rivers keep cutting while the ground moves, so valley floors stay graded; an
+    instant correction lifted valley fills as smooth bumps and left them below their outlets (second cut, fine-relief
+    study)."""
+    return (lowpass_long(target - h, dx, sigma_m) / years).astype(np.float32)
+
+
+def open_rim(h, h_ref, w=2):
+    """An open box edge: the outer w cells take the change (since h_ref) of the cell just inside them, so a river that cuts
+    down inside the box is not dammed by an edge held at its old height (the kernel's rim cells are fixed outlets)."""
+    for k in range(w - 1, -1, -1):
+        h[k, :] = h_ref[k, :] + (h[k + 1, :] - h_ref[k + 1, :])
+        h[-1 - k, :] = h_ref[-1 - k, :] + (h[-2 - k, :] - h_ref[-2 - k, :])
+        h[:, k] = h_ref[:, k] + (h[:, k + 1] - h_ref[:, k + 1])
+        h[:, -1 - k] = h_ref[:, -1 - k] + (h[:, -2 - k] - h_ref[:, -2 - k])
+
+
+def relief_cfg():
+    """The 8 m failure angles per rock (config/relief.yaml, calibrated on real slope tails in the fine-relief study)."""
+    import yaml
+    return yaml.safe_load((ROOT / "config" / "relief.yaml").read_text())
+
+
+def sc_floor(W, box, dx, factor):
+    """The gentlest failure slope (tan) an 8 m cell may have: the 64 m ground's own slope there (before and after the
+    sea-level cycle, the steeper) times `factor`. Rock that stands at 45 degrees over a 64 m cell stands at least that steep
+    at 8 m; without this floor the 8 m angles per rock (34 to 46 degrees) chop down the 64 m map's steepest faces (median
+    44.5 degrees above 1,000 m on West's range) and the summits with them."""
+    out = None
+    for a in (W.ck["h"], W.l0["h"]):
+        gy, gx = np.gradient(W.fine(a, box, dx).astype(np.float64), float(dx))
+        s = np.hypot(gx, gy)
+        out = s if out is None else np.maximum(out, s)
+    return (out * factor).astype(np.float32)
+
+
+def sc8_field(w):
+    """Failure slope (tan) at 8 m: an angle per rock unit (relief.yaml sc8_deg) and a position-keyed multiplier (1 +
+    sc8_noise x noise of 30 to 240 m) so failed faces are not planed into flat facets. Returns (table per unit, multiplier);
+    the slope of a cell is table[unit] x multiplier. Same numbers as the fine-relief study's common.slope_limit_8m."""
+    from studies.relief.common import fbm, seed_of
+    rcfg = relief_cfg()
+    tab = np.tan(np.radians(np.array([rcfg["sc8_deg"].get(n, rcfg["sc8_deg"]["default"]) for n in w.unit_names], float)))
+    mul = 1 + rcfg["sc8_noise"] * fbm(w.X * 1000.0, w.Y * 1000.0, 240.0, 30.0, 3.0, seed_of("relief", "sc8") & 0x7FFFFFFF)
+    return tab, mul.astype(np.float32)
+
+
+def k_fade(W, box, dx, P, rl):
+    """Erodibility multiplier at 8 m: k_factor on hillsides and small valleys, fading to 1 between k_fade_km2 of the 64 m
+    map's drainage area (natural flow over runoff): the fine valley network needs about a million years to form, the run
+    stands for that with a faster rate; trunk rivers were graded at 64 m and keep their rate."""
+    lo, hi = rl.get("k_fade_km2", (0.3, 3.0))
+    a64 = np.clip(W.fine(W.natural_q(), box, dx, 1), 0, None) / np.maximum(P, 0.05) / 1e6
+    fade = np.clip(np.log10(hi / np.maximum(a64, 1e-6)) / np.log10(hi / lo), 0, 1)
+    guard = float(rl.get("lake_guard_m", 0.0))
+    if guard > 0:                                       # a lake's floor and outlet keep the plain rate: its sill is rock,
+        lk = W.fine(W.l0["riv_lake"].astype(np.float32), box, dx, 1) > 0.5        # not a hillside gully
+        fade = np.where(ndi.binary_dilation(lk, iterations=max(1, int(guard / dx))), 0.0, fade)
+    return (1 + (float(rl["k_factor"]) - 1) * fade).astype(np.float32)
+
+
+def strength8(w, h, sed, kfac, sc):
+    """Erodibility (x the fade factor) and the 8 m failure slopes (never gentler than the floor sc[2], if given), for the
+    fine-relief stage and the sea-level cycle."""
+    units = w.rock(h - sed)
+    K, _ = w.erodibility(units)
+    Sc = sc[0][units] * sc[1]
+    if len(sc) > 2 and sc[2] is not None:
+        np.maximum(Sc, sc[2], out=Sc)
+    return (K * kfac).astype(np.float32), Sc.astype(np.float32)
+
+
+class Pin:
+    """The pin as slow uplift with memory (a proportional-integral nudge). Each chunk the uplift closes the long-wavelength
+    gap to the target over the chunk (proportional) plus a running estimate of the erosion it must keep up with
+    (integral), so steady erosion leaves no standing gap behind it; a plain relaxation always lags by one chunk's erosion."""
+
+    def __init__(self, dx, sigma_m, beta=0.5):
+        self.dx, self.sigma, self.beta, self.ui = dx, sigma_m, beta, None
+
+    def __call__(self, h, target, years, cap=None):
+        g = lowpass_long(target - h, self.dx, self.sigma)
+        if self.ui is None:
+            self.ui = np.zeros(h.shape, np.float32)
+        elif self.beta > 0:
+            self.ui += (self.beta * g / self._last).astype(np.float32)
+        self._last = years
+        self.gap = float(np.abs(g).mean())
+        U = (g / years).astype(np.float32) + self.ui
+        if cap is not None:                                      # no lift above the summit guard (sinking is always allowed)
+            np.minimum(U, np.maximum((cap - h) / years, 0.0).astype(np.float32), out=U)
+        return U
+
+
+def summit_cap(targets, dx, share=0.008, sep_m=2000.0, dome_m=60.0):
+    """The summit guard: on the dome round each summit of the 64 m ground (cells within dome_m of the highest ground within
+    sep_m), the pin may not lift the 8 m ground above (1 + share) x that summit. Under a pin that keeps the mean over about
+    a kilometre, valleys cut into a narrow hill make the pin lift the whole patch, and its top rose up to 5 % above the 64 m
+    summit (tile B, third cut); real 8 m summits stand 0 to 2 % above the same ground averaged to 64 m (Paparoa, Oregon
+    Coast Range, Big Sur). Elsewhere: no cap (inf)."""
+    t = np.max(np.stack(targets), axis=0) if len(targets) > 1 else targets[0]
+    k = int(sep_m / dx) | 1
+    b = 4 if t.shape[0] % 4 == 0 and t.shape[1] % 4 == 0 else 1
+    tb = t.reshape(t.shape[0] // b, b, t.shape[1] // b, b).max(axis=(1, 3)) if b > 1 else t
+    zmax = up(ndi.maximum_filter(tb, max(3, k // b | 1)), b, 0) if b > 1 else ndi.maximum_filter(t, k)
+    dome = (t > zmax - dome_m) & (zmax > 0)
+    return np.where(dome, zmax * (1 + share), np.inf).astype(np.float64)
 
 
 class Whole:
@@ -199,10 +325,30 @@ def place_inflow(P, qin64, h, dx, f):
         P[a0 + i, b0 + j] += qin64[r, c] / (dx * dx)
 
 
+STAGES = ("refine", "relief", "seg0", "seg1", "seg2", "seg3", "seg4", "seg5", "seg6", "seg7", "sea")
+
+
+def state_path(out_dir, name, stage):
+    return Path(out_dir or OUT) / f"_state_{name}_{stage}.npz"
+
+
+def latest_state(out_dir, name):
+    """The last stage saved for this box, for --resume auto (a run dies with the machine; its states survive). A part
+    state (saved every few thousand model years inside the relief stage and the sea-level cycle) counts if it is newer
+    than every whole stage."""
+    best, t = None, -1.0
+    for st in STAGES + ("part",):
+        p = state_path(out_dir, name, st)
+        if p.exists() and p.stat().st_mtime > t:
+            best, t = st, p.stat().st_mtime
+    return best
+
+
 def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, resume=None):
     cfg = cfg or load_config()
     grid = Grid.load()
     rg, rc = cfg["region"], cfg["run"]
+    rl = rg.get("relief") or {}
     W = whole or Whole(cfg, grid)
     t_all = time.time()
     stats = dict(name=name, box_km=list(box_km), stages={})
@@ -217,84 +363,224 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
     seed = int(rc.get("seed", 0))
     boost = boost_kw(rc)
     kd = float(rg.get("kd", Params().kd))                        # soil creep: it shapes only what 8 m cells resolve
+    uplift_pin = bool(rg.get("pin_as_uplift", False))
+    sig = float(rg.get("nudge_sigma_m", 250.0))
+    use_rim = bool(rg.get("open_rim", False))
+    fine_on = bool(rl.get("enabled", False))
 
-    state = Path(out_dir or OUT) / f"_state_{name}_sea.npz"          # the box after the sea-level cycle, to try later stages
-    if resume == "sea":
-        st = np.load(state)
+    if resume == "auto":
+        resume = latest_state(out_dir, name)
+        log(f"resuming after: {resume}")
+    if resume == "sea":                                          # the box after the sea-level cycle, to try later stages
+        st = np.load(state_path(out_dir, name, "sea"))
         w = World(int(st["dx"]), grid, cfg, work_km)
         box, kept, origin, salt = (w.x0, w.x1, w.z0, w.z1), kept_share(w), tuple(st["origin"]), int(st["salt"])
         h, sed, q, surf, ocean, recv = (st[k] for k in ("h", "sed", "q", "surf", "ocean", "recv"))
         h = h.astype(np.float64)
-        stats["resumed_from"] = str(state)
+        stats["resumed_from"] = str(state_path(out_dir, name, "sea"))
+        if "stats" in st.files:
+            stats["stages"].update(json.loads(str(st["stats"]))["stages"])
         return finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, cfg, rg, stop, mark, t_all, log)
 
+    def save_state(stage, **kw):
+        p = state_path(out_dir, name, stage)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(p, dx=dx, origin=np.array(origin), salt=salt, stats=json.dumps(stats), **kw)
+
+    def load_state(stage):
+        st = np.load(state_path(out_dir, name, stage))
+        stats["resumed_from"] = stage
+        stats["stages"].update(json.loads(str(st["stats"]))["stages"])
+        return st
+
     # --------------------------------------------------------------- refine 64 -> 32 -> 16 -> 8 at the long-term sea level
-    t0 = time.time()
-    w = World(W.dx, grid, cfg, work_km)
-    box = (w.x0, w.x1, w.z0, w.z1)                               # metres, snapped to the 1024 m lines of the grid
-    stats["work_box_m"] = list(map(int, box))
-    h = W.cut(W.ck["h"], box, 0).astype(np.float64)
-    sed = W.cut(W.ck["sed"], box, 0).astype(np.float32)
-    wave = W.cut(W.ck["wave"], box, 0).astype(np.float32)
-    qin64 = W.inflow(box)
-    stats["inflow_m3s"] = round(float(qin64.sum() / 3.156e7), 3)
-    del w
-    salt = 0
-    for dx, dt, nsteps in rg["levels"]:
-        t1 = time.time()
-        f = W.dx // dx
-        h = up(h, 2, 3)
-        sed = np.clip(up(sed, 2, 1), 0, None).astype(np.float32)
-        wave = np.zeros(h.shape, np.float32)                     # the waves' undercutting is per cell; it restarts
+    qin64 = pin_ui0 = None
+    part_of, part_step, part_P, part_fetch = None, 0, None, None
+    if resume in (None, ""):
+        t0 = time.time()
+        w = World(W.dx, grid, cfg, work_km)
+        box = (w.x0, w.x1, w.z0, w.z1)                           # metres, snapped to the 1024 m lines of the grid
+        stats["work_box_m"] = list(map(int, box))
+        h = W.cut(W.ck["h"], box, 0).astype(np.float64)
+        sed = W.cut(W.ck["sed"], box, 0).astype(np.float32)
+        wave = W.cut(W.ck["wave"], box, 0).astype(np.float32)
+        qin64 = W.inflow(box)
+        stats["inflow_m3s"] = round(float(qin64.sum() / 3.156e7), 3)
+        del w
+        salt = 0
+        for dx, dt, nsteps in rg["levels"]:
+            t1 = time.time()
+            f = W.dx // dx
+            h = up(h, 2, 3)
+            sed = np.clip(up(sed, 2, 1), 0, None).astype(np.float32)
+            wave = np.zeros(h.shape, np.float32)                 # the waves' undercutting is per cell; it restarts
+            w = World(dx, grid, cfg, work_km)
+            assert h.shape == w.X.shape, (h.shape, w.X.shape)
+            w.U = w.U * float(rg.get("uplift_share", 1.0))
+            h += 1.5 * w.noise("refine", 4 * dx / 1000.0, 2) * (h > base)   # as sim/planet.py does at every refinement
+            target = W.fine(W.ck["h"], box, dx).astype(np.float64)
+            kept = kept_share(w)
+            par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), seed=seed, kd=kd, **{**boost, "boost_load": 0.0})
+            P = W.fine(W.runoff(base), box, dx, 1).astype(np.float32) * w.runoff_share
+            place_inflow(P, qin64, h, dx, f)
+            expo = np.zeros(h.shape, np.float32)
+            edge = edge_weight(h.shape, dx, float(rg["edge_km"]))
+            origin = ((w.z0 - grid.z0) // dx, (w.x0 - grid.x0) // dx)
+            chunk = int(rg.get("chunk", 4))
+            for s in range(0, nsteps, chunk):
+                K, Sc = strength(w, h, sed, rg)
+                n = min(chunk, nsteps - s)
+                U = w.U
+                if uplift_pin:                                   # the pin as uplift over this chunk, not at once after it
+                    U = w.U + pin_uplift(h, target, dx, float(rg["steer_km"]) * 1000.0 / 5.3, n * dt)
+                q, surf, ocean, recv = erode(h, sed, wave, U, K, P, Sc, expo, dx, n, dt, base, par, kept, origin, salt)
+                salt += n
+                if not uplift_pin:
+                    steer(h, sed, target, dx, float(rg["steer_km"]))
+                h[:] = h * (1 - edge) + target * edge
+            mark(f"refine_{dx}m", t1, steps=nsteps, dt=dt, cells=int(h.size), highest=round(float(h.max() - base)))
+            del K, Sc, P, target
+        save_state("refine", h=h, sed=sed, wave=wave)
+        if stop == "refine":
+            return save(name, w, W, h, sed, q, surf, ocean, recv, kept, {}, None, stats, out_dir, cfg)
+        resume = "refine"
+    else:
+        dx = int(rg["levels"][-1][0])
         w = World(dx, grid, cfg, work_km)
-        assert h.shape == w.X.shape, (h.shape, w.X.shape)
         w.U = w.U * float(rg.get("uplift_share", 1.0))
-        h += 1.5 * w.noise("refine", 4 * dx / 1000.0, 2) * (h > base)   # as sim/planet.py does at every refinement
-        target = W.fine(W.ck["h"], box, dx).astype(np.float64)
         kept = kept_share(w)
-        par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), seed=seed, kd=kd, **{**boost, "boost_load": 0.0})
-        P = W.fine(W.runoff(base), box, dx, 1).astype(np.float32) * w.runoff_share
-        place_inflow(P, qin64, h, dx, f)
-        expo = np.zeros(h.shape, np.float32)
-        edge = edge_weight(h.shape, dx, float(rg["edge_km"]))
-        origin = ((w.z0 - grid.z0) // dx, (w.x0 - grid.x0) // dx)
-        chunk = int(rg.get("chunk", 4))
-        for s in range(0, nsteps, chunk):
-            K, Sc = strength(w, h, sed, rg)
-            n = min(chunk, nsteps - s)
-            q, surf, ocean, recv = erode(h, sed, wave, w.U, K, P, Sc, expo, dx, n, dt, base, par, kept, origin, salt)
-            salt += n
-            steer(h, sed, target, dx, float(rg["steer_km"]))
-            h[:] = h * (1 - edge) + target * edge
-        mark(f"refine_{dx}m", t1, steps=nsteps, dt=dt, cells=int(h.size), highest=round(float(h.max() - base)))
-        del K, Sc, P, target
-    if stop == "refine":
-        return save(name, w, W, h, sed, q, surf, ocean, recv, kept, {}, None, stats, out_dir, cfg)
+        st = load_state(resume)
+        origin, salt = tuple(int(v) for v in st["origin"]), int(st["salt"])
+        h, sed, wave = st["h"].astype(np.float64), st["sed"].astype(np.float32), st["wave"].astype(np.float32)
+        rim_ref = st["rim_ref"].astype(np.float64) if "rim_ref" in st.files else None
+        pin_ui0 = (st["pin_ui"], float(st["pin_last"])) if "pin_ui" in st.files else None
+        if resume == "part":                                     # inside the relief stage or a part of the sea-level cycle
+            part_of, part_step = str(st["part_of"]), int(st["step"])
+            part_P = st["P"] if "P" in st.files else None        # inflow placed and fetch walked at the stage's start, as
+            part_fetch = st["fetch"] if "fetch" in st.files else None   # the run straight through had them
+            log(f"  part state: {part_of}, step {part_step}")
+        del st
+    box = (w.x0, w.x1, w.z0, w.z1)
+    dx = w.dx
+    if qin64 is None:
+        qin64 = W.inflow(box)
+    f8 = W.dx // dx
+
+    # --------------------------------------------------------------- fine relief from process (third cut, PROPOSAL)
+    kfac = sc = None
+    if fine_on:
+        P0 = W.fine(W.runoff(base), box, dx, 1).astype(np.float32) * w.runoff_share
+        kfac = k_fade(W, box, dx, P0, rl)
+        sc = sc8_field(w) + (sc_floor(W, box, dx, float(rl.get("sc_floor_factor", 1.1))) if rl.get("sc_floor_factor") else None,)
+        fpar = dict(kd=float(rl.get("kd", 0.01)), a_ch=float(rl.get("a_ch_m2", 2000.0)), nl_creep=float(rl.get("nl_creep", 1.0)),
+                    a_lat=float(rl.get("a_lat_km2", Params().a_lat)))
+    if resume == "refine" or part_of == "relief":
+        if resume == "refine":
+            rim_ref = h.copy()
+        if fine_on:
+            t1 = time.time()
+            target = W.fine(W.ck["h"], box, dx).astype(np.float64)
+            par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), seed=seed, **{**boost, "boost_load": 0.0}, **fpar)
+            P = P0.copy()
+            place_inflow(P, qin64, h, dx, f8)
+            if part_of == "relief" and part_P is not None:
+                P = part_P
+            expo = np.zeros(h.shape, np.float32)
+            if float(rl.get("roughness_m", 0.0)) > 0 and part_of != "relief":            # starting roughness of 8 to 64 m, so drainage can organise
+                from studies.relief.common import fbm, seed_of
+                h += float(rl["roughness_m"]) * fbm(w.X * 1000.0, w.Y * 1000.0, 64.0, 8.0, 2.5, seed_of("relief", "rough") & 0x7FFFFFFF) * (h > base)
+            rdt = float(rl.get("dt", 500.0))
+            nsteps = int(round(float(rl["years"]) / rdt))
+            every = int(rl.get("nudge_every", 10))
+            pin = Pin(dx, sig, float(rg.get("pin_memory", 0.0)))
+            if part_of == "relief" and pin_ui0 is not None:
+                pin.ui, pin._last = pin_ui0[0].astype(np.float32), pin_ui0[1]
+            cap = summit_cap([target], dx, float(rg["summit_guard"])) if rg.get("summit_guard") else None
+            save_every = int(rg.get("part_every_steps", 60))
+            for s in range(part_step if part_of == "relief" else 0, nsteps, every):
+                if s > 0 and s % save_every == 0 and s != (part_step if part_of == "relief" else 0):
+                    save_state("part", h=h, sed=sed, wave=wave, rim_ref=rim_ref, part_of="relief", step=s, pin_ui=pin.ui, pin_last=pin._last, P=P)
+                n = min(every, nsteps - s)
+                K, Sc = strength8(w, h, sed, kfac, sc)
+                U = w.U + pin(h, target, n * rdt, cap)
+                q, surf, ocean, recv = erode(h, sed, wave, U, K, P, Sc, expo, dx, n, rdt, base, par, kept, origin, salt)
+                salt += n
+                if use_rim:
+                    open_rim(h, rim_ref)
+                if (s // every) % 6 == 0:
+                    log(f"  relief step {s + n}/{nsteps} ({time.time() - t1:.0f} s), long-wave gap before this chunk {pin.gap:.2f} m")
+            gap = lowpass_long(target - h, dx, sig)
+            mark("relief", t1, steps=nsteps, dt=rdt, years=int(nsteps * rdt), long_gap_mean_abs_m=round(float(np.abs(gap).mean()), 2))
+            del K, Sc, P, target, U, gap
+        save_state("relief", h=h, sed=sed, wave=wave, rim_ref=rim_ref)
+        if stop == "relief":
+            return save(name, w, W, h, sed, q, surf, ocean, recv, kept, {}, None, stats, out_dir, cfg)
+        resume = "relief"
 
     # --------------------------------------------------------------- the sea-level cycle at 8 m
-    dx = w.dx
     t1 = time.time()
     cb = cfg["carbonate"]
     dt_max = float(rg["sea_dt_max"])
     sea_total = 0
+    if part_of and part_of.startswith("seg"):
+        first = int(part_of[3:])
+    else:
+        first = 0 if resume in ("relief", "refine", "part") else int(resume[3:]) + 1
+    years_all = sum(float(dt) * int(n) for _, dt, n, _, _ in rc["sea_cycle"])
+    years_done = sum(float(dt) * int(n) for _, dt, n, _, _ in rc["sea_cycle"][:first])
+    s_start = 0
+    if part_of and part_of.startswith("seg"):
+        sea_, dt_, _, _, _ = rc["sea_cycle"][first]
+        s_start = part_step
+        years_done += part_step * dt_ / int(np.ceil(dt_ / dt_max))
+    ck8 = l08 = None
+    if uplift_pin:                                              # the pin's target moves from the checkpoint to the finished
+        ck8 = W.fine(W.ck["h"], box, dx).astype(np.float64)       # 64 m ground in step with the cycle's years
+        l08 = W.fine(W.l0["h"], box, dx).astype(np.float64)
+    q = None
+    pin = Pin(dx, sig, float(rg.get("pin_memory", 0.0)))
+    cap = summit_cap([ck8, l08], dx, float(rg["summit_guard"])) if (uplift_pin and rg.get("summit_guard")) else None
+    if pin_ui0 is not None and (resume.startswith("seg") or (part_of or "").startswith("seg")):   # the pin's memory, as the run left it
+        pin.ui, pin._last = pin_ui0[0].astype(np.float32), pin_ui0[1]
     for k, (sea, dt, nsteps, waves, keep) in enumerate(rc["sea_cycle"]):
+        if k < first:
+            continue
         t2 = time.time()
         split = int(np.ceil(dt / dt_max))
         dt8, n8 = dt / split, nsteps * split
-        par = Params(kw=Params().kw if waves else 0.0, keep=keep, seed=seed, kd=kd, wave_sub=int(rg.get("wave_sub", 1)), **boost)
+        extra = fpar if (fine_on and rl.get("in_sea_cycle", True)) else dict(kd=kd)
+        par = Params(kw=Params().kw if waves else 0.0, keep=keep, seed=seed, wave_sub=int(rg.get("wave_sub", 1)), **boost, **extra)
         sink = float(rc.get("sink_keep", 0.0))
         kept_s = kept * (1 + (sink / keep - 1) * np.clip(kept - 1, 0, 1)) if waves and 0 < keep < sink else kept
         P = W.fine(W.runoff(float(sea)), box, dx, 1).astype(np.float32) * w.runoff_share
-        place_inflow(P, qin64, h, dx, W.dx // dx)
+        place_inflow(P, qin64, h, dx, f8)
+        resumed_here = k == first and s_start > 0
+        if resumed_here and part_P is not None:
+            P = part_P
         chunk = int(rg.get("chunk", 4)) * split
+        if uplift_pin:                                           # the pin's uplift is recomputed every pin_years
+            chunk = max(1, int(round(float(rg.get("pin_years", 5000)) / dt8)))
         fetch = None
         if waves and rg.get("fetch_waves", False):               # wave power from fetch: a sheltered harbour is not an open coast
             t3 = time.time()
-            fetch = fetch_power(W, h, box, dx, float(sea), rg)
+            fetch = part_fetch if (resumed_here and part_fetch is not None) else fetch_power(W, h, box, dx, float(sea), rg)
             stats.setdefault("fetch", []).append(dict(sea=float(sea), seconds=round(time.time() - t3, 1),
                                                       share_below_10pct=round(float((fetch < 0.1).mean()), 3)))
-        for s in range(0, n8, chunk):
-            K, Sc = strength(w, h, sed, rg)
+        s0 = s_start if k == first else 0
+        save_every = chunk * int(rg.get("part_every_chunks", 10))      # a part state about every 50,000 model years
+        for s in range(s0, n8, chunk):
+            if s > s0 and s % save_every == 0:
+                save_state("part", h=h, sed=sed, wave=wave, rim_ref=rim_ref, part_of=f"seg{k}", step=s, P=P,
+                           **(dict(pin_ui=pin.ui, pin_last=pin._last) if (uplift_pin and pin.ui is not None) else {}),
+                           **(dict(fetch=fetch) if fetch is not None else {}))
+            if fine_on and rl.get("in_sea_cycle", True):
+                K, Sc = strength8(w, h, sed, kfac, sc)
+                if waves:                                        # the speed-up stands for valley-forming time, not for wave
+                    near = ndi.binary_dilation(h < float(sea), iterations=int(round(64.0 / dx)))   # time: the kernel's waves
+                    K = np.where(near, K / kfac, K).astype(np.float32)   # read K, so cliffs keep the 64 m rate
+                    del near
+            else:
+                K, Sc = strength(w, h, sed, rg)
             expo = np.zeros(h.shape, np.float32)
             if waves:
                 expo = sea_exposure(W, h, box, dx, float(sea), rc)
@@ -302,14 +588,28 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
                 if fetch is not None:
                     expo *= fetch
             n = min(chunk, n8 - s)
-            q, surf, ocean, recv = erode(h, sed, wave, w.U, K, P, Sc, expo, dx, n, dt8, float(sea), par, kept_s, origin, salt)
+            U = w.U
+            if uplift_pin:
+                years_done += n * dt8
+                fr = years_done / years_all
+                U = w.U + pin(h, ck8 + fr * (l08 - ck8), n * dt8, cap)
+            q, surf, ocean, recv = erode(h, sed, wave, U, K, P, Sc, expo, dx, n, dt8, float(sea), par, kept_s, origin, salt)
             salt += n
+            if use_rim:
+                open_rim(h, rim_ref)
         sea_total += n8
         log(f"sea at {sea} m: {n8} steps of {dt8:.0f} yr, land {(~ocean).sum() * dx * dx / 1e6:.1f} km2, {time.time() - t2:.0f} s")
+        stats["stages"][f"sea_seg{k}"] = dict(seconds=round(time.time() - t2, 1), peak_mb=round(peak_mb()), steps=n8)
+        if k < len(rc["sea_cycle"]) - 1:
+            extra_state = dict(pin_ui=pin.ui, pin_last=pin._last) if (uplift_pin and pin.ui is not None) else {}
+            save_state(f"seg{k}", h=h, sed=sed, wave=wave, rim_ref=rim_ref, **extra_state)
     mark("sea_cycle", t1, steps=sea_total, land_km2=round(float((~ocean).sum() * dx * dx / 1e6), 2))
+    if uplift_pin:
+        gap = lowpass_long(l08 - h, dx, sig)
+        stats["stages"]["sea_cycle"]["long_gap_mean_abs_m"] = round(float(np.abs(gap).mean()), 2)
+        del gap, ck8, l08, cap
     del K, Sc, P, expo
-    state.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(state, h=h, sed=sed, q=q, surf=surf, ocean=ocean, recv=recv, dx=dx, origin=np.array(origin), salt=salt)
+    save_state("sea", h=h, sed=sed, q=q, surf=surf, ocean=ocean, recv=recv)
     if stop == "sea":
         return save(name, w, W, h, sed, q, surf, ocean, recv, kept, {}, None, stats, out_dir, cfg)
     return finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, cfg, rg, stop, mark, t_all, log)
@@ -340,7 +640,18 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     if rg.get("final_steer", False):                             # pin the long wavelengths to the finished 64 m ground
         t2 = time.time()
         h0 = h.copy()
-        dh = steer(h, sed, W.fine(W.l0["h"], box, dx).astype(np.float64), dx, float(rg["steer_km"]))
+        tgt = W.fine(W.l0["h"], box, dx).astype(np.float64)
+        if rg.get("summit_guard"):                               # the guard holds here too: no lift above it on summit domes
+            hs, ss = h.copy(), sed.copy()
+            dh = steer(hs, ss, tgt, dx, float(rg["steer_km"]))
+            cap = summit_cap([tgt], dx, float(rg["summit_guard"]))
+            dh = np.where(dh > 0, np.minimum(dh, np.maximum(cap - h, 0.0)), dh)
+            h += dh
+            np.maximum(sed + np.minimum(dh, 0.0), 0.0, out=sed)
+            del hs, ss, cap
+        else:
+            dh = steer(h, sed, tgt, dx, float(rg["steer_km"]))
+        del tgt
         # lakes on land move with their ground; the sea's surface does not (a drowned cell the pin lifts out of the sea is
         # land, not a lake standing at its old sea level plus the lift)
         surf = np.where((surf > h0 + 1e-3) & ~ocean, surf + dh, h)
@@ -350,7 +661,19 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
         ocean = sea_mask(h, ocean | (h < 0) & (W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5))
         mark("final_steer", t2, mean_abs_m=round(float(np.abs(dh).mean()), 2), max_abs_m=round(float(np.abs(dh).max()), 1))
         del dh
-    if rg.get("fill_hollows", False):                            # closed hollows with no cause to hold a lake are graded to their outlets
+    if rg.get("hold_flats_m"):                                   # PROPOSAL: low coastal flats keep their 64 m height
+        t2 = time.time()
+        tgt = W.fine(W.l0["h"], box, dx).astype(np.float64)
+        sea0 = W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5
+        lift = hold_flats(h, tgt, sea0, dx, float(rg["hold_flats_m"]), float(rg.get("hold_flats_slope", 0.01)))
+        h += lift
+        sed += lift.astype(np.float32)
+        surf = np.where(lift > 0, np.maximum(surf, h), surf)
+        ocean = sea_mask(h, ocean)
+        mark("hold_flats", t2, km2=round(float((lift > 0).sum()) * dx * dx / 1e6, 2),
+             mean_m=round(float(lift[lift > 0].mean()) if (lift > 0).any() else 0.0, 2), max_m=round(float(lift.max()), 1))
+        del tgt, sea0, lift
+    if rg.get("fill_hollows", False) and not rg.get("clean_up", False):                            # closed hollows with no cause to hold a lake are graded to their outlets
         t2 = time.time()
         origin = (int((w.z0 - W.grid.z0) // dx), int((w.x0 - W.grid.x0) // dx))
         keep = np.isfinite(lake_level) if lake_level is not None else np.zeros(h.shape, bool)
@@ -380,6 +703,8 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     if rg.get("guide_rivers", False):                            # keep the 64 m rivers' courses across flats, then route again
         t1 = time.time()
         h, guided = guide_rivers(h, W.l0, box, dx, float(rg.get("guide_max_m", 3.0)))
+        if rg.get("clean_up", False):
+            h = clean_stage(h, sed, ocean, lake_level, W, box, dx, rg, stats, mark)
         P = W.fine(W.runoff(0.0), box, dx, 1).astype(np.float32) * w.runoff_share
         place_inflow(P, W.inflow(box), h, dx, W.dx // dx)
         q, surf_k, ocean_k, recv = route_only(h, P, dx, kept, (int((w.z0 - W.grid.z0) // dx), int((w.x0 - W.grid.x0) // dx)), cfg)
@@ -402,6 +727,132 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     mark("rivers", t1)
     stats["seconds"] = round(time.time() - t_all, 1)
     return save(name, w, W, h, sed, q, surf, ocean, recv, kept, {**icerec, **riv}, lake_level, stats, out_dir, cfg, coral=True)
+
+
+def hold_flats(h, target, sea0, dx, max_m=10.0, slope=0.01):
+    """PROPOSAL. Low coastal flats keep their 64 m height: where the 64 m ground is land, under max_m above the sea and
+    gentler than `slope` (a delta top, a tidal flat, a bay-head floodplain) or sunk just under the sea at 8 m (less than half max_m deep; a cliff
+    the waves cut back is left), ground the 8 m run left lower is raised to
+    the 64 m height by sediment. Valleys cut into hills are not touched. Real bay-head flats build up to about high
+    tide within a few thousand years of the sea's rise (the Waimea flats at Nelson, the Firth of Thames). Returns the
+    lift (m, 0 off the flats): the flat's shortfall averaged over about 100 m, so the creeks cut into it keep their
+    depth."""
+    gy, gx = np.gradient(ndi.gaussian_filter(target, 64.0 / dx), dx)
+    flat = ~sea0 & (target > 0.0) & (target < max_m) & ((np.hypot(gx, gy) < slope) | ((h < 0.0) & (h > -max_m / 2)))   # or sunk
+    lack = ndi.gaussian_filter(np.where(flat, target - h, 0.0), 100.0 / dx)     # the flat's mean shortfall, so creeks
+    share = ndi.gaussian_filter(flat.astype(np.float64), 100.0 / dx)             # cut into it keep their depth
+    return np.where(flat, np.clip(lack / np.maximum(share, 1e-3), 0.0, max_m), 0.0)
+
+
+def keep_mask(W, box, dx, lake_level, shape):
+    """Water with a cause: lakes the ice dug, and lakes the 64 m map holds (rounded outline)."""
+    keep = np.isfinite(lake_level) if lake_level is not None else np.zeros(shape, bool)
+    l0lake = ndi.gaussian_filter(W.fine(W.l0["riv_lake"].astype(np.float32), box, dx, 3), 32.0 / dx)
+    return keep | ndi.binary_dilation(l0lake > 0.5, iterations=max(1, int(64 / dx)))
+
+
+def clean_up(h, sed, ocean, keep, dx, depth_m=3.0, area_m2=5000.0, eps=1e-4):
+    """The last drainage clean-up (the fine-relief study's common.clean_drainage, with causes): closed hollows shallower
+    than depth_m or smaller than area_m2 are filled by priority-flood with a rise of eps per metre, so every stream runs
+    downhill to the sea, a lake or the box edge (Barnes and others 2014). Deeper, larger hollows and any hollow touching
+    `keep` stay as lakes. Changes h and sed in place. Returns (filled mask, lake mask, numbers)."""
+    from studies.relief.common import fill, pflood
+    out = ocean.copy()
+    out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
+    z = np.where(ocean, np.minimum(h, 0.0), h)
+    zf = fill(z, out)
+    dep = zf - z
+    wet = (dep > 1e-6) & ~ocean
+    lab, n = ndi.label(wet, np.ones((3, 3)))
+    lake = np.zeros(h.shape, bool)
+    if n:
+        idx = np.arange(1, n + 1)
+        dmax = ndi.maximum(dep, lab, idx)
+        area = ndi.sum(np.ones(h.shape), lab, idx) * dx * dx
+        kept = ndi.maximum(keep.astype(np.uint8), lab, idx) > 0
+        lake = np.isin(lab, idx[((dmax >= depth_m) & (area >= area_m2)) | kept])
+    nums = dict(hollow_km2=round(float((wet & ~keep).sum()) * dx * dx / 1e6, 3),
+                hollow_over_1m_km2=round(float((wet & ~keep & (dep > 1.0)).sum()) * dx * dx / 1e6, 3),
+                hollow_volume_m3=round(float(dep[wet & ~keep].sum()) * dx * dx),
+                lakes_without_cause_km2=round(float((lake & ~ndi.binary_dilation(keep, iterations=2)).sum()) * dx * dx / 1e6, 3))
+    g = pflood(np.where(lake, zf, z), out | lake, dx, eps)
+    dz = np.where(~ocean & ~lake, np.maximum(g - h, 0.0), 0.0)
+    h += dz
+    sed += dz.astype(np.float32)
+    filled = dz > 1e-3
+    nums.update(filled_km2=round(float(filled.sum()) * dx * dx / 1e6, 3), filled_mean_m=round(float(dz[filled].mean()) if filled.any() else 0.0, 2))
+    return filled, lake, nums
+
+
+def hold_lakes(h, sed, ocean, lake0, level0, floor0, dx, rise_m=0.3, max_m=3.0, min_km2=0.01):
+    """PROPOSAL. Hold the 64 m map's lakes at 8 m: each lake (pieces of one lake joined, at least min_km2) keeps its
+    64 m outline and level. Inside the outline the ground is lowered to the 64 m floor (a lake floor is flat sediment;
+    8 m gullies cut into it are filled down), never above the level less 0.5 m. Where the 8 m ground lets the lake out
+    (a rim cell under the level beside lower ground that leads away), the lowest such cell is raised to the level and
+    every other such breach `rise_m` above it, so the lake drains at one outlet (a bedrock sill or a moraine: Wanaka,
+    Windermere). The raise is at most max_m: where the 8 m outlet is cut deeper, the lake stands lower and is
+    reported. Changes h and sed in place. Returns (lake cells, the most any sill was raised, km2 of lakes held lower)."""
+    joined = ndi.binary_dilation(lake0, np.ones((3, 3)), iterations=max(1, int(64 / dx)))
+    lab, n = ndi.label(joined & ~ocean, np.ones((3, 3)))
+    held = np.zeros(h.shape, bool)
+    most, lower = 0.0, 0.0
+    for i, sl in enumerate(ndi.find_objects(lab), start=1):
+        if sl is None:
+            continue
+        sl = tuple(slice(max(s.start - 60, 0), s.stop + 60) for s in sl)   # 480 m round the lake
+        m = (lab[sl] == i) & lake0[sl]
+        if m.sum() * dx * dx / 1e6 < min_km2:
+            continue
+        hh = h[sl]
+        L = float(np.median(level0[sl][m]))
+        rim = ndi.binary_dilation(m, np.ones((3, 3))) & ~m & ~ocean[sl]
+        def breaches(L):                    # rim cells under the level beside ground under it that leads away (reaches
+            o = ~m & ~rim & (hh < L)        # the sea or 480 m out); ground under it that is closed in is lake too
+            ol, k = ndi.label(o, np.ones((3, 3)))
+            if not k:
+                return np.zeros(m.shape, bool)
+            edge = np.zeros(m.shape, bool)
+            edge[0], edge[-1], edge[:, 0], edge[:, -1] = True, True, True, True
+            away = np.zeros(k + 1, bool)
+            away[np.unique(ol[(edge | ocean[sl]) & o])] = True
+            away[0] = False
+            return rim & (hh < L) & ndi.binary_dilation(away[ol], np.ones((3, 3)))
+
+        breach = breaches(L)
+        if breach.any():
+            L = min(L, float(hh[breach].min()) + max_m)
+            if L < float(np.median(level0[sl][m])) - 1e-6:
+                lower += float(m.sum()) * dx * dx / 1e6
+        new = np.where(m, np.minimum(hh, np.minimum(floor0[sl], L - 0.5)), hh)
+        breach = breaches(L)
+        if breach.any():
+            low = np.where(breach, hh, np.inf)
+            k = np.unravel_index(np.argmin(low), low.shape)
+            new = np.where(breach, np.maximum(hh, L + rise_m), new)
+            new[k] = max(hh[k], L)
+            most = max(most, float((new - hh)[breach].max()))
+        sed[sl] += (new - hh).astype(np.float32)
+        np.maximum(sed[sl], 0, out=sed[sl])
+        h[sl] = new
+        held[sl] |= m
+    return held, most, lower
+
+
+def clean_stage(h, sed, ocean, lake_level, W, box, dx, rg, stats, mark):
+    t2 = time.time()
+    keep = keep_mask(W, box, dx, lake_level, h.shape)
+    h = np.array(h, np.float64)
+    if rg.get("hold_lakes", False):
+        lake0 = ndi.gaussian_filter(W.fine(W.l0["riv_lake"].astype(np.float32), box, dx, 3), 32.0 / dx) > 0.5
+        level0 = W.fine(W.l0["surf"], box, dx, 1)
+        floor0 = W.fine(W.l0["h"], box, dx, 1)
+        held, most, lower = hold_lakes(h, sed, ocean, lake0, level0, floor0, dx, max_m=float(rg.get("hold_lakes_max_m", 3.0)))
+        mark("hold_lakes", t2, lake_km2=round(float(held.sum()) * dx * dx / 1e6, 3), sill_raised_max_m=round(most, 2),
+             held_lower_km2=round(lower, 3))
+        del lake0, level0, floor0
+    _, _, nums = clean_up(h, sed, ocean, keep, dx, float(rg.get("clean_depth_m", 3.0)), float(rg.get("clean_area_m2", 5000.0)))
+    mark("clean_up", t2, **nums)
+    return h
 
 
 def guide_rivers(h, l0, box, dx, max_m):
@@ -641,6 +1092,117 @@ def save(name, w, W, h, sed, q, surf, ocean, recv, kept, riv, lake_level, stats,
     return path
 
 
+def feather_weight(shape, x0, z0, dx, inner_m, feather_m):
+    """A tile's weight in a join: 1 more than feather/2 inside its inner box, 0 more than feather/2 outside it (in its
+    margin), a smoothstep between. Distances are to the nearest side of the inner box (metres)."""
+    ny, nx = shape
+    xc = x0 + (np.arange(nx) + 0.5) * dx
+    zc = z0 + (np.arange(ny) + 0.5) * dx
+    dxin = np.minimum(xc - inner_m[0], inner_m[1] - xc)
+    dzin = np.minimum(zc - inner_m[2], inner_m[3] - zc)
+    d = np.minimum(dzin[:, None], dxin[None, :])
+    t = np.clip((d + feather_m / 2) / feather_m, 0, 1)
+    return (t * t * (3 - 2 * t)).astype(np.float32)
+
+
+def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box_km=None):
+    """Join tiles run with `--stop ice` (everything but the river step, reefs and climate) into one raster, feathering
+    the ground across their overlaps, then finish the joined raster as one: the drainage clean-up, routing, the river
+    step, reefs and climate. Process-made relief differs by metres between two tiles even kilometres inside their edges
+    (the fine-relief study: about 1 m at 3 km), so neither tile is right in the overlap; a smooth hand-over leaves no
+    step. River channels are cut once, on the joined ground, so no channel is doubled in the hand-over band.
+
+    box_km (x0, x1, y0, y1, world km; snapped to the grid's 1024 m lines) limits the join to part of the tiles' ground;
+    by default the union of the tiles. Ground no tile covers is the 64 m map, blended in where the tiles' weights fade."""
+    cfg = cfg or load_config()
+    rg = cfg["region"]
+    grid = Grid.load()
+    W = Whole(cfg, grid)
+    t0 = time.time()
+    stats = dict(name=out_name, joined=list(names), feather_km=feather_km, stages={})
+    out = Path(out_dir or OUT)
+    tiles = []
+    for n in names:
+        d = np.load(out / f"L1_{n}.npz")
+        tiles.append((d, [v * 1000 for v in json.loads((out / f"L1_{n}.json").read_text())["box_km"]]))
+    dx = int(tiles[0][0]["dx"])
+    if box_km is None:
+        box_km = (min(int(d["x0"]) for d, _ in tiles) / 1000, max(int(d["x0"]) + d["h"].shape[1] * dx for d, _ in tiles) / 1000,
+                  min(int(d["z0"]) for d, _ in tiles) / 1000, max(int(d["z0"]) + d["h"].shape[0] * dx for d, _ in tiles) / 1000)
+    w = World(dx, grid, cfg, tuple(box_km))
+    X0, X1, Z0, Z1 = w.x0, w.x1, w.z0, w.z1
+    box = (X0, X1, Z0, Z1)
+    inner = [max(min(b[0] for _, b in tiles), X0), min(max(b[1] for _, b in tiles), X1),
+             max(min(b[2] for _, b in tiles), Z0), min(max(b[3] for _, b in tiles), Z1)]
+    stats["box_km"] = [v / 1000 for v in inner]
+    stats["work_box_m"] = list(map(int, box))
+    shape = w.X.shape
+    wsum = np.zeros(shape, np.float32)
+    wbest = np.zeros(shape, np.float32)
+    acc = {k: np.zeros(shape) for k in ("h", "sed", "ice_max", "ice_till")}
+    disc = {k: np.zeros(shape, bool) for k in ("ocean", "ice_limit", "ice_fjord")}
+    for d, b in tiles:
+        ny, nx = d["h"].shape
+        r0, c0 = (int(d["z0"]) - Z0) // dx, (int(d["x0"]) - X0) // dx
+        a0, a1, b0, b1 = max(r0, 0), min(r0 + ny, shape[0]), max(c0, 0), min(c0 + nx, shape[1])
+        if a1 <= a0 or b1 <= b0:
+            continue
+        sl, tl = (slice(a0, a1), slice(b0, b1)), (slice(a0 - r0, a1 - r0), slice(b0 - c0, b1 - c0))
+        wt = feather_weight((ny, nx), int(d["x0"]), int(d["z0"]), dx, b, feather_km * 1000.0)[tl]
+        wsum[sl] += wt
+        for k in acc:
+            if k in d.files:
+                acc[k][sl] += wt * d[k][tl]
+        best = wt > wbest[sl]
+        for k in disc:
+            if k in d.files:
+                disc[k][sl] = np.where(best, d[k][tl], disc[k][sl])
+        wbest[sl] = np.maximum(wbest[sl], wt)
+    bg = np.clip(1.0 - wsum, 0.0, 1.0)                            # the 64 m map where the tiles fade out
+    if bg.any():
+        acc["h"] += bg * W.fine(W.l0["h"], box, dx)
+        acc["sed"] += bg * np.clip(W.fine(W.l0["sed"], box, dx, 1), 0, None)
+        disc["ocean"] = np.where(bg > wbest, W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5, disc["ocean"])
+    wsum += bg
+    stats["share_from_64m"] = round(float((bg > 0.5).mean()), 3)
+    h = acc["h"] / wsum
+    sed = (acc["sed"] / wsum).astype(np.float32)
+    ocean = sea_mask(h, disc["ocean"] & (h < 0))
+    icerec = dict(ice_max=(acc["ice_max"] / wsum).astype(np.float32), ice_till=(acc["ice_till"] / wsum).astype(np.float32),
+                  ice_limit=disc["ice_limit"], ice_fjord=disc["ice_fjord"] & (h < 0))
+    del acc, disc, wbest, bg
+    stats["stages"]["blend"] = dict(seconds=round(time.time() - t0, 1), peak_mb=round(peak_mb()), cells=int(h.size))
+    log(f"[blend] {time.time() - t0:.0f} s, {h.size} cells, peak {peak_mb():.0f} MB")
+
+    def mark(stage, t1, **kw):
+        stats["stages"][stage] = dict(seconds=round(time.time() - t1, 1), peak_mb=round(peak_mb()), **kw)
+        log(f"[{stage}] {time.time() - t1:.0f} s, peak {peak_mb():.0f} MB " + " ".join(f"{k}={v}" for k, v in kw.items()))
+
+    if rg.get("clean_up", False):
+        h = clean_stage(h, sed, ocean, None, W, box, dx, rg, stats, mark)
+    t1 = time.time()
+    kept = kept_share(w)
+    origin = (int((w.z0 - grid.z0) // dx), int((w.x0 - grid.x0) // dx))
+    P = W.fine(W.runoff(0.0), box, dx, 1).astype(np.float32) * w.runoff_share
+    place_inflow(P, W.inflow(box), h, dx, W.dx // dx)
+    q, surf_k, ocean_k, recv = route_only(h, P, dx, kept, origin, cfg)
+    ocean = sea_mask(h, ocean | ocean_k)
+    surf = np.where(ocean, 0.0, np.maximum(surf_k, h))
+    del P, surf_k, ocean_k
+    mark("route", t1)
+    riv = {}
+    t1 = time.time()
+    if (cfg.get("rivers") or {}).get("enabled", False):
+        from sim import rivers
+        rv = rivers.apply(dict(h=h, sed=sed, q=q, surf=surf, ocean=ocean, recv=recv, dx=dx, x0=w.x0, z0=w.z0), cfg, kept, log=log)
+        h, sed, surf, ocean = rv["h"].astype(np.float64), rv["sed"], rv["surf"], rv["ocean"]
+        riv = {k: v for k, v in rv.items() if k.startswith("riv_")}
+        del rv
+    mark("rivers", t1)
+    stats["seconds"] = round(time.time() - t0, 1)
+    return save(out_name, w, W, h, sed, q, surf, ocean, recv, kept, {**icerec, **riv}, None, stats, out_dir, cfg, coral=True)
+
+
 def tile_box(cfg, spec):
     tiles = cfg["region"]["tiles"]
     if spec in tiles:
@@ -661,6 +1223,18 @@ if __name__ == "__main__":
         i = args.index("--stop")
         stop = args[i + 1]
         del args[i: i + 2]
+    if args and args[0] == "join":                               # python3 -m sim.region join OUT name1 name2 ... [--feather km]
+        fk, bk = 3.0, None
+        if "--feather" in args:
+            i = args.index("--feather")
+            fk = float(args[i + 1])
+            del args[i: i + 2]
+        if "--box" in args:
+            i = args.index("--box")
+            bk = tuple(float(v) for v in args[i + 1].split(","))
+            del args[i: i + 2]
+        print(join(args[2:], args[1], fk, box_km=bk))
+        sys.exit(0)
     if not args or args[0] != "west":
         sys.exit(__doc__)
     cfg = load_config()
