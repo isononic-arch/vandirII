@@ -40,6 +40,8 @@ def main(names):
         if names and p["name"] not in names:
             continue
         h, sea, r = rr.fetch_place(p, size_km=float(p.get("size_km", 16.0)))
+        if p.get("inland"):                                       # dry ground below sea level (Death Valley) is not sea
+            sea = np.asarray(r["sea_filled"], bool)
         nat = rr.native_m(np.where(sea, 0, h), 8.0)
         np.savez_compressed(path(p["name"]), h=h, sea=sea, zoom=r["zoom"], native_res_m=r["native_res_m"], native_m=nat)
         row = dict(name=p["name"], kind=p["kind"], role=p["role"], zoom=int(r["zoom"]), tile_res_m=round(float(r["native_res_m"]), 1),

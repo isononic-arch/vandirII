@@ -70,8 +70,8 @@ def test_hooks_leave_boxes_off_east_unchanged():
     for f in (east8.transfer, east8.karst):
         h2, s2, rec = f(h, sed, oc, w, None, (0, 320, 0, 320), 8, {}, None, lambda *a: None)
         assert h2 is h and rec == {}
-    surf, rec = east8.dry_lakes(h, h + 1, h * 0, oc, w, None, (0, 320, 0, 320), 8, {}, None, lambda *a: None)
-    assert rec == {}
+    h3, s3, surf, rec = east8.dry_lakes(h, sed, h + 1, h * 0, oc, w, None, (0, 320, 0, 320), 8, {}, None, lambda *a: None)
+    assert rec == {} and h3 is h
 
 
 def test_spread_multiplier_keeps_repeats_far_apart():
@@ -105,3 +105,28 @@ def test_strahler_orders_a_simple_tree():
     order, counts, _ = strahler(rec, area, np.ones((1, 6), bool))
     assert list(order.ravel()) == [1, 1, 2, 1, 2, 2]
     assert counts[1] == 3 and counts[2] == 1
+
+
+def test_finetools_match_the_study_helpers():
+    """sim/finetools.py is a move, not a change: same seeds, noise and clean-up as studies/relief/common.py."""
+    from sim import finetools as ft
+    from studies.relief import common as cm
+    assert ft.seed_of("relief", "sc8") == cm.seed_of("relief", "sc8")
+    X, Y = np.meshgrid(np.arange(64) * 8.0 + 21000, np.arange(48) * 8.0 - 3000)
+    assert np.array_equal(ft.fbm(X, Y, 240.0, 30.0, 3.0, 12345), cm.fbm(X, Y, 240.0, 30.0, 3.0, 12345))
+    h = np.random.default_rng(1).normal(50, 4, (40, 40))
+    sea = np.zeros((40, 40), bool)
+    for a, b in zip(ft.clean_drainage(h, sea, 8.0), cm.clean_drainage(h, sea, 8.0)):
+        assert np.array_equal(a, b)
+
+
+def test_notch_takes_out_the_diagonal_ripple_locally():
+    from sim.finetools import notch_ripple
+    yy, xx = np.mgrid[:120, :120].astype(float)
+    base = 50 + 0.05 * xx + np.sin(xx / 17.0) * 8                        # ordinary relief
+    rip = 3 * np.cos(2 * np.pi * (xx + yy) * 0.25 / np.sqrt(2))            # wavelength 4 cells along the diagonal
+    out = notch_ripple(base + rip)
+    inner = (slice(20, 100), slice(20, 100))
+    assert np.abs(out - base)[inner].max() < 0.5 * np.abs(rip).max()
+    a = notch_ripple((base + rip)[:, :80])
+    assert np.allclose(a[20:100, 20:60], out[20:100, 20:60])               # local: overlapping windows agree inside

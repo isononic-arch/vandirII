@@ -33,6 +33,12 @@ from scipy import ndimage as ndi
 
 ROOT = Path(__file__).resolve().parents[1]
 CFG = yaml.safe_load((ROOT / "config" / "east.yaml").read_text())
+for _item in filter(None, __import__("os").environ.get("VANDIR_EAST_SET", "").split(",")):   # trials without editing the
+    _k, _v = _item.split("=", 1)                                                             # file, as VANDIR_SET does for
+    _node, *_rest = CFG, *_k.strip().split(".")                                              # planet.yaml:
+    for _p in _rest[:-1]:                                                                    # VANDIR_EAST_SET="transfer.recipe=B"
+        _node = _node.setdefault(_p, {})
+    _node[_rest[-1]] = yaml.safe_load(_v)
 CACHE = ROOT / "out" / "east" / "sources"
 
 
@@ -98,7 +104,7 @@ def recipe_weight(runoff, units, names, land_ok, dx, cfg=None):
 
 # ---------------------------------------------------------------- scales
 def lowpass_land(h, land, sigma_m, dx):
-    from studies.relief.common import lowpass_land as lp
+    from sim.finetools import lowpass_land as lp
     return lp(h, land, sigma_m, dx)
 
 
@@ -108,17 +114,9 @@ def downslope(h, land, sigma_m, dx):
     return np.arctan2(-gy, -gx), np.hypot(gx, gy)
 
 
-_WORLD_SEED = []
-
-
 def seed_of(*parts):
-    """SHA-256 seed from the world seed and names, as studies/relief/common.seed_of (the same numbers), with the world
-    seed read once."""
-    import hashlib
-    if not _WORLD_SEED:
-        _WORLD_SEED.append(yaml.safe_load((ROOT / "config" / "planet.yaml").read_text())["run"].get("seed", 0))
-    s = "/".join(str(p) for p in (_WORLD_SEED[0], *parts))
-    return int.from_bytes(hashlib.sha256(s.encode()).digest()[:8], "little")
+    from sim.finetools import seed_of as so
+    return so(*parts)
 
 
 # ---------------------------------------------------------------- the real places, prepared once
@@ -297,8 +295,8 @@ def unify(h_start, sed, ocean, K, Sc, P, area64, dx, years, origin, salt, log=pr
     on world position (`origin`, `salt`) so overlapping boxes agree."""
     from sim.lem import Params, step
     from sim.tectonics import load_config
-    from studies.relief.candidates import open_rim
-    from studies.relief.common import CFG as RCFG
+    from sim.finetools import open_rim
+    from sim.finetools import RCFG
 
     pc = dict(RCFG["process"])
     if CFG["transfer"].get("unify_kd") is not None:                 # creep on bare dry ground is slower than on wet ranges
@@ -333,7 +331,7 @@ def unify(h_start, sed, ocean, K, Sc, P, area64, dx, years, origin, salt, log=pr
 
 def slope_limit_8m(units, names, X, Y):
     """Failure slope (tan) at 8 m per rock (config/relief.yaml sc8_deg), varied with position-keyed noise."""
-    from studies.relief.common import CFG as RCFG, fbm
+    from sim.finetools import RCFG, fbm
     deg = np.array([RCFG["sc8_deg"].get(n, RCFG["sc8_deg"]["default"]) for n in names], float)
     Sc = np.tan(np.radians(deg))[units]
     nz = fbm(X, Y, 240.0, 30.0, 3.0, seed_of("relief", "sc8") & 0x7FFFFFFF)
@@ -408,25 +406,42 @@ def apply(h, sed, ocean, w, l0, box, dx, origin, log=print, stats=None, years=No
     land8 = ~ocean
     d, rec = detail(co, h.shape, land8, h64, units64, names, area64, ocean64, log=log)
     tc = CFG["transfer"]
-    low = lowpass_land(h, land8, tc["split_sigma_m"], dx)
-    start = np.where(land8, h + wgt * (low + d - h), h)
+    recipe = str(tc.get("recipe", "B")).upper()
+    if recipe == "C":
+        # C: our kernel's own valley network is the skeleton, kept whole; the real detail is only hillside texture between
+        # its channels, fading out near every channel, and added on top (nothing of our ground is taken away)
+        a8, _ = drainage_area(h, ocean, dx, origin)
+        ch = (a8 >= float(tc["c_channel_km2"])) & land8
+        dist = ndi.distance_transform_edt(~ch) * dx
+        f0, f1 = tc["c_fade_m"]
+        hill = smoothstep((dist - float(f0)) / (float(f1) - float(f0)))
+        start = np.where(land8, h + wgt * hill * float(tc["c_amp"]) * d, h)
+        years = float(tc["c_unify_years"])
+        del a8, ch, dist
+    else:
+        low = lowpass_land(h, land8, tc["split_sigma_m"], dx)
+        start = np.where(land8, h + wgt * (low + d - h), h)
+        years = years or tc["unify_years"]
     # the unifying pass, over the whole box (its edge is the 8 m pass's 4 km margin away from the tile)
-    K, _ = w.erodibility(w.rock(start - sed))
-    X, Y = co.world_xy(h.shape)
-    Sc = slope_limit_8m(w.rock(start - sed), names, X, Y)
-    P = runoff.astype(np.float32)
-    hu, su, q = unify(start, sed, ocean, K, Sc, P, area64, dx, years or tc["unify_years"], origin, 0, log=log)
+    if years > 0:
+        K, _ = w.erodibility(w.rock(start - sed))
+        X, Y = co.world_xy(h.shape)
+        Sc = slope_limit_8m(w.rock(start - sed), names, X, Y)
+        P = runoff.astype(np.float32)
+        hu, su, q = unify(start, sed, ocean, K, Sc, P, area64, dx, years, origin, 0, log=log)
+    else:
+        hu, su = start, np.asarray(sed, np.float32)
     hn = start + wgt * (hu - start)
     sn = np.where(wgt > 0, np.clip(sed + np.minimum(hn - h, 0.0), 0, None) + wgt * np.maximum(su - sed, 0.0), sed).astype(np.float32)
     # gravel beds in dry channels, then small closed hollows filled (the study's clean-up), only where B acts
     hn, sn, floors = rambla_floors(hn, sn, ocean, wgt, dx, origin)
-    from studies.relief.common import clean_drainage
+    from sim.finetools import clean_drainage
     g, _, lake = clean_drainage(hn, ocean, dx, float(tc["lake_min_depth_m"]), float(tc["lake_min_area_m2"]))
     act = wgt > 0.01
     hn = np.where(act, g, hn)
     sn = np.where(act, sn + np.maximum(g - hn, 0.0).astype(np.float32), sn)
     if stats is not None:
-        stats.setdefault("east", {})["transfer"] = dict(seconds=round(time.time() - t0, 1), patches=int(len(rec)),
+        stats.setdefault("east", {})["transfer"] = dict(recipe=recipe, seconds=round(time.time() - t0, 1), patches=int(len(rec)),
                                                         weight_mean=round(float(wgt[land_ok].mean()), 3),
                                                         floors_km2=round(float(floors.sum()) * dx * dx / 1e6, 2))
     log(f"  transfer done in {time.time() - t0:.0f} s; mean weight on East's land {wgt[land_ok].mean():.2f}")

@@ -37,6 +37,10 @@ PLACES = [
          note="Mecca Hills, California: folded sandstone and mudstone cut by dry washes, 0.08 m of rain"),
     dict(name="book_cliffs", kind="east_dry", role="yard", fine=True, lat=39.10, lon=-110.40,
          note="Mancos Shale badlands under the Book Cliffs near Woodside, Utah, 90 km from Caineville: 0.2 m of rain"),
+    dict(name="panamint", kind="east_dry", role="yard", fine=True, lat=36.13, lon=-117.33,
+         note="Panamint Range's western front and its fans over Panamint Valley, California: Basin and Range, 0.1 m of rain"),
+    dict(name="zabriskie", kind="east_dry", role="yard", fine=True, inland=True, lat=36.42, lon=-116.80,
+         note="Furnace Creek badlands round Zabriskie Point, Death Valley: lake-bed mudstone badlands, 0.05 m of rain"),
     # ---- dry soft-rock hills: sources
     dict(name="temblor", kind="east_dry", role="src", lat=35.32, lon=-119.78,
          note="Temblor Range, California: folded shale and sandstone, 0.2 to 0.3 m of rain, gullied hills to 1,200 m"),

@@ -71,7 +71,7 @@ def real_numbers(kind="east_dry"):
 LONG = {"beta"}                  # long-wave measures: every yardstick counts; fine measures: 10 m places only (the lead's review)
 
 
-def numbers(tile, tags=(("", "ours: B real detail"), ("_A", "ours: A our kernel"))):
+def numbers(tile, tags=(("", "ours: C"), ("_B", "ours: B"), ("_A", "ours: A"))):
     rows = {}
     for tag, label in tags:
         try:
@@ -81,9 +81,10 @@ def numbers(tile, tags=(("", "ours: B real detail"), ("_A", "ours: A our kernel"
         h, sea = d["h"][s], d["ocean"][s]
         rows[label] = measure_one(h, sea)
     real = real_numbers()
-    rows.update({f"real: {k}": v for k, v in real.items()})
+    fine0 = {p["name"] for p in places("east_dry", "yard") if p.get("fine")}
+    rows.update({f"real: {k}": v for k, v in real.items() if k in fine0})
     fine = {p["name"] for p in places("east_dry", "yard") if p.get("fine")}
-    pick = lambda k: [v[k] for n, v in real.items() if k in LONG or n in fine]
+    pick = lambda k: [v[k] for n, v in real.items() if n in fine]          # sharp (10 m) dry places only (the lead's review)
     lo = {k: min(pick(k)) for k in KEYS}
     hi = {k: max(pick(k)) for k in KEYS}
     inside = {name: sum(lo[k] <= v[k] <= hi[k] for k in KEYS) for name, v in rows.items() if not name.startswith("real")}
@@ -92,7 +93,7 @@ def numbers(tile, tags=(("", "ours: B real detail"), ("_A", "ours: A our kernel"
     lines = ["| | " + " | ".join(names) + " | real range |", "|---" * (len(names) + 2) + "|"]
     for k in KEYS:
         lines.append(f"| {LABEL[k]} | " + " | ".join(f"{rows[n][k]:.3g}" for n in names) + f" | {lo[k]:.3g} to {hi[k]:.3g} |")
-    lines.append("| (range: fine measures from the 10 m places only: " + ", ".join(sorted(fine)) + ") | " + " | ".join("" for _ in names) + " | |")
+    lines.append("| (range: the sharp 10 m dry places only: " + ", ".join(sorted(fine)) + ") | " + " | ".join("" for _ in names) + " | |")
     lines.append("| Inside the real range | " + " | ".join(f"{inside.get(n, '')}" + (f" of {len(KEYS)}" if n in inside else "") for n in names) + " | |")
     txt = "\n".join(lines)
     (OUT / f"numbers_{tile}.md").write_text(txt + "\n")
@@ -105,31 +106,31 @@ def _window(h, r, c, half):
 
 
 def lineup(tile, km=4.0):
-    """Ours (B and A, two windows each) beside the real dry yardsticks, each 4 km across at 8 m, the same light; colour
-    by height within each panel."""
+    """Ours (C, B, A, two spots each) beside the sharp (10 m) dry yardsticks, each 4 km across at 8 m, the same light;
+    colour by height within each panel."""
     half = int(km * 1000 / 8 / 2)
     panels = []
     d, s = load_tile(tile)
-    try:
-        da, _ = load_tile(tile, "_A")
-    except FileNotFoundError:
-        da = None
-    h, oc = d["h"], d["ocean"]
     r0, r1, c0, c1 = s[0].start, s[0].stop, s[1].start, s[1].stop
     spots = [(r0 + (r1 - r0) // 3, c0 + (c1 - c0) // 3), (r0 + 2 * (r1 - r0) // 3, c0 + 2 * (c1 - c0) // 3)]
     for k, (r, c) in enumerate(spots):
-        panels.append(dr.label(dr.panel(_window(h, r, c, half), _window(oc, r, c, half), 8.0), f"ours B, spot {k + 1}"))
-        if da is not None:
-            panels.append(dr.label(dr.panel(_window(da["h"], r, c, half), _window(da["ocean"], r, c, half), 8.0), f"ours A, spot {k + 1}"))
+        for tag, lab in (("", "C"), ("_B", "B"), ("_A", "A")):
+            try:
+                dd, _ = load_tile(tile, tag)
+            except FileNotFoundError:
+                continue
+            panels.append(dr.label(dr.panel(_window(dd["h"], r, c, half), _window(dd["ocean"], r, c, half), 8.0), f"ours {lab}, spot {k + 1}"))
     for p in places("east_dry", "yard"):
+        if not p.get("fine"):
+            continue
         hr, sr = load_real(p["name"])
         r, c = hr.shape[0] // 2, hr.shape[1] // 2
         panels.append(dr.label(dr.panel(_window(hr, r, c, half), _window(sr, r, c, half), 8.0), p["name"].replace("_", " ")))
-    img = dr.grid(panels, 4)
+    img = dr.grid(panels, 6)
     out = OUT / f"lineup_{tile}.jpg"
-    dr.save(img, out, f"East's dry hills at 8 m, 4 km panels: ours beside real places (PROPOSAL)",
-            "Same sun (north-west, 40 deg), colour by height within each panel. B = real detail collage, A = our kernel alone.")
-    dr.small(out, PIC / f"lineup_{tile}.jpg", 1600)
+    dr.save(img, out, "East's dry hills at 8 m, 4 km panels: ours (C, B, A) beside sharp 10 m dry places (PROPOSAL)",
+            "Same sun (north-west, 40 deg), colour by height within each panel. C = our network + real hillside texture; B = real detail; A = our kernel.")
+    dr.small(out, PIC / f"lineup_{tile}.jpg", 1800)
 
 
 def crater(tile, km=4.0):

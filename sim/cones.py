@@ -57,7 +57,11 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg_planet, cfg=None):
             # down the ground's slope: the lava's way, and the side a breached cone opens to
             down = np.arctan2(-gy[r0, c0], -gx[r0, c0])
             breach = _u(v["name"], k, "breach") < 0.35
-            q = rr / R
+            # a little oval, as real cones are (Puy de Come 1.0 x 0.85 km): axes 1.1 and 0.9 on a keyed bearing
+            ob = 2 * np.pi * _u(v["name"], k, "oval")
+            uu = (XX - x) * np.cos(ob) + (ZZ - z) * np.sin(ob)
+            vv = -(XX - x) * np.sin(ob) + (ZZ - z) * np.cos(ob)
+            q = np.hypot(uu / 1.1, vv / 0.9) / R
             cr = float(c["crater_ratio"]) / 2
             prof = np.where(q < 1, H * np.clip((1 - q) / (1 - cr), 0, 1) ** 1.05, 0.0)
             prof = np.where(q < cr, H - H * 0.35 * (1 - (q / cr) ** 2), prof)                 # the summit crater
@@ -97,12 +101,24 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg_planet, cfg=None):
                 frac[ri, ci] = P[:, 2]
                 _, (ir, ic) = ndi.distance_transform_edt(~m, return_indices=True)
                 f = frac[ir, ic]
-                half = 0.5 * wid * (0.7 + 0.6 * f)                                       # wider towards the front
-                inside = dist < half
-                tongue = thick * np.sqrt(np.clip(1 - (dist / half) ** 2, 0, 1)) * inside
-                levee = 0.25 * thick * np.exp(-((dist - 0.85 * half) / (0.1 * half)) ** 2) * inside
-                from studies.relief.common import fbm
-                rough = 2.5 * fbm(XX, ZZ, 120.0, 16.0, 2.6, seed_of("east", "cones", "aa") & 0x7FFFFFFF)   # blocky aa surface
+                _, (ir2, ic2) = ndi.distance_transform_edt(~m, return_indices=True)
+                zp = hs[ir2, ic2]                                                        # the ground under the flow's axis
+                from sim.finetools import fbm
+                edge = fbm(XX, ZZ, 240.0, 30.0, 2.4, seed_of("east", "cones", v["name"], k, "edge") & 0x7FFFFFFF)
+                # wider downstream, a broad lobed front, a ragged edge; lava fills the low ground beside its axis and does
+                # not climb (it narrows between higher ground, spreads where the floor is open: the Cheire d'Aydat)
+                half = 0.5 * wid * (0.55 + 0.75 * f) * (1 + 0.6 * smoothstep((f - 0.8) / 0.2)) * (1 + 0.3 * edge)
+                hm = ndi.gaussian_filter(h, 40.0 / dx)                                    # a 20 m flow drowns small bumps
+                inside = (dist < half) & (hm <= zp + 1.3 * thick)
+                inside = ndi.binary_fill_holes(ndi.binary_closing(inside, iterations=3))
+                lab, nl = ndi.label(inside)                                              # one body, joined to its axis
+                if nl > 1:
+                    keep = np.unique(lab[m & inside])
+                    inside = np.isin(lab, keep[keep > 0])
+                tk = thick * (0.7 + 0.5 * f)                                             # thicker where it piled at the front
+                tongue = tk * np.sqrt(np.clip(1 - (dist / np.maximum(half, 1.0)) ** 2, 0, 1)) * inside
+                levee = 0.25 * tk * np.exp(-((dist - 0.85 * half) / (0.1 * np.maximum(half, 1.0))) ** 2) * inside
+                rough = 1.5 * fbm(XX, ZZ, 200.0, 30.0, 2.6, seed_of("east", "cones", "aa") & 0x7FFFFFFF)   # blocky aa surface
                 lay = ndi.gaussian_filter(tongue + levee + rough * inside, 8.0 / dx)
                 h += lay
                 flow |= inside

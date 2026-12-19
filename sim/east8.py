@@ -78,7 +78,7 @@ def karst(h, sed, ocean, w, W, box, dx, icerec, stats=None, log=print):
     h, sed, ponor, dry = ks.sinking_streams(h, sed, lime8, (A, recv), runoff, dx)
     pol, found = ks.poljes(h, lime8, ocean, dx)
     if found:                                                       # the ground holds a polje: its floor is a flat soil plain
-        from studies.relief.common import fill
+        from sim.finetools import fill
         out = ocean.copy()
         out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
         lev = fill(np.where(ocean, np.minimum(h, 0), h), out)
@@ -106,17 +106,19 @@ def crater(h, sed, ocean, w, W, box, dx, icerec, stats=None, log=print):
     return hn, sn, {**icerec, "east_crater": rec["crater"], "east_ejecta": rec["ejecta"], "east_playa": rec["playa"]}
 
 
-def dry_lakes(h, surf, q, ocean, w, W, box, dx, icerec, stats=None, log=print):
+def dry_lakes(h, sed, surf, q, ocean, w, W, box, dx, icerec, stats=None, log=print):
     """A closed hollow in dry country holds only the water its catchment supplies: lowered from its spill level until
     its area x (evaporation - rain) equals what flows in. On limestone the water sinks: the floor stays dry. The crater
     keeps the pond its own water balance allows (sim/crater.water_balance)."""
     from sim.climate import sea_level_temperature
     east = _east(w, ocean)
     if not east.any():
-        return surf, icerec
+        return h, sed, surf, icerec
     t0 = time.time()
     co = tr.Coarse(W.l0, box, dx)
     rain = co.fine("rain", 1)
+    h = np.array(h, np.float64)
+    sed = np.array(sed, np.float32)
     temp = sea_level_temperature(w.lat) - 6.0 * np.maximum(h, 0.0) / 1000.0
     names = tr.unit_names(W.l0, w)
     lime_ids = [names.index(n) for n in CFG["karst"]["units"] if n in names]
@@ -124,7 +126,7 @@ def dry_lakes(h, surf, q, ocean, w, W, box, dx, icerec, stats=None, log=print):
     wet = (surf > h + 0.01) & east
     lab, n = ndi.label(wet, np.ones((3, 3)))
     surf = np.array(surf, np.float64)
-    kept_km2 = dried_km2 = lowered = 0.0
+    kept_km2 = dried_km2 = lowered = filled_km2 = 0.0
     crater_mask = icerec.get("east_crater")
     dl = CFG["dry_lakes"]
     survivors = []
@@ -136,10 +138,11 @@ def dry_lakes(h, surf, q, ocean, w, W, box, dx, icerec, stats=None, log=print):
         hh, ss = h[sl][m], surf[sl][m]
         area = m.sum() * dx * dx
         on_crater = crater_mask is not None and crater_mask[sl][m].mean() > 0.5
+        on_lime = bool(lime[sl][m].mean() > 0.5)
         if on_crater:
             inside_km2 = crater_mask.sum() * dx * dx / 1e6
             allowed, _ = cr.water_balance(float(rain[sl][m].mean()), float(temp[sl][m].mean()), inside_km2)
-        elif lime[sl][m].mean() > 0.5:
+        elif on_lime:
             allowed = 0.0                                          # karst: the water goes down the joints
         else:
             inflow = float(q[sl][m].max())                         # m3/yr reaching the hollow (its outlet cell carries it all)
@@ -163,23 +166,32 @@ def dry_lakes(h, surf, q, ocean, w, W, box, dx, icerec, stats=None, log=print):
             dried_km2 += area / 1e6
             pm = np.zeros(m.shape, bool)
             pm[m] = True
-            pan[sl] |= pm
+            if not on_lime:                                        # off the limestone a hollow with no lasting water fills
+                hb, sb = h[sl], sed[sl]                            # with silt to its spill level (the lead's review): no
+                fillz = np.where(pm, np.maximum(hb, surf[sl]), hb)          # closed hollow survives
+                sb += np.maximum(fillz - hb, 0).astype(np.float32)
+                h[sl], sed[sl] = fillz, sb
+                filled_km2 += area / 1e6
+            else:
+                pan[sl] |= pm
         else:
             level = order[min(k, len(order) - 1)]
             new = np.where(hh < level, level, hh)
             lowered += area / 1e6
-            if on_crater:
-                pm = np.zeros(m.shape, bool)
+            if on_crater:                                          # the crater's pond is seasonal (dry in summer): kept as
+                pm = np.zeros(m.shape, bool)                       # a mask on a dry playa, not drawn as standing water
                 pm[m] = hh < level
                 pond[sl] |= pm
+                new = hh
         blk = surf[sl]
         blk[m] = np.minimum(ss, new)
         surf[sl] = blk
     _rec(stats, "dry_lakes", seconds=round(time.time() - t0, 1), kept_km2=round(kept_km2, 3), dried_km2=round(dried_km2, 3),
          lowered_km2=round(lowered, 3), crater_pond_km2=round(float(pond.sum()) * dx * dx / 1e6, 4), ponds=survivors,
-         pans_km2=round(float(pan.sum()) * dx * dx / 1e6, 3))
+         pans_km2=round(float(pan.sum()) * dx * dx / 1e6, 3), silted_km2=round(filled_km2, 3))
     log(f"  dry lakes: kept {kept_km2:.2f} km2, dried {dried_km2:.2f}, lowered {lowered:.2f}; crater pond {pond.sum() * dx * dx / 1e4:.1f} ha")
-    return surf, {**icerec, "east_pond": pond, "east_pan": pan}
+    surf = np.where(h > surf, h, surf)
+    return h, sed, surf, {**icerec, "east_pond": pond, "east_pan": pan}
 
 
 if __name__ == "__main__":

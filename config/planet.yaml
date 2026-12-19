@@ -1925,6 +1925,8 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   east_karst: true                # dolines, sinking streams, dry valleys on limestone (sim/karst.py)
   east_crater: true               # the crater at spot B (sim/crater.py)
   east_dry_lakes: true            # closed hollows hold only the water their catchment supplies
+  notch_ripple: false             # take the whole map's 256 m diagonal ripple out of the 8 m pass's starting ground (East trial:
+                                  # VANDIR_SET=region.notch_ripple=true); a 64 m fix belongs in Nick's batch
   # <<< m3-east
   tiles:                          # x0, x1, y0, y1 in world km
     harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin

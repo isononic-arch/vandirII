@@ -33,6 +33,13 @@ recipe:
 
 # ---------------------------------------------------------------- B: real detail
 transfer:
+  recipe: C                   # B: the real band replaces ours under about 250 m, then a 20,000-year unifying pass.
+                              # C (the lead's review, 19 December): our kernel's valley network kept whole as the skeleton,
+                              # the real band added on top only as hillside texture between its channels, no unifying pass
+  c_channel_km2: 0.03         # C: channels of our network from this drainage area keep their ground ...
+  c_fade_m: [8, 40]           # ... the texture fades in between these distances from a channel
+  c_amp: 0.8                  # ... at this share of the real band's size (our ground keeps its own fine relief too)
+  c_unify_years: 0            # ... and no unifying pass (it would cut a new network through the texture)
   kinds:                      # which pool of real places a node draws from, by the 64 m rock under it
     default: east_dry
     limestone: east_lime
@@ -86,8 +93,8 @@ karst:
   rain_none_m: 0.15
   slope_max_deg: 12           # dolines on ground gentler than this (fading from 8)
   diam_m: [40, 250]           # log-uniform diameters (Causses 20 to 300 m; Murge 30 to 250 m)
-  depth_ratio: [0.05, 0.15]   # depth / diameter: fresh solution dolines in wet karst 0.1 to 0.3 (funnels), but East's are relict
-                              # and soil-floored in a dry climate: shallow bowls (0.10 to 0.30 made 250 m dolines 25 to 75 m deep)
+  depth_ratio: [0.04, 0.12]   # depth / diameter: fresh solution dolines in wet karst 0.1 to 0.3, but East's are relict and
+                              # soil-floored in a dry climate: shallow bowls (0.10 to 0.30 made 250 m dolines 25 to 75 m deep)
   min_spacing_m: 60
   ponor_min_km2: 1.0          # ... and drain at least this much (a blind valley worth the name)
   ponor_max_m3s: 0.5          # streams smaller than this sink where they cross onto limestone (a ponor at a blind valley's head)

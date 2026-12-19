@@ -52,8 +52,9 @@ def profile(r_norm, theta, cfg=None):
     # a cone low down (so playa silt makes a floor of about a fifth of the width, as at Meteor and Wolfe Creek) under steep
     # upper walls of the rock flap (36 to 45 degrees at Meteor Crater)
     inside = floor + (rim * rimvar - floor) * (0.55 * s ** 1.3 + 0.45 * s ** 3.5)
-    reach = float(c["ejecta_reach"])
-    taper = smoothstep((reach - r) / (reach - 1.0) * 2.0)
+    # the blanket's outer edge is lobed, not a circle: its reach follows the lobes (from 0.7 to 1.2 of ejecta_reach)
+    reach = float(c["ejecta_reach"]) * (0.7 + 0.5 * (lobes - 0.65) / 0.7)
+    taper = smoothstep((reach - r) / np.maximum(reach - 1.0, 0.2) * 2.0)
     lobe = 1 + (lobes - 1) * smoothstep((r - 1.05) / 0.4)
     out_rel = rim * rimvar * np.maximum(r, 1.0) ** -float(c["ejecta_exp"]) * taper * lobe
     rel = np.where(r <= 1.0, inside, out_rel)
@@ -87,7 +88,7 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
     R = D / 2
     cx, cz = float(c["x_km"]) * 1000.0, float(c["y_km"]) * 1000.0
     ny, nx = h.shape
-    reach = float(c["ejecta_reach"]) * R * 1.15
+    reach = float(c["ejecta_reach"]) * R * 1.3                        # the longest lobes reach 1.2 x ejecta_reach
     c0, c1 = int((cx - reach - x0) / dx), int(np.ceil((cx + reach - x0) / dx))
     r0, r1 = int((cz - reach - z0) / dx), int(np.ceil((cz + reach - z0) / dx))
     if c1 <= 0 or r1 <= 0 or c0 >= nx or r0 >= ny:
@@ -131,11 +132,12 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
     rel = ndi.gaussian_filter(rel, sig, mode="nearest")
     rel -= gullies(rn, th, R, c) * (rn < 1.05)
     # rock ledges and talus on the walls, blocky hummocks on the ejecta (position-keyed noise, 16 to 120 m)
-    from studies.relief.common import fbm
+    from sim.finetools import fbm
     nz = fbm(XX, ZZ, 120.0, 16.0, 2.8, seed_of("east", "crater", "rough") & 0x7FFFFFFF)
     wall = smoothstep((rn - 0.35) / 0.25) * smoothstep((1.1 - rn) / 0.1)
-    apron = smoothstep((rn - 1.0) / 0.1) * smoothstep((float(c["ejecta_reach"]) - rn) / 0.8)
-    rel += nz * (2.5 * wall + 1.8 * apron)
+    # blocky hummocks on the apron in proportion to the ejecta's thickness, so they thin out with it (a fixed size made a
+    # disc of stipple with a hard round edge)
+    rel += nz * (2.5 * wall + np.minimum(1.8, 0.12 * ej / 0.7) * (rn > 1.0))
     ledge = 3.0 * np.round(rel / 6.0) * 2 - rel                          # strata benches: the wall steps every 6 m
     rel += 0.25 * wall * smoothstep((rn - 0.55) / 0.2) * ledge
     new = base + rel
@@ -149,7 +151,7 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
     new = np.where(playa, level - dip, new)
     # fans of gully debris on the floor's edge are part of the fill; the floor's deposits are loose
     # what the apron still dams (small hollows between its lobes) has filled with silt over the crater's age
-    from studies.relief.common import clean_drainage
+    from sim.finetools import clean_drainage
     g, _, _ = clean_drainage(new, ocean[sl], dx, 1e9, 1e12)
     filled = (rn > 1.0) & (g > new + 0.01)
     silt = np.where(filled, g - new, 0.0)

@@ -422,6 +422,15 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
     rg, rc = cfg["region"], cfg["run"]
     rl = rg.get("relief") or {}
     W = whole or Whole(cfg, grid)
+    # >>> m3-east: the whole map's 256 m diagonal ripple notched out of both whole-map surfaces this pass reads (start,
+    # pins, slope floors, targets), so it cannot grow back from them (sim/finetools.notch_ripple; PROPOSAL, off by default;
+    # a local filter, so overlapping boxes agree). Notching the start alone failed: the relief stage regrew the ripple
+    if rg.get("notch_ripple", False):
+        from sim.finetools import notch_ripple
+        W.ck, W.l0 = dict(W.ck), dict(W.l0)
+        W.ck["h"] = notch_ripple(W.ck["h"]).astype(W.ck["h"].dtype)
+        W.l0["h"] = notch_ripple(W.l0["h"]).astype(W.l0["h"].dtype)
+    # <<< m3-east
     t_all = time.time()
     stats = dict(name=name, box_km=list(box_km), stages={})
 
@@ -815,7 +824,7 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     # >>> m3-east: closed hollows in East's dry country hold only the water their catchment supplies (sim/east8.py)
     if rg.get("east_dry_lakes", False):
         from sim import east8
-        surf, icerec = east8.dry_lakes(h, surf, q, ocean, w, W, box, dx, icerec, stats, log)
+        h, sed, surf, icerec = east8.dry_lakes(h, sed, surf, q, ocean, w, W, box, dx, icerec, stats, log)
     # <<< m3-east
     riv = {}
     if stop == "ice":

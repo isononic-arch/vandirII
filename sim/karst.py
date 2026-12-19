@@ -27,7 +27,7 @@ from sim.transfer import CFG as ECFG, seed_of, smoothstep
 
 def _hash_u(i, j, salt):
     """Uniform 0..1 per lattice point, keyed on world position (vectorised)."""
-    from studies.relief.common import _hash2
+    from sim.finetools import hash2 as _hash2
     return _hash2(np.asarray(i), np.asarray(j), seed_of("east", "karst", salt) & 0x7FFFFFFF).astype(np.float64) / 4294967296.0
 
 
@@ -92,9 +92,12 @@ def carve_bowls(h, sed, x0, z0, dx, xs, zs, diam, depth):
         c0, c1, r0, r1 = max(c0, 0), min(c1, nx), max(r0, 0), min(r1, ny)
         cc, rr = np.meshgrid(x0 + (np.arange(c0, c1) + 0.5) * dx, z0 + (np.arange(r0, r1) + 0.5) * dx)
         q = np.hypot(cc - x, rr - z) / R
-        bowl = np.clip(1 - q * q, 0, None) ** 1.5
-        cut = dep * np.minimum(bowl / 0.8, 1.0)                     # the lowest fifth is a flat soil floor
-        soil = np.where(bowl > 0.8, dep * (bowl - 0.8) / 0.2 * 0.25, 0.0)
+        # a soft bowl, (1 - q^2)^2: walls at most about 1.5 depth / radius (10 to 25 degrees), no break of slope at the
+        # edge and no rim (the first funnel, (1 - q^2)^1.5 with a flat floor, stood at 30 to 35 degrees and its sunlit wall
+        # read as a crater rim); the deepest tenth is a flat soil floor
+        bowl = np.clip(1 - q * q, 0, None) ** 2
+        cut = dep * np.minimum(bowl / 0.9, 1.0)
+        soil = np.where(bowl > 0.9, dep * (bowl - 0.9) / 0.1 * 0.15, 0.0)
         blk = (slice(r0, r1), slice(c0, c1))
         h[blk] -= cut
         sed[blk] = np.maximum(sed[blk] - cut.astype(np.float32), 0) + soil.astype(np.float32)
@@ -146,7 +149,7 @@ def sinking_streams(h, sed, lime, area_km2, runoff, dx, cfg=None):
 def poljes(h, lime, ocean, dx, cfg=None):
     """Closed basins on limestone of at least polje_min_km2, more than 3 m deep: the ground's own poljes, if any.
     Returns a mask of their floors (filled level) and a list of (area km2, depth m)."""
-    from studies.relief.common import fill
+    from sim.finetools import fill
     k = cfg or ECFG["karst"]
     out = ocean.copy()
     out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
