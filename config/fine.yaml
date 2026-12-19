@@ -6,6 +6,7 @@
 work:
   margin_km: 2.5          # each crop is worked with this much ground round it, then only its inner part is kept
   crop_km: 5             # crops of about this size (inner part); each runs in its own process (about 2.5 GB each at 8 m)
+  sea_reach_km: 12       # distance to the sea also reads the whole map's 64 m sea this far beyond the work area
 
 climate:                  # module B
   lapse_c_per_km: 6.0     # the whole-map run's lapse rate (sim/climate.py: 6.0 C per km)

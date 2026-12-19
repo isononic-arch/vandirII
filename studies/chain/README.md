@@ -158,21 +158,54 @@ child processes and only their inner parts are kept. Random draws are keyed on w
   1.0 C for cloud, fading over 5 km inland). On West it changes nothing measurable (tree area on a wet coastal box
   -82..-74, -21..-13, wet ground only: 43.97 km2 with it, 43.99 without), because the tree communities reach down to a warmest month of
   about 11 to 12 C and West's summits are still near 14 C at 1,000 m. West's forest limit is set by rock and heath:
-  on wet ground (rain over 1.2 m) tree share falls below half at 925 m on the outer coast. Real: Vancouver Island
+  on wet ground (rain over 1.2 m) tree share falls below half at 775 m on the outer coast of harbour_v3 (within 5 km
+  of the sea) and at 925 m inland on range_coast_v2 (over 8 km from it). Real: Vancouver Island
   subalpine meadows from about 1,000 m, hypermaritime north coast krummholz above about 600 m; Olympics treeline
   1,520 to 1,830 m. Flaw (a) as written (outer coast 100 to 200 m too high) belongs to North's 54 to 62 N coasts.
-- Belt edges grade over 0.5 to 1.4 km (median edge widths), the treeline band over about 0.6 km.
+- Belt edges grade over about 0.5 to 1.7 km on range_coast_v2 and 1 to 4.7 km on harbour_v3 (median edge widths);
+  the treeline band is 0.6 km wide on range_coast_v2 and 1.1 km on harbour_v3.
+- Slope facing on harbour_v3 (wet, 1.1 to 2.1 m rain) hardly matters for water: alpha 0.99 on north faces and 0.98
+  on south faces, warmest month 16.3 C against 17.8 C. In the dry east of range_coast_v2 it decides between forest
+  and savanna, as on the San Juan Islands and the Willamette foothills.
 
 ### Farmland (flaw c)
 - range_coast_v2, 8 m against 64 m: prime 3.9% against 5.6%, good 8.0% against 12.9%, fair 11.9% against 15.3%,
   forest land 31.7% against 21.6%, barren 16.1% against 13.6%.
+- harbour_v3, 8 m against 64 m: prime 1.5% against 3.7%, good 3.1% against 9.0%, fair 5.5% against 15.3%, forest
+  land 56% against 28%, barren 14.6% against 5.9%. Median slope of land is 29 degrees at 8 m against 13 degrees on
+  the 64 m map of the same box (real Clayoquot 8 m ground: 30 degrees).
 - Why: the 8 m ground shows the true slopes. Steep pitches, rock knolls, scree and wet hollows that a 64 m cell averages
   away come out of the plough land. Real 8 m ground is steeper than 64 m ground of the same place, so the 8 m shares
   are the better ones. Real: District of Saanich farmland reserve 17% of its land, Central Saanich about 60%.
 
+### Tiles agree where they overlap
+- Distance to the sea, and the nearest shore's openness and salt, are worked out once over the work area and also read
+  the whole map's 64 m sea up to 12 km beyond it, so crops and tiles see the same coast.
+- harbour_v2 against range_coast_v2 (x -82 to -68, y -21 to -17, 57.7 km2 of land): same leading community on 97.7%
+  of land (99.1% where the two region tiles have the same ground, 72.6% of it; they differ by up to 13.9 m
+  elsewhere), same capability on 96.1%, mix difference 2.0%, soil depth median difference 3 mm.
+- The same tile run with two boxes: same leading community on 98.2% of land; 99.8% more than 1.5 km inside both
+  boxes. What is left is cold-air pooling and soil depth near the box edges.
+
+### Time and memory (one core per crop, measured on this machine)
+
+| tile | land km2 | time | peak memory |
+|---|---|---|---|
+| range_coast_v2 (9 crops) | 163.5 | 351 s | 2.71 GB |
+| harbour_v2 (16 crops) | 374.0 | 640 s | 2.80 GB |
+| harbour_v3 (16 crops) | 369.1 | 635 s | 2.80 GB |
+
+Output: 160 MB (range_coast_v2) to 345 MB (harbour_v3) per tile in `out/fine/` (not in git); the work folder is deleted after the run.
+
 ### Still wrong
-- Some soil and plant edges follow 64 m steps: rock units in the region tile and flat filled basins. They come from
-  the region tile, not this chain.
+- Some soil and plant edges follow 64 m steps or straight lines: rock units and valley sediment in the region tile
+  (for example the straight edge of the plain near -81, -23 on harbour_v3, where sediment stops at a rock unit
+  boundary) and flat filled basins (the thin-soil plateau near -68, -15 on range_coast_v2). They come from the region
+  tiles, not this chain.
+- The region tiles do not match the 64 m map everywhere: harbour_v3's ground differs from it by 8.4 m on average, and
+  its coast differs in places; the 64 m raised bog near -85, -23 is hill ground on the tile.
+- River woods cover only 2.2% of range_coast_v2's dry lowland. Real gallery forests in the Willamette were wider; no
+  sourced share was found.
 - The model's summers are warm and wet against the analogues (summer rain share about 0.40 against 0.2 to 0.27 at
   Victoria and the Willamette). That is the 64 m climate, which is off limits here.
 

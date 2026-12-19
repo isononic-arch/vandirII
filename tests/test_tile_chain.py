@@ -132,3 +132,14 @@ def test_trees_read_a_cooler_summer_on_windy_foggy_coast_only_on_tiles(fcfg):
     wood, heath = S[names.index("wood")], S[names.index("heath")]
     assert np.allclose(heath, heath[0])                               # heath reads the plain summer warmth
     assert wood[0] > wood[1] and wood[0] > wood[2] and wood[3] < wood[1]   # trees lose out on the windy, foggy coast
+
+
+def test_distance_to_a_sea_outside_the_work_area_comes_from_the_whole_map():
+    l0 = fake_l0(160, 160)                                            # the whole map's edges (sea beyond them) far away
+    oc = np.zeros((160, 160), bool)
+    oc[:, :10] = True                                                 # sea west of x = 640 m
+    l0["ocean"] = oc
+    x0, z0 = 30 * 64.0, 80 * 64.0                                     # work area from x = 1920 m, no sea in it
+    d = T.dist_sea_64(x0, z0, (64, 64), 8.0, l0, 3.0)
+    x = x0 + (np.arange(64) + 0.5) * 8.0
+    assert np.allclose(d[10], x - 640.0, atol=40.0)                   # the 64 m sea's edge at 640 m

@@ -201,7 +201,8 @@ def prepare(tile_path, box_km, wdir: Path, fcfg, log=print):
     closed &= ~end_edge
     cf.LAST_OUTLET = None
     a.update(pre_twi=twi, pre_hand=hand, pre_qs=qs, pre_closed=closed)
-    del slope
+    del slope, twi, hand, qs, closed
+    a.update(coast_pre(a["ocean"], a["h"], a["lat"], x0, z0, dx, l0, vcfg, fcfg))
     for k, v in a.items():
         np.save(wdir / f"{k}.npy", v)
     meta = dict(dx=dx, x0=x0, z0=z0, shape=list(shape), box_rows=[b[2] - w[2], b[3] - w[2]], box_cols=[b[0] - w[0], b[1] - w[0]],
@@ -209,6 +210,41 @@ def prepare(tile_path, box_km, wdir: Path, fcfg, log=print):
                 tile=str(tile_path))
     (wdir / "meta.json").write_text(json.dumps(meta, indent=1))
     return meta
+
+
+def dist_sea_64(x0, z0, shape, dx, l0, reach_km):
+    """Distance to the sea (m) on the 8 m grid from the whole map's 64 m sea, looking up to reach_km beyond the
+    work area: the sea a work area cannot see still counts, so tiles with different boxes agree."""
+    pad = int(np.ceil(reach_km * 1000 / 64.0))
+    r0 = int(round((z0 - float(l0["z0"])) / 64.0)) - pad
+    c0 = int(round((x0 - float(l0["x0"])) / 64.0)) - pad
+    ny, nx = shape[0] // F + 2 * pad, shape[1] // F + 2 * pad
+    oc = np.ones((ny, nx), bool)                                     # beyond the whole map's edge: sea
+    src = l0["ocean"]
+    ra, ca = max(r0, 0), max(c0, 0)
+    rb, cb = min(r0 + ny, src.shape[0]), min(c0 + nx, src.shape[1])
+    oc[ra - r0:rb - r0, ca - c0:cb - c0] = np.asarray(src[ra:rb, ca:cb]).astype(bool)
+    d64 = ndi.distance_transform_edt(~oc) * 64.0 - 32.0               # centre to the sea cell's near edge
+    d64 = np.maximum(d64, 0.0).astype(np.float32)
+    rr = (np.arange(shape[0]) + 0.5) / F - 0.5 + pad
+    cc = (np.arange(shape[1]) + 0.5) / F - 0.5 + pad
+    out = np.empty(shape, np.float32)
+    for i0 in range(0, shape[0], 1024):
+        R, C = np.meshgrid(rr[i0:i0 + 1024], cc, indexing="ij")
+        out[i0:i0 + 1024] = ndi.map_coordinates(d64, [R, C], order=1, mode="nearest")
+    return out
+
+
+def coast_pre(ocean, h, lat, x0, z0, dx, l0, vcfg, fcfg):
+    """Distance to the sea and the nearest shore's openness and salt, once over the whole work area (as the water
+    fields), so crops agree at their seams; the distance also reads the whole map's sea beyond the work area."""
+    from sim import climate_fine as cf
+    lat_rows = np.asarray(lat[:, 0], np.float32)
+    dist, shore_open, salt, open_water = cf.coast_fields(ocean, h, dx, lat_rows, vcfg["coast"])
+    far = dist_sea_64(x0, z0, ocean.shape, dx, l0, fcfg["work"].get("sea_reach_km", 12.0))
+    dist = np.where(ocean, 0.0, np.minimum(dist, np.maximum(far, 0.0))).astype(np.float32)
+    return dict(pre_dist_sea=dist, pre_shore_open=shore_open.astype(np.float16), pre_salt=salt.astype(np.float16),
+                pre_open_water=open_water.astype(np.float16))
 
 
 def crops(meta, fcfg):
@@ -258,8 +294,9 @@ def run_crop(wdir: str, win, inner, out_path: str, fcfg_path: str = str(CONFIG))
     vf["recv"] = remap_recv(ld("recv"), nx_w, r0, c0, shape)
     vf["riv_class_names"] = np.array(meta["riv_class_names"])
     vf["unit_names"] = VG.unit_names()
-    for k in ("pre_twi", "pre_hand", "pre_qs", "pre_closed"):
-        vf[k] = ld(k)
+    for k in ("pre_twi", "pre_hand", "pre_qs", "pre_closed", "pre_dist_sea", "pre_shore_open", "pre_salt", "pre_open_water"):
+        if k in have:
+            vf[k] = ld(k)
     large = VG.large_from_l0(x0, z0, dx, shape, cfg=vcfg)
     sd = {k: s_out[k] for k in VG.SOIL_KEYS if k in s_out}
     v = VG.run(vf, dx, x0, z0, vcfg, large, log=lambda s: None, soil=sd, coast=None)

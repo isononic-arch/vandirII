@@ -555,7 +555,10 @@ def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large
          "flood": flood.astype(np.float16), "corridor": corridor.astype(np.float16)}
     del twi, hand, qs, flood, corridor
     log("  water done")
-    dist, shore_open, salt, open_water = cf.coast_fields(f["ocean"], h, dx, lat_rows, cfg["coast"])
+    if "pre_dist_sea" in f:                                          # a crop of an 8 m tile: from the whole work area
+        dist, shore_open, salt, open_water = (f["pre_dist_sea"], f["pre_shore_open"], f["pre_salt"], f["pre_open_water"])
+    else:
+        dist, shore_open, salt, open_water = cf.coast_fields(f["ocean"], h, dx, lat_rows, cfg["coast"])
     G.update({"dist_sea": dist, "shore_open": shore_open.astype(np.float16), "salt": salt.astype(np.float16),
               "open_water": open_water.astype(np.float16)})
     del shore_open, salt, open_water
