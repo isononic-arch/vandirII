@@ -239,7 +239,35 @@ power at 160 to 640 m. The 8 m pass is pinned to that ground. A fix at 64 m woul
 
 Either changes the whole map and goes in Nick's batch. Nothing here is applied.
 
+**The case for Nick's 64 m list (one paragraph, PROPOSAL).**
+
+What would change:
+- At 64 m, every valley smaller than the rivers that `sim/rivers.py` already redraws (25 m wide and more) is a chain of
+  straight eight-way steps.
+- The cheaper fix extends that river step down to small valleys (about 0.3 km2 and more). Smooth each channel line,
+  move it by a world-keyed bend of 0.4 to 3 km (as the 8 m warp does), cut the valley floor along the new line, and let
+  a few kernel steps regrade the slopes beside it.
+- The heavier fix routes the valley-forming flow at 64 m over all the downhill neighbours, in proportion to slope,
+  instead of one.
+
+Cost:
+- The first fix is a post-step of minutes on the whole map (an estimate, not measured).
+- The second changes the kernel; its extra time is not measured.
+
+What it does to the agreed map:
+- Either one changes every land's small valleys, so the fingerprint reads DIFFERENT and every 8 m tile built so far
+  goes stale.
+- Under the first, coasts, lakes and the big rivers should barely move, because those rivers are already redrawn.
+- The second re-draws everything.
+
+Against the 8 m options:
+- The 8 m options already bring straight valleys to 0.9 % on East's box. So the 64 m fix is worth it for the 64 m maps
+  and drop reports themselves, and for the diagonal creases and facets that the 8 m pass cannot bend, not for 8 m
+  straightness alone.
+- Default: hold, and use the 8 m options.
+
 ## Whole map with this code
 
 `VANDIR_TAG=_graincode python3 -m sim.planet full`, then `python3 -m studies.planet.fingerprint
-out/planet/L0_64_graincode.npz`: **SAME as the agreed map** (19 December, 20:00 UTC).
+out/planet/L0_64_graincode.npz`: **SAME as the agreed map** (19 December, 20:00 UTC), and again on the code merged
+with the lead's salt replay (`_graincode2`, 21:40 UTC).

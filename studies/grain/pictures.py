@@ -129,9 +129,55 @@ def box(title, box_km, real, runs, out):
     save(fig, out)
 
 
+def _iso_rgb(h, sea):
+    """A plain dry-country palette by height within the view, and water."""
+    t = np.clip((h - np.percentile(h[~sea], 2)) / max(np.ptp(h[~sea]), 1.0), 0, 1) if (~sea).any() else np.zeros(h.shape)
+    lo, hi = np.array([176, 160, 120.0]), np.array([140, 122, 96.0])
+    rgb = lo[None, None, :] * (1 - t[..., None]) + hi[None, None, :] * t[..., None]
+    rgb[sea] = (70, 110, 150)
+    return rgb.astype(np.float32)
+
+
+def iso_panel(out, title, scenes, close=None, exag=1.0, angle=-45):
+    """Isometric views (studies/tile/iso.py) of several 8 m rasters, one column each: the wide view, and a close one over
+    `close` (row, col, cells) of each. Heights are drawn true (in 8 m cells) unless exag says otherwise."""
+    from studies.tile.iso import iso
+    rows = [None] if close is None else [None, close]
+    fig, axs = plt.subplots(len(rows), len(scenes), figsize=(5.2 * len(scenes), 4.4 * len(rows)), dpi=80, squeeze=False)
+    for j, (lab, h, sea) in enumerate(scenes):
+        for i, c in enumerate(rows):
+            hh, ss = (h, sea) if c is None else (h[c[0]:c[0] + c[2], c[1]:c[1] + c[2]], sea[c[0]:c[0] + c[2], c[1]:c[1] + c[2]])
+            img = iso(hh / 8.0, _iso_rgb(hh, ss), ss, px=1 if c is None else 3, exag=exag, angle=angle)
+            axs[i, j].imshow(np.clip(img, 0, 255).astype(np.uint8))
+            axs[i, j].set_axis_off()
+            axs[i, j].set_title(lab + ("" if c is None else f", close {c[2] * 8 / 1000:.1f} km"), fontsize=9)
+    fig.suptitle(title + (f", heights x{exag:g}" if exag != 1 else ", true height") + ", seen from the south-east", fontsize=11)
+    stamp(fig)
+    fig.tight_layout(rect=(0, 0.02, 1, 0.95))
+    save(fig, out)
+
+
+def iso_box(out, title, box_km, real, runs, close=(300, 300, 190), exag=1.0):
+    from studies.grain.real import load as load_real
+    from studies.region.measure import cut
+    b = tuple(float(v) * 1000 for v in box_km.split(","))
+    scenes = []
+    for spec in runs:
+        name, _, lab = spec.partition(":")
+        d = np.load(ROOT / "out" / "region" / f"L1_{name}.npz")
+        scenes.append((lab or name, cut(d, b, "h").astype(np.float64), cut(d, b, "ocean").astype(bool)))
+    hr, sr = load_real(real)
+    n = scenes[0][1].shape[0]
+    o = (hr.shape[0] - n) // 2
+    scenes.append((f"real: {real} (3DEP 10 m at 8 m)", hr[o:o + n, o:o + n], sr[o:o + n, o:o + n]))
+    iso_panel(out, title, scenes, close, exag)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "cone":
         cone()
     elif a[0] == "box":                     # box OUT.jpg TITLE x0,x1,y0,y1 REAL run[:label] ...
         box(a[2], a[3], a[4], a[5:], a[1])
+    elif a[0] == "iso":                     # iso OUT.jpg TITLE x0,x1,y0,y1 REAL run[:label] ...
+        iso_box(a[1], a[2], a[3], a[4], a[5:])
