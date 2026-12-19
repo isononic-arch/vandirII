@@ -5,7 +5,7 @@
     python3 -m sim.dryflank out/region/L1_NAME.npz   ->  out/southwest/NAME_{lakes,lava,fans}.npz and the finished tile
                                                          out/region/L1_NAME_dry.npz
 
-1. sim.saltlake: closed lakes from a water balance, playas, old shorelines, the gypsum lunette.
+1. sim.saltlake: closed lakes from a water balance, playas, old shorelines, the dry old bed, the grassed lunette.
 2. sim.lava_age: lava ages flow by flow, fresh flow forms, gullies kept by age.
 3. sim.fans: alluvial fans where ravines leave steep ground or their valleys.
 

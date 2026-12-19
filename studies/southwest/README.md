@@ -172,6 +172,58 @@ community fits (hot, 0.95 m of rain, steep karst) and near-circular patches 3 to
 - `coast_from_64` (sim/tile_chain.py) stays off; when switched on for a trial it acts only on lands with no 8 m coast pass
   of their own (config/proposals/south_plants.yaml lists them), never on West.
 
+## Fourth round (after the lead's pass of 19 December, 17:35 and 18:05)
+
+- Flank: shield flows now 450 m wide (was 220), 5 m thick, no toe lobes, margins wandering only over 1.5 km, paths bent
+  by 3 m of noise over 2 km, levee and channel pairs down 85 % of each a'a flow; old flows keep 50 % of their relief at
+  1 Ma (`lava_age.form_fade`); older strips 500 m wide in 8 km lobes; margin gullies only on margins over 1.5 km long.
+  Measured on old ground (150 ka-1 Ma), ours blurred to the real model's cell (31 m, as `studies.southwest.south.blur_to`),
+  beside Haleakala's dry south-west flank (31 m), Mauna Kea's west (46 m) and Kohala's west (56 m), all terrarium:
+  grain spread about the dip 30.2 degrees (Haleakala 31.0, Kohala 26.4, Mauna Kea 43.1); short-wave relief (sd of
+  the ground less a 75 m smooth) 4.0 m (Haleakala 4.1, Kohala 4.6, Mauna Kea 1.9); closed bumps 9.4 per km2 (Haleakala
+  33, Mauna Kea 14, Kohala 31: the real counts include cinder cones and data noise, so fewer is not a fault). Ravines on
+  3 km transects: 1.72 per km, median 10.5 m, p90 36 m (Mauna Kea 1.13/9/17, Haleakala 2.1/10/27, Kohala 2.46/12/30);
+  by age 0.56 per km (fresh), 0.64 (2-20 ka), 1.31 (20-150 ka), 1.72 (150 ka-1 Ma). out/southwest/flank_r4.json.
+  Piles younger than 0.5 Ma show only as their own flows (`background_min_myr`): the 100 ka pile's painted footprint
+  was the round patches on the flank.
+- Cones: most small (median 260 m across), one or two large per pile (700 to 1,000 m), H = 0.18 W, crater 0.4 W and
+  0.45 H deep; mottled red-brown to black; a black ash apron downwind (1.5 m at the foot, 600 m reach, weathering
+  over 15 ka; Timanfaya's lapilli at La Geria, Sunset Crater); spatter ramparts broken into chains of mounds and
+  painted black-brown, not red.
+- Lake: the two straight lines north-east of the lake were a 10 m ridge and slot the 8 m pass left along the 64 m
+  playa's held edge (present from the refine step). The old lake bed below the high stand is now draped and smoothed
+  (`saltlake.drape_m` 40 m: lake clay and wave planing, as the floors of Lake Lahontan and Lake Chewaucan). The
+  lunette is a grassed clay and sand dune with a soft edge (8 m at most); the pale colour is on the dry old bed between
+  today's shore and the high stand. Benches measured on real ground: Lake Abert's west shore, USGS 3DEP 1/3 arc-second
+  (about 10 m, 9.9 m in UTM 10N), shore-normal profiles (`studies.southwest.strandlines`): benches 40 to 60 m wide,
+  risers 2 to 11 m (median 5), sparse and broken, at a few levels. Ours: one wet-spell level and the spill level,
+  risers 2 m.
+- Fans: this land has small fans. Of 16, the largest is 2.7 km2 from a 9.4 km2 catchment (Bull's fan-area rule,
+  Af = c Ad^0.9, gives c = 0.36, inside Death Valley's and Fresno County's 0.1 to 2.1); most are 0.05 to 0.35 km2
+  because their ravines end on the coast or in a valley floor, not at a mountain front. No more work on fans.
+- Pinnacles (`pinnacles.stamp_1m`): one dominant set of long straight joints on the map's first azimuth (28 degrees),
+  dense in places and sparse in others; a weaker cross set 70 degrees off whose joints start and stop; corridors from
+  1 m slots to 15 m forested canyons; knife-edged blades broken into spires 8 to 30 m long whose tops differ by up to
+  18 m; walls fluted at 2.6 m.
+
+- South's spine like for like (`studies.southwest.south.like_for_like`, out/southwest/south_like_for_like.json): ours
+  blurred to each yardstick's native cell (`blur_to`: a box mean over the cell, sampled on that grid, bilinear back
+  to 8 m, as the terrarium tiles reach us), land over 150 m; yardsticks over the same rule on their 10 km boxes.
+  | ground | median slope | p90 | gully km/km2 | cut share |
+  | ours, West's settings, 8 m | 36.2 | 51.2 | 4.2 | 0.35 |
+  | ours, West's settings, at 46 m | 31.9 | 47.7 | 4.0 | 0.26 |
+  | ours, South's k_factor 4 (trial 2), 8 m | 31.4 | 47.8 | 4.1 | 0.28 |
+  | ours, k_factor 4, at 46 m | 28.4 | 45.5 | 3.8 | 0.21 |
+  | Mulu above 219 m (46 m native) | 27.2 | 47.2 | 5.1 | 0.24 |
+  | Tramuntana above 150 m (21 m native) | 20.7 | 37.2 | 2.0 | 0.06 |
+  | Cockpit Country above 242 m (46 m native) | 20.6 | 33.9 | 5.8 | 0.44 |
+  With k_factor 4 the spine matches Mulu's uplands at Mulu's own cell size (the 64 m map's spine is 27.7 median).
+  No 10 m elevation exists for a wet-tropics karst we can reach (Mulu, Bemaraha, Seram, Cockpit Country are 26 to 46 m
+  on terrarium), so the 8 m detail is unverifiable; it is judged by the 46 m match and by the isometric views.
+- Isometric views (COMMON.md PICTURES, `studies.southwest.iso_views`): wide 5 km and close 1.2 km, ours beside the same
+  view of a real place: the flank beside Haleakala, the cones beside Timanfaya, the lake (with water, drained, x3)
+  beside Fuente de Piedra, South's spine beside Mulu.
+
 ## Open flaws (honest)
 
 See the latest report to the lead in this README's history; kept current at the end of the session.

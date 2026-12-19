@@ -27,7 +27,7 @@ from studies.southwest.real import load as load_real
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "out" / "southwest"
-CLASSES = {"fresh (<2 ka)": (1, 2), "scoria cones": (7,), "lichen (2-20 ka)": (3,), "patchy soil (20-150 ka)": (4,), "soiled (150 ka-1 Ma)": (5,),
+CLASSES = {"fresh (<2 ka)": (1, 2), "scoria cones": (7, 8), "lichen (2-20 ka)": (3,), "patchy soil (20-150 ka)": (4,), "soiled (150 ka-1 Ma)": (5,),
            "weathered (>1 Ma)": (6,)}
 SMOOTH = 10.0   # ours is measured as a 25 m native model sees it (the yardsticks' native cells are 16 to 38 m, real.csv)
 REAL_BY_CLASS = {"fresh (<2 ka)": ["kiholo", "timanfaya", "kau_desert", "fuencaliente"], "lichen (2-20 ka)": ["fuencaliente"],
@@ -92,7 +92,8 @@ def pictures(name, oblique_box=None, real_pairs=()):
     h = fa["h"].astype(np.float64)
     ny, nx = h.shape
     ext = (x0 / 1000, (x0 + nx * dx) / 1000, (z0 + ny * dx) / 1000, z0 / 1000)
-    img = PI.paint(h, dx, lv["surface"], oc, lk["lake"], lk["salt_flat"], lk["mud_flat"], lk["gypsum"])
+    img = PI.paint(h, dx, lv["surface"], oc, lk["lake"], lk["salt_flat"], lk["mud_flat"], lk["lunette"], lk["old_floor"] if "old_floor" in lk else None,
+                   lv["ash_m"] if "ash_m" in lv else None)
     sp = OUT / f"{name}_springs.npz"
     if sp.exists():                                                      # oases: palms and wet ground round the springs
         oa = np.load(sp)["oasis"]
@@ -126,8 +127,8 @@ def pictures(name, oblique_box=None, real_pairs=()):
     ax.contour(np.flipud(lk["shoreline"] > 0), [0.5], colors="#e0c56e", linewidths=0.5, extent=(ext[0], ext[1], ext[3], ext[2]))
     leg = [("fresh a'a <2 ka", PI.COL[1]), ("fresh pahoehoe", PI.COL[2]), ("lichen 2-20 ka", PI.COL[3]),
            ("patchy soil 20-150 ka", PI.COL[4]), ("soiled 150 ka-1 Ma", PI.COL[5]), ("weathered >1 Ma", PI.COL[6]),
-           ("scoria cone", PI.COL[7]), ("oasis (spring)", "#4d8538"),
-           ("salt lake", PI.LAKE), ("salt flat", PI.SALT), ("mud flat", PI.MUD), ("gypsum lunette", PI.GYP),
+           ("scoria cone", PI.COL[7]), ("spatter, rampart", PI.COL[8]), ("ash apron", PI.CINDER_BLACK), ("oasis (spring)", "#4d8538"),
+           ("salt lake", PI.LAKE), ("salt flat", PI.SALT), ("mud flat", PI.MUD), ("grassed lunette", PI.DUNE), ("dry old lake bed", PI.OLD_BED),
            ("fan gravel", "#ccb894"), ("old shorelines", "#e0c56e")]
     for lab, c in leg:
         ax.plot([], [], "s", color=c, label=lab, ms=9)

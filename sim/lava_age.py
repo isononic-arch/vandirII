@@ -135,6 +135,7 @@ def plan_cones(vols, hs, dx, c, ok, rng_for=None):
         L = rng.uniform(*cc["fissure_km"]) * 1000 / dx
         pos = -L / 2
         side = rng.choice([-1, 1])
+        n_big = int(rng.integers(1, cc.get("big_per_pile", 1) + 1))      # most cones small, one or two large (Timanfaya's
         while pos < L / 2:
             seg = rng.uniform(*cc["segment_km"]) * 1000 / dx
             off = side * rng.uniform(*cc["echelon_m"]) / dx
@@ -148,8 +149,14 @@ def plan_cones(vols, hs, dx, c, ok, rng_for=None):
             for j in range(nmain):
                 t = (j + rng.uniform(0.2, 0.8)) / nmain - 0.5
                 W = float(np.clip(rng.lognormal(np.log(cc["width_m"][0]), cc["width_m"][1]), cc["width_min_m"], cc["width_max_m"]))
+                if n_big > 0 and "big_width_m" in cc and rng.uniform() < 0.5:   # ... Montana Rajada and Timanfaya itself)
+                    W, n_big = float(rng.uniform(*cc["big_width_m"])), n_big - 1
                 r0, c0 = int(cr0 + t * seg * np.sin(azs)), int(cc0 + t * seg * np.cos(azs))
                 if not (0 <= r0 < ny and 0 <= c0 < nx) or not ok[r0, c0]:
+                    continue
+                Rr = int(0.6 * W / dx) + 1                            # the whole footprint on dry land: no cone cut
+                foot = ok[max(r0 - Rr, 0):r0 + Rr + 1, max(c0 - Rr, 0):c0 + Rr + 1]   # ... off by a lake or playa edge
+                if foot.mean() < 0.97:
                     continue
                 H = c["cone_h_ratio"] * W * np.exp(-a_seg / c["cone_decay_ka"])
                 d_b = float(np.arctan2(-gy[r0, c0], -gx[r0, c0])) if rng.uniform() < cc["breached"] else None
@@ -181,9 +188,20 @@ def paint_cones(plan, forms, age, fid, cone, dx, c, ok):
             u = (xx - k_["c"]) * np.cos(k_["az"]) + (yy - k_["r"]) * np.sin(k_["az"])
             v = -(xx - k_["c"]) * np.sin(k_["az"]) + (yy - k_["r"]) * np.cos(k_["az"])
             w = c["cones"]["rampart_width_m"] / 2 / dx
-            prof = k_["H"] * np.clip(1 - (v / w) ** 2, 0, 1) * np.clip((half - np.abs(u)) / (0.15 * half + 1), 0, 1)
             from studies.relief.common import fbm as _fbm
-            prof *= np.clip(0.75 + 0.35 * _fbm(xx * dx * 1.0, yy * dx * 1.0, 200.0, 25.0, 2.0, 7200 + int(k_["seed"] % 999)), 0.3, 1.2)
+            # a rampart is a chain of welded spatter mounds with gaps, along a fissure that wanders a little (Laki, Mauna
+            # Ulu, Timanfaya's 1730 fissure): mounds 15 to 60 m long, about a third of the line open
+            sd = int(k_["seed"] % 997)
+            wob = 12.0 / dx * _fbm(u * dx, 0 * u + sd * 10.0, 400.0, 60.0, 2.0, 7310 + sd)
+            n_m = int(2 * half / (30.0 / dx)) + 2
+            cent = np.cumsum(rng.uniform(15.0, 60.0, n_m) / dx) - half
+            hts = rng.uniform(0.3, 1.0, n_m) * (rng.uniform(0, 1, n_m) > 0.33)
+            ln = rng.uniform(8.0, 30.0, n_m) / dx
+            along = np.zeros(u.shape)
+            for cm_, hm_, lm_ in zip(cent, hts, ln):
+                along = np.maximum(along, hm_ * np.clip(1 - ((u - cm_) / lm_) ** 2, 0, 1))
+            ww = w * (0.6 + 0.4 * along)
+            prof = k_["H"] * along * np.clip(1 - ((v - wob) / ww) ** 2, 0, 1) * (np.abs(u) < half)
             m = (prof > 0.3) & ok[sl]
         else:
             prof, mm = cone_shape(k_["W"], k_["H"], k_["az"], k_["el"], rng, dx, c["cone_crater"], c["cone_crater_depth"], k_["breach"])
@@ -196,7 +214,7 @@ def paint_cones(plan, forms, age, fid, cone, dx, c, ok):
             m = mm[sub] & ok[sl]
         forms[sl] = np.where(m, np.maximum(forms[sl], prof), forms[sl])
         age[sl][m] = k_["age"]
-        fid[sl][m] = -1
+        fid[sl][m] = {"cone": -1, "spatter": -2, "rampart": -2}[k_["kind"]]
         cone[sl] |= m
 
 
@@ -230,6 +248,9 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
     edge_out = oc.copy()
     edge_out[0], edge_out[-1], edge_out[:, 0], edge_out[:, -1] = True, True, True, True
     hr = pflood(hr, edge_out, dx, 1e-3)                               # ... ponding in hollows and spilling on, never stopping in a pit
+    sh = c.get("shield_flows") or {}                                  # old shield flows: long, wide, straight down the dip
+    hr_sh = pflood(hs + sh.get("wander_m", c["wander_m"]) * fbm(X, Y, sh.get("wander_scale_m", 600.0), 300.0, 2.0, 4107),
+                   edge_out, dx, 1e-3) if sh else hr
     edge_n = c["pile_edge_m"] * (1 + fbm(X, Y, 1500.0, 150.0, 2.0, 4104))   # ragged pile edges: lobes, not a circle
     age = np.full(h.shape, np.nan, np.float32)
     fid = np.zeros(h.shape, np.int32)
@@ -242,7 +263,7 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
         built = (v["rise"] > 5 + edge_n) & land & ~water
         if built.sum() == 0:
             continue
-        if v["age"] >= c["active_myr"]:                               # a shield's oldest surface fills its whole pile; the active
+        if v["age"] >= c.get("background_min_myr", c["active_myr"]):  # a shield's oldest surface fills its whole pile; the active
             age[built & ~(age < v["age"] * 1e3)] = v["age"] * 1e3    # field shows only as its flows (tongues, not a painted disc)
         a_hi = v["age"] * 1e3
         a_lo = c["youngest_ka"] if v["age"] < c["active_myr"] else a_hi * c["end_share"]
@@ -262,7 +283,7 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
             flows.append(dict(vol=v["name"], r=int(s_ // nx), c=int(s_ % nx), age=float(a), seed=int(rng.integers(1 << 30)),
                               L=float(rng.lognormal(np.log((c["length_km"] if active_v else c["shield_length_km"])[0] * 1000), c["length_km"][1])),
                               W=float(rng.lognormal(np.log((c["width_m"] if active_v else c["shield_width_m"])[0]), c["width_m"][1])),
-                              smax=float(c["spread_max"] if active_v else c["shield_spread_max"]),
+                              smax=float(c["spread_max"] if active_v else c["shield_spread_max"]), shield=not active_v,
                               T=float(rng.lognormal(np.log(tk[0]), tk[1]))))
     cone_plan = plan_cones(vols, hs, dx, c, land & ~water) if c.get("cones") else []
     for q in cone_plan:                                              # each breached cone feeds a flow out through its breach
@@ -281,17 +302,19 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
     tan_ref = np.tan(np.radians(c["spread_ref_deg"]))
     for k, f in enumerate(flows, 1):
         rng = np.random.default_rng(f["seed"])
-        main = trace(hr, f["r"], f["c"], int(f["L"] / dx), dx)
+        shf = bool(f.get("shield")) and bool(sh)
+        hrf = hr_sh if shf else hr
+        main = trace(hrf, f["r"], f["c"], int(f["L"] / dx), dx)
         if len(main) < 5:
             continue
         is_aa = float(np.median(S[main[:, 0], main[:, 1]])) > c["pahoehoe_slope_deg"]   # steep flows run as a'a, gentle as pahoehoe
         parts = [(main, 1.0, 0.0)]
-        for _ in range(rng.poisson(c["lobes"])):                    # toe lobes and breakouts from the lower half
+        for _ in range(rng.poisson(sh.get("lobes", c["lobes"]) if shf else c["lobes"])):                    # toe lobes and breakouts from the lower half
             j = int(len(main) * rng.uniform(0.45, 0.95))
             r_, c_ = main[j]
             off = rng.normal(0, 1, 2) * f["W"] / dx * 0.6
             r_, c_ = int(np.clip(r_ + off[0], 1, ny - 2)), int(np.clip(c_ + off[1], 1, nx - 2))
-            br = trace(hr, r_, c_,
+            br = trace(hrf, r_, c_,
                        int(rng.uniform(0.15, 0.4) * f["L"] / dx), dx)
             if len(br) >= 4:
                 parts.append((br, rng.uniform(0.4, 0.75), j / len(main)))
@@ -302,7 +325,9 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
         shape = np.zeros((r1 - r0, c1 - c0))
         inside = np.zeros((r1 - r0, c1 - c0), bool)
         T = f["T"]
-        wob = 1 + c["margin_share"] * fbm(X[r0:r1, c0:c1], Y[r0:r1, c0:c1], 600.0, 100.0, 2.6, 5000 + k % 4000)   # lobate margins
+        msh, msc = (sh.get("margin_share", c["margin_share"]), sh.get("margin_scale_m", 600.0)) if shf else (c["margin_share"], 600.0)
+        wob = 1 + msh * fbm(X[r0:r1, c0:c1], Y[r0:r1, c0:c1], msc, 100.0, 2.6, 5000 + k % 4000)   # lobate margins
+        lshare = sh.get("levee_share", c["levee_share"]) if shf else c["levee_share"]
         for path, wshare, s_start in parts:
             sub = np.ones(shape.shape, bool)
             sub[path[:, 0] - r0, path[:, 1] - c0] = False
@@ -320,7 +345,7 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
                 continue
             edge = np.clip((half - dist) * tan_e / T, 0, 1)
             top = T * wshare ** 0.5 * (3 * edge ** 2 - 2 * edge ** 3)
-            lev = (s_along < c["levee_share"]) & (wshare == 1.0) & is_aa          # channels and levees on a'a only
+            lev = (s_along < lshare) & (wshare == 1.0) & is_aa          # channels and levees on a'a only
             cw = 0.12 * f["W"]
             levee = np.where(lev & (dist < cw), -c["channel_m"] * T * (1 - dist / cw),
                              np.where(lev & (dist < 2.2 * cw), c["levee_m"] * T * np.sin(np.pi * (dist - cw) / (1.2 * cw)), 0.0))
@@ -380,6 +405,29 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
             log(f"base flows: {len(np.unique(key[bare]))} strips and lobes fill {bare.sum() * dx * dx / 1e6:.0f} km2")
     paint_cones(cone_plan, forms, age, fid, cone, dx, c, land & ~water)
     n_cones = sum(1 for q in cone_plan if q["kind"] == "cone")
+    ash = np.zeros(h.shape, np.float32)                               # the downwind ash and lapilli apron of each cone
+    ca = c.get("ash") or {}
+    if ca and cone_plan:
+        from sim.saltlake import wind_from
+        for q in cone_plan:
+            if q["kind"] != "cone":
+                continue
+            to = np.radians(wind_from(float(t["lat"][min(q["r"], ny - 1), min(q["c"], nx - 1)])) + 180.0)
+            ux, uy = np.sin(to), -np.cos(to)                          # downwind: east, rows south
+            R = int((ca["reach_m"] * 2.5 + q["W"]) / dx)
+            sl = (slice(max(q["r"] - R, 0), min(q["r"] + R + 1, ny)), slice(max(q["c"] - R, 0), min(q["c"] + R + 1, nx)))
+            yy_, xx_ = np.mgrid[sl]
+            dxv, dyv = (xx_ - q["c"]) * dx, (yy_ - q["r"]) * dx
+            down = dxv * ux + dyv * uy
+            cross = -dxv * uy + dyv * ux
+            rad = np.hypot(dxv, dyv)
+            reach = ca["reach_m"] * (q["W"] / 400.0) ** 0.5
+            th = ca["near_m"] * np.exp(-np.maximum(rad - q["W"] / 2, 0) / (0.25 * reach))      # a ring close round the cone ...
+            th = th + ca["near_m"] * np.exp(-np.maximum(down, 0) / reach) * \
+                np.exp(-(cross / (0.25 * np.maximum(down, 0) + q["W"] / 2)) ** 2) * (down > -q["W"] / 2)   # ... and a tongue downwind
+            th *= np.exp(-q["age"] / ca["fade_ka"])                     # ash weathers into soil
+            older = ~(age[sl] < q["age"])                               # it lies only on ground older than the cone
+            ash[sl] = np.maximum(ash[sl], np.where(older, th, 0.0))
     log(f"{n_cones} cones, {sum(1 for q in cone_plan if q['kind'] == 'spatter')} spatter cones, "
         f"{sum(1 for q in cone_plan if q['kind'] == 'rampart')} fissure segments; "
         f"{sum(1 for q in cone_plan if q['kind'] == 'cone' and q['breach'] is not None)} breached cones feed flows")
@@ -394,6 +442,9 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
         m = (sig >= s_lo) & (sig < s_hi)
         if m.any():
             soft[m] = ndi.gaussian_filter(forms.astype(np.float64), 0.5 * (s_lo + s_hi))[m]
+    ff = c.get("form_fade")                                           # old flows keep only part of their relief: ash, soil and
+    if ff:                                                            # creep fill the lows between them (2 to 6 m on a 1 Ma flank)
+        soft *= ff["floor"] + (1 - ff["floor"]) * np.exp(-A / ff["tau_ka"])
     fade = np.exp(-A / c["rough_tau_ka"] * rr)
     pah = ~aa_map                                                     # each flow's own type
     n_aa = fbm(X, Y, 64.0, 16.0, 1.6, 4101)
@@ -470,17 +521,18 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
     cl[vol & (A >= b[2]) & (A < b[3])] = 5
     cl[vol & (A >= b[3])] = 6
     cl[cone & (A < b[1])] = 7                                         # bare scoria cones (red-brown and black cinders)
+    cl[cone & (fid == -2) & (A < b[1])] = 8                           # spatter cones and ramparts (black-brown welded spatter)
     cl[oc] = 0
 
     name = Path(tile).stem.replace("L1_", "")
     OUT.mkdir(parents=True, exist_ok=True)
     out = Path(out or OUT / f"{name}_lava.npz")
     np.savez_compressed(out, dx=dx, x0=x0, z0=z0, h=hn.astype(np.float32), age_ka=age, surface=cl, flow_id=fid,
-                        thick_m=thick, cone=cone, gully_keep=d.astype(np.float32))
+                        thick_m=thick, cone=cone, gully_keep=d.astype(np.float32), ash_m=ash)
     km = lambda m: round(float(m.sum()) * dx * dx / 1e6, 2)
     rep = dict(flows=len(flows), piles=[dict(name=v["name"], age_ka=round(v["age"] * 1e3, 1)) for v in vols],
                class_km2={n: km(cl == i) for i, n in enumerate(["none", "fresh_aa", "fresh_pahoehoe", "lichen", "patchy_soil",
-                                                                "soiled", "weathered", "scoria_cone"])},
+                                                                "soiled", "weathered", "scoria_cone", "spatter"])},
                cones=n_cones,
                change_m=dict(mean=round(float(np.abs(hn - h)[land].mean()), 2), p99=round(float(np.percentile(np.abs(hn - h)[land], 99)), 1)))
     out.with_suffix(".json").write_text(json.dumps(rep, indent=1))

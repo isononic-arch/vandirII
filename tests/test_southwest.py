@@ -57,3 +57,26 @@ def test_cold_current_same_in_crop_overlap():
     assert np.array_equal(a[:, 70:], b[:, :60])
     per_crop = cf.cold_current(ocean[:, 70:], dx, x0 + 70 * dx, z0, cfg)
     assert full.max() > 0.1 and not np.allclose(per_crop, b, atol=1e-3)   # worked out per crop it differs: the old seam
+
+
+def test_pinnacle_stamp_joint_sets():
+    """Round 4 stamp: the main set's corridors are found everywhere (finite distances), the cross set starts and stops,
+    and heights stay between the corridor floor and the plateau top."""
+    import numpy as np
+    from sim.pinnacles import joint_set, stamp_1m
+    yy, xx = np.mgrid[:120, :120].astype(float)
+    X, Y = -57000 + xx, 102000 + yy
+    d1, _, _ = joint_set(X, Y, 28.0, 6.0, 0.75, 1, (1.0, 0.9, 0.5, 7.5))
+    assert np.isfinite(d1).all() and 0.03 < (d1 < 0).mean() < 0.6
+    d2, _, _ = joint_set(X, Y, 98.0, 18.0, 0.5, 2, (0.6, 0.6, 0.4, 3.0), seg_m=15.0, seg_keep=0.35)
+    assert (~np.isfinite(d2)).any() or (d2 > 20).any()
+    z = stamp_1m(-57000, 102000, 120, 30.0, 6.0, {})
+    assert z.max() <= 0.01 and z.min() >= -30.0 * 1.01 and z.std() > 3
+
+
+def test_blur_to_keeps_mean():
+    import numpy as np
+    from studies.southwest.south import blur_to
+    h = np.random.default_rng(0).normal(size=(200, 200)).cumsum(0)
+    b = blur_to(h, 8, 46.0)
+    assert b.shape == h.shape and abs(b.mean() - h.mean()) < 0.5 and b.std() <= h.std()

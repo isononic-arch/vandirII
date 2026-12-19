@@ -54,28 +54,89 @@ def map_joint_azimuths():
     return float(az[0]), float(az[1])
 
 
+def _hash(*k):
+    """0..1 per integer key (arrays), the same everywhere so stamps agree across tiles."""
+    v = np.zeros(np.broadcast(*k).shape) if len(k) > 1 else np.zeros(np.shape(k[0]))
+    for i, x in enumerate(k):
+        v = v + np.asarray(x, np.float64) * (12.9898 + 41.27 * i)
+    return (np.sin(v) * 43758.5453) % 1.0
+
+
+def joint_set(X, Y, az_deg, spacing_m, keep, salt, width, seg_m=None, seg_keep=1.0, turn_deg=0.0):
+    """One set of straight joints opened into corridors. Joints sit in bins spacing_m apart across the strike; a bin
+    holds a joint with probability keep, at a random place in it, so the gaps between joints vary several-fold. Each
+    joint has its own half-width (lognormal: width = (median, log-sd, min, max)) and its own small turn. With seg_m, a
+    joint runs in segments of about that length and each segment is open with probability seg_keep: it starts and stops.
+    Returns (distance to the open wall, m: negative inside a corridor; the along-strike coordinate; joint ids)."""
+    best = np.full(X.shape, np.inf)
+    along = np.zeros(X.shape)
+    jid = np.zeros(X.shape, np.int64)
+    th0 = np.radians(az_deg)
+    u0 = X * np.cos(th0) - Y * np.sin(th0)                        # across the strike (x east, y south)
+    v0 = X * np.sin(th0) + Y * np.cos(th0)                        # along it
+    k0 = np.floor(u0 / spacing_m).astype(np.int64)
+    for dk in (-2, -1, 0, 1, 2):
+        k = k0 + dk
+        on = _hash(k, salt) < keep
+        centre = (k + 0.15 + 0.7 * _hash(k, salt + 2)) * spacing_m
+        z = np.sqrt(-2 * np.log(np.maximum(_hash(k, salt + 3), 1e-6))) * np.cos(2 * np.pi * _hash(k, salt + 4))   # normal
+        w = np.clip(np.exp(np.log(width[0]) + width[1] * z), width[2], width[3])
+        u = u0
+        if seg_m:                                                 # segments, each open or shut and turned a little about
+            ph = _hash(k, salt + 5) * seg_m                       # ... its own middle
+            sk = np.floor((v0 + ph) / seg_m)
+            on = on & (_hash(k * 7919 + sk, salt + 6) < seg_keep)
+            loc = (v0 + ph) - (sk + 0.5) * seg_m
+            u = u0 + np.tan(np.radians(turn_deg) * (2 * _hash(k * 7919 + sk, salt + 7) - 1)) * loc
+        d = np.where(on, np.abs(u - centre) - w, np.inf)
+        better = d < best
+        best = np.where(better, d, best)
+        along = np.where(better, v0, along)
+        jid = np.where(better, k, jid)
+    return best, along, jid
+
+
 def stamp_1m(x0, z0, size_m, depth_m, spacing_m, cfg, salt=11):
-    """A pinnacle field at 1 m (for the block writer and for pictures): two straight joint sets on the map's azimuths plus
-    a third, finer set, widened into straight corridors 1 to 3 m wide; between them blade-shaped fins sharpened along the
-    finer set, their tops near a common level (the old plateau surface, Bemaraha's), sides fluted by rain (rillenkarren).
-    Returns heights relative to the plateau top (0)."""
+    """A pinnacle field at 1 m (for the block writer and for pictures), round 4 after the lead's review (not a street
+    grid): one dominant set of long straight joints on the map's first azimuth, gaps between them varying several-fold;
+    a weaker cross set 60 to 80 degrees off it whose joints start and stop; corridors from 1 m slots to 15 m canyons
+    (the wide ones floored with soil and forest); between them knife-edged blades broken into spires whose tops differ
+    by 10 to 20 m from their neighbours, sides fluted by rain (rillenkarren). Tsingy de Bemaraha, Mulu's Pinnacles,
+    the Shilin. Returns heights relative to the plateau top (0)."""
     from studies.relief.common import fbm
+    cfg = cfg or {}
+    sc = cfg.get("stamp") or cfg.get("pinnacles", {}).get("stamp", {})
     n = int(size_m)
     yy, xx = np.mgrid[:n, :n].astype(np.float64)
     X, Y = x0 + xx + 0.5, z0 + yy + 0.5
-    a1, a2 = map_joint_azimuths()
-    d1 = joints(X, Y, a1, (spacing_m * 1.6, spacing_m * 3.0), 301)                  # main corridors
-    d2 = joints(X, Y, a2, (spacing_m * 2.0, spacing_m * 4.0), 302)
-    d3 = joints(X, Y, a1 + 4, (spacing_m * 0.8, spacing_m * 2.4), 303 + salt)      # the finer set the blades follow
-    gate = fbm(X, Y, 40.0, 8.0, 2.0, 308 + salt) > -0.1                              # fine joints run a few tens of metres, then die
-    wid = 0.8 + 0.7 * np.clip(fbm(X, Y, 60.0, 8.0, 2.0, 305 + salt) + 0.5, 0, 1.5)    # corridor half-width 0.8 to 1.9 m
-    corridor = (d1 < wid) | (d2 < wid * 0.8)
-    blade = np.clip(d3 / (0.5 * spacing_m * 0.7), 0, 1) ** 0.6                      # knife edges along the fine set
-    top = -0.08 * depth_m * np.clip(fbm(X, Y, 150.0, 20.0, 2.0, 306 + salt) + 0.5, 0, 1.5)   # tops near a common level
-    z = top - depth_m * 0.35 * (1 - blade) * gate                                   # slots between blades, shallower, patchy
-    z = np.where(corridor, -depth_m * (0.9 + 0.1 * fbm(X, Y, 30.0, 4.0, 2.0, 307 + salt)), z)
-    flutes = 0.25 * np.abs(np.sin(xx * 1.3 + yy * 0.2)) * (z < top - 0.3)            # rain flutes down the sides
-    return z - flutes
+    a1, _ = map_joint_azimuths()
+    cross = a1 + sc.get("cross_deg", 70.0)
+    # the main set's joints are dense in places and sparse in others (keep varies over 60 m), so blades stand 3 to 30 m apart
+    dens = np.clip(0.55 + 0.6 * fbm(X, Y, 120.0, 30.0, 2.0, 309 + salt), 0.2, 0.95)
+    d1, v1, j1 = joint_set(X, Y, a1, spacing_m, dens, 301 + salt, (1.2, 0.9, 0.5, 7.5))
+    d2, v2, j2 = joint_set(X, Y, cross, spacing_m * 3.0, 0.5, 401 + salt, (0.6, 0.6, 0.4, 3.0),
+                           seg_m=spacing_m * 2.5, seg_keep=0.35, turn_deg=8.0)
+    # flutes: the walls wander along the strike, so the sides read as vertical grooves (2 to 3 m apart at 1 m blocks)
+    d1 = d1 + 0.4 * np.sin(2 * np.pi * v1 / 2.6 + 3 * _hash(j1, 9)) * (d1 > -0.5)
+    wall = np.minimum(d1, d2)                                      # metres from the nearest open corridor wall
+    d1c = np.maximum(d1, 0.0)
+    # spires: each blade (between two main joints) broken along its length into spires 8 to 30 m long, each with its
+    # own top, 0 to 18 m below the plateau (neighbours differ by 10 to 20 m)
+    sp_len = 8.0 + 22.0 * _hash(j1, 11 + salt)
+    sp = np.floor(v1 / sp_len + _hash(j1, 12))
+    top = -sc.get("top_spread_m", 18.0) * _hash(j1 * 104729 + sp.astype(np.int64), 13 + salt) ** 0.8
+    top = top - 0.06 * depth_m * np.clip(fbm(X, Y, 150.0, 20.0, 2.0, 306 + salt) + 0.5, 0, 1.5)
+    notch = np.abs(((v1 / sp_len + _hash(j1, 12)) % 1.0) - 0.5) * 2 * sp_len / 2          # m from the spire's middle
+    # knife edges: the sides fall steeply (about 70 degrees) from the crest to the corridor wall
+    tan_side = sc.get("side_tan", 2.7)
+    # knife edges across the main set: the crest runs midway between two main joints (each blade's own half-width)
+    crest = ndi.maximum_filter(d1c, size=int(sc.get("crest_window_m", 15)))
+    crest = np.minimum(crest, sc.get("crest_max_m", 4.0))
+    z = top - tan_side * np.clip(crest - d1c, 0, None) - 3 * tan_side * np.clip(notch - 0.5 * sp_len + 1.5, 0, None)
+    floor = -depth_m * np.clip(0.85 + 0.15 * fbm(X, Y, 30.0, 4.0, 2.0, 307 + salt), 0.7, 1.0)
+    z = np.maximum(z, floor)
+    z = np.where(wall < 0, floor + 0.5 * np.clip(-wall - 2.0, 0, None) / 5.0, z)       # corridor floors; wide ones soil-floored
+    return z
 
 
 def run(tile, out=None, cfg=None, log=print):

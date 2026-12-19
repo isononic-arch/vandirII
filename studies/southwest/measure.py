@@ -133,3 +133,33 @@ def ravines(h, sea, dx, mask=None, n=400, length_m=3000.0, min_depth_m=5.0, min_
     return dict(spacing_m=round(float(np.median(spac)), 0) if spac else None, depth_m=round(float(np.median(dep)), 1),
                 depth_p90_m=round(float(np.percentile(dep, 90)), 1), per_km=round(len(dep) / (len(idx) * length_m / 1000), 2),
                 multi_share=round(multi / len(idx), 2))
+
+
+def texture(h, sea, dx, mask=None, smooth_m=10.0, bump_m=2.0):
+    """What the eye sees on a flank at 5 km: bumps_km2 = closed knobs per km2 (local highs standing bump_m or more above
+    the ground smoothed over 150 m, at least 100 m apart), and grain_spread_deg = the spread of the bearings of the
+    short-wave relief (structure tensor of the ground less a 150 m smooth) about the dip: about 10 to 25 degrees where
+    the grain runs down the slope (levees, channels, gullies), near 45 where it points every way (worms, blobs)."""
+    h = np.where(np.isfinite(h), h, 0.0).astype(np.float64)
+    if smooth_m > 0:
+        h = ndi.gaussian_filter(h, smooth_m / dx)
+    land = ~sea & ndi.binary_erosion(~sea, iterations=20)
+    m = land if mask is None else land & mask
+    if m.sum() < 2000:
+        return {}
+    big = ndi.gaussian_filter(h, 400.0 / dx)
+    res = h - ndi.gaussian_filter(h, 150.0 / dx / 2)
+    pk = (res == ndi.maximum_filter(res, size=int(100 / dx) | 1)) & (res > bump_m) & m
+    gy, gx = np.gradient(res, dx)
+    by, bx = np.gradient(big, dx)
+    # local orientation of the grain: the direction of least change (along ridges and channels)
+    J11, J22, J12 = (ndi.gaussian_filter(a, 40.0 / dx) for a in (gx * gx, gy * gy, gx * gy))
+    theta = 0.5 * np.arctan2(2 * J12, J11 - J22) + np.pi / 2         # along-grain direction
+    coh = np.sqrt((J11 - J22) ** 2 + 4 * J12 ** 2) / (J11 + J22 + 1e-12)
+    dip = np.arctan2(by, bx)
+    d = np.angle(np.exp(2j * (theta - dip))) / 2                     # axial difference, -90..90 degrees
+    sel = m & (np.hypot(bx, by) > np.tan(np.radians(2.0)))
+    w = coh[sel]
+    spread = float(np.degrees(np.sqrt(np.average(d[sel] ** 2, weights=w + 1e-9)))) if sel.sum() > 100 else np.nan
+    return dict(bumps_km2=round(float(pk.sum()) / (m.sum() * dx * dx / 1e6), 2), grain_spread_deg=round(spread, 1),
+                coherence=round(float(np.median(coh[m])), 2))

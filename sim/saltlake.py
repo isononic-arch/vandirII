@@ -176,7 +176,7 @@ def run(tile, out=None, cfg=None, log=print):
     cat = catchments(L0, c["seeds"])
     water64 = (~oc) & (surf - h > 0.5)
     lab, _ = ndi.label(water64)
-    res = dict(basin=np.zeros(h.shape, bool), h=h.copy(), surf=np.where(water64, h, surf), lake=np.zeros(h.shape, bool), salt_flat=np.zeros(h.shape, bool),
+    res = dict(basin=np.zeros(h.shape, bool), h=h.copy(), surf=np.where(water64, h, surf), lake=np.zeros(h.shape, bool), old_floor=np.zeros(h.shape, bool), salt_flat=np.zeros(h.shape, bool),
                mud_flat=np.zeros(h.shape, bool), shoreline=np.zeros(h.shape, np.uint8), lunette=np.zeros(h.shape, np.float32))
     report = []
     order = sorted(range(len(cat)), key=lambda k: cat[k]["level64"], reverse=True)   # upper lakes first, so overflow passes down
@@ -226,6 +226,17 @@ def run(tile, out=None, cfg=None, log=print):
         n = int(c.get("fall_steps", 0))
         stands |= {lv + (hi - lv) * (j + 1) / (n + 1) for j in range(n)}
         stands = sorted(round(z, 2) for z in stands)
+        # the old lake bed below the high stand is draped in lake clay and silt and planed by waves: relics of the 8 m
+        # pass under the 64 m lake's held water (straight ridges and slots along its edge) are smoothed away, as the
+        # floors of Lake Lahontan and Lake Chewaucan are smooth below their high shorelines
+        dr = c.get("drape_m", 0)
+        below = ndi.binary_dilation(basin, iterations=40) & ~ndi.binary_dilation(lake, iterations=2)
+        if dr:
+            w = np.clip((hi + 2.0 - res["h"]) / 2.0, 0, 1) * below
+            w = ndi.gaussian_filter(w, 2.0)
+            res["h"] = res["h"] + w * (ndi.gaussian_filter(res["h"], dr / dx) - res["h"])
+            h = np.where(w > 0, res["h"], h)
+        res["old_floor"] |= below & (res["h"] < hi - 0.5) & ~lake   # the dry bed between today's shore and the high stand
         hn = res["h"]
         zone = ndi.binary_dilation(basin, iterations=40) & ~lake
         # a strandline survives only where the ground holds it: not on cliffs (over bench_max_deg the waves cut no
@@ -268,7 +279,7 @@ def run(tile, out=None, cfg=None, log=print):
         report.append(rep)
         log(json.dumps(rep))
     res["h"] = res["h"] + res["lunette"]
-    res["gypsum"] = res["lunette"] > 0.5
+    res["gypsum"] = res["lunette"] > 0.5                                  # kept for older readers; the dune is clay and sand, grassed
     name = Path(tile).stem.replace("L1_", "")
     OUT.mkdir(parents=True, exist_ok=True)
     out = Path(out or OUT / f"{name}_lakes.npz")

@@ -33,7 +33,8 @@ def surface_img(name):
     t = np.load(ROOT / "out" / "region" / f"L1_{name}.npz")
     lk, lv, fa = (np.load(OUT / f"{name}_{k}.npz") for k in ("lakes", "lava", "fans"))
     h = fa["h"].astype(np.float64)
-    img = PI.paint(h, int(t["dx"]), lv["surface"], t["ocean"], lk["lake"], lk["salt_flat"], lk["mud_flat"], lk["gypsum"])
+    img = PI.paint(h, int(t["dx"]), lv["surface"], t["ocean"], lk["lake"], lk["salt_flat"], lk["mud_flat"], lk["lunette"], lk["old_floor"] if "old_floor" in lk else None,
+                   lv["ash_m"] if "ash_m" in lv else None)
     sp = OUT / f"{name}_springs.npz"
     if sp.exists():
         img[np.load(sp)["oasis"]] = np.array([0.30, 0.52, 0.22])
@@ -114,8 +115,10 @@ if __name__ == "__main__":
             "5 km, from the south-south-west, heights x1.5", f"{name}_oblique_flank.jpg")
     oblique(name, (-64.1, -59.1, 30.7, 35.7), "PROPOSAL - South-west: the cone row on the young field, 5 km, from the "
             "south-south-west, heights x1.5", f"{name}_oblique_cones.jpg")
-    oblique(name, (-70.0, -65.0, 32.0, 37.0), "PROPOSAL - South-west: the salt lake, playa and south-shore lunettes, 5 km, "
-            "from the south-south-west, heights x1.5", f"{name}_oblique_lake.jpg")
+    oblique(name, (-70.0, -65.0, 32.0, 37.0), "PROPOSAL - South-west: the salt lake, the playa, the dry old bed and the grassed "
+            "lunette, 5 km, from the south-south-west, heights x1.5", f"{name}_oblique_lake.jpg")
+    oblique(name, (-62.4, -60.0, 31.8, 34.2), "PROPOSAL - South-west: cones close up (2.4 km), a rampart chain, black ash "
+            "downwind, from the south-south-west, true scale", f"{name}_oblique_cones_close.jpg", vert=1.0, pitch=30.0)
 
 
 def fan_contours(name, km=2.5, real_offsets=((-5.2, -2.0), (-5.2, 3.0))):
