@@ -329,6 +329,17 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
 - East (dada941): recipe C (our network kept whole, real hillside texture under 250 m faded near channels, 52 s)
   is East's working recipe, 10 of 11 measures. Not passed by eye: patchwork, two straight slots, a yardstick range
   too wide to mean much. All of East waits for the grid-grain work below.
+- NICK ON THE TEST TILE, about 17:40 UTC: the river mouth ("delta area") "looks bizarre"; he wants deeper
+  close-ups and "this isometric view as much as possible". New tool `studies/tile/iso.py` (block-by-block
+  isometric views of a written tile; its `iso()` function takes any raster). Views in `out/review/delta/`. What
+  they show at the trunk river's mouth (block x -83150, z -27650): the 8 m ground is a dead-level table 500 m
+  wide at 1.1 to 1.5 m over 30 to 80 m of fill, the river a 2 m trench of one width, an underwater wall of 6 to
+  7 m at the shoreline; the plant step paints mud by a height threshold (hard-edged fingers); the block writer
+  adds stone kerbs along the river, a shore ring of constant width, a sine-wave creek with a dead end, straight
+  riffle bars, a blunt cut-off loop. Assigned: the ground to West's water session (delta plain, distributaries,
+  creeks) and West's coast session (flats, delta front, shore band), with this mouth as their acceptance scene;
+  the block writer's own faults to a worker in `/tmp/work_writer` (branch `m3/writer`). Isometric views are now
+  asked of every session (`studies/sessions/COMMON.md`).
 - ROCK FABRIC (bf6c6c1): walls PASS as a proposal for steep rock only (`fabric.walls_only`, over 28 degrees);
   North merges that with its rerun. Gentle ice-scoured ground failed three times (dashed grain, washboard,
   outlined blocks) and is parked. A fresh side session takes it: `session_01Ejhtbwyzzq4WMKv6A5wDep`, branch
