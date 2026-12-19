@@ -235,6 +235,7 @@ def main(argv):
         return
     if argv and argv[0] == "twins":                  # twins BLASTED.npz DEM_DIR
         fig_crater_twins(Path(argv[1]), Path(argv[2]))
+        fig_crater_twins(Path(argv[1]), Path(argv[2]), win_km=1.5)
         return
     if argv and argv[0] == "crop":                   # crop COLD_L0 OUT.npz
         print(crop_island(Path(argv[1]), Path(argv[2])))
@@ -482,7 +483,7 @@ def fig_crater_twins(blasted: Path, dem_dir: Path, win_km=3.0):
                        f"relief {hr.max() - hr.min():.0f} m in view"))
     imgs = []
     for h, rgb, wet, txt in panels:
-        img = iso(h / dx, rgb.astype(np.float32), wet, px=8, elev_deg=35, exag=1.0, angle=180)
+        img = iso(h / dx, rgb.astype(np.float32), wet, px=max(8, int(round(380 / h.shape[1]))), elev_deg=35, exag=1.0, angle=180)
         imgs.append((img, txt))
     W = sum(i.shape[1] for i, _ in imgs) + 20 * (len(imgs) - 1)
     H = max(i.shape[0] for i, _ in imgs) + 90
@@ -497,7 +498,7 @@ def fig_crater_twins(blasted: Path, dem_dir: Path, win_km=3.0):
         dr.text((x + 4, 52), txt, fill=(20, 20, 20), font=OB.font(14))
         x += img.shape[1] + 20
     out.thumbnail((1800, 1800))
-    out.save(PICS / "blast_crater_twins.jpg", quality=80)
+    out.save(PICS / ("blast_crater_twins.jpg" if win_km == 3.0 else f"blast_crater_twins_{win_km:g}km.jpg"), quality=80)
 
 
 if __name__ == "__main__":

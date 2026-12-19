@@ -1,0 +1,76 @@
+The island's true effect outside its box when the chain is solved over the whole map (left out on purpose):
+  tides:amp_M2                     outside the box:         0 cells, largest 0
+  tides:phase_M2                   outside the box:         0 cells, largest 0
+  tides:speed_M2                   outside the box:         0 cells, largest 0
+  tides:amp_S2                     outside the box:         0 cells, largest 0
+  tides:phase_S2                   outside the box:         0 cells, largest 0
+  tides:speed_S2                   outside the box:         0 cells, largest 0
+  tides:current_spring             outside the box:         0 cells, largest 0
+  tides:range_spring               outside the box:         0 cells, largest 0
+  tides:range_neap                 outside the box:         0 cells, largest 0
+  tides:range_mean                 outside the box:         0 cells, largest 0
+  tides:high_water_m               outside the box:         0 cells, largest 0
+  tides:scour                      outside the box:         0 cells, largest 0
+  coast:shares                     outside the box:      6257 cells, largest 1   (north 3162, west 1214, southwest 709, vincentia 559)
+  coast:shore                      outside the box:         0 cells, largest 0
+  coast:stacks                     outside the box:      4598 cells, largest 1   (north 2363, west 1336, vincentia 416, southwest 8)
+  coast:dune                       outside the box:      1643 cells, largest 1   (southwest 1022, north 474, west 146)
+  coast:raised_beach               outside the box:         1 cells, largest 1   (north 1)
+  coast:barrier                    outside the box:         5 cells, largest 1   (southwest 5)
+  coast:sand_supply                outside the box:      1194 cells, largest 1   (vincentia 485, west 480, southwest 212)
+  coast:gravel_supply              outside the box:         0 cells, largest 0
+  coast:exposure                   outside the box:      5443 cells, largest 1   (north 3043, west 940, vincentia 468, southwest 406)
+  coast:hard                       outside the box:     52428 cells, largest 1
+  coast:beach_width_m              outside the box:     10641 cells, largest 21.81   (west 3569, north 3219, southwest 1648, vincentia 1504)
+  coast:tidal_flat_width_m         outside the box:         2 cells, largest 691.5   (southwest 2)
+  coast:cliff_height_m             outside the box:        40 cells, largest 63.59   (north 22, west 13, southwest 2, vincentia 1)
+  coast:platform_width_m           outside the box:       774 cells, largest 174   (north 491, west 171, vincentia 24)
+  coast:dune_belt_m                outside the box:       335 cells, largest 1824   (west 287, southwest 27, north 3)
+  coast:back_slope                 outside the box:         0 cells, largest 0
+  coast:fore_slope                 outside the box:         0 cells, largest 0
+  coast:dominant                   outside the box:       813 cells, largest 1   (north 493, west 252, southwest 29, vincentia 4)
+  coast:tide_range_spring          outside the box:         0 cells, largest 0
+  coast:tide_range_neap            outside the box:         0 cells, largest 0
+  coast:tide_high_water            outside the box:         0 cells, largest 0
+  coast:tide_current_spring        outside the box:         0 cells, largest 0
+  coast:tide_scour                 outside the box:         0 cells, largest 0
+  coast:tide_phase_M2              outside the box:         0 cells, largest 0
+  coast:wave_hs_mean               outside the box:    602432 cells, largest 1.557   (west 32044, north 9580, southwest 6075, vincentia 1302)
+  coast:wave_hs_storm              outside the box:    488392 cells, largest 7.423   (west 32044, north 9580, southwest 1325, vincentia 1214)
+  coast:wave_power_kw              outside the box:    602432 cells, largest 22.95   (west 32044, north 9580, southwest 6075, vincentia 1302)
+  coast:wave_from                  outside the box:    651872 cells, largest 359.4   (west 41747, north 18209, southwest 8193, vincentia 2256)
+  coast:wave_normal                outside the box:     57467 cells, largest 350.9
+  coast:wave_drift_m3yr            outside the box:    656276 cells, largest 5.218e+06   (west 42859, north 19057, southwest 8486, vincentia 2288)
+  coast:wave_drift_e               outside the box:    656152 cells, largest 4.368e+06   (west 42849, north 19010, southwest 8494, vincentia 2284)
+  coast:wave_drift_s               outside the box:    656688 cells, largest 4.298e+06   (west 42927, north 19007, southwest 8430, vincentia 2284)
+  coast:wave_drift_gross           outside the box:    656092 cells, largest 5.115e+06   (west 42849, north 18991, southwest 8446, vincentia 2284)
+  glacial:ice                      outside the box:         0 cells, largest 0
+  glacial:marine                   outside the box:       270 cells, largest 0.001381   (north 270)
+  glacial:marine_limit_m           outside the box:    418692 cells, largest 60   (north 99269, west 16032)
+  glacial:ice_m                    outside the box:         0 cells, largest 0
+  soil:shares                      outside the box:      2288 cells, largest 1   (southwest 1073, north 786, west 376, vincentia 44)
+  soil:dominant                    outside the box:        61 cells, largest 1   (west 59, north 1)
+  soil:soil_m                      outside the box:      3037 cells, largest 0.6231   (southwest 1166, north 933, west 749, vincentia 161)
+  soil:regolith_m                  outside the box:      3045 cells, largest 0.972   (southwest 1166, north 940, west 749, vincentia 162)
+  soil:peat_m                      outside the box:       693 cells, largest 0.0839   (north 617, west 59, southwest 15)
+  soil:sand                        outside the box:      1345 cells, largest 1   (southwest 768, north 351, west 207, vincentia 16)
+  soil:silt                        outside the box:      1104 cells, largest 1   (southwest 668, north 231, west 192, vincentia 11)
+  soil:clay                        outside the box:      1025 cells, largest 1   (southwest 690, north 168, west 159, vincentia 7)
+  soil:stony                       outside the box:      1072 cells, largest 1   (southwest 491, north 358, west 208, vincentia 13)
+  soil:drainage                    outside the box:      1377 cells, largest 1   (southwest 819, north 344, west 198, vincentia 15)
+  soil:drainage_class              outside the box:       302 cells, largest 1   (southwest 266, north 20, west 16)
+  soil:ph                          outside the box:      2983 cells, largest 1.154   (southwest 1166, north 876, west 749, vincentia 164)
+  soil:fertility                   outside the box:      1258 cells, largest 1   (southwest 629, north 480, west 140, vincentia 8)
+  soil:capability                  outside the box:         8 cells, largest 1   (north 3, west 3, southwest 2)
+  soil:arable                      outside the box:       946 cells, largest 1   (southwest 574, north 304, west 61, vincentia 6)
+  soil:outcrop                     outside the box:       308 cells, largest 1   (west 155, north 128, vincentia 14, southwest 10)
+  soil:cliff                       outside the box:         0 cells, largest 0
+  soil:ice                         outside the box:         0 cells, largest 0
+  soil:foreshore                   outside the box:         0 cells, largest 0
+  soil:insitu_m                    outside the box:         0 cells, largest 0
+  soil:capability_rain_only        outside the box:         9 cells, largest 1   (north 3, west 3, southwest 3)
+  soil:land_id                     outside the box:     52742 cells, largest 1
+  veg:mix                          outside the box:     40533 cells, largest 244
+  veg:canopy                       outside the box:    818277 cells, largest 0.2738
+  veg:height                       outside the box:    809520 cells, largest 3.819
+composed: out/composed

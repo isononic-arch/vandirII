@@ -316,6 +316,33 @@ Proofs (Intel Xeon 2.10 GHz, 4 cores):
 - The trial without the overlay is kept as the record of the artefact: h differed on 4,322,798 of 12,779,025 cells
   outside the box (34%), by up to 379 m.
 
+**Tides for the island's chain:** the island's chain reads the agreed map's tide solve (the lead's choice, 19 December).
+The island's box is open deep sea, so a small island there cannot change the tide elsewhere, and a fresh whole-map solve
+costs about two hours on this machine. The island's shores take the open-sea tide of the agreed solve around them: a spring range of 4.4 to 4.6 m and a neap
+range of 2.2 to 2.3 m within 0.5 km of its coast (10 to 90%), like the open Atlantic coasts of the Faroes and Iceland.
+
+## The chain with the island laid in (tides, coast, soil, plants)
+
+- **How it was run.** Both chains ran on the same code, checksummed equal: the agreed map's took 7,448 s (7,182 s of
+  it the tide solve); the island map's took 274 s, reusing the agreed tide file.
+- **Composed.** `compose_chain.py` keeps every agreed output outside the box and the island map's inside the box's
+  inner part. Checked: every output outside the box is the agreed one exactly, the vegetation's cells too (2,621,681
+  cells, now 2,637,282 with the island).
+- **The island's plants** (the no-trees rule on): cliffs and scree 40%, tundra and fell 33%, willow and dwarf-birch
+  scrub 11%, snow and ice 6%, coastal grassland 5.5%, blanket bog 2.7%. No woodland.
+
+**The island's true effect outside its box, when the chain is solved over the whole map** (left out on purpose; the
+composed outputs keep the agreed values). One line per stage:
+
+| Stage | What changes outside the box | Why | Real or artefact |
+|---|---|---|---|
+| Tides | nothing measured (the agreed solve is reused) | a small island on open deep sea barely changes a tide | stated simplification |
+| Coast: waves | storm and mean wave height, wave direction and drift on West (32,000 cells), North (9,600), South-west (6,000), New Vincentia (1,300); up to 7.4 m of storm wave height at single cells | the island casts a swell shadow down-swell of it, at 55 to 140 km of map | real in kind (islands do shadow swell); long in reach, since the wave model, like the rain model, measures in map distances |
+| Coast: types | 6,257 coast cells change class (North 3,162, West 1,214, South-west 709, New Vincentia 559); 774 cells of wave-cut platform, 40 of cliff height | follows the waves | as above |
+| Ice age (glacial) | the marine limit on 418,692 cells (North 99,269, West 16,032); raised-beach clay on 270 cells of North | the raised-shoreline surface is interpolated across the map, and the island's ice-age ice adds to it | mostly artefact of a map-wide interpolation |
+| Soil | about 3,000 cells (South-west 1,166, North 933, West 749) | follows the coast's beaches and platforms | as above |
+| Plants | canopy on 806,000 land cells, but by up to 0.15 on North, 0.27 on West and 0.21 on South-west, and under 0.0002 on East and South | more land in the vegetation stage's wide view: continentality (up to 0.05), sea upwind (0.08), salt spray, and through them the seasons (warmest and coldest month up to 0.09 C) | real in kind, tiny in size; reach exaggerated by map distances |
+
 ## What caps the cone, and real twins for an island without an ice cap
 
 **What caps it.**
@@ -465,6 +492,17 @@ What it would leave on this island (all PROPOSAL; real sizes divided by 4.2 acro
 - It goes into the whole map only after Nick has seen it.
 
 ![crater twins](pictures/blast_crater_twins.jpg)
+![crater twins, 1.5 km](pictures/blast_crater_twins_1.5km.jpg)
+
+**For Nick's 64 m list: an andesite rock unit (not added; the rock list is Nick's).** A new `andesite` unit would make the
+island read as what it is, a stratovolcano that can fail sideways:
+- grey-brown lava and ash beds in place of basalt's dark grey;
+- blocks of tuff, andesite-grey stone and gravel instead of basalt and blackstone;
+- in the model, a failure slope of about 0.65 (33 degrees, the rest angle of real cone rubble) in place of basalt's 0.80.
+  That means somewhat gentler flanks and a summit perhaps 100 to 200 m lower, never taller.
+
+It costs one new entry at the end of the rock list (no existing unit's id moves), a colour, block choices for the writer,
+and a whole-map rebuild with the island switched on. With the overlay, no other land changes.
 
 ## Proof that the switch off changes nothing
 
