@@ -657,6 +657,16 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
     return out.astype(np.float32), sed2.astype(np.float32), dict(w=w.astype(np.float32), dep=dep.astype(np.float32), ice=ice.astype(np.float32), carve=lower.astype(np.float32)), stats
 
 
+def on_tile(t, h, sed, lake, bare, keep, cfg=None, log=print):
+    """For sim/iceforms.py: the fabric on a tile's haloed 8 m ground (t is iceforms' cut). Returns h, sed, keep (with the
+    ground before the fabric and the fabric's fields added) and a short report."""
+    names = list(t["world"].cfg["rock"]["units"])
+    h2, sed2, f, stats = apply(h, sed, t["ocean"], t["units"], names, float(t["x0"]), float(t["z0"]), float(t["dx"]), cfg=cfg,
+                               lake=lake, ice_max=t.get("ice_max"), h64=t.get("h64"), bare=bare, world=t["world"], log=log)
+    keep = dict(keep, h_before_fabric=np.asarray(h, np.float32), fabric_w=f["w"], fabric_scree=f["dep"], fabric_carve=f["carve"])
+    return h2.astype(np.float64), sed2.astype(np.float64), keep, dict(seconds=stats["seconds"], exposed_share=stats["exposed_share"])
+
+
 def run_file(src, dst=None, log=print):
     d = dict(np.load(src, allow_pickle=False))
     from sim.tectonics import load_config

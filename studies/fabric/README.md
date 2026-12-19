@@ -91,6 +91,15 @@ obliquely and break off instead of following the contours like terraces.
 Pictures: `pictures/north_wall_2km_vs_real.jpg` (2 km squares, ours before and after beside Naeroy, Eidfjord, Romsdal,
 Aurland, Lofoten, Yosemite), `pictures/north_tile_64m_8m_fabric.jpg`, `pictures/north_wall_oblique.jpg`.
 
+## Do tiles agree?
+
+`python3 -m studies.fabric.seam TILE.npz OVERLAP_KM MARGIN_KM` runs the fabric on two overlapping windows of one tile
+and compares them. On North's fjord tile, land in the overlap more than 1.5 km from either window's edge: 99.4 % within
+1 m (95.7 % within 0.1 m); more than 2.5 km: 99.8 %; within 0.8 km: 91.8 %. The gullies depend on the ground uphill
+and the scree runs up to 1.3 km, so the fabric needs a halo of about 1.5 km. Hence the hook: `sim/iceforms.py` runs it
+on its haloed ground (3.5 km) before cutting the tile, when `fabric.enabled` is true in `config/iceforms.yaml` (off by
+default). The few cells that still differ (max 51 m) are single gullies whose head lies beyond one window.
+
 ## Open flaws (a critic's list)
 
 - Some long planar walls still carry a comb of gullies; relief at 100 to 250 m is still 2 to 4 times below the
@@ -98,5 +107,4 @@ Aurland, Lofoten, Yosemite), `pictures/north_tile_64m_8m_fabric.jpg`, `pictures/
 - Ledges are 56 m apart against 21 to 44 m real.
 - Where the 64 m map carries its diagonal ripple (256 m), the cutting picks it up as a diagonal comb.
 - Gullies reach the lip of flat ground above walls and cut back into it a little.
-- Tiles agree exactly on a test wall; not yet tried on two real overlapping tiles.
 - Granite, sandstone, greywacke, limestone and basalt fabrics are proposals not yet tried on a tile.

@@ -1158,6 +1158,12 @@ def run(name, box_km, cfg=None, log=print, l0=None):
     t["seed"] = int(cfg["seed"])
     mark("base", t0, shape=list(t["h64"].shape))
     h, sed, surf, lake, bare, keep, rep = apply(t, t["h64"].astype(np.float64).copy(), t["sed"].astype(np.float64).copy(), cfg, mark)
+    if cfg.get("fabric", {}).get("enabled"):        # rock fabric on the haloed ground, before the cut (sim/fabric.py; PROPOSAL)
+        from sim import fabric
+        t0 = time.time()
+        h, sed, keep, rep["fabric"] = fabric.on_tile(t, h, sed, lake, bare, keep)
+        surf = np.maximum(surf, h)
+        mark("fabric", t0)
     sl = inner(t)
     land = ~t["ocean"][sl]
     rep["bare_share"] = round(float(bare[sl][land].mean()), 4)

@@ -90,14 +90,17 @@ units:
   north_gneiss: *gneiss
   granite:                       # Yosemite, Lofoten, Lysefjord, Squamish: sheeting and widely spaced vertical joints
     amp_m: 10
+    gully_m: 40                  # granite walls: fewer, deeper chutes between smooth sheeted slabs
     hard_gain: 0.3
     trim_deg: 76
     families:
       - {kind: sheeting, follow_m: 200, spacing_m: [8, 22], stagger: 0.8, contrast: 1.0}
+      - {kind: zone, map_set: 1, wl_m: 350, octaves: 2, stretch: 1.0, edge: 2.0, contrast: 3.0, rough: 0.8}   # smooth domes and slabs against broken ground
       - {kind: joint, turn_deg: 0, dip_deg: 86, spacing_m: [40, 110], stagger: 0.3, warp_m: 10, warp_wl_m: 500, weak: 0.2, slot_m: 10, slot_w_m: 8}
       - {kind: joint, turn_deg: 0, map_set: 1, dip_deg: 84, spacing_m: [50, 140], stagger: 0.4, warp_m: 10, warp_wl_m: 500, weak: 0.12, slot_m: 8, slot_w_m: 8}
   sandstone:                     # Torridon and Assynt tiers: thick beds as cliff bands over soft partings, vertical joints
     amp_m: 8
+    gully_m: 30
     hard_gain: 0.9
     trim_deg: 72
     families:
@@ -106,6 +109,7 @@ units:
       - {kind: joint, turn_deg: 0, map_set: 1, dip_deg: 88, spacing_m: [30, 70], stagger: 0.8, warp_m: 4, warp_wl_m: 250, weak: 0.1, slot_m: 5, slot_w_m: 6}
   limestone:                     # Burren, Verdon: thick beds, cliffs, vertical joints opened by solution
     amp_m: 8
+    gully_m: 25
     hard_gain: 0.8
     trim_deg: 78
     families:
@@ -114,6 +118,7 @@ units:
       - {kind: joint, turn_deg: 0, map_set: 1, dip_deg: 88, spacing_m: [30, 80], stagger: 0.6, warp_m: 5, warp_wl_m: 300, weak: 0.12, slot_m: 6, slot_w_m: 6}
   greywacke:                     # Oregon Coast Range, Paparoa: thin hard beds, close joints, rubbly faces with low relief
     amp_m: 5
+    gully_m: 25
     hard_gain: 0.6
     trim_deg: 62
     families:
@@ -121,6 +126,7 @@ units:
       - {kind: joint, turn_deg: 0, dip_deg: 80, spacing_m: [16, 40], stagger: 0.8, warp_m: 5, warp_wl_m: 200, weak: 0.2, slot_m: 5, slot_w_m: 6}
   basalt:                        # Faroes, Skye trap: lava flows as steps, steep cooling joints
     amp_m: 8
+    gully_m: 30
     hard_gain: 0.5
     trim_deg: 78
     families:
