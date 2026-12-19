@@ -270,6 +270,32 @@ picture only; nothing is written back.
   old, younger than every erosion stage), and the graben's river re-routed round them and over the flows; in the
   picture the river still runs where the region run put it, so its water is left off the cones.
 
+## Round 4 (after the lead's 17:05 review): recipe C settled, dolines, the join
+
+- **Tile 1, recipe C (default), lead at 03cc7e4, notch on:** 10 of 11 numbers inside the range of the eight sharp 10 m
+  dry places (B 8, A 7); the one miss is river concavity 0.60 against at most 0.50 (a 64 m matter, Nick's batch). 97.2 %
+  of the 64 m map's channels over 1 km2 are still 8 m valley bottoms (pass mark 95 %; real places 91.7 to 99.9 %).
+- **Patchwork:** the clumps came from the recipe weight, not the real detail (with the weight divided out the
+  clumpiness falls to 0.17; real Diablo 0.12, John Day 0.19, Book Cliffs 0.29). The weight's rock part now reads the 8 m
+  rock blurred over 60 m instead of the 64 m rock.
+- **Dolines (PROPOSAL):** each bowl is now cut below the lowest point of its own rim, so on a slope it is a closed
+  hollow, not a scoop open downhill. Closed: 99 % (was 24 %), median 3.3 to 3.5 m deep, dry. Against 1 m lidar brought to
+  8 m: Kaibab Plateau 4.9 m, Texas Gypsum Plain 2.9 m. Density 0.68 per km2 placed, 0.85 per km2 detected on gentle
+  ground (real 0.19 Murge to 1.98 Gador; lidar 0.5 to 0.8). No dolines or swallow holes on the crater or its ejecta
+  (Meteor Crater sits on Kaibab limestone and holds none).
+- **The join:** `python3 -m sim.region join east_join east_dry_ice east_crater_ice --box 21,33,-6,7 --cut`. The join's
+  clean-up had filled the crater bowl (1.06 km2, 29 m mean); it now carries the crater, dolines and swallow holes from
+  the owning tile and keeps them open (marked blocks in `join`): 0.12 km2 filled, 1.6 m mean, crater 82.9 m deep.
+- **Seam:** the two tiles agree within 1 m on 77 % of their 220 km2 overlap, but that is all edge effect: 61 % disagree
+  within 1 km of a tile edge, 13 to 16 % at 1 to 3 km, 3 % at 4 to 6 km, none beyond 6 km. The catchment cut hands each
+  catchment to the tile it lies deeper inside: the step across the cut line has median 0.51 m (ordinary neighbouring
+  cells 1.01 m) and 97.2 % of cut-line steps are within the 99th percentile of ordinary steps.
+- **Crater silt flat (open):** the crater sits across a valley on a slope; the rim dams it and the valley upslope has
+  silted to its spill level (0.85 km2, 16 to 21 m of silt). Two tries at a rim breach (a notch cut over the lowest
+  saddle) made machine-cut notches and spokes and were reverted. Options for the lead: move the crater a few hundred
+  metres onto flatter ground; age the crater with the kernel itself for 100,000 years (the real process); or keep the
+  flat as a valley fill behind a dam (as behind the Grand Canyon's lava dams).
+
 ## Plan for all of East (measured)
 
 - 31 tiles of 16 km hold East's land (24 with more than 20 km2). Each is a 24 km box with its margin: on the third
@@ -280,15 +306,10 @@ picture only; nothing is written back.
 
 ## What is still wrong
 
-- The seam with the third cut: 98.5 % within 1 m against the 98.8 % bar. The real detail matches exactly; the ground
-  under it does not (the fourth cut's join).
-- River concavity 0.55 against at most 0.50 real, in both recipes: the 8 m pass's long profiles.
-- Valley shape 0.889, a hair under the real 0.901; the 64 m skeleton kept at 95.4 %, a hair under 95.5 %.
-- Ours is less finely dissected than the 10 m badlands at the shortest scales.
-- Dolines are unverified against real dry karst; the detected hollows on our limestone are mostly swallow holes.
-- The crater's rim stands less proud than Meteor's, because it sits among hills; a flat patch of silt-filled hollows
-  east of its rim.
+- River concavity 0.60 against at most 0.50 real: a 64 m matter for Nick's batch.
+- The crater's silt flat east of its rim (see Round 4); its rim stands less proud than Meteor's among hills.
+- Our dry hills are less finely cut than real 10 m badlands at the shortest scales; the kernel regrows a diagonal
+  grain the notch cannot stop (masking valleys halves the ripple, owned by the grid-grain session).
+- The tiles disagree within 1 to 3 km of their edges; the catchment-cut join is what makes the seam clean.
 - The desert-flood engine closes half the drainage gap; it stays a study (not in `sim/lem.c`).
 - The cones are a picture only until Nick's 64 m batch.
-- Seam 97.5 % on the fourth cut with C: needs the catchment-cut join.
-- Our dry hills are less finely cut than real 10 m badlands; the kernel regrows a diagonal grain the notch cannot stop.
