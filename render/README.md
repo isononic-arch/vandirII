@@ -13,6 +13,8 @@ Measurements and method: `studies/m1/README.md`.
 | `anvil.py` | Reads and writes region files (`.mca`): deflate, none and LZ4 (lz4-java's framing) |
 | `chunks.py` | The purpose-written block writer: a whole region of columns to Minecraft 26.3 chunks, with numpy |
 | `testworld.py` | The M1 test world: a summit-to-sea strip of South-west at 1 m. A plumbing test, not final terrain |
+| `tile.py` | The West test tile (M3): 8 m ground and 8 m soil and plant maps to 1 m blocks over a 4 x 4 km box, with river and creek channels, tidal flat, rock by unit, soil and ground plants (no trees). Settings in `config/tile.yaml`; method in `studies/tile/README.md` |
+| `tile_views.py` | Pictures (surface map, 8 m against 1 m relief, oblique view) and the read-back check for the test tile |
 | `seafloor.py` | The squeeze of the deep sea floor (proposal from the squeeze study), and `top_block_y`: the one vertical convention |
 | `datapack/` | The height pack, the relief-floor water generator and two flat fallbacks (below) |
 
