@@ -75,6 +75,11 @@ incise:                         # gullies cut by a short run of channel cutting 
   k_base: 0.1
   min_deg: 28                   # no gully cutting on ground gentler than this (smoothed over 24 m): no slots across plateau lips
   max_share: 0.8                # no cell cut more than this x the unit's gully_m
+  lip_m: [20, 80]               # couloir heads eat back this far into the gentle lip above a wall, unevenly (scalloped edges)
+  lip_wl_m: 150
+  lip_min_cut_m: 8               # a gully this deep at the wall's top has a head that eats back
+  lip_head_deg: 40              # the head's walls
+  lip_max_m: 50                 # and no hollow deeper than this below the lip
   recentre: true
   recentre_m: 300
 

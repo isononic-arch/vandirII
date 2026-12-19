@@ -200,7 +200,10 @@ def iso_panel(out, specs, km=2.0, angle=0, exag=1.0, title=""):
     from studies.tile.iso import iso
     from studies.fabric.real import load
     tiles = []
+    VIEW = {0: "south", -45: "south-east", 45: "south-west", -90: "east", 90: "west", 180: "north"}
     for sp in specs:
+        sp, _, ang = sp.partition("@")                 # name:fr,fc@angle turns that panel (each wall faces the viewer)
+        a_ = int(ang) if ang else angle
         name, _, at = sp.partition(":")
         if name.endswith(".npz"):
             d = np.load(name)
@@ -212,7 +215,7 @@ def iso_panel(out, specs, km=2.0, angle=0, exag=1.0, title=""):
                 sea = d["ocean"][sl]
                 wet = sea | (lk[sl] if lk is not None else False)
                 rgb = paint(h, sea, lk[sl] if lk is not None else None, 8.0) * 255
-                tiles.append((f"{t} ({cx:g}, {cy:g})", iso(np.where(sea, 0, h) / 8.0, rgb, wet, px=2, exag=exag, angle=angle)))
+                tiles.append((f"{t} ({cx:g}, {cy:g}), from the {VIEW.get(a_, a_)}", iso(np.where(sea, 0, h) / 8.0, rgb, wet, px=2, exag=exag, angle=a_)))
         else:
             h, sea = load(name)
             n = int(km * 1000 / 8)
@@ -220,8 +223,9 @@ def iso_panel(out, specs, km=2.0, angle=0, exag=1.0, title=""):
             r0 = int(np.clip(fr * h.shape[0] - n / 2, 0, h.shape[0] - n))
             c0 = int(np.clip(fc * h.shape[1] - n / 2, 0, h.shape[1] - n))
             hh, ss = h[r0:r0 + n, c0:c0 + n], sea[r0:r0 + n, c0:c0 + n]
+            hh = np.where(np.isfinite(hh), hh, 0.0)
             rgb = paint(hh, ss, None, 8.0) * 255
-            tiles.append((f"{name} (lidar at 8 m)", iso(np.where(ss, 0, hh) / 8.0, rgb, ss, px=2, exag=exag, angle=angle)))
+            tiles.append((f"{name} (lidar at 8 m), from the {VIEW.get(a_, a_)}", iso(np.where(ss, 0, hh) / 8.0, rgb, ss, px=2, exag=exag, angle=a_)))
     nc = min(3, len(tiles))
     nr = int(np.ceil(len(tiles) / nc))
     fig, ax = plt.subplots(nr, nc, figsize=(6.2 * nc, 4.6 * nr), dpi=70)
@@ -231,8 +235,8 @@ def iso_panel(out, specs, km=2.0, angle=0, exag=1.0, title=""):
     for a, (t, img) in zip(ax, tiles):
         a.imshow(np.clip(img, 0, 255).astype(np.uint8))
         a.set_title(t, fontsize=10)
-    view = {0: "south", -45: "south-east", 45: "south-west", 180: "north"}.get(angle, f"{angle} deg")
-    fig.suptitle(f"{title} {km:g} km squares, isometric from the {view}, true height" + (f" x{exag:g}" if exag != 1 else ""), fontsize=12)
+    fig.suptitle(f"{title} {km:g} km squares, isometric, each wall turned to face the viewer, same elevation angle, true height"
+                 + (f" x{exag:g}" if exag != 1 else ""), fontsize=12)
     fig.tight_layout()
     _save(fig, out)
 
