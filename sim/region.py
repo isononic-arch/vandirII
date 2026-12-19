@@ -316,17 +316,20 @@ class Whole:
         f = self.dx // dx
         return up(self.cut(a, box, pad), f, order)[pad * f: -pad * f, pad * f: -pad * f]
 
-    def runoff(self, sea):
-        """Whole-map runoff (m/yr, before the provinces' runoff share) with the sea at `sea`, from the checkpoint's ground.
-        The rain model needs the whole map: a box alone loses its neighbours' rain shadow."""
-        if sea not in self._climate:
-            h = self.ck["h"]
+    def runoff(self, sea, final=False):
+        """Whole-map runoff (m/yr, before the provinces' runoff share) with the sea at `sea`, from the checkpoint's ground
+        (the ground the erosion stages start from), or with final=True from the finished 64 m ground (fourth cut: for the
+        last routing of the finished 8 m ground, as the whole-map run routes its own finished ground). The rain model needs
+        the whole map: a box alone loses its neighbours' rain shadow."""
+        key = (sea, bool(final))
+        if key not in self._climate:
+            h = self.l0["h"] if final else self.ck["h"]
             # exactly as sim/planet.py calls it on the whole map: the climate block with the proposal laid over it, no pad
             # (the whole map is not a region), the map's own origin (fourth cut: the old call used the climate block alone)
             _, _, r = climate(h - sea, self.dx, self.l0["lat"], regions=self.l0["land_id"], pad_km=0.0, origin=(self.x0, self.z0),
                               **climate_settings(self.cfg))
-            self._climate[sea] = r
-        return self._climate[sea]
+            self._climate[key] = r
+        return self._climate[key]
 
     def natural_q(self):
         """The 64 m run's flow without the life-size boost (m3/yr), inverting run.river_boost (great_* off)."""
@@ -789,7 +792,7 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
         h, guided = guide_rivers(h, W.l0, box, dx, float(rg.get("guide_max_m", 3.0)))
         if rg.get("clean_up", False):
             h = clean_stage(h, sed, ocean, lake_level, W, box, dx, rg, stats, mark)
-        P = W.fine(W.runoff(0.0), box, dx, 1).astype(np.float32) * w.runoff_share
+        P = W.fine(W.runoff(0.0, final=True), box, dx, 1).astype(np.float32) * w.runoff_share
         place_inflow(P, W.inflow(box), h, dx, W.dx // dx)
         q, surf_k, ocean_k, recv = route_only(h, P, dx, kept, (int((w.z0 - W.grid.z0) // dx), int((w.x0 - W.grid.x0) // dx)), cfg)
         ocean = sea_mask(h, ocean | ocean_k)
@@ -1209,7 +1212,7 @@ def catchment_units(W, box, a_trunk_km2=2.0):
     r1, c1 = (box[3] - W.z0) // d, (box[1] - W.x0) // d
     recv = W.l0["recv"]
     nyw, nxw = recv.shape
-    P = np.maximum(W.runoff(0.0), 0.05)
+    P = np.maximum(W.runoff(0.0, final=True), 0.05)
     a = (np.clip(W.natural_q(), 0, None) / P / 1e6)[r0:r1, c0:c1]
     sea = W.l0["ocean"][r0:r1, c0:c1]
     rc = recv[r0:r1, c0:c1]
@@ -1389,7 +1392,7 @@ def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box
     t1 = time.time()
     kept = kept_share(w)
     origin = (int((w.z0 - grid.z0) // dx), int((w.x0 - grid.x0) // dx))
-    P = W.fine(W.runoff(0.0), box, dx, 1).astype(np.float32) * w.runoff_share
+    P = W.fine(W.runoff(0.0, final=True), box, dx, 1).astype(np.float32) * w.runoff_share
     place_inflow(P, W.inflow(box), h, dx, W.dx // dx)
     q, surf_k, ocean_k, recv = route_only(h, P, dx, kept, origin, cfg)
     ocean = sea_mask(h, ocean | ocean_k)
