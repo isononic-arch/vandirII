@@ -121,12 +121,15 @@ class RegionColumns:
     biome: (32, 32) array of biome names per chunk, [cz, cx].
     present: optional (32, 32) bool, [cz, cx]: chunks to write. The rest are left out of the region file, and the
         server generates them (a sparse region file).
+    motion: optional int (512, 512) y of the highest block that blocks motion or holds fluid (MOTION_BLOCKING);
+        defaults to `top`. Differs from `top` where a plant (grass, fern) stands on the ground.
     """
     layer: callable
     top: np.ndarray
     floor: np.ndarray
     biome: np.ndarray
     present: np.ndarray | None = None
+    motion: np.ndarray | None = None
 
 
 def encode_region(rx: int, rz: int, cols: RegionColumns, palette: Palette, kind: int = anvil.ZLIB,
@@ -199,6 +202,8 @@ def encode_region(rx: int, rz: int, cols: RegionColumns, palette: Palette, kind:
     # heightmaps: value = y - MIN_Y + 1 of the block above the highest matching block
     top_c = cols.top.reshape(CHUNKS, 16, CHUNKS, 16).transpose(0, 2, 1, 3).reshape(nchunk, 256)
     flo_c = cols.floor.reshape(CHUNKS, 16, CHUNKS, 16).transpose(0, 2, 1, 3).reshape(nchunk, 256)
+    mot = cols.top if cols.motion is None else cols.motion
+    mot_c = mot.reshape(CHUNKS, 16, CHUNKS, 16).transpose(0, 2, 1, 3).reshape(nchunk, 256)
     out = {}
     raw_total = 0
     empty_list = struct.pack(">bi", nbt.END, 0)
@@ -208,10 +213,11 @@ def encode_region(rx: int, rz: int, cols: RegionColumns, palette: Palette, kind:
         cz, cx = divmod(c, CHUNKS)
         hm_top = _heightmap(top_c[c] - MIN_Y + 1)
         hm_floor = _heightmap(flo_c[c] - MIN_Y + 1)
+        hm_mot = hm_top if cols.motion is None else _heightmap(mot_c[c] - MIN_Y + 1)
         n52 = struct.pack(">i", 52)
         hms = (_tag(nbt.COMPOUND, "Heightmaps")
-               + _tag(nbt.LONG_ARRAY, "MOTION_BLOCKING") + n52 + hm_top
-               + _tag(nbt.LONG_ARRAY, "MOTION_BLOCKING_NO_LEAVES") + n52 + hm_top
+               + _tag(nbt.LONG_ARRAY, "MOTION_BLOCKING") + n52 + hm_mot
+               + _tag(nbt.LONG_ARRAY, "MOTION_BLOCKING_NO_LEAVES") + n52 + hm_mot
                + _tag(nbt.LONG_ARRAY, "WORLD_SURFACE") + n52 + hm_top
                + _tag(nbt.LONG_ARRAY, "OCEAN_FLOOR") + n52 + hm_floor + b"\x00")
         secs = sections[c]

@@ -128,15 +128,50 @@ on the new map: New Vanton 3.5 m, the inner sea 2.3 m, the fault strait 2.8 m wi
 capability on West: 130 km2 prime, 229 good and 182 fair arable of 1,082. Files in `out/` dated before 23:00 on
 18 December are from the old map.
 
+Merged on 19 December: soil, plants and farmland on 8 m tiles (`python3 -m sim.tile_chain TILE.npz`, settings in
+`config/fine.yaml`, notes in `studies/chain/README.md`; about 10 minutes and 2.8 GB for the harbour tile; outputs in
+`out/fine/`). It adds Garry oak savanna and camas prairie from natural causes only (a quarter of the dry lowland on
+the range-coast tile), a fog belt, and warmth and rain that follow the 8 m ground while keeping the 64 m means.
+What it found: at 8 m the harbour tile's farmland is less than half what the 64 m map says (prime 1.5 % against
+3.7 %, good 3.1 % against 9.0 %), because real slopes show (median 29 degrees at 8 m against 13 at 64 m; Clayoquot
+is 30); West's forest limit is set by rock and heath, not cold; most of the dry grain land lies east of x -66,
+outside the two tiles built so far.
+
+Merged on 19 December: the 8 m THIRD cut (`studies/region/README.md` "Third cut"; final tiles
+`out/region/L1_harbour_v3_g.npz` and `L1_B_v3_hold.npz`; `L1_harbour_v3.npz` is an earlier, unfixed run). Median
+slope on the range coast 25.0 degrees (real 20.7 to 27.2), river concavity 0.45 (real 0.25 to 0.52), harbour
+narrows 739 m, basin 16.69 km2, no strait, trunk river on its line. Costs: harbour tile 100 minutes and 7.0 GB,
+range coast 46 minutes and 4.6 GB. NOT ready for all of West: gentle ground is dissected like hillside (a bog
+went from 3.1 to 13.3 degrees; the farmland fall reported from the 8 m soil maps is partly this flaw), too many
+faces stand at the failure angle (90th-percentile slope 44 degrees against 36 to 40), and tiles do not match in
+their overlap (75 % within 1 m), so a plain blend would ghost valleys. The fourth cut is on these.
+
+Merged on 19 December: the West test tile as blocks (`python3 -m render.tile write|verify|pictures`, settings in
+`config/tile.yaml`, notes in `studies/tile/README.md`; 4 x 4 km on the harbour's south shore, 100 region files,
+540 MiB, written in 396 s; read back correct in our decoder and in Paper 26.3-277). The hand-over sent to Nick
+(`out/testtile/`) was built on the earlier `L1_harbour_v3.npz`; the rebuild on the final third-cut ground,
+`out/testtile_v3g/` (zip `west_test_tile_regions_USE_THIS.zip`, its own README), was sent to Nick the same day
+as the one to use: decoder read-back right, 308 of 308 Paper checks right. Its shore differs (the low ground at
+the river mouth is land again). Rebuild after the fourth cut too. No trees.
+
 Still running when this was written (check before starting any of them again):
 
 | Work | Where | Branch |
 |---|---|---|
-| 8 m pass, third cut: fine relief from the engine built in, the pin as slow uplift, feathered tile overlaps | worker clone `/tmp/work_region3` | local `m3/region3` |
-| West's climate detail, soil, plants and farmland on 8 m tiles (iteration 4), started 19 December | worker clone `/tmp/work_chain8` | local `m3/chain8` |
+| 8 m pass, FOURTH cut: gentle ground kept gentle, fewer faces at the failure angle, a join along divides and trunk rivers; started 19 December | worker clone `/tmp/work_region4` | local `m3/region4` |
 | North at 8 m: ice forms, today's snow and ice (iteration 6), started 19 December | cloud session `session_01EjhtbwYAEusEzzfe1TJJWb` | `claude/m3-north` |
 | East at 8 m: real-detail collage for dry country, desert floods in our engine, karst, the crater (iteration 7), started 19 December | cloud session `session_01EjhtbwcLFwtJ3Mv63yc1XD` | `claude/m3-east` |
+| West's water at 8 m (iteration 2), started 19 December | cloud session `session_01Ejhtbv83t63BMYGyPrSbPi` | `claude/m3-west-water` |
+| West's coast at 8 m (iteration 3), started 19 December | cloud session `session_01EjhtbyH5vwFAVFdGhM8Au8` | `claude/m3-west-coast` |
+| South-west and South at 8 m (iteration 8), started 19 December | cloud session `session_01EjhtbuuhUWS8ZcKctTr68q` | `claude/m3-southwest` |
+| The Kostati chain, outer ring, middle island and New Vincentia at 8 m (iteration 8), started 19 December | cloud session `session_01EjhtbyHgf6quMPutSbmLPp` | `claude/m3-islands` |
 
+North's state on 19 December, 10:30 UTC: its first all-of-North run (commit 32f4892 on `claude/m3-north`) was made
+on the off-base map and before the lead's review reached it. It is development only: do not show or merge it.
+The session is now rebuilding on the agreed map and reworking one fjord tile (cirques only at valley heads, the
+rows of bumps, wall gullies and cliff bands, ragged lakes).
+
+The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
 ## The agreed whole map and how to check it
@@ -148,20 +183,33 @@ Run it after every rebuild and before building anything on a map. Before merging
 (on 19 December a change made for the 8 m pass altered the 256 m and 128 m stages, the island box showed nothing,
 and two side sessions rebuilt a continent with 8,051 km2 of land). The first two stages of a true build print
 `256 m: ... highest 1597 m ... land 9698 km2` and `128 m: ... highest 1890 m ... land 10945 km2`: a two-minute
-early warning.
+early warning. Confirmed on 19 December: with the fix, the East session's rebuild on another machine (Xeon 2.30 GHz;
+the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not been tried.
 
 ## Waiting on Nick
 
 - The batch of changes that need the 64 m whole map (held for Nick with pictures; nothing applied):
   1. East's missing puy cones.
   2. 16 km2 of South-west's land still labelled `sea_floor`.
-  3. North has no icefield on today's climate (found by the North session, 19 December): North lies at 54 to 58 N
-     with a coast near 9.9 C and its 1,200 to 1,400 m plateau near +2.4 C (Ben Nevis at 1,345 m: -0.3 C; Finse at
-     1,222 m: -2.1 C), so the snowline is 1,900 to 2,400 m and only 0.9 km2 of glacier stands on the 1,643 m summit.
-     That is what Scotland has at the same latitude and warmth (no glaciers). The checklist's icefield (item 1.17)
-     needs uplands 3 to 4 C colder: Nick's choice between a realistic Scotland-like North without an icefield and a
-     colder North (a cold current, or North set further north).
-- Where to stop (question 5 of the iteration plan) was not answered: the default stands (maps, views, drop reports; no blocks).
+  3. North has no icefield on today's climate and Nick ruled on 19 December that it stays so ("Yes keep Scotland."):
+     North is as warm as Scotland, with late snow and one small summit glacier. His idea for ice today, "Make small
+     island up northwest real distant that is cold maybe", is being prepared as a proposal on a region run (the
+     far north-west corner is open sea 930 to 1,340 m deep at 60 to 63.6 N, about 7.5 C at sea level).
+- Questions from the 8 m soil-and-plants work (defaults in use until Nick answers): were West's prairies and oak
+  savannas kept open by people burning, as on the Willamette and Saanich (lore; default: natural openings only)?
+  Should the plant communities' European names (beech forest, Celtic rainforest, laurel forest) be renamed or
+  re-cast for this land (default: kept)? The 64 m summers are wetter than the real dry-summer coasts (summer rain
+  share about 0.40 against 0.20 to 0.27 at Victoria and the Willamette): a 64 m climate question for the batch.
+- The cold island proposal is ready for Nick (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
+  carries copies of the North session's `sim/snow.py` and `sim/iceforms.py`, so merge North first; README and
+  pictures in `studies/layout/cold_island/`; switch `CI_PROPOSAL` off; whole map SAME with it off). Recommended
+  variant A: an ice-capped volcano, 52 km2, summit 1,212 m, 15.4 km2 of ice with 0.6 km of ice front at the sea,
+  made possible by a tongue of polar-front water 3.5 C colder (the size of the Iceland-Faroe front) that fades out
+  26 km before North's shore. It sits 24 km of map from North (about 100 km real). B: a gneiss alpine fragment,
+  31 km2, 1,543 m. C: a low tundra table, no ice. Open: which design; inside the frame or grow it 12 km west and
+  north (about 11 % more cells) for 35 km; its north tip is 1.1 km from the frame edge and must move 2 to 3 km
+  south if the frame stays; names and lore. Not yet run on the whole map with the switch on.
+- Nick asked for one West test tile as blocks ("Write test tile !", 19 December); no blocks at scale.
 - Storage: Nick ruled "proceed without space as a concern" for now. Facts for later: the whole map as measured is
   about 420 GiB of region files; his server already uses about 187 GB (his panel, 18 December), which is the current
   world; the new world replaces it, nearly fresh apart from plugins. He put the hosting choice on the backlog; Bloom's Performance
@@ -212,6 +260,10 @@ on 19 December).
   earlier note said. Check against `numbers.csv` before relying on either.
 - Agents cannot use git worktrees here. Give each worker a scratch clone in `/tmp`, have it commit on a local branch,
   then fetch and merge that branch.
+- A message to a cloud session waits in its queue until that session's turn ends, unless it is sent with
+  priority `next`. On 19 December North worked for four hours without seeing five messages, ran a whole land on
+  the wrong base and against a hold. Send with priority `next`, and confirm with `list_events` that an order
+  landed before counting on it.
 - Nick asked not to be reminded about making the repository private.
 
 ## Working with Nick
