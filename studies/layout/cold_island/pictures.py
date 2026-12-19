@@ -375,7 +375,9 @@ def fig_blast(plain: Path, blasted: Path):
     axs[1].text(0.02, 0.02, f"summit {brep['old_summit_m']} -> {brep['new_summit_m']} m; crater {brep['crater_cells']} cells (64 m), floor "
                 f"{brep['crater_floor_m'][0]}-{brep['crater_floor_m'][1]} m\nslide {brep['slide_on_land_km3']:.3f} km3 laid at the north foot, "
                 f"{brep['new_land_km2']:.2f} km2 new land; {brep['lahar_valleys']} mudflow valleys\n"
-                "grey: blast crater, breach, slide hummocks, mudflows; white: lasting snow; blue: glacier",
+                "grey: blast crater, breach, slide hummocks, mudflows; white: lasting snow\n"
+                "blue: design A's one small glacier (0.5 km2, upper south-west slopes, in both panels);\n"
+                "the new blast crater has no glacier, only a few patches of lasting snow",
                 transform=axs[1].transAxes, fontsize=8, va="bottom", bbox=dict(fc="white", alpha=0.85, lw=0))
     ax = axs[2]
     ax.set_aspect("equal")

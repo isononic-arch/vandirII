@@ -323,7 +323,8 @@ range of 2.2 to 2.3 m within 0.5 km of its coast (10 to 90%), like the open Atla
 
 ## The chain with the island laid in (tides, coast, soil, plants)
 
-- **How it was run.** Both chains ran on the same code, checksummed equal: the agreed map's took 7,448 s (7,182 s of
+- **How it was run.** Both chains ran on the same code, checksummed equal: the soil code from before North's merge
+  (the 17:03 copy), so the table compares like with like, not with the lead branch's newer soil code. The agreed map's took 7,448 s (7,182 s of
   it the tide solve); the island map's took 274 s, reusing the agreed tide file.
 - **Composed.** `compose_chain.py` keeps every agreed output outside the box and the island map's inside the box's
   inner part. Checked: every output outside the box is the agreed one exactly, the vegetation's cells too (2,621,681
