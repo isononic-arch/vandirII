@@ -25,5 +25,11 @@ WHAT TO SEND THE LEAD (send_message to session_01EjhtbxhMv1xLxNzfu263EG; bullets
 - At the end: what is built, what is measured, what is open, questions for Nick with the default you used.
 Then keep working on the open flaws while you wait; do not sit idle.
 
+PICTURES (added 19 December, Nick's wish): show an isometric view wherever you show a picture. Use
+`studies/tile/iso.py`: the function `iso(h, rgb, wet, px, elev_deg, exag, angle)` paints any raster as blocks seen from
+above and one side, with every step's vertical face drawn (heights in cells; `angle=-45` is a view from the
+south-east). Give a wide view and a close one of each scene, with water and drained, true height and, on flat
+ground, heights x3 (say so in the title), beside the same view of a real place.
+
 YOUR TASK
 It is in the brief file the lead named when it started you (one of the other files in this folder).
