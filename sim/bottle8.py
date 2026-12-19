@@ -30,7 +30,9 @@ def smoothstep(t):
     return t * t * (3 - 2 * t)
 
 
-def build(d, c):
+def build(d, c, gap_only=False):
+    """gap_only: the rim was built before the 8 m run (stamped into private copies of the 64 m map) and eroded by it;
+    only the breach (its sill and fallen blocks) is cut now, into the eroded rim."""
     h = d["h"].astype(np.float32).copy()
     h_in = h.copy()
     dx = float(d["dx"])
@@ -61,8 +63,9 @@ def build(d, c):
     # the rim across the mouth: bay water within W of the open sea becomes a ridge of tuff, highest in its middle
     open_sea = sea & ~bay
     dopen = ndi.distance_transform_edt(~open_sea) * dx
-    t = dopen / W
-    from studies.relief.common import fbm
+    from studies.relief.common import fbm, gradient_noise
+    Wl = W * (1 + c["rim_width_vary"] * np.clip(gradient_noise(X, Y, 800.0, 79) / 0.3, -1, 1))   # thicker and thinner
+    t = dopen / Wl
     wobble = np.clip(1 + 0.35 * fbm(X, Y, 400.0, 24.0, 2.6, 77), 0.5, 1.5)       # a ragged crest
     rim0 = bay & (t < 1)
     # where the breach will be: the mouth cell nearest the chosen bearing
@@ -77,17 +80,21 @@ def build(d, c):
     H = float(np.percentile(h[attach], 75)) if attach.any() else c["rim_top_m"]
     H = min(max(H, 10.0), c["rim_top_m"] * 2)
     crest = H * (c["breach_low"] + (1 - c["breach_low"]) * smoothstep(dg / (0.7 * L)))
+    # saddles and knobs along the rim (Hanauma's and Molokini's crests rise and fall by half their height)
+    crest = crest * np.clip(1 + c["crest_vary"] * fbm(X, Y, 600.0, 120.0, 2.0, 80), 0.35, 1.5)
     # a tuff ring: a long gentle outer apron (t near 0, the open sea) and a steep inner wall (t near 1, the basin)
     tc = np.clip(t, 0, 1)
     pk = c["crest_at"]
     ridge = crest * np.where(tc < pk, smoothstep(tc / pk) ** 1.4, smoothstep((1 - tc) / (1 - pk))) * wobble
     stats_rim = dict(crest_headland_m=round(H, 1), rim_length_m=round(L))
     rim = bay & (t < 1)
-    h = np.where(rim, np.maximum(h, ridge - 2.0), h)
+    if not gap_only:
+        h = np.where(rim, np.maximum(h, ridge - 2.0), h)
     # the outer apron runs on under the sea as a talus of tuff and blocks
     dbay = ndi.distance_transform_edt(~rim) * dx
     apron = open_sea & (dbay < c["apron_m"]) & ndi.binary_dilation(rim, iterations=int(c["apron_m"] / dx))
-    h = np.where(apron, np.maximum(h, -2.0 - dbay * np.tan(np.radians(25))), h)
+    if not gap_only:
+        h = np.where(apron, np.maximum(h, -2.0 - dbay * np.tan(np.radians(25))), h)
     # the gorge: from the mouth point nearest the chosen bearing, straight out through the rim
     b = np.radians(c["mouth_bearing_deg"])
     mouth = rim & (t < 0.25)
@@ -97,21 +104,28 @@ def build(d, c):
     gx, gy = X[ys[i], xs[i]], Y[ys[i], xs[i]]
     along = (X - gx) * np.sin(b) - (Y - gy) * np.cos(b)
     across = (X - gx) * np.cos(b) + (Y - gy) * np.sin(b)
-    half = c["neck_width_m"] / 2
-    from studies.relief.common import gradient_noise
+    # a narrow rocky gap of uneven width, winding; a sill where it crosses the crest line, deeper inside and out
+    half = c["neck_width_m"] / 2 * (1 + c["neck_width_vary"] * np.clip(gradient_noise(along, np.full_like(along, 5.0), 150.0, 81) / 0.3, -1, 1))
     across = across - c["neck_wander_m"] * gradient_noise(along, np.zeros_like(along), 400.0, 78)   # a gorge winds
     gorge = (np.abs(across) < half + 3 * dx) & (along > -2.0 * W) & (along < 1.0 * W) & (dopen < W + 80)
-    floor = -c["neck_depth_m"] * smoothstep((half + 3 * dx - np.abs(across)) / (3 * dx))
+    a_sill = float(np.median(along[rim & (np.abs(t - c["crest_at"]) < 0.1) & (np.abs(across) < half)])) if (rim & (np.abs(t - c["crest_at"]) < 0.1) & (np.abs(across) < half)).any() else 0.0
+    depth_along = c["sill_depth_m"] + (c["neck_depth_m"] - c["sill_depth_m"]) * smoothstep(np.abs(along - a_sill) / (0.6 * W))
+    floor = -depth_along * smoothstep((half + 3 * dx - np.abs(across)) / (3 * dx))
+    # fallen blocks from the gap's walls lie on its floor (never shallower than blocks_top_m)
+    blocks = gorge & (np.abs(across) < half) & (gradient_noise(X, Y, 40.0, 82) > 0.18)
+    floor = np.where(blocks, np.minimum(floor + c["block_m"], -c["blocks_top_m"]), floor)
     h = np.where(gorge & (h > floor), floor, h)
     # soften the edges of the change (no stair steps where the new rim meets the old floor)
     zone = ndi.binary_dilation(rim | gorge | apron, iterations=4)
     delta = ndi.gaussian_filter(np.where(zone, h - h_in, 0.0), 1.0)
     h = np.where(zone, h_in + delta, h)
-    basin = bay & ~rim
+    basin = bay & ~rim & (not gap_only)
     h = np.where(basin, np.minimum(h, -c["basin_depth_m"] * smoothstep(ndi.distance_transform_edt(basin) * dx / c["basin_slope_m"])), h)
     ocean = (sea & ~(h > 0)) | (gorge & (h < 0))
     stats = dict(**stats_rim, bay_km2=round(float(bay.sum() * dx * dx / 1e6), 2), basin_km2=round(float((basin & (h < 0)).sum() * dx * dx / 1e6), 2),
-                 rim_raised_km2=round(float((rim & (h > 0)).sum() * dx * dx / 1e6), 2), gorge_at_km=(round(gx / 1000, 2), round(gy / 1000, 2)))
+                 rim_raised_km2=round(float((rim & (h > 0)).sum() * dx * dx / 1e6), 2), gorge_at_km=(round(gx / 1000, 2), round(gy / 1000, 2)),
+                 sill_depth_m=c["sill_depth_m"], crest_max_m=round(float(h[rim].max()), 1) if rim.any() else None,
+                 crest_min_on_rim_m=round(float(np.percentile(h[rim & (np.abs(t - c["crest_at"]) < 0.1) & ~gorge], 5)), 1) if (rim & ~gorge).any() else None)
     return h, ocean, stats
 
 
@@ -121,7 +135,7 @@ def main(argv):
     if not c["enabled"] and "--force" not in argv:
         sys.exit("bottle8 is a proposal and switched off (config/islands.yaml bottle8.enabled); --force to draw it for pictures")
     d = dict(np.load(path))
-    h, ocean, stats = build(d, c)
+    h, ocean, stats = build(d, c, gap_only="--gap-only" in argv)
     d["h"], d["ocean"] = h, ocean
     d["surf"] = np.where(ocean, np.maximum(h, 0), np.maximum(d["surf"], h))
     out = path.with_name(path.stem + "_bottle.npz")
