@@ -23,11 +23,52 @@ grid:
     L2: 1    # tile
 
 vertical:
-  sea_level: 63     # vanilla
+  sea_level: 63     # vanilla: the top water block is y 62 and a player's feet stand at y 63 on the shore (Nick, 18 December 2026)
+  water_top_y: 62   # the top water block, in the writer and every generator (Nick: "fill to 62 for consistency with vanilla").
+                    # One convention (render/seafloor.py, top_block_y): the top solid block of ground h metres above the
+                    # sea is y 62 + round(h) (feet at y 63 + h); a sea floor of game depth D blocks has its top block at
+                    # y 62 - round(D), with D blocks of water above it
   floor_y_max: -64  # the old-town peninsula needs y -64 to exist
-  floor_y: -64      # working choice by Nick, 18 December 2026, to keep the world file small (file size still to be measured).
+  floor_y: -64      # settled by Nick, 18 December 2026 ("We don't need anything more than that"), to keep the world file small.
                     # The sea is at most 127 blocks deep; anything deeper lives in lore. The deep sea floor must keep some
                     # relief, so depths are to be squeezed into that room, not cut off flat (method not chosen yet)
   top_y_min: 703    # the live server's top; the peninsula must copy in uncut
   top_y: 2031       # settled by Nick, 18 December 2026: the tallest world Minecraft allows (a dimension is at most 4,064 blocks,
                     # y -2032 to y 2031). The map's highest summit (1,859 m) is y 1922. The M1 height test must still prove the PC runs it
+
+  # PROPOSAL (study/squeeze, 18 December 2026; not settled, not used by any stage): the squeeze of the deep sea floor.
+  # True depth down to knee_m stays one block per metre; deeper floor is squeezed smoothly into the blocks left above
+  # floor_y + margin_blocks, never reaching them. Function: render/seafloor.py. Study and numbers: studies/seafloor/README.md.
+  squeeze:
+    curve: relief             # which candidate: tanh, softlog or relief
+    knee_m: 60                # true to this depth: harbours, reefs, atoll lagoons (Bikini about 55 m), the inner shelf
+    margin_blocks: 9          # y -64 bedrock, stone and 2 blocks of sand or gravel up to y -56: the floor surface stays at y -55 or above
+    generator_depth_blocks: 115   # the flat water generator's floor: y -52, about 1,030 m true on the relief curve
+    softlog_a: 77.5           # the softlog curve's scale in metres, fitted so 1,600 m lands 1 block above the limit
+    # The relief curve's slope in blocks per metre at true depths (m), linear between knots. From 60 to 1,000 m it follows
+    # this whole map's contour length per metre of depth (studies/seafloor/squeeze.py, fit_relief): blocks go where the
+    # floor has relief. Below 1,000 m (the top of the abyss here) the last 4 blocks close on the limit, so the abyss is
+    # nearly flat and the generator can take it over.
+    relief_knots: [[60, 1.0000], [65, 0.8261], [70, 0.6837], [75, 0.5671], [80, 0.4717], [90, 0.3294], [100, 0.2338],
+                   [115, 0.1459], [130, 0.0971], [150, 0.0638], [175, 0.0455], [200, 0.0378], [250, 0.0321], [300, 0.0301],
+                   [400, 0.0291], [500, 0.0295], [600, 0.0296], [700, 0.0287], [800, 0.0286], [900, 0.0307], [1000, 0.0400]]
+
+# PROPOSAL (M1 test kit, 18 December 2026; not settled, for the lead to enter in DECISIONS.md with Nick).
+# Block writing and the water generator. Measurements: studies/m1/README.md; comparison: render/README.md.
+render:
+  minecraft_version: "26.3"     # Paper 26.3 build 277 tested
+  data_version: 5023            # from the 26.3 server jar's version.json
+  pack_format: 121              # data pack format for 26.3
+  writer: purpose_written       # render/chunks.py; amulet-core 1.9.54 is the independent reader and fallback
+  region_compression: deflate   # level 6. LZ4 doubles the file of high ground (chunks spill past one 4 KiB sector)
+  # Nick's ruling (18 December 2026, via the lead): a subtly noisy generated floor near y -50, not a flat one.
+  water_generator: vandir_sea_relief    # render/datapack; dimension override; flat vandir_sea_dimension kept as fallback
+  generator_floor_y: -50        # centre of the noisy floor; measured on the server: y -54 to y -45, 1st to 99th percentile
+                                # y -52 to y -46, mean -49.2, gravel patches on 13 to 22% of it
+  level_seed: 20261215          # MUST be the server's level-seed: the generated floor depends on it, and the hand-over
+                                # band is sampled from a server with this seed
+  handover_band_m: 448          # written floor converges on the generator's sampled floor over this distance
+  handover_floor_y: -50         # written tiles hand over where their floor comes down to y -50 (true depth 932 m on the
+                                # relief squeeze, 415 m softlog, 145 m tanh, 112 m with no squeeze); vertical.squeeze is
+                                # unchanged: its generator_depth_blocks would become 112 for this generator
+  sparse_regions: true          # region files hold only the chunks we wrote; render/cleanup.py removes the rest

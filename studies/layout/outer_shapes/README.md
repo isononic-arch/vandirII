@@ -171,3 +171,12 @@ north shore carries a thin hooked spit; the main channel is still straighter tha
 The range: the new coast hills take the west wind's rain before it reaches the range (2.1 m a year at the summit fell to
 1.1), so the range wore down less and stood 270 to 390 m higher. `west_coast_range` uplift is now 0.72 (was 0.95),
 written by `build.py`.
+
+## New Vanton: strait, mouth and farmland (18 December). NOT ADOPTED
+
+Nick, 18 December 2026: "Option 1 it is. No strait". The code is kept, switched off (`NV_PROPOSAL = False`).
+
+Drawn as a proposal only, on region runs: a strait from the harbour basin over the range to the bay east of the horn,
+the outer channel opened to the south-west, and farmland. The section marked PROPOSAL in `west_coast.py` builds it
+(with `NV_PROPOSAL = True`; `False`, as committed, gives the design above exactly). Pictures, numbers and what did not work:
+`studies/layout/new_vanton_strait/README.md`.

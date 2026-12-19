@@ -1684,6 +1684,38 @@ climate:
   open_sea_rain_22n_m: 1.0        # open-sea rain at 22 N and south: 1.0 to 1.4 m on the low Lesser Antilles (PROPOSAL, island arc)
   trade_moisture_from_sea: true   # the trade wind carries the water its own warm sea lets it hold (Clausius-Clapeyron), not a 6 C air mass's (PROPOSAL)
 
+# Climate fixes (studies/climate/README.md): approved and switched on by Nick on 18 December 2026. Off, the whole map
+# comes out exactly as without this block. Try it without editing: VANDIR_SET="climate_proposal.enabled=true" python3 -m sim.planet full
+# When on, the settings under `climate` here are laid over the block above (sim/climate.py, settings()).
+climate_proposal:
+  enabled: true                   # switched on by Nick on 18 December 2026 (DECISIONS.md)
+  ice_keeps_old_temperature: true # the ice ages keep the air they were tuned on, so the ice reaches where it does now
+                                  # (the warmer present needs a deeper ice-age cooling by the same amount: same ice)
+  climate:
+    # sea-level annual mean by latitude, from real windward coasts on the warm side of an ocean (was 27 - 0.48 x (lat - 15)):
+    # Funchal 19.6 C at 32.6 N, Ponta Delgada 17.6 at 37.8, A Coruna 14.8 at 43.4, Brest 11.7 at 48.4, Valentia 10.9 at 51.9,
+    # Stornoway 8.3 at 58.2, Bergen about 8 at 60.4, Torshavn 6.8 at 62. South of 22 N it is the old line (coral is unchanged)
+    sea_temp_table: [[14, 27.48], [22, 23.64], [26, 22.4], [30, 20.6], [34, 19.0], [38, 17.3], [42, 15.4], [46, 13.3],
+                     [50, 11.4], [54, 10.0], [58, 8.6], [62, 7.0]]
+    mass_elev_c_per_km: 1.5       # big mountain masses warm the air over them: deg C per km of mean ground height around
+    mass_elev_km: 10              # over about this radius of world (about 40 km of real country)
+    belt_wobble_deg: 0.4          # the rain belts wander about this many degrees of latitude about their mean (at most twice it)
+    belt_wobble_km: 30            # over this length of world (about 130 km of real country)
+    inland_dry_share: 0.05        # background rain falls by up to this share where little sea lies upwind
+    inland_km: 25                 # sea air fades over this much land
+    floor_rise_per_km: 0.8        # the driest a lee gets rises by this share per km of smoothed ground height above floor_ref_m
+    floor_ref_m: 200              # and is never lower than before (rain where each dry community leads stays within about 10%)
+    floor_smooth_km: 3
+  veg:                            # laid over config/veg.yaml when on (sim/veg.py, load_cfg): the seasons only, no plant threshold
+    large:                        # how island-like a place is (sim/climate_fine.py, island_index)
+      wide_km: 15                 # sea share within about 15 km of world (about 60 km of real country)
+      island_sea: [0.3, 0.65]     # none at the first share, fully island-like at the second
+      island_km2: [3000, 1500]    # and only on lands smaller than this: East (about 3,400 km2), the old continent, keeps its
+                                  # continental seasons; North, West, South-west (1,000 to 1,250 km2) and the islands do not
+    seasons:
+      swing: {island_cut: 0.8}    # up to 80% of the continentality is cut from the seasonal swing of island-like places: a big
+                                  # island's lee coast stays oceanic (Akureyri, Santa Cruz de Tenerife, Aberdeen)
+
 # Coral and carbonate banks, grown after the erosion run where the sea is warm. Read by sim/reef.py.
 carbonate:
   warm_south_of_deg: 29.5         # reefs break the swell south of this latitude (sim/planet.py); where coral grows is set below
@@ -1749,6 +1781,7 @@ ice:
 run:
   boxes:                          # regions that can be run alone for a quick look: x0, x1, y0, y1 in world km
     northwest: [-112, -22, -96, -2]    # North and West overlap in latitude, so they run together
+    nv_trial: [-106, -38, -58, -4]    # West and the south of North, for quick New Vanton trials (PROPOSAL, studies/layout/new_vanton_strait)
     east: [-22, 76, -62, 42]
     southwest: [-112, -34, -16, 54]
     arc: [-108, 100, 40, 133]
@@ -1794,6 +1827,124 @@ run:
   wave_fetch_km: 5.0              # how far upwind the sea must be open for a shore to count as exposed
   climate_every: 20               # steps between rainfall updates
   seed: 0                         # changes every random draw of the erosion kernel (river routing, the delta walker), nothing else
+
+region:                           # the regional pass at 8 m (sim/region.py; PROPOSAL, M3). Driver settings only: no layout here
+  margin_km: 4.0                  # extra ground simulated round each box, so the box edge (a fixed boundary) is far from the tile
+  edge_km: 1.0                    # band along the box edge eased back to the 64 m ground after each refinement burst
+  steer_km: 1.0                   # wavelengths longer than this are pinned to the 64 m ground while the grid is refined
+  levels:                         # refinement bursts at the long-term sea level: cell size m, years per step, steps
+    - [32, 2500, 12]
+    - [16, 1000, 12]
+    - [8, 500, 12]
+  sea_dt_max: 1250                # longest time step of the sea-level cycle at 8 m (waves undercut at most one cell a step)
+  kd: 0.002                       # soil creep, m2/yr (the kernel's default 0.02 is felt only at 8 m: over the sea-level cycle it
+                                  # rounded off every hollow narrower than about 150 m. Real creep is 0.001 to 0.01 m2/yr; on land
+                                  # squeezed 4.2 times it acts 17.6 times faster on a hill of the same height, so 0.02 / 17.6 = 0.0011)
+  uplift_share: 0.0               # share of the rock uplift felt at 8 m. Off: over a few hundred thousand years at 8 m uplift
+                                  # raises ridge cells faster than fine-cell erosion takes them down (the tool comparison measured
+                                  # summits up 13 to 87 m in 30,000 years); the big shape comes from the 64 m run and the pins instead
+  sc_factor: 1.5                  # the rocks' slope limits (set at 64 m) as tangents times this at 8 m: gneiss 41 -> 53 degrees
+  sc_min_deg: 30                  # ... and no rock gentler than this (soil-mantled slopes in wet ranges stand at 30 to 35 degrees)
+  sc_max_deg: 65                  # ... nor steeper
+  ice_dx: 32                      # the ice ages run on this grid (memory: the ice step needs about 400 bytes a cell)
+  ice_context_km: 12              # ... reaching this far beyond the box, so ice from the ranges outside flows in
+  final_steer: true               # after the ice, pin the long wavelengths to the finished 64 m ground (coast, troughs, summits)
+  guide_rivers: true              # hold the 64 m rivers (10 m wide and more) to their courses across flats, lowering ground by at most
+  guide_max_m: 3.0                # ... this much; then route the water again over the finished ground
+  chunk: 4                        # kernel steps between updates of rock, erodibility and wave exposure
+  # Fixes of 19 December (PROPOSAL, studies/region/README.md "Second cut"):
+  fetch_waves: true               # wave attack scaled by fetch-limited wave power: a harbour with 3 km of fetch gets about 2 % of an
+  fetch_max_km: 40                # ... open coast's; fetch walked in 16 directions this far, weighted to the wind
+  fetch_dx: 128                   # ... on this grid
+  fetch_open: 0.6                 # ... the power share (0 to 1) that counts as fully open (a straight coast facing the wind gets about 0.75)
+  wave_sub: 16                    # a soft cliff may retreat up to this many 8 m cells in one step (the kernel used to stop at one)
+  fill_hollows: true              # closed hollows with no cause to hold water (not dug by ice, not a lake on the 64 m map) are filled
+  fill_grade: 0.0005              # ... falling to their outlet at this slope (0.5 m a km, a lowland river's fall)
+  fill_relief_m: 0.4              # ... with bars and swales this high (position-keyed noise), so creeks wander across the fill
+  fill_relief_km: 0.15            # ... this far apart
+  drape_m: 6.0                    # mud fills narrow low-stand channels on drowned floors by up to this much
+  drape_width_m: 64               # ... channels narrower than this
+  drape_below_m: 2.0              # ... on sea floor deeper than this
+  # Third cut of 19 December (PROPOSAL, studies/region/README.md "Third cut"):
+  relief:                         # fine relief from process (the fine-relief study's candidate A) after the 64 -> 8 m refinement
+    enabled: true
+    years: 120000                 # model years at the long-term sea level; with k_factor this stands for about a million years
+    dt: 500
+    nudge_every: 10               # steps between recomputing the pin's uplift field
+    k_factor: 10.0                # erodibility x this on hillsides and small valleys ...
+    k_fade_km2: [0.3, 3.0]        # ... fading to x1 between these 64 m drainage areas (trunk rivers were graded at 64 m)
+    a_ch_m2: 2000                 # channel heads (runoff-weighted area); below it creep and slope failure shape the ground
+    kd: 0.005                     # soil creep, m2/yr (Oregon Coast Range about 0.003 to 0.005, from memory), nonlinear with
+    nl_creep: 1.0                 # ... critical slope = this x the 8 m failure slope (sc8_deg in config/relief.yaml)
+    a_lat_km2: 0.3                # bank erosion and floodplains from this drainage area up
+    in_sea_cycle: true            # keep the 8 m failure angles, channel heads, nonlinear creep and faded k in the sea-level cycle
+    sc_floor_factor: 1.15         # the 8 m failure slope is never gentler than 1.15 x the 64 m ground's own slope there (fourth cut: was 1.1; x the bed factor, 0.96 on average) (West's range
+                                  # stands at a median 44.5 degrees above 1,000 m at 64 m; the per-rock angles alone chopped it down)
+    lake_guard_m: 300             # no speed-up on and within this of the 64 m lakes: a lake's sill is rock, not a hillside gully
+    # Fourth cut of 20 December (PROPOSAL, studies/region/README.md "Fourth cut"):
+    gentle_deg: [4, 9]            # ground the finished 64 m map holds under 4 degrees (over one 64 m cell) gets no speed-up and
+                                  # ... only gentle_rough_share of the refinement and starting roughness, fading back by 9 degrees
+                                  # (real lowlands: 80 to 99 % of 8 m ground under 5 degrees, studies/region/lowland.py)
+    gentle_rough_share: 0.15
+    ach_by_slope:                 # channel heads move with slope (Montgomery and Dietrich 1988, A tan^2 = const): a_ch_m2 at
+      ref_deg: 18                 # ... this 64 m slope, larger on gentler ground (iteration 1: was 25; small tiles: 15 gave drainage
+                                  # ... density +11 %, 20 gave +5 %, the share of gentle ground under 5 degrees -1.7 and -0.7 points),
+      max_m2: 500000              # ... at most this (lowland channel heads: 0.1 to 1 km2)
+    sc_noise: 0.15                # spread of the 8 m failure slope from place to place (the study's 0.25 put whole faces at 52 degrees)
+    strata:                       # hard and soft beds step the failure slope: cliff bands over gentler soft beds, not whole faces
+      share_hard: 0.25            # ... share of the thickness that is hard
+      hard: 1.55                  # ... failure slope (tan) x this on hard beds (granite 46 -> 58 degrees)
+      soft: 0.85                  # ... and x this on soft beds (granite 46 -> 41, greywacke 39 -> 35); a face of many beds
+                                  # ... stands at about 0.96 x the rock's angle on average
+      period_m: [50, 150]         # ... bed thickness (hard plus soft), varying from place to place
+      wander_m: 30                # ... beds follow the design's dip wander
+      thickness_wander: 0.6       # iteration 1: each bed's hard share x (1 +- this) and hard beds pinch out sideways into lenses
+      lens_m: 600                 # ... this long, so faces show uneven ledges, not evenly ruled stripes
+  inflow_steps: 4                 # iteration 1 (PROPOSAL): a river entering the box puts its water on the 8 m ground 4 64 m cells
+                                  # ... down its 64 m course, where it runs in its own valley (the first cell's lowest point can drain
+                                  # ... to another valley: on West's dry side a river lost 91 to 96 % of its flow that way)
+  pin_as_uplift: true             # the long-wavelength pin applied as slow uplift or sinking over each chunk of steps, not at once
+  pin_memory: 0.5                 # ... with memory: the uplift also keeps up with the erosion it met in earlier chunks (0 = plain relaxation)
+  pin_years: 5000                 # ... recomputed this often in the sea-level cycle (the relief stage: every relief.nudge_every steps)
+  summit_guard: 0.008             # on the dome round each 64 m summit the pin lifts the ground to at most 1.008 x the summit
+  summit_clip: true              # iteration 1 (PROPOSAL): after the last pin, no 8 m ground above the guard's height anywhere within
+                                  # ... a kilometre of a 64 m summit, not only on its dome (west_1: a spire stood 2.2 % above its summit)
+  summit_clip_band_m: 10.0       # ... ground over the cap is squashed into the last 10 m under it, so a spire stays a peak, not a table
+  nudge_sigma_m: 250              # ... wavelengths over about 1.3 km (a 250 m Gaussian) are pinned in the relief stage and the cycle
+  open_rim: true                  # the box's outer cells follow the cell inside them (no fixed edge damming rivers)
+  clean_up: true                  # last drainage clean-up instead of the graded fill: hollows under clean_depth_m deep or
+  clean_depth_m: 3.0              # ... clean_area_m2 filled (priority-flood + epsilon); deeper, larger ones and lakes with a
+  clean_area_m2: 5000             # ... cause (64 m lakes, ice) stay
+  clean_nocause_depth_m: 1000     # iteration 1 (PROPOSAL): off gentle ground a hollow with no cause (no 64 m lake, not dug by ice) holds
+                                  # ... water only if deeper than this, so never: west_1 had a 6 m pond under a crest at 294 m, west_2 ponds
+                                  # ... 16 and 19 m deep at 312 and 328 m, none with a cause (a filled hollow is a bog or a flat, not a lake)
+  clean_gentle_depth_m: 15        # PROPOSAL (fourth cut): on ground the 64 m map holds gentle, hollows with no cause are filled up to
+                                  # ... this deep (a valley fill or floodplain is not a lake); a hollow with a cause keeps water on the
+                                  # ... cause's own cells only (a held 64 m lake keeps its outline)
+  hold_lakes: true                # PROPOSAL (third cut): the 64 m lakes (0.01 km2 and up) keep their outline and level at 8 m:
+                                  # ... floor down to the 64 m floor, breaches in the rim closed 0.3 m above the level, one outlet
+  hold_lakes_max_m: 10.0          # ... a sill is raised by at most this; a lake whose 8 m outlet is cut deeper stands lower (fourth cut, PROPOSAL:
+                                  # ... was 3; the 0.68 km2 lake east of the harbour stood 5 m low behind an outlet cut 8 m deep)
+  hold_flats_m: 10.0              # PROPOSAL (third cut): low coastal flats (64 m ground under this height, gentler than
+  hold_flats_slope: 0.01          # ... this) keep their 64 m height: the shortfall, averaged over 100 m, is filled with sediment
+  ice_overrides:                  # ice-step sizes set for 64 m cells, re-set for the 32 m ice grid
+    fail_deg: 56                  # walls freed of ice stand steeper on finer cells (52 at 64 m; the 8 m pass uses 1.5 x the tangent)
+    drumlin_len_m: 450            # real drumlins: 250 to 1,000 m long, 100 to 300 m wide (Clew Bay, Boston Harbor)
+    drumlin_width_m: 150
+  iceforms:                       # ice forms laid on the 8 m ground after the ice ages (sim/iceforms.py; PROPOSAL, North, iteration 6)
+    enabled: false                # off: North's tiles are run by sim/iceforms.py on the 64 m ground itself (Nick, 19 December)
+    config: config/iceforms.yaml
+  tiles:                          # x0, x1, y0, y1 in world km
+    harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin
+    range_coast: [-82, -66, -21, -5]    # West's highest summit down to the north-west (windward) coast
+    # PROPOSAL (fourth cut): all of West in six tiles, 22 to 23 km inner boxes overlapping by 3 km, the harbour whole inside
+    # west_1 (studies/region/README.md "Plan for all of West"). Land per tile: 224, 312, 113, 250, 391, 119 km2 (with overlaps); each about 14.3 M cells with its margin
+    west_1: [-94, -72, -46, -23]
+    west_2: [-75, -53, -46, -23]
+    west_3: [-56, -34, -46, -23]
+    west_4: [-94, -72, -26, -4]
+    west_5: [-75, -53, -26, -4]
+    west_6: [-56, -34, -26, -4]
 
 rivers:                           # river planform after the erosion run (sim/rivers.py, sim/cells.py; PROPOSAL, 17 Dec 2026)
   enabled: true
@@ -1860,7 +2011,7 @@ rivers:                           # river planform after the erosion run (sim/ri
   delta_half_angle_deg: 80.0      # the delta window opens this far either side of the river's direction
   tidal_range_m: 4.0              # spring tidal range on open coasts (PROPOSAL: macro-tidal north and west, like the Severn's neighbours)
   tidal_zones:                    # ... except in these boxes (x0, x1, y0, y1 km, range m; PROPOSAL)
-    - [-45, -4, -62, 35, 0.5]     # the inner sea between West and East: micro-tidal, like the Baltic's mouth
+    - [-45, -4, -62, 35, 2.0]     # the inner sea between West and East: about 2 m, as the tide solve gives for a sea open at both ends (Seto Inland Sea, Irish Sea); was 0.5, accepted by Nick on 18 December 2026
     - [-120, 110, 40, 140, 0.8]   # the south: micro-tidal, like the Mediterranean
   estuary_prism_coef: 100.0       # extra mouth width m = coef x tidal range x sqrt(flow m3/s) (Gironde, Scheldt, Thames)
   estuary_conv_widths: 4.5        # the funnel narrows by e over this many mouth widths upstream (Savenije 2005)

@@ -83,7 +83,7 @@ Five things are given, and everything else is designed fresh.
 
 ### Hardware and software
 
-- PC: Ryzen 5 7500X3D and RX 9070 XT, Windows. Client on Fabric with Distant Horizons, Axiom and shaders.
+- PC: PowerSpec G532. Ryzen 5 7500X3D, RX 9070 XT, 16 GB DDR5-6000, 1 TB NVMe SSD, plus a 1 TB SanDisk portable SSD, Windows 11. Client on Fabric with Distant Horizons, Axiom and shaders. On 18 December 2026 the live world (top y 703) ran at about 40 fps with Distant Horizons on maximum settings and shaders.
 - Server: Paper on Bloom.host, Minecraft 26.3.
 - View distance in use: about 16 km with Distant Horizons.
 - Terrain tools on hand: Gaea Community, World Machine, WorldPainter.
@@ -174,7 +174,7 @@ The world is sparse: tiles that hold land or coastal shelf are written to disk, 
 
 ### World height
 
-- The world floor is y -64 (Nick's working choice of 18 December 2026, to keep the world file small; the size is still to be measured). The old-town peninsula needs y -64 to exist. Seas and fjords are at most 127 blocks deep; anything deeper lives in lore. The deep sea floor keeps some relief: depths are squeezed into that room, not cut off flat.
+- The world floor is y -64 (settled by Nick on 18 December 2026, to keep the world file small). The old-town peninsula needs y -64 to exist. Seas and fjords are at most 127 blocks deep; anything deeper lives in lore. The deep sea floor keeps some relief: depths are squeezed into that room, not cut off flat.
 - The top is y 2031, the tallest world Minecraft allows (settled by Nick on 18 December 2026; the map's highest summit is y 1922). The height test in the milestones must still prove the PC runs it smoothly. The live server world runs from y -64 to y 703, so the peninsula copies in uncut.
 
 ### Resolution levels
@@ -295,13 +295,13 @@ The harbour is rebuilt by simulation inside the world shape, as a mix of New Yor
 
 1. **Mainland outline.** The mainland stays inside the world shape's coastline band. New land appears only as islands and spits offshore.
 2. **Shelter from the west.** A chain of moraine islands lies a few kilometres offshore, where the ice stopped on ground the sea has since drowned. Long Island and Staten Island shelter New York in the same way. A gap between two islands is the narrows, with an outer bay and spits beyond.
-3. **The wide water behind the city.** A tidal strait, cut by ice along a belt of weak rock, runs through the 6 to 7 km of land to the inner sea. It plays the part of New York's East River.
+3. **The wide water behind the city.** A tidal strait, cut by ice along a belt of weak rock, runs through the 6 to 7 km of land to the inner sea. It plays the part of New York's East River. **Withdrawn by Nick on 18 December 2026: no strait. The harbour stays as redrawn that day; see `DECISIONS.md`.**
 4. **The river.** The true river is small and comes from the south-east. Its width follows from the catchment the landmass can supply.
 5. **The city's ground.** The old town stands on the tip of a hard ridge, with natural land at the wall and room for the city to grow behind it.
 6. **The bay.** Weak rock planed by ice holds drumlin islands, sand bars, salt marsh, a cliffed shore, ponds and lagoons, as in the free-standing study below.
 7. **Size.** Targets from the free-standing study: water about 2 km wide beside the city, and a narrows 1 to 1.6 km wide.
 
-Two consequences follow from the strait:
+Two consequences followed from the strait (withdrawn with it):
 
 - It is a second passage between the ocean and the inner sea, about 10 km south of the fault strait.
 - The horn north of it becomes an island.

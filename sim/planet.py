@@ -17,7 +17,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 from sim import ice, reef
-from sim.climate import climate
+from sim.climate import climate, settings as climate_settings, surface_temperature
 from sim.grid import Grid
 from sim.lem import Params, step
 from sim.tectonics import ROOT, World, load_config
@@ -106,8 +106,12 @@ def refine(a: np.ndarray, shape, order=3) -> np.ndarray:
     return ndi.zoom(a, (shape[0] / a.shape[0], shape[1] / a.shape[1]), order=order)
 
 
-def run(levels=None, log=print, box=None, tag=None):
+def run(levels=None, log=print, box=None, tag=None, checkpoint=None):
     """The whole planet pass. `box` (x0, x1, y0, y1 in world km) runs one region only, saved under `tag`.
+
+    `checkpoint` (a path, or the environment variable VANDIR_CHECKPOINT=1 for out/planet/L0_<dx>_presea.npz) saves the
+    state just before the sea-level cycle: the surface, its loose sediment and the waves' undercutting. The regional
+    pass (sim/region.py) starts from it. Saving copies the arrays and changes nothing in the run.
 
     A region run is for trying things quickly. Its sea-floor edges are open, rain from land outside the
     box is missing, and heights come out a few percent different from the whole-world run.
@@ -123,6 +127,7 @@ def run(levels=None, log=print, box=None, tag=None):
     boost = dict(boost_from=float(rb.get("from_m3s", 0.12)), boost_power=float(rb.get("power", 0.0)), boost_max=float(rb.get("max", 400.0)),
                  boost_load=float(rb.get("mouth_load", 0.0)), boost_cut=float(rb.get("cut_share", 1.0)),
                  great_from=float(rb.get("great_from_m3s", 0.0)), great_full=float(rb.get("great_full_m3s", 0.0)))
+    ccfg = climate_settings(cfg)                                 # the climate block, with the proposal merged in when it is on
     seed = int(rc.get("seed", 0))                               # VANDIR_SET="run.seed=1" re-rolls the kernel's random draws only
     par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), seed=seed, **{**boost, "boost_load": 0.0})   # the extra mouth sand belongs to the
                                                                 # last sea-level cycle only: over millions of years it would silt up the seas
@@ -146,7 +151,7 @@ def run(levels=None, log=print, box=None, tag=None):
                     w.build(h, v)
                     built.add(v["name"])
             if s % rc["climate_every"] == 0:
-                _, _, runoff = climate(h - base, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
+                _, _, runoff = climate(h - base, dx, w.lat, regions=w.land_id, pad_km=pad, origin=(w.x0, w.z0), **ccfg)
                 runoff = runoff * w.runoff_share
             K, Sc = w.erodibility(w.rock(h - sed))
             n = min(sub, nsteps - s)
@@ -162,6 +167,11 @@ def run(levels=None, log=print, box=None, tag=None):
 
     # the last swing of sea level, at the finest level
     dx = levels[-1][0]
+    if checkpoint is None and os.environ.get("VANDIR_CHECKPOINT"):
+        checkpoint = OUT / ((f"L0_{dx}_presea" if tag is None else f"L0_{dx}_{tag}_presea") + os.environ.get("VANDIR_TAG", "") + ".npz")
+    if checkpoint is not None:
+        save_checkpoint(checkpoint, h, sed, wave, w, t_now, base)
+        log(f"checkpoint before the sea-level cycle: {checkpoint}")
     cb = cfg["carbonate"]
     for sea, dt, nsteps, waves, keep in rc["sea_cycle"]:
         par = Params(kw=Params().kw if waves else 0.0, keep=keep, seed=seed, **boost)
@@ -170,7 +180,7 @@ def run(levels=None, log=print, box=None, tag=None):
         sink = float(rc.get("sink_keep", 0.0))
         kept_s = kept * (1 + (sink / keep - 1) * np.clip(kept - 1, 0, 1)) if waves and 0 < keep < sink else kept
         for s in range(0, nsteps, 2):
-            _, _, runoff = climate(h - sea, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
+            _, _, runoff = climate(h - sea, dx, w.lat, regions=w.land_id, pad_km=pad, origin=(w.x0, w.z0), **ccfg)
             runoff = runoff * w.runoff_share
             K, Sc = w.erodibility(w.rock(h - sed))
             if waves:
@@ -179,10 +189,13 @@ def run(levels=None, log=print, box=None, tag=None):
             q, surf, ocean, recv = step(h, sed, wave, w.U, K, runoff, Sc, expo, dx, min(2, nsteps - s), dt, float(sea), par, kept_s)
         log(f"sea at {sea} m: land {(~ocean).sum() * dx * dx / 1e6:.0f} km2, highest {h.max() - sea:.0f} m")
     lake_level = carved = iced = None
+    icerec = {}                                                 # the ice-age record, saved with the result (new keys only)
     sea_was = ocean.copy()                                      # the sea as the river step last saw it
     if cfg.get("ice") and cfg["ice"].get("enabled", True):       # the ice ages carve the far north (sim/ice.py)
         t0 = time.time()
-        p, t, _ = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
+        p, t, _ = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, origin=(w.x0, w.z0), **ccfg)
+        if (cfg.get("climate_proposal") or {}).get("enabled") and cfg["climate_proposal"].get("ice_keeps_old_temperature", True):
+            t = surface_temperature(h, dx, w.lat)                # the ice ages keep the air they were tuned on (studies/climate/README.md)
         g = ice.carve_planet(dict(h=h, sed=sed, rain=p, temp=t, lat=w.lat, units=w.rock(h - sed), dx=dx, x0=w.x0, z0=w.z0), cfg)
         changed = carved = g["h"] != h.astype(np.float32)
         # Skerries and moraine are not beach sand, so the shoreline step leaves alone what the ice covered. (The ice step
@@ -192,6 +205,7 @@ def run(levels=None, log=print, box=None, tag=None):
         ocean = np.where(changed, g["ocean"], ocean)
         surf = np.where(changed, np.where(g["ocean"], 0.0, -1e9), surf)   # the river step's water surface no longer fits carved ground
         lake_level = np.where(g["lakes"], g["lake_level"], np.nan)
+        icerec = ice_record(g)
         log(f"ice ages: {time.time() - t0:.0f} s; ice reached {(g['ice_max'] > 1).sum() * dx * dx / 1e6:.0f} km2, "
             f"{g['lakes'].sum() * dx * dx / 1e6:.1f} km2 of new lakes")
     h_was = h.copy()
@@ -212,7 +226,7 @@ def run(levels=None, log=print, box=None, tag=None):
     surf = np.maximum(surf, h)
     if lake_level is not None:                                  # lakes the ice dug (the river step's lakes are refilled by it)
         surf = np.where(np.isfinite(lake_level), np.maximum(lake_level, h), surf)
-    p, t, runoff = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, **cfg["climate"])
+    p, t, runoff = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, origin=(w.x0, w.z0), **ccfg)
     units = w.rock(h - sed)
     units[coral] = w.unit_id["reef"]
     OUT.mkdir(parents=True, exist_ok=True)
@@ -221,8 +235,26 @@ def run(levels=None, log=print, box=None, tag=None):
     np.savez_compressed(OUT / name, h=h.astype(np.float32), sed=sed, q=q.astype(np.float32), surf=surf.astype(np.float32), ocean=ocean,
                         recv=recv.astype(np.int32),             # each cell's downstream neighbour (row * width + column) at the last river step
                         units=units, rain=p, temp=t, runoff=runoff, lat=w.lat.astype(np.float32), dx=dx, x0=w.x0, z0=w.z0,
-                        land_id=w.land_id, lands=np.array(w.lands), kept=kept, **riv)
+                        land_id=w.land_id, lands=np.array(w.lands), kept=kept, **icerec, **riv)
     return OUT / name
+
+
+def ice_record(g: dict) -> dict:
+    """What the ice ages leave for later stages (the drop test, moraines, drumlins, raised beaches), from sim/ice.py's result:
+    ice_max   the thickest ice that stood on each cell at any stage, m (0 where the ice never reached)
+    ice_limit True on the outermost ice-covered cells, where the ice stopped: its greatest extent, where end moraines lie
+    ice_till  till and moraine the ice left, m
+    ice_fjord sea the ice deepened by more than `fjord_cut_m`"""
+    reach = g["ice_max"] > 1.0
+    return dict(ice_max=np.asarray(g["ice_max"], np.float32), ice_limit=reach & ~ndi.binary_erosion(reach, border_value=1),
+                ice_till=np.asarray(g["till"], np.float32), ice_fjord=np.asarray(g["fjords"], bool))
+
+
+def save_checkpoint(path, h, sed, wave, w, t_now, base):
+    """The state of the run just before the sea-level cycle, enough to replay everything after it at a finer cell size."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    np.savez(path, h=np.array(h, np.float64), sed=np.array(sed, np.float32), wave=np.array(wave, np.float32), dx=w.dx,
+             x0=w.x0, z0=w.z0, t_now=t_now, base=base)
 
 
 def sea_mask(h, ocean):

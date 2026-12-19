@@ -2,10 +2,14 @@
 name = "vandirII"
 version = "0.0.0"
 requires-python = ">=3.11"
-dependencies = ["numpy", "pyyaml"]
+dependencies = ["numpy", "pyyaml", "scipy", "matplotlib", "scikit-image", "pillow"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
+
+[tool.setuptools]
+# The code is run from the repository root, not installed; this only lets `pip install -e .` fetch the libraries.
+packages = []
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

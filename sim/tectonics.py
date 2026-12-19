@@ -882,7 +882,9 @@ class World:
             if v["additive"]:
                 continue
             depth = v["floor"] + v["rise"] - z[v["sl"]]
-            m = (v["rise"] > 1) & (depth > -0.5)
+            # build() lays the rough lava surface up to some metres above the smooth pile; young fields still have it,
+            # and without this allowance their tops were left as sea floor (136 km2 of South-west, measured)
+            m = (v["rise"] > 1) & (depth > -0.5 - np.clip(self.rough[v["sl"]] * np.clip(v["rise"] / 40.0, 0, 1), 0, None))
             s = depth + 25 * self.dip_wander[v["sl"]]
             if v.get("pile"):                                            # its own rock, such as reef limestone
                 vi, vt = np.array([self.unit_id[n] for n in v["pile"]["units"]], np.uint8), np.cumsum(v["pile"]["thick"])

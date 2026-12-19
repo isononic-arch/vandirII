@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:add",
+  "left": -49.0,
+  "right": {
+    "type": "minecraft:add",
+    "left": {
+      "type": "minecraft:mul",
+      "left": 4.4,
+      "right": {
+        "type": "minecraft:noise",
+        "noise": "vandir:sea_floor_broad",
+        "xz_scale": 0.1,
+        "y_scale": 0.0
+      }
+    },
+    "right": {
+      "type": "minecraft:add",
+      "left": {
+        "type": "minecraft:mul",
+        "left": 0.7,
+        "right": {
+          "type": "minecraft:noise",
+          "noise": "vandir:sea_floor_ripple",
+          "xz_scale": 0.5,
+          "y_scale": 0.0
+        }
+      },
+      "right": {
+        "type": "minecraft:mul",
+        "left": 0.4,
+        "right": {
+          "type": "minecraft:noise",
+          "noise": "vandir:sea_floor_fine",
+          "xz_scale": 2.0,
+          "y_scale": 0.0
+        }
+      }
+    }
+  }
+}
