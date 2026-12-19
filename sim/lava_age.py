@@ -90,27 +90,44 @@ def path_dir(path):
 
 
 def add_cone(f, d, forms, age, fid, cone, k, dx, c, ok):
-    """A scoria cone at a flow's vent: height 0.18 x basal width and a crater 0.4 x basal width (Wood 1980), lowered as it
-    ages (Wood's cones lose height and steepness over 10^5 years), breached on the side the flow left by."""
-    W = f["Wco"]
-    H = c["cone_h_ratio"] * W * np.exp(-f["age"] / c["cone_decay_ka"])
-    R = int(W / 2 / dx) + 2
-    r0, c0 = f["r"], f["c"]
+    """Scoria cones at a flow's vent, in a row along the fissure that fed it (Timanfaya's cones stand on aligned
+    fissures, often merged). Each: height 0.18 x basal width and a crater 0.4 x basal width (Wood 1980), lowered as it
+    ages, stretched along the fissure, its rim higher on one side (ash piled downwind) and breached downflow."""
+    rng = np.random.default_rng(f["seed"] + 77)
+    az = rng.uniform(0, np.pi)                                        # fissure direction
+    n = 1 + rng.poisson(c["cone_row"])
+    W0 = f["Wco"]
+    spots = [(f["r"], f["c"], W0)]
+    for j in range(1, n):
+        s_ = (j + 1) // 2 * (1 if j % 2 else -1) * rng.uniform(0.6, 1.1) * W0 / dx
+        spots.append((int(f["r"] + s_ * np.sin(az)), int(f["c"] + s_ * np.cos(az)), W0 * rng.uniform(0.45, 0.85)))
     ny, nx = forms.shape
-    sl = (slice(max(r0 - R, 0), min(r0 + R + 1, ny)), slice(max(c0 - R, 0), min(c0 + R + 1, nx)))
-    yy, xx = np.mgrid[sl]
-    rr = np.hypot(yy - r0, xx - c0) * dx / (W / 2)                    # 0 at the centre, 1 at the base
-    ang = np.abs((np.arctan2(yy - r0, xx - c0) - d + np.pi) % (2 * np.pi) - np.pi)
-    rim = c["cone_crater"]
-    prof = np.where(rr < rim, H * (1 - 0.5 * (1 - rr / rim) ** 2) - c["cone_crater_depth"] * H * (1 - (rr / rim) ** 2),
-                    H * np.clip((1 - rr) / (1 - rim), 0, 1) ** 1.2)
-    breach = np.clip(1 - ang / 0.5, 0, 1) * np.clip(1.2 - rr, 0, 1)    # a notch on the downflow side
-    prof = np.clip(prof * (1 - 0.7 * breach), 0, None)
-    m = (rr < 1) & ok[sl]
-    forms[sl] = np.where(m, np.maximum(forms[sl], prof), forms[sl])
-    age[sl][m] = f["age"]
-    fid[sl][m] = k
-    cone[sl] |= m
+    for r0, c0, W in spots:
+        if not (0 <= r0 < ny and 0 <= c0 < nx):
+            continue
+        H = c["cone_h_ratio"] * W * np.exp(-f["age"] / c["cone_decay_ka"])
+        el = rng.uniform(1.1, 1.6)
+        R = int(el * W / 2 / dx) + 2
+        sl = (slice(max(r0 - R, 0), min(r0 + R + 1, ny)), slice(max(c0 - R, 0), min(c0 + R + 1, nx)))
+        yy, xx = np.mgrid[sl]
+        u = ((xx - c0) * np.cos(az) + (yy - r0) * np.sin(az)) / el         # along the fissure, squeezed
+        v = (-(xx - c0) * np.sin(az) + (yy - r0) * np.cos(az))
+        th = np.arctan2(v, u)
+        ph = rng.uniform(0, 2 * np.pi, 3)
+        rag = 1 + 0.12 * np.sin(3 * th + ph[0]) + 0.08 * np.sin(5 * th + ph[1])      # ragged outline
+        rr = np.hypot(u, v) * dx / (W / 2) / rag
+        lop = 1 + 0.25 * np.cos(th - ph[2])                                         # one rim higher than the other
+        rim = c["cone_crater"]
+        prof = np.where(rr < rim, H * lop * (1 - 0.5 * (1 - rr / rim) ** 2) - c["cone_crater_depth"] * H * (1 - (rr / rim) ** 2),
+                        H * lop * np.clip((1 - rr) / (1 - rim), 0, 1) ** 1.2)
+        ang = np.abs((np.arctan2(yy - r0, xx - c0) - d + np.pi) % (2 * np.pi) - np.pi)
+        breach = np.clip(1 - ang / 0.9, 0, 1) ** 1.5 * np.clip(1.1 - rr, 0, 1)       # a broad, gentle notch downflow
+        prof = np.clip(prof * (1 - 0.55 * breach), 0, None)
+        m = (rr < 1) & ok[sl]
+        forms[sl] = np.where(m, np.maximum(forms[sl], prof), forms[sl])
+        age[sl][m] = f["age"]
+        fid[sl][m] = k
+        cone[sl] |= m
 
 
 def run(tile, ground=None, out=None, cfg=None, log=print):

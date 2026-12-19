@@ -21,9 +21,11 @@ def main(path, name):
     mix = f["mix"]
     dom = np.argmax(mix, 0)
     oc = f["ocean"]
+    bare = mix.max(0) <= 5                                           # no community fits (all shares equal and tiny): not community 0
+    dom = np.where(bare, -1, dom)
     ny, nx = dom.shape
     ext = (x0 / 1000, (x0 + nx * dx) / 1000, (z0 + ny * dx) / 1000, z0 / 1000)
-    used, counts = np.unique(dom[~oc], return_counts=True)
+    used, counts = np.unique(dom[~oc & ~bare], return_counts=True)
     order = used[np.argsort(-counts)][:14]
     cmap = plt.get_cmap("tab20")
     img = np.ones(dom.shape + (3,)) * 0.85
@@ -35,6 +37,7 @@ def main(path, name):
     ax[0].imshow(np.clip(img, 0, 1), extent=ext)
     for i, u in enumerate(order):
         ax[0].plot([], [], "s", color=cmap(i), label=f"{names[u]} {counts[list(used).index(u)] * dx * dx / 1e6:.0f} km2", ms=9)
+    ax[0].plot([], [], "s", color="0.85", label=f"NO COMMUNITY FITS {bare[~oc].sum() * dx * dx / 1e6:.1f} km2", ms=9)
     ax[0].legend(loc="lower left", fontsize=7, framealpha=0.85)
     ax[0].set_title("dominant plant community (tile chain on the finished ground)")
     fog = np.where(oc, np.nan, f["drv_fog"].astype(float))

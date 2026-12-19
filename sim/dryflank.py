@@ -1,5 +1,7 @@
 """South-west's dry flank on an 8 m tile, in nature's order (PROPOSAL, 19 December 2026; iteration 8).
 
+    python3 -m sim.dryflank region NAME              ->  the 8 m pass for a South-west tile (config/southwest.yaml `tiles`)
+                                                         with this land's own settings (`region_set`), out/region/L1_NAME.npz
     python3 -m sim.dryflank out/region/L1_NAME.npz   ->  out/southwest/NAME_{lakes,lava,fans}.npz and the finished tile
                                                          out/region/L1_NAME_dry.npz
 
@@ -47,7 +49,22 @@ def run(tile, log=print):
     return out
 
 
+def region(name):
+    """The regional pass with South-west's own settings laid over the shared ones (sim/region.py itself unchanged)."""
+    import os
+    import subprocess
+    import yaml
+    cfg = yaml.safe_load((OUT.parent.parent / "config" / "southwest.yaml").read_text())
+    box = ",".join(str(v) for v in cfg["tiles"][name])
+    env = dict(os.environ)
+    env["VANDIR_SET"] = ",".join(filter(None, [env.get("VANDIR_SET", ""), cfg.get("region_set", "")]))
+    return subprocess.run([sys.executable, "-m", "sim.region", "west", box, name], env=env, check=True)
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    run(sys.argv[1])
+    if sys.argv[1] == "region":
+        region(sys.argv[2])
+    else:
+        run(sys.argv[1])

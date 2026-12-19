@@ -51,13 +51,28 @@ a 40 m low-pass. Our 8 m ground is smoothed (Gaussian 10 m) before it is measure
 Ages and rain are rounded from memory of the published maps and normals. Fan gradients measured here: Death Valley's
 Panamint fans 3.4 to 7.1 degrees (median 4.9); Tenerife's dry south below 500 m, median 6.1.
 
-## What the 8 m pass gives on dry volcanic ground (its settings were tuned on West's wet greywacke)
+## What the 8 m pass gives on dry volcanic ground, and South-west's own setting
 
-About 0.5 km of gully per km2 and 1 % of land cut, on ground of EVERY age from 2 ka to 800 ka, median slope 4 to 8
-degrees. That is right for fresh lava (0.3 to 0.65) and at the low end for old dry flanks whose uplands are also dry
-(Tenerife south 0.62, Famara 1.12), but far below old flanks with wet uplands (Kohala 3.7, Reunion 2.8). There is no
-age ladder: erosion at 0.25 to 0.4 m of rain is too slow in 120,000 model years to tell 60 ka from 800 ka. A trial with
-`region.relief.k_factor` 30 (West: 10) is under way.
+With West's settings (`region.relief.k_factor` 10) the dry flank came out cut by about 0.5 km of gully per km2 and 1 %
+of land on ground of EVERY age, 2 ka to 800 ka: no age ladder, at the bottom of the real dry range. Erosion per unit of
+runoff is highest in semi-arid country (sediment yield peaks near 0.3 m of rain: Langbein and Schumm 1958), which a
+stream-power kernel tuned in 2 m of rain misses. South-west's own setting (`region_set` in config/southwest.yaml,
+applied by `python3 -m sim.dryflank region NAME` without changing sim/region.py): k_factor 30. Same tile, summit and land
+area unchanged (1,456 m, 412.5 km2).
+
+Measured as a 25 m model sees it (k_factor 30, after the lava-age step), against the yardsticks above:
+
+| Surface | km2 | Gully km/km2 | Cut share | Rough m | Slope med | Real |
+|---|---|---|---|---|---|---|
+| fresh flows < 2 ka | 48.7 | 1.05 | 0.032 | 0.44 | 5.3 | 0.29 to 0.65; 0.8 to 2.5 %; 0.41 to 0.73 (Kiholo, Ka'u, Timanfaya, Fuencaliente) |
+| scoria cones | 8.0 | 1.81 | 0.183 | 2.56 | 26.1 | Timanfaya's cones: flanks 25 to 33 degrees |
+| lichen 2 to 20 ka | 43.1 | 0.55 | 0.018 | 0.39 | 5.1 | |
+| patchy soil 20 to 150 ka | 148.4 | 0.89 | 0.027 | 0.40 | 7.4 | Reunion west 100 ka (wet uplands): 2.76 |
+| soiled 150 ka to 1 Ma | 154.3 | 0.99 | 0.033 | 0.52 | 7.9 | Tenerife south 0.62, Famara 1.12; Kohala (wet uplands) 3.74 |
+| before, k_factor 10, all ages | | 0.5 to 0.6 | 0.011 | 0.2 | 4 to 8 | |
+
+Fans (k_factor 30): 14, gradient median 5.5 degrees (p10 3.6, p90 8.3) against Death Valley's 3.4 to 7.1 (median 4.9)
+and Tenerife's south 6.1; small, 1 km2 in all, because the ravines that reach the shield foot drain 0.3 to 7 km2.
 
 ## Salt lakes: the water balance (sim/saltlake.py)
 
