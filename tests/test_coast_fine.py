@@ -1,0 +1,91 @@
+"""Fast checks of the 8 m coast pass (sim/coast_fine.py) on a small synthetic coast."""
+import numpy as np
+
+from sim import coast as CO
+from sim import coast_fine as CF
+
+
+def _coast(n=240, dx=8.0):
+    """A straight west-facing coast: sea in the west third, a gentle beach plain in the south half, a high hard
+    plateau in the north half (cliffs), shallow sea in front."""
+    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
+    shore = n / 3
+    h = (x - shore) * dx * 0.01                      # 1 % beach slope inland, 1 % down to sea
+    north = y < n / 2
+    h = np.where(north & (x >= shore), 20 + (x - shore) * dx * 0.05, h)
+    h = np.where(x < shore, -(shore - x) * dx * 0.01 - 0.2, h).astype(np.float32)
+    names, _, _ = CO.unit_table()
+    units = np.where(north, names.index("basalt"), names.index("shale")).astype(np.uint8)
+    T = dict(h=h, ocean=h < 0, units=units, sed=np.where(north, 0.1, 3.0).astype(np.float32),
+             q=np.zeros_like(h), lat=np.full_like(h, 49.0), rain=np.full_like(h, 2.0), dx=dx, x0=-80000.0, z0=-30000.0,
+             ocean64=h < 0, h64=h.copy())
+    return T
+
+
+def _waves(T, power=30.0, hs=1.8):
+    z = np.zeros(T["h"].shape, np.float32)
+    return dict(hs_mean=z + hs, hs_storm=z + 6.0, power_kw=z + power, drift_m3yr=z, drift_e=z, drift_s=z + 0.0,
+                drift_gross=z, normal=z + 270.0, wave_from=z + 270.0)
+
+
+def test_hash_is_keyed_on_world_position():
+    a = CF.hash01(np.arange(100, 140)[None, :], np.arange(50, 60)[:, None], 7)
+    b = CF.hash01(np.arange(110, 150)[None, :], np.arange(50, 60)[:, None], 7)
+    assert np.array_equal(a[:, 10:], b[:, :30])
+    assert 0.3 < a.mean() < 0.7
+
+
+def test_cliffs_keep_the_shoreline_and_beaches_get_a_berm():
+    T = _coast()
+    cfg, ccfg = CO.load_cfg(), CF.load_cfg()
+    W = _waves(T)
+    Td = dict(range_spring=np.full(T["h"].shape, 3.5, np.float32), current_spring=np.zeros(T["h"].shape, np.float32))
+    R = CF.classes(T, W, Td, cfg, ccfg, log=lambda s: None)
+    B, info = CF.build(T, W, Td, R, cfg, ccfg, log=lambda s: None)
+    land0 = ~T["ocean"]
+    land1 = ~B["ocean"]
+    n = T["h"].shape[0]
+    # no land lost anywhere
+    assert not (land0 & ~land1).any()
+    # cliffs on the hard plateau stand at the waterline: the first land cell is near the plateau's height
+    first = int(np.argmax(land1[n // 4]))
+    assert B["h"][n // 4, first] > 15
+    # the beach plain gets a berm above spring high water within its beach width
+    row = B["h"][3 * n // 4]
+    c0 = int(np.argmax(row >= 0))
+    assert row[c0: c0 + 20].max() >= 1.75 + 0.5
+    assert B["coast_class"][3 * n // 4, c0] in (CO.CLASSES.index("sand_beach"), CO.CLASSES.index("shingle"))
+
+
+def test_composite_water_lays_the_tile_into_the_map():
+    L = dict(ocean=np.ones((10, 10), bool), dx=64, x0=0, z0=0)
+    T = dict(ocean=np.zeros((16, 16), bool), dx=8, x0=128.0, z0=128.0, h=np.zeros((16, 16)))
+    big, (r0, c0), f = CF.composite_water(T, L, 32.0)
+    assert big.shape == (20, 20) and f == 4 and (r0, c0) == (4, 4)
+    assert not big[4:8, 4:8].any() and big[:4].all()
+
+
+def test_majority_removes_speckle_and_keeps_no_class():
+    c = np.full((20, 20), 3, np.uint8)
+    c[10, 10] = 7
+    c[:, :5] = 255
+    m = CF.majority(c, 5)
+    assert m[10, 10] == 3
+    assert (m[:, :5] == 255).all()
+
+
+def test_open_shore_is_smoothed_and_a_bay_islet_drowns():
+    """A notch 40 m wide in an exposed shore fills; a lone islet in open water with no land on the 64 m map drowns."""
+    T = _coast()
+    n = T["h"].shape[0]
+    shore = n // 3
+    T["h"][3 * n // 4: 3 * n // 4 + 5, shore: shore + 12] = -2.0             # a narrow inlet into the beach plain
+    T["h"][20:23, 20:23] = 3.0                                                 # an islet offshore
+    T["ocean"] = T["h"] < 0
+    cfg, ccfg = CO.load_cfg(), CF.load_cfg()
+    W = _waves(T)
+    Td = dict(range_spring=np.full(T["h"].shape, 3.5, np.float32), current_spring=np.zeros(T["h"].shape, np.float32))
+    R = CF.classes(T, W, Td, cfg, ccfg, log=lambda s: None)
+    B, info = CF.build(T, W, Td, R, cfg, ccfg, log=lambda s: None)
+    assert not B["ocean"][3 * n // 4 + 2, shore + 6]                          # the inlet is closed by a beach
+    assert B["ocean"][21, 21]                                                  # the islet is a shoal

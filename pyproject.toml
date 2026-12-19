@@ -6,6 +6,7 @@ dependencies = ["numpy", "pyyaml", "scipy", "matplotlib", "scikit-image", "pillo
 
 [project.optional-dependencies]
 dev = ["pytest"]
+real = ["pyproj", "tifffile", "imagecodecs"]   # studies/coast8/real.py: USGS 3DEP lidar
 
 [tool.setuptools]
 # The code is run from the repository root, not installed; this only lets `pip install -e .` fetch the libraries.
