@@ -145,10 +145,11 @@ lime8:
   bench_m: 12                     # beds in benches this high: near-flat treads, short risers
   edge_m: 60                      # the plateau reaches to within this of the shore
   barranc_area_km2: 0.15          # a barranc starts where this much drains (Menorca's barrancs drain 1 to 30 km2)
-  barranc_depth_m: [12, 40]       # its depth from its head to where it drains 100 times as much (Algendar 70 m; ours is a 110 m island)
+  barranc_depth_m: [15, 55]       # its depth from its head to where it drains 100 times as much (Algendar area, Spain's 5 m lidar
+                                  # model MDT05 via IGN's WCS: median 47 m, p90 75 m)
   max_cut_share: 0.8              # never deeper than this share of the ground's height above the sea
   floor_width_m: [16, 70]         # flat floor, head .. mouth
-  wall_run_m: 14                  # horizontal run of each wall: about 70 degrees for 40 m of depth
+  wall_run_m: 55                  # horizontal run of each wall (MDT05 over Algendar: wall slope p90 35.5 degrees at 8 m, p99 59)
   cala_length_m: 350              # a cala runs this far into the land and out to sea (Cala Galdana about 400 m, Macarella 300)
   cala_depth_m: 6                 # ... and is this deep at its mouth
   exposure_window_m: 600          # a coast stretch with this much water round it ...

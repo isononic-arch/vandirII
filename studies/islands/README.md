@@ -277,3 +277,39 @@ inner wall about 35 to 40 degrees in section, a gentle apron outside. `bottle_be
   top (0.44 ha; the hard clip left 133). The five ponds on its central ridge (300 to 530 m, 0.055 km2) count as caused
   because the 64 m map has lakes there; the island step now drains ponds on porous basalt, tuff and ash higher than
   20 m unless listed as crater lakes (`crater_lakes`, none so far). For Nick's 64 m batch: those 64 m ridge lakes.
+
+## Middle island barranc walls from Spain's 5 m lidar model, and the seam test (19 December, late)
+
+**Barranc walls.** Spain's IGN 5 m elevation model (MDT05, from lidar; WCS `servicios.idee.es/wcs-inspire/mdt`,
+coverage `Elevacion4258_5`) does resolve Menorca's barrancs, unlike the terrarium data. Over Barranc d'Algendar,
+resampled to 8 m: wall slope median 13.9, p90 35.5, p99 59 degrees; barranc depth below its rims median 47 m, p90 75 m.
+The limestone step's walls were too steep against that (p90 55) and are now gentler (`wall_run_m` 55,
+`barranc_depth_m` 15 to 55):
+
+| | wall slope median | wall slope p90 | valley depth m (median / p90) | cliffed share of coast |
+|---|---|---|---|---|
+| middle island now | 11.0 | 34.0 | 40 / 58 | 0.39 |
+| Algendar, MDT05 at 8 m | 13.9 | 35.5 | 47 / 75 | |
+| Malta (terrarium) | | | 33 | 0.30 |
+| Menorca's south (terrarium) | | | 38 | 0.49 |
+
+Gully spacing is still wide (777 m against 490 to 650 m on Malta and Menorca); open. A try at winding the barrancs
+(a smooth warp of the channel lines) gave short comb-like spurs at the coast and was dropped.
+Pictures: `middle_8m.jpg`, `middle_vs_real.jpg`, `middle_coasts.jpg` (exposed and sheltered), `middle_bay.jpg`
+(the sheltered bay shore at 3 km), `middle_oblique.jpg`.
+
+**Seam test.** The Kostati high island tile (A, box x 59 to 73 km) and a neighbour (B, box x 64 to 80 km), each run
+alone on the latest lead code with the islands' settings, overlap over 64 to 73 km by 106 to 114 km (72 km2, 7.5 km2
+of land). Over the overlap of the finished boxes:
+
+| | land within 1 m | land p99 m | shallow sea (above -60 m) within 1 m | sea p99 m |
+|---|---|---|---|---|
+| 8 m pass | 97.4 % | 3.1 | 97.8 % | 1.9 |
+| after the reef step | 97.4 % | 3.0 | 95.9 % | 5.8 |
+
+After the reef step, the shore and reef codes agree on 98.9 % of coded cells, the reef platform on 99.6 %; code
+disagreement is under 4 % in every 1 km column, with no rise towards either tile's edge. 91 % of stream cells (top 3 % of
+flow) lie within 24 m of the other tile's, with the same flow (median ratio 1.00). The one real difference: a 0.3 km2
+coastal pond on the islet at x 70.6, y 107.5 is open sea in A and a lake held at 2 m in B (its sill closes in one run and
+not the other). Inside each computed tile, ground within 1.5 km of the computed edge differs by 7 to 9 m on average; that
+is margin, cut away. Picture: `seam_region.jpg`. On these numbers, island tiles can be run side by side and joined.
