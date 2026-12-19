@@ -34,6 +34,14 @@ PLACES = [
          note="Rangiroa, Tuamotu: a 1,446 km2 lagoon behind a rim of more than 400 motu, two main passes on the north"),
     dict(name="fakarava", kind="atoll", lat=-16.33, lon=-145.62, size_km=64, cell_m=32,
          note="Fakarava, Tuamotu: a 1,121 km2 lagoon, a pass 1.6 km wide in the north and one in the south"),
+    dict(name="tetiaroa", kind="atoll", lat=-17.01, lon=-149.56, size_km=10, cell_m=8,
+         note="Tetiaroa, Society Islands: a small atoll about 7 km across, motu on most of its rim, a shallow lagoon"),
+    dict(name="tikehau", kind="atoll", lat=-15.00, lon=-148.17, size_km=30, cell_m=16,
+         note="Tikehau, Tuamotu: an atoll about 28 by 18 km, one pass (Tuheiava) on the west"),
+    dict(name="mopelia", kind="atoll", lat=-16.83, lon=-153.95, size_km=14, cell_m=8,
+         note="Maupihaa (Mopelia), Society Islands: a 29 km2 lagoon, mean 26.0 m, deepest 41 m (Andrefouet and others 2020), one narrow pass"),
+    dict(name="aitutaki", kind="atoll", lat=-18.87, lon=-159.78, size_km=16, cell_m=8,
+         note="Aitutaki, Cook Islands: an almost-atoll, a 124 m volcanic remnant in a triangular lagoon about 12 km across"),
     dict(name="malta", kind="lime", lat=35.89, lon=14.42, size_km=20, cell_m=8,
          note="Malta: Oligocene and Miocene limestone over clay, cliffs to 250 m at Dingli, dry valleys (widien), 0.55 m of rain"),
     dict(name="menorca_south", kind="lime", lat=39.96, lon=4.00, size_km=20, cell_m=8,
@@ -55,6 +63,11 @@ LITERATURE = {
                                "(cruising guides; the Teavanui pass among the deep parts); Moorea's lagoon dive sites reach 18 to 23 m (dive-site "
                                "listings); Raiatea-Tahaa 20 to 40 m from memory. An IPGP coastal topo-bathymetric DEM of Moorea at 20 m exists "
                                "(catalogue-terresolide.ipgp.fr, MNT_COTIER_MOOREA_20m) and would settle Moorea"),
+    "atoll_lagoons_2020": ({"Raroia": (367.95, 32.2, 68, 4.65), "Ahe": (144.63, 40.6, 71, 1.16), "Takaroa": (85.96, 25.8, 48, 4.07),
+                            "Takapoto": (78.64, 24.8, 43, 3.59), "Manihiki": (45.07, 29.6, 76, 5.42), "Takume": (40.98, 20.4, 58, 2.08),
+                            "Mopelia": (28.92, 26.0, 41, 0.50)},
+                           "checked: lagoon area km2, mean depth m, deepest m, pinnacles per km2 of lagoon deeper than 20 m, from multibeam "
+                           "surveys; Andrefouet and others 2020, Marine Pollution Bulletin 160, 111580, Table 1 (author's draft on Archimer)"),
     "lagoon_depth_atoll_m": ((20, 50), "checked: Rangiroa's lagoon is at most 35 m (Wikipedia) or 38 m (Kumar and others 2019, cited by the "
                              "ISRA factsheet for Tiputa Pass), 1,446 km2; Tuamotu atolls mostly 20 to 60 m from memory"),
     "pass_depth_m": ((10, 45), "checked: Tiputa Pass, Rangiroa, 14 m on the lagoon side to 45 m on the ocean side, then a drop past 200 m "

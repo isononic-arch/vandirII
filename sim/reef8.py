@@ -148,21 +148,30 @@ def build(d, c=None, log=print, h64=None):
 
     closed = close_at(c["lagoon_close_m"])
     # an atoll (no high island within reach) is a ring whatever the 64 m map left of its lee rim: close it wider
-    high_land = land & (h0 > c["high_island_m"])
+    lab_l, nl = ndi.label(land)
+    if nl:                                                       # an island of any size or height ends an atoll's claim
+        big_l = (ndi.sum(np.ones_like(h0), lab_l, np.arange(1, nl + 1)) * dx * dx / 1e6 > c["atoll_island_max_km2"]) | \
+                (ndi.maximum(h0, lab_l, np.arange(1, nl + 1)) > c["high_island_m"])
+        high_land = np.concatenate([[False], big_l])[lab_l]
+    else:
+        high_land = np.zeros(h0.shape, bool)
     far_high = ndi.distance_transform_edt(~high_land) * dx > c["atoll_far_km"] * 1000 if high_land.any() else np.ones(h0.shape, bool)
     # the 8 m pass digs atoll lagoons far below the 64 m map's (to 300 to 490 m at the ice-age low stand), so a lagoon is
     # told from the deep channel between two atolls by the 64 m depth
     atoll_closed = close_at(c["atoll_close_m"])
     deep_ref = h64 if h64 is not None else h0
-    atoll_closed &= far_high & (deep_ref > -c["atoll_lagoon_max_m"])
+    atoll_closed &= deep_ref > -c["atoll_lagoon_max_m"]
+    lab_a, na = ndi.label(atoll_closed)
+    if na:                                                       # a whole ring is an atoll or not: no arcs at a distance limit
+        far_share = ndi.mean(far_high.astype(np.float32), lab_a, np.arange(1, na + 1))
+        atoll_closed = np.concatenate([[False], far_share > 0.5])[lab_a]
     P = (ndi.binary_fill_holes(P | land) | (closed & (h0 > -c["lagoon_max_m"])) | atoll_closed) & sea
     P = ndi.binary_opening(P, np.ones((3, 3))) | (P & ndi.binary_dilation(land, np.ones((3, 3))))
-    # the reef's outline is ragged at every scale (buttresses, embayments, scalloped fronts): move the edge in and out
-    Pl = P | land
-    sd = ndi.distance_transform_edt(Pl) * dx - ndi.distance_transform_edt(~Pl) * dx
-    from studies.relief.common import fbm
-    rag = c["front_rag_m"] * fbm(X, Y, 1200.0, 48.0, 3.0, 31)
-    P = (sd + rag > 0) & sea | (P & ndi.binary_dilation(land, iterations=3))
+    # a reef front runs in long smooth arcs between its passes; raggedness lives only at spur-and-groove scale. Smooth the
+    # outline (this also takes out the 32 m steps of the closing grid), then wobble it by a few metres at 30 to 60 m
+    Pl = (P | land).astype(np.float32)
+    sm = ndi.gaussian_filter(Pl, c["front_smooth_m"] / dx)
+    P = (sm + c["front_rag"] * noise(X, Y, 50.0, 31) > 0.5) & sea | (P & ndi.binary_dilation(land, iterations=3))
     P = ndi.binary_opening(P, np.ones((3, 3))) | (P & ndi.binary_dilation(land, np.ones((3, 3))))
     P = ndi.binary_fill_holes(P | land) & sea                    # no pockets of open sea inside a reef
     opensea = sea & ~P
@@ -183,20 +192,15 @@ def build(d, c=None, log=print, h64=None):
 
     # low flats the regional pass left out on a platform (the 64 m reef flat at -1.6 m roughened at 8 m) go back under the
     # lagoon, unless they lie on the reef rim (motu) or against the island's slopes (a coastal flat of fans and beach ridges)
-    hi = land & (h0 > c["flat_keep_m"])
-    near_hi = ndi.distance_transform_edt(~hi) * dx < c["coastal_flat_m"]
-    rimzone = e < c["flat_width_m"][1] * (1 + c["flat_width_jitter"]) + 60
-    inside = ndi.binary_fill_holes(P | land) & (e > 0)
-    drown = land & inside & (h0 < c["flat_keep_m"]) & ~near_hi & ~rimzone
+    # Only land the 64 m map holds as sea is drowned: every island of the 64 m map keeps its land.
+    land_before = land.copy()
+    drown = np.zeros(h0.shape, bool)
     if h64 is not None:
         # land the 64 m map holds as reef flat or lagoon (sea, more than a cell from its shore): the 8 m pass's fine relief
         # left over from the ground before the coral grew, standing as hills on the flat (studies/islands/README.md)
         far64 = ndi.distance_transform_edt(h64 < 0) * dx > c["sea64_margin_m"]
-        drown |= land & far64 & (h64 > -c["platform_depth_m"]) & ndi.binary_dilation(P, iterations=int(200 / dx))
-    lab_d, nd = ndi.label(land & (h0 < c["flat_keep_m"]) & ~near_hi)
-    if nd:                                                       # a low islet touching the rim stays whole as a motu
-        on_rim = ndi.maximum(rimzone, lab_d, np.arange(1, nd + 1)) > 0
-        drown &= ~np.concatenate([[False], on_rim])[lab_d]
+        land64 = ndi.binary_dilation(h64 >= 0, iterations=2)
+        drown |= land & far64 & ~land64 & (h64 > -c["platform_depth_m"]) & ndi.binary_dilation(P, iterations=int(200 / dx))
     h0 = np.where(drown, np.minimum(-1.5, h64 if h64 is not None else -1.5), h0)
     sea = sea | drown
     land = ~sea
@@ -221,32 +225,33 @@ def build(d, c=None, log=print, h64=None):
     owner = ilab[by, bx] if big else np.zeros(h0.shape, int)
     depth_of = dict(c["lagoon_depth_m"])
     lag_d = np.vectorize(lambda k: depth_of.get(cls.get(int(k), "atoll"), depth_of["atoll"]))(owner) if big else np.full(h0.shape, depth_of["atoll"])
-    lag_d = np.where(sb > 6000, depth_of["atoll"], lag_d)
+    atoll_zone = ndi.binary_dilation(atoll_closed, iterations=int(300 / dx))    # an atoll's lagoon and rim, ring by ring
+    lag_d = np.where(atoll_zone, depth_of["atoll"], lag_d)
     width_b = e + sb                                             # reef front to the island the lagoon belongs to
 
     h = h0.copy()
     code = np.zeros(h0.shape, np.uint8)
     jit = noise(X, Y, 600.0, 11)
     wf = (c["flat_width_m"][0] + (c["flat_width_m"][1] - c["flat_width_m"][0]) * wwd) * (1 + c["flat_width_jitter"] * np.clip(jit, -1.5, 1.5))
-    wf = wf * np.where(sb > c["atoll_far_km"] * 1000, c["atoll_flat_factor"], 1.0)   # atoll rims are wider reef flats
+    wf = wf * np.where(atoll_zone, c["atoll_flat_factor"], 1.0)   # atoll rims are wider reef flats
     wf = np.minimum(wf, 0.5 * width_b + 20)
-    # lagoon floor: deep only where wide, with sand waves and hollows
-    full = smoothstep(width_b / c["lagoon_full_width_m"])
-    roll = c["lagoon_roll_m"] * noise(X, Y, 240.0, 12) * np.clip(lag_d / 20.0, 0.15, 1.0)   # gentle on shallow banks
-    lag = -(lag_d * (0.12 + 0.88 * full)) + roll
+    # lagoon floor: smooth sand that shoals to the rim on long aprons built in from the windward reef (lobed), deepening to its
+    # deepest along the island's side, with sand waves; lagoon_depth_m is the deepest, so the mean is about 0.5 to 0.7 of it
+    sf = c["shore_flat_m"][0] + (c["shore_flat_m"][1] - c["shore_flat_m"][0]) * smoothstep(unit(noise(X, Y, 500.0, 13)))
+    Lr = c["apron_m"] * (0.5 + 1.5 * wwd) * (1 + 0.35 * np.clip(noise(X, Y, 350.0, 24), -1.5, 1.5))
+    shoal = (1 - np.exp(-np.maximum(e - wf, 0) / Lr)) * (1 - np.exp(-np.maximum(s - sf, 0) / c["shore_slope_m"]))
+    roll = c["lagoon_roll_m"] * noise(X, Y, 240.0, 12) * np.clip(lag_d / 20.0, 0.15, 1.0) * shoal
+    lag = c["flat_m"] - (lag_d - abs(c["flat_m"])) * shoal + roll
+    # drowned valleys: where the regional pass's floor is deeper but plausible, near a high island, it is kept (bays)
+    bay = (h0 < lag) & (h0 > -1.3 * lag_d) & (sb < c["bay_reach_m"]) & (lag_d > depth_of["bank"])
+    lag = np.where(bay, np.minimum(lag, 0.5 * (lag + h0)), lag)
     # a carbonate bank keeps the regional pass's own floor where it is plausible (its channels, hollows and keys' shoals)
     is_bank = lag_d <= depth_of["bank"]
     keep_floor = is_bank & (h0 < -0.5) & (h0 > -c["bank_keep_m"])
-    lag = np.where(keep_floor, h0, lag)
-    # the floor rises to the flat behind the reef and to the fringing flat along the shore
-    sf = c["shore_flat_m"][0] + (c["shore_flat_m"][1] - c["shore_flat_m"][0]) * smoothstep(unit(noise(X, Y, 500.0, 13)))
+    lag = np.where(keep_floor, ndi.gaussian_filter(h0, 40 / dx), lag)   # its own floor, with the 8 m pass's grain smoothed
     mouth = ndi.binary_dilation(land & (q > 0.5 * c["pass_river_m3_s"]), iterations=int(120 / dx))
     sf = np.where(mouth, 0.0, sf)
-    g_back = lag_d / c["backreef_m"]
-    up_reef = c["flat_m"] - np.maximum(e - wf, 0) * g_back
-    up_shore = c["flat_m"] - np.maximum(s - sf, 0) * g_back * 0.8
-    z = np.maximum(lag, np.maximum(up_reef, up_shore))
-    z = np.minimum(z, c["flat_m"])
+    z = np.minimum(lag, c["flat_m"])
     inP = P.copy()
     h[inP] = z[inP]
     code[inP] = SHORE["lagoon_sand"]
@@ -274,8 +279,10 @@ def build(d, c=None, log=print, h64=None):
     # patch reefs and pinnacles in the lagoon
     pn = noise(X, Y, c["patch_size_m"] * 2.2, 15)
     thr = np.percentile(pn[inP & (code == SHORE["lagoon_sand"])], 100 * (1 - c["patch_share"])) if (inP & (code == SHORE["lagoon_sand"])).any() else 9
-    clump = smoothstep(0.5 + 0.6 * noise(X, Y, 1400.0, 21)) * (0.4 + 0.6 * smoothstep(1 - (e - wf) / 900.0))
-    pn = pn + 1.6 * (clump - 0.5)                                 # patch reefs come in fields, thickest behind the reef flat
+    # patch reefs come in fields: on old ridges of the drowned floor, near the passes' flood deltas, in a few clumps
+    ridge_ = np.clip((h0 - ndi.gaussian_filter(h0, 300 / dx)) / 8.0, -1, 1)
+    clump = (noise(X, Y, 1600.0, 21) > c["patch_field_gate"]).astype(np.float32) + 0.6 * ridge_
+    pn = pn + 2.0 * clump
     lagoon_cells = inP & (code == SHORE["lagoon_sand"])
     thr = np.percentile(pn[lagoon_cells], 100 * (1 - c["patch_share"])) if lagoon_cells.any() else 9
     patch = lagoon_cells & (pn > thr) & (h < -3)
@@ -301,7 +308,7 @@ def build(d, c=None, log=print, h64=None):
 
     # ------------------------------------------------------------- passes
     passes = []
-    mouths_lab, nm = ndi.label(bigland & ndi.binary_dilation(P, np.ones((3, 3))) & (q > c["pass_river_m3_s"]))   # streams of high islands only
+    mouths_lab, nm = ndi.label(bigland & high_land & ndi.binary_dilation(P, np.ones((3, 3))) & (q > c["pass_river_m3_s"]))   # streams of high islands only
     cand = []
     for k, sl in enumerate(ndi.find_objects(mouths_lab), start=1):
         m = mouths_lab[sl] == k
@@ -421,7 +428,7 @@ def build(d, c=None, log=print, h64=None):
             motu |= m
     # new motu on the windward reef flat of barrier reefs and atolls: storms pile rubble and sand on the inner flat, in
     # islets drawn out along the reef and parted by shallow channels (hoa) (Tuamotu, Bora Bora's eastern motu)
-    barrier_like = (lag_d >= depth_of["barrier"]) | (sb > 6000)
+    barrier_like = (lag_d >= depth_of["barrier"]) | atoll_zone
     zone = inP & barrier_like & (wwd > c["motu_windward"]) & (wf > 150) & ~ndi.binary_dilation(passmask, iterations=int(150 / dx))
     mid = zone & (np.abs(e - 0.6 * wf) < 0.75 * dx)                 # the middle line of the windward flat
     seg = mid & (noise(X, Y, c["motu_length_m"], 33) > c["motu_gate"])
@@ -436,7 +443,7 @@ def build(d, c=None, log=print, h64=None):
         dm = ndi.distance_transform_edt(motu) * dx
         tm = c["motu_top_m"][0] + (c["motu_top_m"][1] - c["motu_top_m"][0]) * unit(noise(X, Y, 400.0, 19))
         ridge = 1 + 0.5 * wwd                                       # storm ridge of rubble to windward
-        h[motu] = np.maximum(0.3, (tm * ridge * smoothstep(dm / 70.0))[motu])
+        h[motu] = np.maximum(c["motu_min_m"], (tm * ridge * smoothstep(dm / 70.0))[motu])   # above high water
         code[motu] = SHORE["motu_sand"]
     shore = land & ~motu & (ndi.distance_transform_edt(land) * dx <= c["beach_width_m"])
     # exposure of the shore: open swell to windward, cut by the reef in front of it
@@ -474,6 +481,8 @@ def build(d, c=None, log=print, h64=None):
     units[motu] = reef_id
     stats = dict(seconds=round(time.time() - t0, 1), platform_km2=round(float(P.sum() * dx * dx / 1e6), 2),
                  low_flats_drowned_km2=round(drowned_km2, 2),
+                 flat_width_windward_m=round(float(np.median(wf[inP & (e < 30) & (wwd > 0.6)])), 0) if (inP & (e < 30) & (wwd > 0.6)).any() else None,
+                 flat_width_lee_m=round(float(np.median(wf[inP & (e < 30) & (wwd < 0.3)])), 0) if (inP & (e < 30) & (wwd < 0.3)).any() else None,
                  passes_river=sum(1 for p in passes if p[3] == "river"), passes_lee=added,
                  classes={int(i): k for i, k in cls.items() if iarea[i - 1] > 0.05},
                  codes={k: round(float((code == v).sum() * dx * dx / 1e6), 3) for k, v in SHORE.items() if v})

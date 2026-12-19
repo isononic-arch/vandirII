@@ -87,3 +87,48 @@ def main(argv):
 
 if __name__ == "__main__":
     main(sys.argv[1:])
+
+
+def land_table(before, after, min_ha=2.0):
+    """Land per island of the 64 m map (2 ha and more): the 64 m map, the 8 m pass and the reef step, in km2."""
+    from scipy import ndimage as ndi
+    from sim.reef8 import l0_on_tile
+    a, b = dict(np.load(before)), np.load(after)
+    dx = float(a["dx"])
+    h64 = l0_on_tile(a)
+    lab, n = ndi.label(h64 >= 0)
+    rows = []
+    zone_lab = ndi.grey_dilation(lab, size=int(2 * 150 / dx) + 1)          # each island's own 8 m coast may wander 150 m
+    for k in range(1, n + 1):
+        m64 = lab == k
+        a64 = m64.sum() * dx * dx / 1e6
+        if a64 * 100 < min_ha:
+            continue
+        zone = zone_lab == k
+        l8 = (zone & ~a["ocean"].astype(bool) & (a["h"] > 0)).sum() * dx * dx / 1e6
+        lr = (zone & ~b["ocean"].astype(bool) & (b["h"] > 0)).sum() * dx * dx / 1e6
+        ys, xs = np.nonzero(m64)
+        rows.append(dict(x=round(float(a["x0"]) / 1000 + xs.mean() * dx / 1000, 2), y=round(float(a["z0"]) / 1000 + ys.mean() * dx / 1000, 2),
+                         km2_64=round(a64, 3), km2_8=round(l8, 3), km2_reef=round(lr, 3)))
+    return rows
+
+
+def lagoon_stats(path, box):
+    """Lagoon water inside the reef ring of a box (x0, x1, y0, y1 km): area km2, mean, median and deepest depth m, and
+    pinnacles (patch reefs rising to within 5 m of the surface) per km2 of lagoon deeper than 20 m, as Andrefouet and
+    others (2020) count them."""
+    from scipy import ndimage as ndi
+    d = np.load(path)
+    dx, x0, z0 = float(d["dx"]), float(d["x0"]), float(d["z0"])
+    sl = (slice(int((box[2] * 1e3 - z0) / dx), int((box[3] * 1e3 - z0) / dx)),
+          slice(int((box[0] * 1e3 - x0) / dx), int((box[1] * 1e3 - x0) / dx)))
+    h, code, P = d["h"][sl], d["shore8"][sl], d["reef_platform"][sl]
+    lag = P & np.isin(code, [6, 7, 13, 14]) & (h < 0)
+    dep = -h[lag]
+    pin = P & (code == 7) & (h > -5)
+    _, npin = ndi.label(pin)
+    deep_km2 = float((lag & (h < -20)).sum() * dx * dx / 1e6)
+    return dict(lagoon_km2=round(float(lag.sum() * dx * dx / 1e6), 2), mean_m=round(float(dep.mean()), 1),
+                median_m=round(float(np.median(dep)), 1), deepest_m=round(float(np.percentile(dep, 99.9)), 1),
+                mean_over_deepest=round(float(dep.mean() / np.percentile(dep, 99.9)), 2),
+                pinnacles=npin, pinnacles_per_km2_deeper_20=round(npin / max(deep_km2, 1e-6), 2))
