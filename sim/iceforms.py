@@ -115,12 +115,16 @@ def cut(box_km, cfg, l0=None, halo_km=None):
     d = np.load(l0)
     D, dx = int(d["dx"]), int(cfg["dx"])
     gx0, gz0 = int(d["x0"]), int(d["z0"])
-    x0, x1, y0, y1 = box_km[0] - halo, box_km[1] + halo, box_km[2] - halo, box_km[3] + halo
+    # the halo shrinks where the map's frame is nearer than it (the frame's edge is deep sea)
+    fx0, fz0 = gx0 / 1e3, gz0 / 1e3
+    fx1, fz1 = (gx0 + d["h"].shape[1] * D) / 1e3, (gz0 + d["h"].shape[0] * D) / 1e3
+    x0, x1 = max(box_km[0] - halo, fx0), min(box_km[1] + halo, fx1)
+    y0, y1 = max(box_km[2] - halo, fz0), min(box_km[3] + halo, fz1)
     c0, c1 = int(round((x0 * 1e3 - gx0) / D)), int(round((x1 * 1e3 - gx0) / D))
     r0, r1 = int(round((y0 * 1e3 - gz0) / D)), int(round((y1 * 1e3 - gz0) / D))
     X0, Z0 = gx0 + c0 * D, gz0 + r0 * D
     pad = 6
-    win = (slice(r0 - pad, r1 + pad), slice(c0 - pad, c1 + pad))
+    win = np.ix_(np.clip(np.arange(r0 - pad, r1 + pad), 0, d["h"].shape[0] - 1), np.clip(np.arange(c0 - pad, c1 + pad), 0, d["h"].shape[1] - 1))
     f = D // dx
     ny, nx = (r1 - r0) * f, (c1 - c0) * f
     rr = pad + (np.arange(ny) + 0.5) / f - 0.5
@@ -128,6 +132,8 @@ def cut(box_km, cfg, l0=None, halo_km=None):
     RR, CC = np.meshgrid(rr, cc, indexing="ij")
     up = lambda a, o=1: ndi.map_coordinates(np.asarray(a[win], np.float64), [RR, CC], order=o, mode="nearest")
     t = dict(dx=dx, x0=float(X0), z0=float(Z0), box=np.array(box_km, float), halo_km=halo, D=D)
+    t["inner"] = (slice(int(round((box_km[2] * 1e3 - Z0) / dx)), int(round((box_km[3] * 1e3 - Z0) / dx))),
+                  slice(int(round((box_km[0] * 1e3 - X0) / dx)), int(round((box_km[1] * 1e3 - X0) / dx))))
     t["h64"] = up(d["h"], 3)
     t["sed"] = np.clip(up(d["sed"]), 0, None)
     t["surf64"] = up(d["surf"])
@@ -162,9 +168,7 @@ def cut(box_km, cfg, l0=None, halo_km=None):
 
 
 def inner(t):
-    n = int(round(t["halo_km"] * 1000 / t["dx"]))
-    ny, nx = t["h64"].shape
-    return (slice(n, ny - n), slice(n, nx - n))
+    return t["inner"]
 
 
 # ---------------------------------------------------------------- drainage (steepest descent on the filled ground)
@@ -244,6 +248,7 @@ def troughs(t, h, sed, area, c, rep):
     rep["trough_remap_km2"] = round(float((np.abs(out) > 2).sum() * dx * dx / 1e6), 2)
     rep["trough_remap_mean_m"] = round(float(out[np.abs(out) > 2].mean()), 1) if (np.abs(out) > 2).any() else 0.0
     chan = (A >= c["area_min_km2"]) & (t["ice_max"] >= c["ice_min_m"]) & ~sea
+    chan &= slope_deg(ndi.gaussian_filter(t["h64"], 100 / dx), dx) < c["floor_max_deg"]     # valley floors, not streams down slopes
     add = np.zeros(h.shape)
     if chan.any():
         d, (ir, ic) = ndi.distance_transform_edt(~chan, return_indices=True)
@@ -557,7 +562,12 @@ def scour(t, h, sed, c, rep):
         base = noise(c_ / k_across * 300.0, a_ / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"])
         a2 = a_ + c["lee_shear"] * k_along * 0.25 * base          # roches moutonnees: the shape sheared down-ice
         km += wk * noise(c_ / k_across * 300.0, a2 / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"])
-    knob[m] = km
+    # near ice divides the flow direction swings round a point and the frames would fan out into a pinwheel: there the
+    # knobs are plain (unstretched), fading to stretched where the ice surface slopes at least `flow_slope`
+    gx_, gy_ = np.gradient(ndi.gaussian_filter(t["h64"] + t["ice_max"], 1500.0 / dx), dx)
+    al = smooth01(np.hypot(gx_, gy_)[m] / c["flow_slope"])
+    iso = noise(Xm, Ym, 0.5 * (k_across + k_along), seed + 50, octaves=c["octaves"])
+    knob[m] = al * km + (1 - al) * iso
     # two regional joint sets at fixed bearings, wandering a little
     J = c["joint_m"]
     th1, th2 = np.radians(c["joint_deg"][0]), np.radians(c["joint_deg"][1])
@@ -566,6 +576,7 @@ def scour(t, h, sed, c, rep):
     joints = np.minimum(j1, j2) ** c["joint_sharp"]
     jm, js = _joint_stats(c["joint_sharp"])                       # fixed constants: a tile's own mean and spread would
     joints = (joints - jm) / js                                   # scale each tile differently
+    joints *= smooth01(0.5 + noise(X, Y, c["joint_patch_m"], seed + 59))   # joints show in patches, not as endless lines
     knob = np.where(m, knob / KNOB_SD, 0.0)
     f = (1 - c["joint_amp"]) * knob + c["joint_amp"] * joints
     f = f / np.hypot(1 - c["joint_amp"], c["joint_amp"])

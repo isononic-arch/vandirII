@@ -25,6 +25,7 @@ troughs:                          # U cross-sections in valleys the ice filled t
   floor_area_km2: [2, 150]        # ... over this range of drainage area
   cross_rise: 0.02                # ... rising this much towards the walls (fans and cones at the wall foot)
   fill_max_m: 60                  # never fill more than this
+  floor_max_deg: 6                # only on valley floors gentler than this (64 m ground over 100 m)
   # Rock steps on the walls were tried twice (contour-wise benches; patchy, wandering steps) and dropped: they drew stripes
   # and moved the steepest 48 m of wall only from 49 to 52 degrees (real 56 to 61). See studies/iceforms/README.md.
 
@@ -77,13 +78,15 @@ scour:                            # knock-and-lochan on gentle scoured hard rock
   enabled: true
   ice_min_m: 120                  # under at least this much ice
   slope_max_deg: [8, 16]          # knobs fade out between these slopes (64 m ground)
-  amp_m: 6                        # knob relief rms, m (measured on real plateaus: Hardangervidda 8.7, Eidfjord 10.6, Aurland 10.9;
+  amp_m: 11                       # knob relief rms, m (measured on real plateaus: Hardangervidda 8.7, Eidfjord 10.6, Aurland 10.9;
                                   # the 64 m ground already carries some, and real plateaus stay gentle: median slope 5.6 to 7.4 deg)
   knob_m: [300, 450]              # knob sizes across and along the ice flow (a little longer along it)
   octaves: 1                      # one size of knob: a second, half as big, made the plateau as steep as a valley side
   joint_m: 420                    # joint spacing of the two fracture sets
   joint_deg: [40, 125]            # bearings (east of the x axis) of the two joint sets: fixed across a region, as real gneiss joints are
-  joint_amp: 0.25                 # share of the relief in joint-guided trenches
+  joint_amp: 0.15                 # share of the relief in joint-guided trenches
+  joint_patch_m: 900              # joint trenches show in patches about this size
+  flow_slope: 0.05                # knobs are stretched along the ice flow only where its surface slopes this much (not at divides)
   joint_sharp: 0.7                # trench profile: |sin|^this (lower is sharper; 0.35 cut V-notches)
   lee_shear: 0.35                 # roches moutonnees: plucked lee faces (shear of the knob shape down-ice)
   hard_units: [north_gneiss, gneiss, granite]
