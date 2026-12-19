@@ -23,8 +23,9 @@ def check(name, min_m3s=0.1):
     cfg = load_config()
     W = Whole(cfg, Grid.load())
     js = json.loads((OUT / f"L1_{name}.json").read_text())
-    box = js["work_box_m"]
     d = np.load(OUT / f"L1_{name}.npz")
+    box = js.get("work_box_m") or [int(d["x0"]), int(d["x0"]) + d["h"].shape[1] * int(d["dx"]),
+                                   int(d["z0"]), int(d["z0"]) + d["h"].shape[0] * int(d["dx"])]   # a re-finish has no work_box_m
     q1, dx, x0, z0 = d["q"], int(d["dx"]), int(d["x0"]), int(d["z0"])
     sea1 = d["ocean"]
     inflow = W.inflow(box)
