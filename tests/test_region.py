@@ -347,3 +347,15 @@ def test_feather_weights_hand_over_smoothly_and_add_up():
     s = a[0, both] + b[0, np.searchsorted(xb, xa[both])]
     assert np.allclose(s, 1.0, atol=1e-5)
     assert a[0, np.argmin(np.abs(xa + 2000))] > 0.99 and a[0, -1] < 1e-6
+
+
+def test_summit_guard_caps_the_lift_on_summit_domes_only():
+    n, dx = 400, 8.0
+    yy, xx = np.mgrid[:n, :n]
+    t = 1000.0 * np.exp(-((yy - 200) ** 2 + (xx - 200) ** 2) / (2 * 60.0 ** 2))     # one summit at 1,000 m
+    cap = region.summit_cap([t], dx, 0.008)
+    assert np.isclose(cap[200, 200], 1008.0, atol=1.0) and np.isinf(cap[200, 20])
+    pin = region.Pin(dx, 64.0, 0.0)
+    h = t.copy()
+    U = pin(h, t + 50.0, 1000.0, cap)                                # the pin wants 50 m more everywhere
+    assert U[200, 200] * 1000.0 <= 8.0 + 1e-3 and U[200, 20] * 1000.0 > 40.0

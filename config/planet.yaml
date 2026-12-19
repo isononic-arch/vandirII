@@ -1874,7 +1874,7 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
     k_factor: 10.0                # erodibility x this on hillsides and small valleys ...
     k_fade_km2: [0.3, 3.0]        # ... fading to x1 between these 64 m drainage areas (trunk rivers were graded at 64 m)
     a_ch_m2: 2000                 # channel heads (runoff-weighted area); below it creep and slope failure shape the ground
-    kd: 0.01                      # soil creep, m2/yr, nonlinear with
+    kd: 0.005                     # soil creep, m2/yr (Oregon Coast Range about 0.003 to 0.005, from memory), nonlinear with
     nl_creep: 1.0                 # ... critical slope = this x the 8 m failure slope (sc8_deg in config/relief.yaml)
     a_lat_km2: 0.3                # bank erosion and floodplains from this drainage area up
     in_sea_cycle: true            # keep the 8 m failure angles, channel heads, nonlinear creep and faded k in the sea-level cycle
@@ -1883,6 +1883,7 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   pin_as_uplift: true             # the long-wavelength pin applied as slow uplift or sinking over each chunk of steps, not at once
   pin_memory: 0.5                 # ... with memory: the uplift also keeps up with the erosion it met in earlier chunks (0 = plain relaxation)
   pin_years: 5000                 # ... recomputed this often in the sea-level cycle (the relief stage: every relief.nudge_every steps)
+  summit_guard: 0.008             # on the dome round each 64 m summit the pin lifts the ground to at most 1.008 x the summit
   nudge_sigma_m: 250              # ... wavelengths over about 1.3 km (a 250 m Gaussian) are pinned in the relief stage and the cycle
   open_rim: true                  # the box's outer cells follow the cell inside them (no fixed edge damming rivers)
   clean_up: true                  # last drainage clean-up instead of the graded fill: hollows under clean_depth_m deep or

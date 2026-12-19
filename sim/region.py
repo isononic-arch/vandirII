@@ -188,7 +188,7 @@ class Pin:
     def __init__(self, dx, sigma_m, beta=0.5):
         self.dx, self.sigma, self.beta, self.ui = dx, sigma_m, beta, None
 
-    def __call__(self, h, target, years):
+    def __call__(self, h, target, years, cap=None):
         g = lowpass_long(target - h, self.dx, self.sigma)
         if self.ui is None:
             self.ui = np.zeros(h.shape, np.float32)
@@ -196,7 +196,25 @@ class Pin:
             self.ui += (self.beta * g / self._last).astype(np.float32)
         self._last = years
         self.gap = float(np.abs(g).mean())
-        return (g / years).astype(np.float32) + self.ui
+        U = (g / years).astype(np.float32) + self.ui
+        if cap is not None:                                      # no lift above the summit guard (sinking is always allowed)
+            np.minimum(U, np.maximum((cap - h) / years, 0.0).astype(np.float32), out=U)
+        return U
+
+
+def summit_cap(targets, dx, share=0.008, sep_m=2000.0, dome_m=60.0):
+    """The summit guard: on the dome round each summit of the 64 m ground (cells within dome_m of the highest ground within
+    sep_m), the pin may not lift the 8 m ground above (1 + share) x that summit. Under a pin that keeps the mean over about
+    a kilometre, valleys cut into a narrow hill make the pin lift the whole patch, and its top rose up to 5 % above the 64 m
+    summit (tile B, third cut); real 8 m summits stand 0 to 2 % above the same ground averaged to 64 m (Paparoa, Oregon
+    Coast Range, Big Sur). Elsewhere: no cap (inf)."""
+    t = np.max(np.stack(targets), axis=0) if len(targets) > 1 else targets[0]
+    k = int(sep_m / dx) | 1
+    b = 4 if t.shape[0] % 4 == 0 and t.shape[1] % 4 == 0 else 1
+    tb = t.reshape(t.shape[0] // b, b, t.shape[1] // b, b).max(axis=(1, 3)) if b > 1 else t
+    zmax = up(ndi.maximum_filter(tb, max(3, k // b | 1)), b, 0) if b > 1 else ndi.maximum_filter(t, k)
+    dome = (t > zmax - dome_m) & (zmax > 0)
+    return np.where(dome, zmax * (1 + share), np.inf).astype(np.float64)
 
 
 class Whole:
@@ -446,14 +464,18 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
             P = P0.copy()
             place_inflow(P, qin64, h, dx, f8)
             expo = np.zeros(h.shape, np.float32)
+            if float(rl.get("roughness_m", 0.0)) > 0:            # starting roughness of 8 to 64 m, so drainage can organise
+                from studies.relief.common import fbm, seed_of
+                h += float(rl["roughness_m"]) * fbm(w.X * 1000.0, w.Y * 1000.0, 64.0, 8.0, 2.5, seed_of("relief", "rough") & 0x7FFFFFFF) * (h > base)
             rdt = float(rl.get("dt", 500.0))
             nsteps = int(round(float(rl["years"]) / rdt))
             every = int(rl.get("nudge_every", 10))
             pin = Pin(dx, sig, float(rg.get("pin_memory", 0.0)))
+            cap = summit_cap([target], dx, float(rg["summit_guard"])) if rg.get("summit_guard") else None
             for s in range(0, nsteps, every):
                 n = min(every, nsteps - s)
                 K, Sc = strength8(w, h, sed, kfac, sc)
-                U = w.U + pin(h, target, n * rdt)
+                U = w.U + pin(h, target, n * rdt, cap)
                 q, surf, ocean, recv = erode(h, sed, wave, U, K, P, Sc, expo, dx, n, rdt, base, par, kept, origin, salt)
                 salt += n
                 if use_rim:
@@ -482,6 +504,7 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
         l08 = W.fine(W.l0["h"], box, dx).astype(np.float64)
     q = None
     pin = Pin(dx, sig, float(rg.get("pin_memory", 0.0)))
+    cap = summit_cap([ck8, l08], dx, float(rg["summit_guard"])) if (uplift_pin and rg.get("summit_guard")) else None
     for k, (sea, dt, nsteps, waves, keep) in enumerate(rc["sea_cycle"]):
         if k < first:
             continue
@@ -519,7 +542,7 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
             if uplift_pin:
                 years_done += n * dt8
                 fr = years_done / years_all
-                U = w.U + pin(h, ck8 + fr * (l08 - ck8), n * dt8)
+                U = w.U + pin(h, ck8 + fr * (l08 - ck8), n * dt8, cap)
             q, surf, ocean, recv = erode(h, sed, wave, U, K, P, Sc, expo, dx, n, dt8, float(sea), par, kept_s, origin, salt)
             salt += n
             if use_rim:
@@ -533,7 +556,7 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
     if uplift_pin:
         gap = lowpass_long(l08 - h, dx, sig)
         stats["stages"]["sea_cycle"]["long_gap_mean_abs_m"] = round(float(np.abs(gap).mean()), 2)
-        del gap, ck8, l08
+        del gap, ck8, l08, cap
     del K, Sc, P, expo
     save_state("sea", h=h, sed=sed, q=q, surf=surf, ocean=ocean, recv=recv)
     if stop == "sea":
