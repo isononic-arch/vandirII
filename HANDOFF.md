@@ -161,16 +161,17 @@ Still running when this was written (check before starting any of them again):
 | 8 m pass, FOURTH cut: gentle ground kept gentle, fewer faces at the failure angle, a join along divides and trunk rivers; started 19 December | worker clone `/tmp/work_region4` | local `m3/region4` |
 | North at 8 m: ice forms, today's snow and ice (iteration 6), started 19 December | cloud session `session_01EjhtbwYAEusEzzfe1TJJWb` | `claude/m3-north` |
 | East at 8 m: real-detail collage for dry country, desert floods in our engine, karst, the crater (iteration 7), started 19 December | cloud session `session_01EjhtbwcLFwtJ3Mv63yc1XD` | `claude/m3-east` |
-| West's water at 8 m (iteration 2), started 19 December | cloud session, title "Vandir II: West's water at 8 m" | `claude/m3-west-water` |
-| West's coast at 8 m (iteration 3), started 19 December | cloud session, title "Vandir II: West's coast at 8 m" | `claude/m3-west-coast` |
-| South-west and South at 8 m (iteration 8), started 19 December | cloud session, title "Vandir II: South-west and South at 8 m" | `claude/m3-southwest` |
-| The Kostati chain, outer ring, middle island and New Vincentia at 8 m (iteration 8), started 19 December | cloud session, title "Vandir II: the islands at 8 m" | `claude/m3-islands` |
+| West's water at 8 m (iteration 2), started 19 December | cloud session `session_01Ejhtbv83t63BMYGyPrSbPi` | `claude/m3-west-water` |
+| West's coast at 8 m (iteration 3), started 19 December | cloud session `session_01EjhtbyH5vwFAVFdGhM8Au8` | `claude/m3-west-coast` |
+| South-west and South at 8 m (iteration 8), started 19 December | cloud session `session_01EjhtbuuhUWS8ZcKctTr68q` | `claude/m3-southwest` |
+| The Kostati chain, outer ring, middle island and New Vincentia at 8 m (iteration 8), started 19 December | cloud session `session_01EjhtbyHgf6quMPutSbmLPp` | `claude/m3-islands` |
 
 North's state on 19 December, 10:30 UTC: its first all-of-North run (commit 32f4892 on `claude/m3-north`) was made
 on the off-base map and before the lead's review reached it. It is development only: do not show or merge it.
 The session is now rebuilding on the agreed map and reworking one fjord tile (cirques only at valley heads, the
 rows of bumps, wall gullies and cliff bands, ragged lakes).
 
+The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
 ## The agreed whole map and how to check it
