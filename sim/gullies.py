@@ -49,6 +49,8 @@ def carve(h, age_ka, sea, water, dx, c, x0=0, z0=0):
     agef = 1 - np.exp(-A / c["tau_ka"])
     ch = (area >= c["head_km2"]) & ~sea & ~water
     r = area / c["head_km2"]
+    if c.get("single_path"):                                         # round 6: one path per gully, joining only downslope
+        return carve_paths(h, hr, area, agef, sea, water, dx, c)
     grow = np.clip((r - 0.5) / 0.5, 0, 1) ** 2 if c.get("router", "d8") == "mfd" else ch.astype(float)   # heads fade in
     D = np.where(~sea & ~water, c["depth_m"] * grow * np.clip(r, 1, None) ** c["area_exp"] * agef, 0.0)
     D = np.minimum(D, c["depth_max_m"])
@@ -59,6 +61,60 @@ def carve(h, age_ka, sea, water, dx, c, x0=0, z0=0):
     cut = ndi.gaussian_filter(cut, c["round_m"] / dx)
     cut = np.where(sea | water, 0.0, cut)
     return cut, ch, area
+
+
+def carve_paths(h, hr, area, agef, sea, water, dx, c):
+    """The lead's review of round 5: split-flow routing finds where water goes (the drained area and the heads), but
+    each gully is carved along ONE path: from its head it walks down the fall line of the routing ground (continuous
+    direction, sim.lobes.walk) until it meets a gully already laid (a junction) or the sea or a lake. Paths never
+    split downslope, so the net is side-by-side gullies joining only downslope, not a braid. Depth from the drained
+    area at each cell; where the 8 m pass already cut a ravine, only the depth beyond that cut is added."""
+    from sim.lobes import walk
+    from studies.southwest.measure import incision
+    ny, nx = h.shape
+    rng = np.random.default_rng(int(c.get("seed", 8121)))
+    head = (area >= c["head_km2"]) & (area < c["head_km2"] * c.get("head_band", 1.6)) & ~sea & ~water
+    # heads at least head_gap_m apart, high ones first
+    cand = np.flatnonzero(head.ravel())
+    cand = cand[np.argsort(-hr.ravel()[cand])]
+    gap = max(1, int(c.get("head_gap_m", 60) / dx))
+    taken = np.zeros((ny // gap + 1, nx // gap + 1), bool)
+    heads = []
+    for i in cand:
+        r_, c_ = divmod(int(i), nx)
+        if not taken[r_ // gap, c_ // gap]:
+            taken[r_ // gap, c_ // gap] = True
+            heads.append((r_, c_))
+    stop = sea | water
+    occ = stop.copy()                                                # the walk ends on water or on a gully already laid
+    D = np.zeros(h.shape)
+    for r_, c_ in heads:
+        p = walk(hr, r_, c_, int(c.get("max_len_m", 20000) / dx), rng, c.get("inertia", 0.5), c.get("wobble_deg", 3.0),
+                 stop=occ)
+        for k, (pr, pc) in enumerate(p):
+            if stop[pr, pc]:
+                break
+            if occ[pr, pc] and k > 0 and k == len(p) - 1:            # the last step: joined a gully already laid
+                break
+            d = c["depth_m"] * np.clip(area[pr, pc] / c["head_km2"], 1, None) ** c["area_exp"] * agef[pr, pc]
+            D[pr, pc] = max(D[pr, pc], d)
+        n = min(k + 1, len(p)) if len(p) else 0
+        if n:
+            q = p[:n]
+            occ[q[:, 0], q[:, 1]] = True
+            # mark the cells beside the path too, so a later gully joins instead of running alongside one cell apart
+            occ[np.clip(q[:, 0] + 1, 0, ny - 1), q[:, 1]] = True
+            occ[q[:, 0], np.clip(q[:, 1] + 1, 0, nx - 1)] = True
+    D = np.minimum(D, c["depth_max_m"])
+    have = incision(h, dx)                                           # what the 8 m pass already cut
+    D = np.where(D > 0, np.clip(D - c.get("existing_share", 1.0) * have, 0, None), 0.0)
+    k = int(np.ceil(c["depth_max_m"] / np.tan(np.radians(c["wall_deg"])) / dx))
+    yy_, xx_ = np.mgrid[-k:k + 1, -k:k + 1]
+    cone_ = -np.hypot(yy_, xx_) * dx * np.tan(np.radians(c["wall_deg"]))
+    cut = np.clip(ndi.grey_dilation(D, structure=cone_, size=cone_.shape), 0, None)
+    cut = ndi.gaussian_filter(cut, c["round_m"] / dx)
+    cut = np.where(stop, 0.0, cut)
+    return cut, D > 0, area
 
 
 def run(name, cfg=None, log=print):

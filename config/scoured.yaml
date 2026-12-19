@@ -23,7 +23,9 @@ where:                            # where it acts (weights fade smoothly between
   edge_smooth_m: 40
   till_after_m: 0.5               # where it acts fully, loose cover is thinned to this (scoured rock is bare or nearly)
   groove_smooth_m: 24            # North's thin curved grooves are smoothed over this where the step acts
-  peat_fill_m2: 8000              # closed hollows smaller than this hold peat, not water (0 = off; North's own limit is 2,000 m2)
+  peat_fill_m2: 16000             # closed hollows smaller than this hold peat, not water (0 = off; North's own limit is 2,000 m2;
+                                  # ... 8,000 left 5.1 lochans per km2 on gentle ground, 16,000 3.4)
+  peat_narrow_m: 24               # ... and so do hollows narrower than this (slivers and crescents round knobs)
   long_m: 600                     # the change keeps no part longer than this (the 64 m ground's shape stays)
   summit_window_m: 1000           # summits: highest ground within this window ...
   summit_reach_m: 150             # ... are left alone, the change fading in over this distance
@@ -65,7 +67,7 @@ process:
     years: 20000                  # the length of erosion that made the relief (several glaciations' worth, compressed)
     steps: 200
     abrasion_m_kyr: 0.25          # mean abrasion (0.4 dug 20 lakes per km2)
-    weak_log: 0.8                 # abrasion is exp(-weak_log x strength): weak patches (one spread down) wear 2.2 x faster than mean
+    weak_log: 1.1                 # abrasion is exp(-weak_log x strength): weak patches (one spread down) wear 2.2 x faster than mean
                                   # ... (1.2 dug isolated pits in a smooth sheet)
     bias: 0.5                     # strength shifted down by this: most rock wears and sound knobs stand proud (0 dug pits: too
                                   # ... many small lakes once the knobs had real relief)

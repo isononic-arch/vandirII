@@ -29,7 +29,7 @@ for t in sys.argv[1:]:
         R, C = int((Z - W.z0) // 64), int((X - W.x0) // 64)
         up = upstream_of(recv.ravel(), np.array([R * nx + C]))
         s64 = float(rf.ravel()[up].sum()) * 4096 / 3.156e7
-        q8b = rv["l1_m3s"]                            # the most 8 m flow within 250 m, as the measure reads it
+        q8b = rv["l1_m3s"]                            # the 8 m flow as measure.py matches it
         n8 = float(natural(np.array(q8b)))
         k = float(q64n[R, C]) / s64
         after = float(boost(np.array(n8 * k)))

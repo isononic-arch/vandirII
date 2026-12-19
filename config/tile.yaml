@@ -19,7 +19,7 @@ detail:
   # metres per unit (standard deviation) of detail, by ground kind
   amp: {rock: 1.4, scree: 0.45, stony: 0.35, soil: 0.25, alluvium: 0.08, wet: 0.1, beach: 0.05, shingle: 0.12,
         mud: 0.03, sea: 0.25}
-  step_break_m: 0.0        # PROPOSAL, off: short-wave roughness (m) that makes one-block steps wander on slopes
+  step_break_m: 0.4        # PROPOSAL: short-wave roughness (m) that makes one-block steps wander on slopes
   step_break_wl_m: [7, 3.5]
   shore_calm_m: 3.0        # detail fades within this height of the sea
   channel_calm_m: 6.0      # and within this distance of a channel bank
@@ -77,6 +77,11 @@ shore:
   pan_share: 0.02          # salt-marsh pans: about this share of the marsh well inside it,
   pan_clear_m: 10          # none within this distance of a channel, tidal water or the marsh's edge,
   pan_wl_m: [16, 7]        # in hollows of about 5 to 12 blocks
+  pan_rag: 0.06            # outline roughness (a finer noise added to the pan field)
+  mud_taper_m: 600         # tidal mud along creeks narrows with distance from open water over this,
+  mud_taper_min: 0.1       # to this share of its shore width
+  mud_bank_m: 3            # tidal flat this close to channel water is the coarser channel-edge mix
+  pan_blocks: [20, 120]    # only pans of this many blocks; each holds one block of water at the marsh's level
   point_bar_widths: 0.5    # point bars on the inside of river bends: up to this share of the channel width,
   point_bar_kappa_b: 0.25  # reached where the bend's curvature times the half-width is this (radius about 2 widths)
   beach_kind_m: 40         # beach sand and shingle of the 8 m soil map only this close to open water
@@ -114,6 +119,12 @@ water:
   creek_flat_slope: 0.02   # water falling less than this (m per m) along the whole creek counts as a flat-ground creek
   creek_smooth_cells: [5, 3]   # moving average over this many 8 m cells before rounding: [flat, slope]
   creek_wander: [0.9, 0.25]    # sideways wander, in creek widths: [flat, slope] (slope creeks stay in their valley)
+  creek_wander_min_m: [3.0, 2.0]  # but at least this many metres (flat, slope): an 8 m flow path straight down a
+                           # column of cells would otherwise stay ruler-straight for a thin creek
+  creek_wander_min_slope: 0.05  # that minimum only on creeks falling less than this overall (not step-pool gullies)
+  free_end_join_m: 10      # a river line's end with no other line within its half-width plus this is free:
+  free_end_taper_widths: 5 # it narrows to a point over this many widths,
+  free_end_taper_m: 30     # or this many metres if more
   creek_head_taper: 6      # a creek narrows to its head over this many widths (no blunt end),
   creek_head_taper_m: 20   # and at least this many metres
   creek_head_clear_m: 30  # a creek that would start this close to a river starts further off (no hooked stub)
@@ -135,12 +146,16 @@ water:
   oxbow_plug_frac: 0.12    # silt plug at each end: this share of the loop's length,
   oxbow_plug_m: [20, 40]   # clipped to this range of metres
   oxbow_marsh_m: 8         # marsh this far out from the old loop's water, and over the plugs
-  oxbow_grade_m: 14        # ground within this distance of the old loop's water slopes down to it,
-  oxbow_grade: 0.35        # rising at most this much per metre (about 19 degrees), not a wall
+  oxbow_ramp_m: 45         # inside the loop the old point bar rises from the water over this distance,
+  oxbow_ramp_rise_m: 6     # by up to this much (a ramp of about 1 in 8)
+  oxbow_scarp_grade: 1.0   # outside it the old cut bank rises at this (45 degrees: under the bare-rock slope, vegetated)
+  oxbow_outer_marsh_m: 2   # marsh under the scarp only this wide
   oxbow_below_river_m: 0.3 # the loop's water stands this far under the lowest live river level beside it
+  level_smooth_m: 151      # river levels smoothed along the line over this (1 m points): the 8 m levels come as a staircase
   riffle_skew: 1.0         # riffle fronts: tangent of their slant across the channel, at most (1 = 45 degrees)
-  riffle_skew_min: 0.5     # never less than this share of it: real riffle crests run across the channel at a slant
-  riffle_bow: 0.6          # and how strongly they bow, in channel half-widths
+  riffle_skew_min: 0.8     # never less than this share of it: real riffle crests run across the channel at a slant
+  riffle_bow: 0.8          # and how strongly they bow, in channel half-widths
+  riffle_rag: 0.3          # and how ragged the front is, in channel half-widths (short-wave noise)
   riffle_wl_m: 160         # how quickly the slant changes along the river
 
 # Columns
@@ -284,8 +299,13 @@ styles:
     plants: []
     soil: gravel
   mud:         # tidal mud flat at half tide: grey-brown silt (Minecraft mud alone is far too dark), wetter streaks
-    top: [[mud, 90], [clay, 10]]
+    top: [[mud, 60], [clay, 22], [packed_mud, 18]]
     clumps: true             # small patches, not a speckle
+    plants: []
+    soil: mud
+  mud_bank:    # the flat along a channel's edge: coarser, with gravel and shell-and-grit lag (coarse dirt)
+    top: [[mud, 40], [gravel, 20], [coarse_dirt, 20], [clay, 10], [packed_mud, 10]]
+    clumps: true
     plants: []
     soil: mud
   snow:
@@ -318,7 +338,7 @@ styles:
     plants: [[short_dry_grass, 0.03]]
     soil: sand
     clumps: true
-  marsh_pan:   # a salt-marsh pan: a bare mud hollow that holds water after spring tides
+  marsh_pan:   # a salt-marsh pan: a mud hollow holding a block of standing water
     top: [[mud, 80], [clay, 20]]
     plants: []
     soil: mud

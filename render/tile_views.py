@@ -17,7 +17,7 @@ from .tile import WATER_TOP, Blocks, box_blocks, detached_water, regions
 
 # Approximate top-down colours of the blocks (Minecraft's map colours, lightened where they read too dark)
 COLOUR = {
-    "grass_block": (105, 148, 64), "podzol": (122, 88, 52), "moss_block": (88, 120, 50), "coarse_dirt": (119, 85, 59),
+    "grass_block": (105, 148, 64), "podzol": (122, 88, 52), "moss_block": (88, 120, 50), "coarse_dirt": (119, 85, 59), "packed_mud": (142, 106, 79),
     "rooted_dirt": (144, 103, 76), "dirt": (134, 96, 67), "mud": (60, 57, 60), "clay": (160, 166, 179),
     "sand": (219, 207, 163), "gravel": (136, 126, 126), "stone": (125, 125, 125), "andesite": (136, 136, 137),
     "diorite": (188, 188, 188), "granite": (149, 103, 85), "tuff": (108, 109, 102), "deepslate": (80, 80, 82),
@@ -323,9 +323,15 @@ def verify(out_dir, out_json, cfg, tile_path, chunks_per_region=24, seed=3):
     res["seam_step_p99"] = float(np.percentile(dzs[:, cols_seam], 99))
     res["inside_step_p99"] = float(np.percentile(dzs, 99))
     res["seam_step_max"] = int(dzs[:, cols_seam].max())
-    ob = a["style_names"].index("oxbow_bed") if "oxbow_bed" in a["style_names"] else -1
-    det = detached_water(wtop, tp, allowed=a["style"] == ob)
-    res["oxbow_bodies_allowed"] = len(detached_water(wtop, tp)) - len(det)
+    sid = lambda nm: a["style_names"].index(nm) if nm in a["style_names"] else -1
+    ox_m, pan_m = a["style"] == sid("oxbow_bed"), a["style"] == sid("marsh_pan")
+    n_all = len(detached_water(wtop, tp))
+    det_ox = detached_water(wtop, tp, allowed=ox_m)
+    det = detached_water(wtop, tp, allowed=ox_m | pan_m)
+    res["oxbow_bodies_allowed"] = n_all - len(det_ox)
+    res["marsh_pans_allowed"] = len(det_ox) - len(det)
+    pans = [d[0] for d in det_ox if pan_m[d[1][0]:d[1][1], d[1][2]:d[1][3]].any()]
+    res["marsh_pan_blocks_min_max"] = [min(pans), max(pans)] if pans else []
     res["detached_water_bodies"] = len(det)
     res["detached_water_over_50"] = sum(d[0] > 50 for d in det)
     res["detached_water_blocks"] = int(sum(d[0] for d in det))
