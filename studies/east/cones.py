@@ -31,14 +31,15 @@ def main(tile="east_graben"):
     b = dr.label(dr.panel(h2[s], d["ocean"][s], dx, lo, hi), "with the four puy cones and their lava flows (PROPOSAL)")
     out = ROOT / "out" / "east" / "cones.jpg"
     dr.save(dr.grid([a[::2, ::2], b[::2, ::2]], 2), out, "East's graben: the missing puy cones, drawn on a region run only (PROPOSAL)",
-            "Scoria cones 0.18 x base width high with summit craters, two breached towards their lava flows; Chaine des Puys, Eifel, Garrotxa.")
+            f"{len(rec['info'])} vents: scoria cones 0.18 x base width high with summit craters, {sum(i[4] for i in rec['info'])} breached towards their lava flows; Chaine des Puys, Eifel, Garrotxa.")
     dr.small(out, ROOT / "studies" / "east" / "pictures" / "cones.jpg", 1600)
     # an oblique view of the cones at true height
     from studies.planet import oblique as ob
     tmp = ROOT / "out" / "east" / "L1_graben_cones.npz"
     e = dict(d)
     e["h"] = h2.astype(np.float32)
-    e["surf"] = np.maximum(d["surf"], h2).astype(np.float32)
+    # the river is not re-routed round the cones here (that needs the 64 m map): its water is left off the new ground
+    e["surf"] = np.where(rec["cone"] | rec["flow"], h2, np.maximum(d["surf"], h2)).astype(np.float32)
     np.savez_compressed(tmp, **e)
     run = ob.Run(str(tmp))
     im = ob.view(run, (41.0, 45.0, -23.5, -11.5), 8.0, "East's graben with its puy cones (PROPOSAL)",

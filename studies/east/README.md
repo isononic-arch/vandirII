@@ -167,14 +167,53 @@ of rim agree). Ours stands on hilly ground, so its rim is measured against the g
 - Built from Pike's measured shape of fresh simple craters, a third to a half of the bowl filled at once by breccia,
   then aged 100,000 years in a dry climate (slope wear, gullies, rock ledges, 6 m of playa silt): it lands between
   Meteor Crater (younger, drier) and Wolfe Creek (older, half buried), as proposed.
-- A squarish outline from two joint sets, like Meteor's in jointed limestone; ejecta in lobes; valleys the apron dammed
-  are filled with silt (the first run left them as ponds).
+- A squarish outline from two joint sets, like Meteor's in jointed limestone; ejecta in lobes. In 100,000 years the
+  apron survives on spurs and ridges and is washed off valley floors and hollows (the first run let it dam the small
+  valleys round the crater into ponds of up to 20 ha); what small hollows remain are filled with silt.
 - The floor: about 1.2 km2 inside the rim, 0.34 m of rain, an eighth of it running to the floor in storms, against
   1.4 m of evaporation and 0.5 m of seepage into the breccia: the balance keeps a shallow pond of about 2.3 ha on
   average on a 4 ha playa, dry in summer. Real dry craters agree: Meteor and Wolfe Creek have dry floors, Tswaing
   (0.6 m of rain) and Lonar (0.75 m) keep salt lakes.
 - Still to judge by eye: the rim stands less proud than Meteor's because ours sits among hills of 100 to 300 m.
 
-RESULTS_PLACEHOLDER
+## East's missing puy cones (`pictures/cones.jpg`, `cones_oblique.jpg`): a proposal for the 64 m batch
+
+The design puts four young scoria cones with six vents in East's graben (`puy_1` to `puy_4` in `config/planet.yaml`), but
+the 64 m whole map does not show them: a cone under 1 km across is about 15 cells of 64 m, and the 64 m erosion wears
+it into the graben floor (69 to 78 m at the vents). They need the 64 m map, which this session must not change, so
+`sim/cones.py` draws them on a copy of an 8 m region run of the graben (x 38..48, y -24..-10; 18 min, 4.2 GB) for the
+picture only; nothing is written back.
+
+- Shape from measured scoria cones (Wood 1980): height 0.18 of the base width, a summit crater 0.4 of the width across,
+  flanks at the angle of repose of loose scoria. Heights from the design's summits less the graben floor: 73 to 168 m,
+  base widths 400 to 940 m (Puy de Pariou: 210 m and about 900 m; Puy de Come: 250 m and 1 km).
+- Each sends a lava flow (a coulee) down the graben floor, 500 m wide and 20 m thick with a blocky surface and levees;
+  four of the six vents are breached towards their flows in a wide horseshoe, as Puy de la Vache and Puy de Lassolas are.
+- For the 64 m batch: the cones must be built in the 64 m run after its last erosion (they are 10,000 to 40,000 years
+  old, younger than every erosion stage), and the graben's river re-routed round them and over the flows; in the
+  picture the river still runs where the region run put it, so its water is left off the cones.
+
+## Plan for all of East (measured on the two tiles)
+
+- 31 tiles of 16 km hold East's land (24 with more than 20 km2). Each is a 24 km box with its margin: 30 to 35 min
+  wall and 5.5 to 5.9 GB at peak, one at a time with light jobs beside it (the sea-level cycle 19 to 20 min, the East
+  steps 7 to 9 min). One at a time: about 16 h. Two at once fit in 12 GB of the 15: about 8 to 9 h, if the lead allows.
+- Every tile is resumable after its sea-level cycle (`--resume sea`, 9 min), so a change to the East steps re-runs all
+  of East in about 5 h.
+- Neighbouring tiles need no overlap beyond the 4 km margin: the seam test was run on overlapping tiles and agreed to
+  99.4 % within 1 m.
+- The third cut of the 8 m pass (the lead's) changes what A is on the wet range and may change the time per tile.
+
+## What is still wrong
+
+- B's rivers are a little too hollow in their long profile (concavity 0.53 against at most 0.50).
+- Doline density and size rest on the literature, not on a real dry-karst measurement: free data is too coarse.
+- The desert-flood engine closes only half the drainage gap; it stays a study.
+- The crater's rim stands less proud than Meteor's, because it sits among hills; a flat patch of silt-filled hollows lies just
+  east of its rim, and three ponds under 1 ha stay on the apron. Otherwise it is inside the real range.
+- The cones are a picture only until Nick's 64 m batch.
+- `sim/transfer.py` borrows the fine-relief study's helpers (`studies/relief/common.py`, `candidates.open_rim`): once B is
+  confirmed they belong in `sim/`.
+
 
 

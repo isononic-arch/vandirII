@@ -107,6 +107,23 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
     smooth = ndi.gaussian_filter(hh, 0.4 * R / dx, mode="nearest")
     base = smooth + smoothstep((rn - 0.9) / 0.4) * (hh - smooth)
     rel, ej = profile(rn, th, c)
+    # streams keep their valleys open through the ejecta apron: in 100,000 years a creek cuts down through 5 to 20 m of
+    # rubble, so the apron is stripped from valley floors (8 m drainage area of the old ground, from about 0.01 km2 up;
+    # the routing is keyed on world position, so every box strips the same cells)
+    from sim.grid import Grid
+    from sim.transfer import drainage_area
+    g0 = Grid.load()
+    A, _ = drainage_area(hh, ocean[sl], dx, (int((z0 + a0 * dx - g0.z0) // dx), int((x0 + b0 * dx - g0.x0) // dx)))
+    keep_ej = 1 - smoothstep(np.log10(np.maximum(A, 1e-9) / 0.01) / 1.2)
+    # ... and it survives on spurs and ridges, while hollows and valley sides lose it to wash (height above the ground
+    # smoothed over 150 m: 0 m or less keeps none, 8 m or more all)
+    pos = hh - ndi.gaussian_filter(hh, 150.0 / dx, mode="nearest")
+    keep_ej = np.minimum(keep_ej, smoothstep(pos / 8.0))
+    keep_ej = ndi.gaussian_filter(keep_ej, 16.0 / dx)
+    keep_ej = np.where(rn < 1.3, np.maximum(keep_ej, smoothstep((1.3 - rn) / 0.3)), keep_ej)   # the rim flap itself stays
+    outside = rn > 1.0
+    rel = np.where(outside, rel * keep_ej, rel)
+    ej = np.where(outside, ej * keep_ej, ej)
     # ageing: slope wear smooths the fresh relief (linear creep: a Gaussian of variance 2 kd t), gullies cut the inner wall,
     # and the floor fills with playa silt to a level
     age = float(c["age_kyr"]) * 1e3
@@ -131,8 +148,7 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
     dip = 0.6 * (1 - np.clip(rn / max(float(np.sqrt(playa.sum() * dx * dx / np.pi)) / R, 1e-3), 0, 1) ** 2)
     new = np.where(playa, level - dip, new)
     # fans of gully debris on the floor's edge are part of the fill; the floor's deposits are loose
-    # the ejecta apron dams the small valleys it falls across; in a dry climate those hollows fill with silt over the
-    # crater's age (they would otherwise stand as ponds): every closed hollow outside the rim is filled, graded to its outlet
+    # what the apron still dams (small hollows between its lobes) has filled with silt over the crater's age
     from studies.relief.common import clean_drainage
     g, _, _ = clean_drainage(new, ocean[sl], dx, 1e9, 1e12)
     filled = (rn > 1.0) & (g > new + 0.01)

@@ -56,14 +56,14 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg_planet, cfg=None):
             th = np.arctan2(ZZ - z, XX - x)
             # down the ground's slope: the lava's way, and the side a breached cone opens to
             down = np.arctan2(-gy[r0, c0], -gx[r0, c0])
-            breach = _u(v["name"], k, "breach") < 0.5
+            breach = _u(v["name"], k, "breach") < 0.35
             q = rr / R
             cr = float(c["crater_ratio"]) / 2
             prof = np.where(q < 1, H * np.clip((1 - q) / (1 - cr), 0, 1) ** 1.05, 0.0)
             prof = np.where(q < cr, H - H * 0.35 * (1 - (q / cr) ** 2), prof)                 # the summit crater
             if breach:                                                                     # a horseshoe open down the slope
                 ang = np.abs(np.angle(np.exp(1j * (th - down))))
-                prof *= 1 - 0.75 * smoothstep((0.6 - ang) / 0.4) * smoothstep((1.05 - q) / 0.6)
+                prof *= 1 - 0.8 * smoothstep((1.0 - ang) / 0.7) * smoothstep((1.05 - q) / 0.9)   # a wide horseshoe
             skirt = np.where((q >= 1) & (q < 1.6), H * 0.04 * smoothstep((1.6 - q) / 0.6), 0.0)   # ash and scoria apron
             add = ndi.gaussian_filter(prof + skirt, 12.0 / dx)
             h += add
@@ -101,7 +101,8 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg_planet, cfg=None):
                 inside = dist < half
                 tongue = thick * np.sqrt(np.clip(1 - (dist / half) ** 2, 0, 1)) * inside
                 levee = 0.25 * thick * np.exp(-((dist - 0.85 * half) / (0.1 * half)) ** 2) * inside
-                rough = 1.5 * np.sin(XX / 37.0 + 2) * np.sin(ZZ / 29.0 + 1)            # blocky aa surface
+                from studies.relief.common import fbm
+                rough = 2.5 * fbm(XX, ZZ, 120.0, 16.0, 2.6, seed_of("east", "cones", "aa") & 0x7FFFFFFF)   # blocky aa surface
                 lay = ndi.gaussian_filter(tongue + levee + rough * inside, 8.0 / dx)
                 h += lay
                 flow |= inside

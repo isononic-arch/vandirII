@@ -114,5 +114,5 @@ cones:
   height_ratio: 0.18          # cone height / basal width (fresh scoria cones 0.18, Wood 1980)
   crater_ratio: 0.40          # summit crater width / basal width
   flow_km: 2.5                # lava flow (coulee) length down the slope from the cone
-  flow_width_m: 400
-  flow_thick_m: 12
+  flow_width_m: 500           # the Chaine des Puys' coulees: 0.3 to 1 km wide, 10 to 30 m thick
+  flow_thick_m: 20
