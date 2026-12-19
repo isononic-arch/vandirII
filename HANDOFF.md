@@ -150,7 +150,8 @@ Run it after every rebuild and before building anything on a map. Before merging
 (on 19 December a change made for the 8 m pass altered the 256 m and 128 m stages, the island box showed nothing,
 and two side sessions rebuilt a continent with 8,051 km2 of land). The first two stages of a true build print
 `256 m: ... highest 1597 m ... land 9698 km2` and `128 m: ... highest 1890 m ... land 10945 km2`: a two-minute
-early warning.
+early warning. Confirmed on 19 December: with the fix, the East session's rebuild on another machine (Xeon 2.30 GHz;
+the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not been tried.
 
 ## Waiting on Nick
 
