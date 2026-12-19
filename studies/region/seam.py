@@ -21,6 +21,32 @@ def window(d, box):
     return (slice(r0, r1), slice(c0, c1))
 
 
+def by_edge_distance(A, B, bins_km=(0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8)):
+    """Mean |B - A| on land over the whole computed overlap (margins included), by distance from the nearer computed edge
+    of the two tiles: how far into a tile its ground still depends on where the tile was cut."""
+    dx = float(A["dx"])
+    ea = (int(A["x0"]), int(A["x0"]) + A["h"].shape[1] * int(dx), int(A["z0"]), int(A["z0"]) + A["h"].shape[0] * int(dx))
+    eb = (int(B["x0"]), int(B["x0"]) + B["h"].shape[1] * int(dx), int(B["z0"]), int(B["z0"]) + B["h"].shape[0] * int(dx))
+    box = (max(ea[0], eb[0]), min(ea[1], eb[1]), max(ea[2], eb[2]), min(ea[3], eb[3]))
+    wa, wb = window(A, box), window(B, box)
+    ha, hb = A["h"][wa].astype(np.float64), B["h"][wb].astype(np.float64)
+    land = ~A["ocean"][wa].astype(bool) & ~B["ocean"][wb].astype(bool)
+    ny, nx = ha.shape
+    xc = box[0] + (np.arange(nx) + 0.5) * dx
+    zc = box[2] + (np.arange(ny) + 0.5) * dx
+    def edge(e):
+        return np.minimum(np.minimum(xc - e[0], e[1] - xc)[None, :], np.minimum(zc - e[2], e[3] - zc)[:, None])
+    d = np.minimum(edge(ea), edge(eb)) / 1000.0
+    ad = np.abs(hb - ha)
+    rows = []
+    for a, b in zip(bins_km[:-1], bins_km[1:]):
+        m = land & (d >= a) & (d < b)
+        if m.sum() > 100:
+            rows.append(dict(km=f"{a}-{b}", land_km2=round(float(m.sum()) * dx * dx / 1e6, 1), mean_abs_m=round(float(ad[m].mean()), 2),
+                             within_1m=round(float((ad[m] < 1).mean()), 3), p99_m=round(float(np.percentile(ad[m], 99)), 1)))
+    return rows
+
+
 def main(a_path, b_path, out_jpg=None):
     A, B = np.load(a_path), np.load(b_path)
     assert float(A["dx"]) == float(B["dx"]) == 8.0
@@ -57,6 +83,7 @@ def main(a_path, b_path, out_jpg=None):
             ta, tb = qa > np.percentile(qa, 99.5), qb > np.percentile(qb, 99.5)
             out[f"{key}_top_cells_shared"] = round(float((ta & tb).sum() / max(1, ta.sum())), 3)
             break
+    out["by_distance_from_computed_edge"] = by_edge_distance(A, B)
     print(json.dumps(out, indent=1))
     if out_jpg:
         import matplotlib

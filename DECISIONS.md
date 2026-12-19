@@ -101,7 +101,9 @@ efficient. Go for it"
 | North's fine relief | "North- yes" | The 64 m ice-carved ground is kept and ice forms are added on top. Nick was not sure what "ice forms" means: explained to him the same day, and his yes stands unless he says otherwise once he has seen the first tile |
 | Changes that need the 64 m whole map | "Ok." | Held as one batch with before and after pictures; not applied without Nick |
 | Cloud sessions | "As many cloud sessions as you want." | No cap |
-| Where to stop | Not answered | The plan's default applies until Nick says otherwise: maps, oblique views and drop reports; no blocks |
+| Where to stop | First not answered; then, the same day, "Write test tile !" | One West test tile is written as blocks for the PC, beside the maps, views and drop reports. No blocks at scale |
+| North stays as warm as it is | "Yes keep Scotland." (asked: North with no icefield, as warm as Scotland, or a colder North that has one) | North's 64 m climate is not changed. No plateau icefield: late snow patches and the small summit glacier only. Checklist item 1.17 (an icefield) has no home on North |
+| A small cold island far to the north-west | "Make small island up northwest real distant that is cold maybe." | A proposal to prepare, not a build order ("maybe"): a small cold island in the map's far north-west as the home for ice today, shown to Nick on a region run before anything touches the whole map |
 
 ## Proposals awaiting Nick
 

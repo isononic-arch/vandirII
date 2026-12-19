@@ -259,3 +259,159 @@ def test_sheltered_water_gets_a_small_share_of_the_wave_power():
     r = lambda y, x: p[(y - 440) * 8 + 4, (x - 440) * 8 + 4]
     assert r(480, 499) > 0.8                                             # the open coast
     assert r(500, 790) < 0.15                                            # the middle of the bay
+
+
+# ------------------------------------------------------------------------------------------------ third cut (PROPOSAL)
+def test_pin_as_uplift_closes_a_long_gap_slowly_and_leaves_short_waves():
+    """The pin's uplift field carries only the long-wavelength gap, as a rate over the chunk: a 4 km bump in the target is
+    passed on, a 40 m ripple is not, and nothing moves until the kernel applies it."""
+    n, dx = 256, 8.0
+    x = (np.arange(n) + 0.5) * dx
+    X, Y = np.meshgrid(x, x)
+    long_ = 20 * np.sin(2 * np.pi * X / 2048.0)
+    short = 3 * np.sin(2 * np.pi * Y / 40.0)
+    h = np.zeros((n, n))
+    U = region.pin_uplift(h, long_ + short, dx, 250.0, 1000.0)
+    inner = (slice(64, -64), slice(64, -64))
+    assert np.corrcoef(U[inner].ravel(), long_[inner].ravel())[0, 1] > 0.99
+    assert abs(np.abs(U[inner] * 1000).max() / 20 - 0.75) < 0.05      # a 2 km wave keeps exp(-2 pi2 s2 / L2) = 0.75 of its height
+    assert np.abs(np.corrcoef(U[inner].ravel(), short[inner].ravel())[0, 1]) < 0.05
+    assert not h.any()
+
+
+def test_pin_with_memory_keeps_up_with_steady_erosion():
+    """With steady erosion the plain relaxation always lags by one chunk's erosion; the pin with memory closes the gap."""
+    n, dx, yrs, E = 64, 8.0, 5000.0, 1e-3
+    target = np.zeros((n, n))
+    gaps = {}
+    for beta in (0.0, 0.5):
+        h, pin = np.zeros((n, n)), region.Pin(dx, 64.0, beta)
+        for _ in range(30):
+            h += pin(h, target, yrs) * yrs - E * yrs
+        gaps[beta] = float(np.abs(h).mean())
+    assert gaps[0.0] > 4.0 and gaps[0.5] < 0.2
+
+
+def test_open_rim_follows_the_cell_inside():
+    h_ref = np.zeros((10, 12))
+    h = h_ref.copy()
+    h[2:-2, 2:-2] = -3.0                                             # the inside cut down by 3 m
+    region.open_rim(h, h_ref)
+    assert np.allclose(h, -3.0)
+
+
+def test_failure_slope_floor_holds_the_64m_faces():
+    class Wd:                                                        # a stand-in World: two rock units, no erodibility spread
+        def rock(self, z):
+            return (z > 50).astype(np.uint8)
+
+        def erodibility(self, u):
+            return np.full(u.shape, 1e-5, np.float32), np.full(u.shape, 0.5, np.float32)
+    h = np.linspace(0, 100, 16)[None, :].repeat(4, 0)
+    tab = np.tan(np.radians([30.0, 40.0]))
+    floor = np.full(h.shape, np.tan(np.radians(45.0)), np.float32)
+    K, Sc = region.strength8(Wd(), h, np.zeros(h.shape), np.full(h.shape, 10.0, np.float32), (tab, np.ones(h.shape), None))
+    assert np.allclose(Sc[:, 0], tab[0]) and np.allclose(Sc[:, -1], tab[1]) and np.allclose(K, 1e-4)
+    _, Sc2 = region.strength8(Wd(), h, np.zeros(h.shape), np.ones(h.shape, np.float32), (tab, np.ones(h.shape), floor))
+    assert np.allclose(Sc2, floor)
+
+
+def test_clean_up_fills_small_hollows_and_keeps_deep_lakes_and_lakes_with_a_cause():
+    n, dx = 120, 8.0
+    h = np.tile(np.linspace(40, 1, n), (n, 1))                       # land falling west to east, sea on the east edge
+    ocean = np.zeros((n, n), bool)
+    ocean[:, -3:] = True
+    h[ocean] = -5.0
+    h[20:23, 20:23] -= 1.0                                           # a small shallow pit: filled
+    yy, xx = np.mgrid[:n, :n]
+    big = (yy - 60) ** 2 + (xx - 40) ** 2 < 15 ** 2                  # a deep, wide hollow (0.045 km2, 10 m deep): kept
+    h[big] -= 10.0
+    cause = (yy - 95) ** 2 + (xx - 60) ** 2 < 3 ** 2                 # shallow, small, but on the 64 m map: kept
+    h[cause] -= 1.0
+    sed = np.zeros(h.shape, np.float32)
+    filled, lake, nums = region.clean_up(h, sed, ocean, cause, dx)
+    assert filled[21, 21] and not lake[21, 21]
+    assert lake[60, 40] and lake[95, 60]
+    assert nums["lakes_without_cause_km2"] > 0 and sed[21, 21] > 0.2
+
+
+def test_hold_lakes_keeps_the_64m_outline_and_level_and_drains_at_the_8m_outlet():
+    """A 64 m lake whose 8 m outlet gully was cut 4 m below its level and whose floor carries an 8 m ridge: after the hold
+    the floor is under the level, the rim stands above it, and the one outlet is the gully's cell at the level."""
+    n, dx = 80, 8.0
+    yy, xx = np.mgrid[:n, :n]
+    lake0 = (yy - 40) ** 2 + (xx - 40) ** 2 < 12 ** 2
+    h = np.full((n, n), 40.0)
+    h[lake0] = 25.0
+    h[38:42, 30:50] = 45.0                                            # a ridge across the floor
+    rim = ndi.binary_dilation(lake0, np.ones((3, 3))) & ~lake0
+    gully = (xx == 40) & (yy > 40)
+    h[gully] = 26.0                                                   # the outlet cut 4 m under the 30 m level
+    ocean = np.zeros((n, n), bool)
+    sed = np.zeros((n, n), np.float32)
+    level0 = np.full((n, n), 30.0)
+    floor0 = np.full((n, n), 25.0)
+    held, most, lower = region.hold_lakes(h, sed, ocean, lake0, level0, floor0, dx, max_m=5.0)
+    assert held[lake0].all() and h[lake0].max() <= 29.5
+    assert (h[rim] >= 30.0).all() and np.isclose(h[rim].min(), 30.0) and (np.isclose(h[rim], 30.0)).sum() == 1
+    assert np.isclose(most, 4.0)                                      # the outlet raised from 26 to the level
+    h2 = np.full((n, n), 40.0)
+    h2[lake0] = 25.0
+    h2[gully] = 26.0
+    held, most, lower = region.hold_lakes(h2, np.zeros((n, n), np.float32), ocean, lake0, level0, floor0, dx, max_m=3.0)
+    assert np.isclose(most, 3.0) and lower > 0 and np.isclose(h2[rim].min(), 29.0)   # a sill raised 3 m at most
+
+
+def test_hold_flats_lifts_a_sunken_flat_but_not_a_valley_in_the_hills_and_keeps_its_creek():
+    """A bay-head flat 4 m high at 64 m that the 8 m run left 3 m low, with a 2 m creek cut into it, beside hills: the
+    flat comes back up, the creek stays 2 m below it, the hills are untouched."""
+    n, dx = 160, 8.0
+    target = np.full((n, n), 4.0)
+    target[:, 100:] = 4.0 + (np.arange(60) * dx * 0.2)[None, :]       # hills east of x = 100
+    h = target.copy()
+    h[:, :90] -= 3.0                                                   # the flat sunk 3 m
+    h[:, 40] -= 2.0                                                    # a creek on it
+    h[:, 130] -= 15.0                                                  # a valley in the hills
+    sea0 = np.zeros((n, n), bool)
+    lift = region.hold_flats(h, target, sea0, dx)
+    g = h + lift
+    assert abs(g[80, 20] - 4.0) < 0.3 and 1.7 < g[80, 20] - g[80, 40] < 2.3
+    assert lift[:, 120:].max() == 0.0
+
+
+def test_feather_weights_hand_over_smoothly_and_add_up():
+    """Two tiles whose inner boxes meet at x = 0: their weights add to 1 everywhere both are present and each is 1 deep in
+    its own box."""
+    dx, F = 8, 3000.0
+    a = region.feather_weight((4, 1000), -6000, 0, dx, (-4000, 0, -1e9, 1e9), F)      # array -6 .. +2 km, inner -4 .. 0
+    b = region.feather_weight((4, 1000), -2000, 0, dx, (0, 4000, -1e9, 1e9), F)       # array -2 .. +6 km, inner 0 .. 4
+    xa = -6000 + (np.arange(1000) + 0.5) * dx
+    both = (xa > -2000) & (xa < 2000)
+    xb = -2000 + (np.arange(1000) + 0.5) * dx
+    s = a[0, both] + b[0, np.searchsorted(xb, xa[both])]
+    assert np.allclose(s, 1.0, atol=1e-5)
+    assert a[0, np.argmin(np.abs(xa + 2000))] > 0.99 and a[0, -1] < 1e-6
+
+
+def test_summit_guard_caps_the_lift_on_summit_domes_only():
+    n, dx = 400, 8.0
+    yy, xx = np.mgrid[:n, :n]
+    t = 1000.0 * np.exp(-((yy - 200) ** 2 + (xx - 200) ** 2) / (2 * 60.0 ** 2))     # one summit at 1,000 m
+    cap = region.summit_cap([t], dx, 0.008)
+    assert np.isclose(cap[200, 200], 1008.0, atol=1.0) and np.isinf(cap[200, 20])
+    pin = region.Pin(dx, 64.0, 0.0)
+    h = t.copy()
+    U = pin(h, t + 50.0, 1000.0, cap)                                # the pin wants 50 m more everywhere
+    assert U[200, 200] * 1000.0 <= 8.0 + 1e-3 and U[200, 20] * 1000.0 > 40.0
+
+
+def test_resume_picks_the_newest_saved_state(tmp_path):
+    import os
+    for k, st in enumerate(("refine", "relief", "part", "seg0")):
+        p = region.state_path(tmp_path, "box", st)
+        p.write_bytes(b"x")
+        os.utime(p, (1000 + k, 1000 + k))
+    assert region.latest_state(tmp_path, "box") == "seg0"
+    os.utime(region.state_path(tmp_path, "box", "part"), (2000, 2000))   # a part state inside seg1, newer than seg0
+    assert region.latest_state(tmp_path, "box") == "part"
+    assert region.latest_state(tmp_path, "other") is None

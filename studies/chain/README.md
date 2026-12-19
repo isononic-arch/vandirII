@@ -112,6 +112,103 @@ studies.chain.dry_edge DIR`, `python3 -m studies.chain.climate_edges DIR`.
 - Depends on the climate: temperatures run 2 to 3 C cool in places. That moves tree lines, peat (tw 18 to 21 C
   switches cool to warm peat) and the mangrove edge (coldest-month sea, 16.5 to 20 C).
 
+## 8 m tiles: climate detail, soil, plants and farmland on West (iteration 4, `m3/chain8`, PROPOSAL)
+
+Code: `sim/tile_chain.py` (run), `config/fine.yaml` (every tunable value, all PROPOSAL), `studies/chain/fine.py`
+(pictures, measures, overlap). The 64 m path is unchanged: every new rule is read only from `config/fine.yaml`.
+
+```
+python3 -m sim.tile_chain out/region/L1_range_coast_v2.npz [--box x0,x1,y0,y1] [--name N]   # out/fine/N_fine.npz
+python3 -m studies.chain.fine measure out/fine/N_fine.npz
+python3 -m studies.chain.fine overlap out/fine/A_fine.npz out/fine/B_fine.npz
+python3 -m studies.chain.fine sidebyside|farmland FILE OUT.png ; closeup FILE OUT.png X Y KM
+```
+
+How it runs: the box is snapped to the 64 m grid with a 2.5 km margin; water fields (wetness, height above stream,
+closed basins) are worked out once over the whole work area; soil, plants and capability then run on 5 km crops in
+child processes and only their inner parts are kept. Random draws are keyed on world position.
+
+### Climate (module B)
+- Warmth: the 64 m sea-level-equivalent temperature (6.0 C/km, the map's lapse rate) is interpolated smoothly, held
+  to each 64 m cell's mean, then brought down to the 8 m ground. Rain and runoff the same in log space, with a small
+  hill factor (windward slopes under 200 m across get up to about 35% more). Sun by slope facing, cold-air pooling and
+  the fog belt come from the existing vegetation drivers; a coastal fog belt (3 km reach, 400 m top) is new.
+- Kept means (range_coast_v2): sea-level temperature 64 m cell means within 0.000004 C, rain within 0.39%, runoff within
+  0.03% (tested tolerance 0.05 C and 1%).
+
+### Soil (module G)
+- `bare_share` gets a forest rule on 8 m tiles only: on warm, wet ground the critical slope for soil to hold rises by
+  up to 7 degrees, because roots and moss hold soil on steep wet slopes. Real check: Clayoquot 8 m ground has 21.5% of
+  land over 40 degrees and 5.1% over 50 degrees, and it is forested almost to the ridges.
+- range_coast_v2 land: bare rock 6.2%, scree 1.3%, thin stony soil 14.5%, alluvial silt 2.7%. Ground over 50 degrees
+  is 2.2% of land.
+
+### Plants (module H)
+- Two communities on 8 m tiles only, for flaw (b): **Garry oak savanna and rock-knoll meadow** and **upland prairie of
+  camas and fescue**. They come only from natural causes: soil that stores little water for roots (`droughty`, from
+  depth x available water), slopes facing the sun (`sunny`), and summer drought. No burning by people.
+- Dry lowland of range_coast_v2 (rain under 0.8 m, below 300 m, 22.5 km2): oak savanna 20.5%, camas prairie 6.2%,
+  trees 70%, river woods 2.2%. Real: Willamette Valley about 1850, prairie 31.4% and savanna about 18% of the valley
+  (Christy and Alverson 2011, Northwest Science 85:93); Saanich about 32 to 34% Garry oak ecosystems in 1800 (3,473 ha
+  of 10,732 ha, GOERT after Lea 2006). Both were partly kept open by people burning, so a natural-only share of about a
+  quarter is the PROPOSAL.
+- Slope facing (range_coast_v2, slopes over 15 degrees, below 600 m): north faces alpha 0.91, warmest month 17.8 C,
+  trees 83%, beech leads; south faces alpha 0.83, 19.3 C, trees 68%, oak savanna leads.
+- Treeline, flaw (a): trees read a cooler summer on the windy, foggy outer coast (`tree_tw`: up to 2.0 C for wind and
+  1.0 C for cloud, fading over 5 km inland). On West it changes nothing measurable (tree area on a wet coastal box
+  -82..-74, -21..-13, wet ground only: 43.97 km2 with it, 43.99 without), because the tree communities reach down to a warmest month of
+  about 11 to 12 C and West's summits are still near 14 C at 1,000 m. West's forest limit is set by rock and heath:
+  on wet ground (rain over 1.2 m) tree share falls below half at 775 m on the outer coast of harbour_v3 (within 5 km
+  of the sea) and at 925 m inland on range_coast_v2 (over 8 km from it). Real: Vancouver Island
+  subalpine meadows from about 1,000 m, hypermaritime north coast krummholz above about 600 m; Olympics treeline
+  1,520 to 1,830 m. Flaw (a) as written (outer coast 100 to 200 m too high) belongs to North's 54 to 62 N coasts.
+- Belt edges grade over about 0.5 to 1.7 km on range_coast_v2 and 1 to 4.7 km on harbour_v3 (median edge widths);
+  the treeline band is 0.6 km wide on range_coast_v2 and 1.1 km on harbour_v3.
+- Slope facing on harbour_v3 (wet, 1.1 to 2.1 m rain) hardly matters for water: alpha 0.99 on north faces and 0.98
+  on south faces, warmest month 16.3 C against 17.8 C. In the dry east of range_coast_v2 it decides between forest
+  and savanna, as on the San Juan Islands and the Willamette foothills.
+
+### Farmland (flaw c)
+- range_coast_v2, 8 m against 64 m: prime 3.9% against 5.6%, good 8.0% against 12.9%, fair 11.9% against 15.3%,
+  forest land 31.7% against 21.6%, barren 16.1% against 13.6%.
+- harbour_v3, 8 m against 64 m: prime 1.5% against 3.7%, good 3.1% against 9.0%, fair 5.5% against 15.3%, forest
+  land 56% against 28%, barren 14.6% against 5.9%. Median slope of land is 29 degrees at 8 m against 13 degrees on
+  the 64 m map of the same box (real Clayoquot 8 m ground: 30 degrees).
+- Why: the 8 m ground shows the true slopes. Steep pitches, rock knolls, scree and wet hollows that a 64 m cell averages
+  away come out of the plough land. Real 8 m ground is steeper than 64 m ground of the same place, so the 8 m shares
+  are the better ones. Real: District of Saanich farmland reserve 17% of its land, Central Saanich about 60%.
+
+### Tiles agree where they overlap
+- Distance to the sea, and the nearest shore's openness and salt, are worked out once over the work area and also read
+  the whole map's 64 m sea up to 12 km beyond it, so crops and tiles see the same coast.
+- harbour_v2 against range_coast_v2 (x -82 to -68, y -21 to -17, 57.7 km2 of land): same leading community on 97.7%
+  of land (99.1% where the two region tiles have the same ground, 72.6% of it; they differ by up to 13.9 m
+  elsewhere), same capability on 96.1%, mix difference 2.0%, soil depth median difference 3 mm.
+- The same tile run with two boxes: same leading community on 98.2% of land; 99.8% more than 1.5 km inside both
+  boxes. What is left is cold-air pooling and soil depth near the box edges.
+
+### Time and memory (one core per crop, measured on this machine)
+
+| tile | land km2 | time | peak memory |
+|---|---|---|---|
+| range_coast_v2 (9 crops) | 163.5 | 351 s | 2.71 GB |
+| harbour_v2 (16 crops) | 374.0 | 640 s | 2.80 GB |
+| harbour_v3 (16 crops) | 369.1 | 635 s | 2.80 GB |
+
+Output: 160 MB (range_coast_v2) to 345 MB (harbour_v3) per tile in `out/fine/` (not in git); the work folder is deleted after the run.
+
+### Still wrong
+- Some soil and plant edges follow 64 m steps or straight lines: rock units and valley sediment in the region tile
+  (for example the straight edge of the plain near -81, -23 on harbour_v3, where sediment stops at a rock unit
+  boundary) and flat filled basins (the thin-soil plateau near -68, -15 on range_coast_v2). They come from the region
+  tiles, not this chain.
+- The region tiles do not match the 64 m map everywhere: harbour_v3's ground differs from it by 8.4 m on average, and
+  its coast differs in places; the 64 m raised bog near -85, -23 is hill ground on the tile.
+- River woods cover only 2.2% of range_coast_v2's dry lowland. Real gallery forests in the Willamette were wider; no
+  sourced share was found.
+- The model's summers are warm and wet against the analogues (summer rain share about 0.40 against 0.2 to 0.27 at
+  Victoria and the Willamette). That is the 64 m climate, which is off limits here.
+
 ## Drop reports (short form)
 
 - New Vanton harbour shore (-82.08, -28.90): 6 m, greywacke cliff; residual soil, scree; cliffs 35%, Atlantic oak 18%, temperate rainforest 15%. The given cell (-82.1, -29.0) is sea, 16 m deep: bare floor and seagrass.
