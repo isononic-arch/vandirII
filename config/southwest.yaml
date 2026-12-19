@@ -55,9 +55,9 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
   vent_bias: 1.5           # flows start preferentially high on the pile: probability ~ (built height share)^vent_bias
   length_km: [3.0, 0.6]    # flow length: lognormal median km and log-sd (Timanfaya 2 to 8 km; Mauna Loa's up to 50)
   width_m: [350, 0.5]      # flow width: lognormal median m and log-sd
-  thick_m: [4.0, 0.4]      # flow thickness: a'a 3 to 8 m, blocky flows to 15 m
+  thick_m: [3.0, 0.35]     # flow thickness: a'a 2 to 8 m (Timanfaya 2 to 10 m), median 3 m
   pahoehoe_slope_deg: 5    # flows on gentler ground are pahoehoe (smooth, ropy, tumuli); steeper, a'a (rubbly)
-  edge_deg: 35             # flow fronts and margins stand at this angle
+  edge_deg: 25             # flow fronts and margins at 8 m (the 1 m level steepens them to the real 30 to 40 degrees)
   wander_m: 6.0            # lava routes over the ground plus noise this tall (150 to 600 m), so paths bend and split as real ones do
   pile_edge_m: 25          # a pile's outer edge is where its built height passes 5 m plus up to twice this (lobate, not a circle)
   spread_ref_deg: 6        # flows widen where the ground is gentler than this (x sqrt(tan ref / tan slope), 0.7 to 2.5)

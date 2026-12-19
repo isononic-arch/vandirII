@@ -75,7 +75,8 @@ def run(tile, cfg=None, log=print):
         rep.append(dict(x=round((x0 + cc * dx) / 1000, 2), y=round((z0 + rr * dx) / 1000, 2), flow_ls=round(ls, 1),
                         h_m=round(float(h[rr, cc])), oasis_ha=round(float(np.pi * rad * rad * dx * dx / 1e4), 1)))
     rep.sort(key=lambda d: -d["flow_ls"])
-    name = Path(tile).stem.replace("L1_", "").replace("_dry", "")
+    name = Path(tile).stem.replace("L1_", "")
+    name = name[:-4] if name.endswith("_dry") else name
     np.savez_compressed(OUT / f"{name}_springs.npz", dx=dx, x0=x0, z0=z0, spring_m3=spring.astype(np.float32), oasis=oasis)
     (OUT / f"{name}_springs.json").write_text(json.dumps(rep, indent=1))
     log(f"{len(rep)} oases; recharge on permeable lava {rech.sum() / 1e6:.2f} million m3/yr; springs carry "

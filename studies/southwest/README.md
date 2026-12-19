@@ -64,15 +64,23 @@ Measured as a 25 m model sees it (k_factor 30, after the lava-age step), against
 
 | Surface | km2 | Gully km/km2 | Cut share | Rough m | Slope med | Real |
 |---|---|---|---|---|---|---|
-| fresh flows < 2 ka | 48.7 | 1.05 | 0.032 | 0.44 | 5.3 | 0.29 to 0.65; 0.8 to 2.5 %; 0.41 to 0.73 (Kiholo, Ka'u, Timanfaya, Fuencaliente) |
-| scoria cones | 8.0 | 1.81 | 0.183 | 2.56 | 26.1 | Timanfaya's cones: flanks 25 to 33 degrees |
-| lichen 2 to 20 ka | 43.1 | 0.55 | 0.018 | 0.39 | 5.1 | |
-| patchy soil 20 to 150 ka | 148.4 | 0.89 | 0.027 | 0.40 | 7.4 | Reunion west 100 ka (wet uplands): 2.76 |
-| soiled 150 ka to 1 Ma | 154.3 | 0.99 | 0.033 | 0.52 | 7.9 | Tenerife south 0.62, Famara 1.12; Kohala (wet uplands) 3.74 |
+| fresh flows < 2 ka | 48.7 | 1.01 | 0.028 | 0.39 | 5.2 | 0.29 to 0.65; 0.8 to 2.5 %; 0.41 to 0.73 (Kiholo, Ka'u, Timanfaya, Fuencaliente) |
+| scoria cones (28 rows) | 8.0 | 1.64 | 0.179 | 2.56 | 26.2 | Timanfaya's cones: flanks 25 to 33 degrees |
+| lichen 2 to 20 ka | 43.1 | 0.49 | 0.015 | 0.33 | 4.9 | |
+| patchy soil 20 to 150 ka | 148.4 | 0.76 | 0.022 | 0.38 | 7.3 | Reunion west 100 ka (wet uplands): 2.76 |
+| soiled 150 ka to 1 Ma | 154.3 | 1.01 | 0.034 | 0.52 | 7.8 | Tenerife south 0.62, Famara 1.12; Kohala (wet uplands) 3.74 |
 | before, k_factor 10, all ages | | 0.5 to 0.6 | 0.011 | 0.2 | 4 to 8 | |
 
-Fans (k_factor 30): 14, gradient median 5.5 degrees (p10 3.6, p90 8.3) against Death Valley's 3.4 to 7.1 (median 4.9)
-and Tenerife's south 6.1; small, 1 km2 in all, because the ravines that reach the shield foot drain 0.3 to 7 km2.
+Fresh flows still read about 1.6 times as cut as Timanfaya: of their 'gully' cells about 40 % lie on flow margins (real
+steps that the real 16 to 31 m models blur more than our 10 m smoothing does), 38 % where the shore or a valley over 50 km2
+keeps its 8 m cut, and 30 % in levee channels and rubble.
+
+Fans (k_factor 30): gradient median 6.3 degrees (p10 4.4, p90 13.8) against Death Valley's 3.4 to 7.1 (median 4.9) and
+Tenerife's south 6.1; small, 2 km2 in all, because the ravines that reach the shield foot drain 0.3 to 7 km2.
+
+Plants on the finished tile (tile chain, k_factor 30): maquis 59 km2, volcanic barren 49, fog-desert coast 37, semi-desert
+scrub 31, salt flat 13, tree heath 11, Canary pine 10, open water 3.3. The fog (cold current) reaches 4.2 km inland (p95,
+fog over 0.3) and up to 375 m: at the map's 1:4.2 that stands for about 18 km of real coast, like Baja's Pacific fog desert.
 
 ## Salt lakes: the water balance (sim/saltlake.py)
 
@@ -106,8 +114,8 @@ m pass's gullies are kept in proportion 1 - exp(-age / tau), tau = 30 ka / rain 
 ## Springs and oases (sim/springs.py, checklist 2.81)
 
 Rain soaks into lava younger than 150 ka (15 % of it), runs down under the lava and comes up where the lava meets
-tighter, older ground. On the tile (k_factor 30): 7.5 million m3 a year of recharge, 3.3 million coming up in springs,
-14 oases of 1.3 to 11 L/s, 0.3 to 2 ha of palms and wet ground each (Vega de Rio Palmas on Fuerteventura, the palm
+tighter, older ground. On the tile (k_factor 30): 7.5 million m3 a year of recharge, 3.5 million coming up in springs,
+10 oases of 1.3 to 11 L/s, 0.3 to 2 ha of palms and wet ground each (Vega de Rio Palmas on Fuerteventura, the palm
 barrancos of Gran Canaria). The springs nearest the big lake add about 5 % to its inflow; the lake balance leaves
 them out. The interest plan's idea that the wet north-west's rain reaches the dry flank under the shield is not used:
 groundwater does not cross the summit divide, so only the dry side's own rain feeds these springs.
