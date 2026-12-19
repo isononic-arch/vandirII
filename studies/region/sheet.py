@@ -68,8 +68,8 @@ def main(argv):
             a.set_xticks([]); a.set_yticks([])
     ax[0, 0].set_title("16 km"); ax[0, 1].set_title("4 km (red box at left)"); ax[0, 2].set_title("1 km, 8 m pixels")
     fig.suptitle(f"West's range coast (x {box[0]/1000:.0f} to {box[1]/1000:.0f}, y {box[2]/1000:.0f} to {box[3]/1000:.0f} km) beside real "
-                 f"wet coastal ranges; same light, colour by height above each place's low ground (0 to {top:.0f} m)", fontsize=11, y=0.995)
-    fig.tight_layout()
+                 f"wet coastal ranges\nsame light; colour by height above each place's own low ground (0 to {top:.0f} m)", fontsize=11)
+    fig.tight_layout(rect=(0, 0, 1, 0.985))
     fig.savefig(out, dpi=62, pil_kwargs={"quality": 82})
     plt.close(fig)
     print(out)

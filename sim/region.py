@@ -170,6 +170,10 @@ def k_fade(W, box, dx, P, rl):
     lo, hi = rl.get("k_fade_km2", (0.3, 3.0))
     a64 = np.clip(W.fine(W.natural_q(), box, dx, 1), 0, None) / np.maximum(P, 0.05) / 1e6
     fade = np.clip(np.log10(hi / np.maximum(a64, 1e-6)) / np.log10(hi / lo), 0, 1)
+    guard = float(rl.get("lake_guard_m", 0.0))
+    if guard > 0:                                       # a lake's floor and outlet keep the plain rate: its sill is rock,
+        lk = W.fine(W.l0["riv_lake"].astype(np.float32), box, dx, 1) > 0.5        # not a hillside gully
+        fade = np.where(ndi.binary_dilation(lk, iterations=max(1, int(guard / dx))), 0.0, fade)
     return (1 + (float(rl["k_factor"]) - 1) * fade).astype(np.float32)
 
 
@@ -571,6 +575,10 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
                            **(dict(fetch=fetch) if fetch is not None else {}))
             if fine_on and rl.get("in_sea_cycle", True):
                 K, Sc = strength8(w, h, sed, kfac, sc)
+                if waves:                                        # the speed-up stands for valley-forming time, not for wave
+                    near = ndi.binary_dilation(h < float(sea), iterations=int(round(64.0 / dx)))   # time: the kernel's waves
+                    K = np.where(near, K / kfac, K).astype(np.float32)   # read K, so cliffs keep the 64 m rate
+                    del near
             else:
                 K, Sc = strength(w, h, sed, rg)
             expo = np.zeros(h.shape, np.float32)
@@ -653,6 +661,18 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
         ocean = sea_mask(h, ocean | (h < 0) & (W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5))
         mark("final_steer", t2, mean_abs_m=round(float(np.abs(dh).mean()), 2), max_abs_m=round(float(np.abs(dh).max()), 1))
         del dh
+    if rg.get("hold_flats_m"):                                   # PROPOSAL: low coastal flats keep their 64 m height
+        t2 = time.time()
+        tgt = W.fine(W.l0["h"], box, dx).astype(np.float64)
+        sea0 = W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5
+        lift = hold_flats(h, tgt, sea0, dx, float(rg["hold_flats_m"]), float(rg.get("hold_flats_slope", 0.01)))
+        h += lift
+        sed += lift.astype(np.float32)
+        surf = np.where(lift > 0, np.maximum(surf, h), surf)
+        ocean = sea_mask(h, ocean)
+        mark("hold_flats", t2, km2=round(float((lift > 0).sum()) * dx * dx / 1e6, 2),
+             mean_m=round(float(lift[lift > 0].mean()) if (lift > 0).any() else 0.0, 2), max_m=round(float(lift.max()), 1))
+        del tgt, sea0, lift
     if rg.get("fill_hollows", False) and not rg.get("clean_up", False):                            # closed hollows with no cause to hold a lake are graded to their outlets
         t2 = time.time()
         origin = (int((w.z0 - W.grid.z0) // dx), int((w.x0 - W.grid.x0) // dx))
@@ -709,6 +729,21 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     return save(name, w, W, h, sed, q, surf, ocean, recv, kept, {**icerec, **riv}, lake_level, stats, out_dir, cfg, coral=True)
 
 
+def hold_flats(h, target, sea0, dx, max_m=10.0, slope=0.01):
+    """PROPOSAL. Low coastal flats keep their 64 m height: where the 64 m ground is land, under max_m above the sea and
+    gentler than `slope` (a delta top, a tidal flat, a bay-head floodplain) or sunk just under the sea at 8 m (less than half max_m deep; a cliff
+    the waves cut back is left), ground the 8 m run left lower is raised to
+    the 64 m height by sediment. Valleys cut into hills are not touched. Real bay-head flats build up to about high
+    tide within a few thousand years of the sea's rise (the Waimea flats at Nelson, the Firth of Thames). Returns the
+    lift (m, 0 off the flats): the flat's shortfall averaged over about 100 m, so the creeks cut into it keep their
+    depth."""
+    gy, gx = np.gradient(ndi.gaussian_filter(target, 64.0 / dx), dx)
+    flat = ~sea0 & (target > 0.0) & (target < max_m) & ((np.hypot(gx, gy) < slope) | ((h < 0.0) & (h > -max_m / 2)))   # or sunk
+    lack = ndi.gaussian_filter(np.where(flat, target - h, 0.0), 100.0 / dx)     # the flat's mean shortfall, so creeks
+    share = ndi.gaussian_filter(flat.astype(np.float64), 100.0 / dx)             # cut into it keep their depth
+    return np.where(flat, np.clip(lack / np.maximum(share, 1e-3), 0.0, max_m), 0.0)
+
+
 def keep_mask(W, box, dx, lake_level, shape):
     """Water with a cause: lakes the ice dug, and lakes the 64 m map holds (rounded outline)."""
     keep = np.isfinite(lake_level) if lake_level is not None else np.zeros(shape, bool)
@@ -749,10 +784,72 @@ def clean_up(h, sed, ocean, keep, dx, depth_m=3.0, area_m2=5000.0, eps=1e-4):
     return filled, lake, nums
 
 
+def hold_lakes(h, sed, ocean, lake0, level0, floor0, dx, rise_m=0.3, max_m=3.0, min_km2=0.01):
+    """PROPOSAL. Hold the 64 m map's lakes at 8 m: each lake (pieces of one lake joined, at least min_km2) keeps its
+    64 m outline and level. Inside the outline the ground is lowered to the 64 m floor (a lake floor is flat sediment;
+    8 m gullies cut into it are filled down), never above the level less 0.5 m. Where the 8 m ground lets the lake out
+    (a rim cell under the level beside lower ground that leads away), the lowest such cell is raised to the level and
+    every other such breach `rise_m` above it, so the lake drains at one outlet (a bedrock sill or a moraine: Wanaka,
+    Windermere). The raise is at most max_m: where the 8 m outlet is cut deeper, the lake stands lower and is
+    reported. Changes h and sed in place. Returns (lake cells, the most any sill was raised, km2 of lakes held lower)."""
+    joined = ndi.binary_dilation(lake0, np.ones((3, 3)), iterations=max(1, int(64 / dx)))
+    lab, n = ndi.label(joined & ~ocean, np.ones((3, 3)))
+    held = np.zeros(h.shape, bool)
+    most, lower = 0.0, 0.0
+    for i, sl in enumerate(ndi.find_objects(lab), start=1):
+        if sl is None:
+            continue
+        sl = tuple(slice(max(s.start - 60, 0), s.stop + 60) for s in sl)   # 480 m round the lake
+        m = (lab[sl] == i) & lake0[sl]
+        if m.sum() * dx * dx / 1e6 < min_km2:
+            continue
+        hh = h[sl]
+        L = float(np.median(level0[sl][m]))
+        rim = ndi.binary_dilation(m, np.ones((3, 3))) & ~m & ~ocean[sl]
+        def breaches(L):                    # rim cells under the level beside ground under it that leads away (reaches
+            o = ~m & ~rim & (hh < L)        # the sea or 480 m out); ground under it that is closed in is lake too
+            ol, k = ndi.label(o, np.ones((3, 3)))
+            if not k:
+                return np.zeros(m.shape, bool)
+            edge = np.zeros(m.shape, bool)
+            edge[0], edge[-1], edge[:, 0], edge[:, -1] = True, True, True, True
+            away = np.zeros(k + 1, bool)
+            away[np.unique(ol[(edge | ocean[sl]) & o])] = True
+            away[0] = False
+            return rim & (hh < L) & ndi.binary_dilation(away[ol], np.ones((3, 3)))
+
+        breach = breaches(L)
+        if breach.any():
+            L = min(L, float(hh[breach].min()) + max_m)
+            if L < float(np.median(level0[sl][m])) - 1e-6:
+                lower += float(m.sum()) * dx * dx / 1e6
+        new = np.where(m, np.minimum(hh, np.minimum(floor0[sl], L - 0.5)), hh)
+        breach = breaches(L)
+        if breach.any():
+            low = np.where(breach, hh, np.inf)
+            k = np.unravel_index(np.argmin(low), low.shape)
+            new = np.where(breach, np.maximum(hh, L + rise_m), new)
+            new[k] = max(hh[k], L)
+            most = max(most, float((new - hh)[breach].max()))
+        sed[sl] += (new - hh).astype(np.float32)
+        np.maximum(sed[sl], 0, out=sed[sl])
+        h[sl] = new
+        held[sl] |= m
+    return held, most, lower
+
+
 def clean_stage(h, sed, ocean, lake_level, W, box, dx, rg, stats, mark):
     t2 = time.time()
     keep = keep_mask(W, box, dx, lake_level, h.shape)
     h = np.array(h, np.float64)
+    if rg.get("hold_lakes", False):
+        lake0 = ndi.gaussian_filter(W.fine(W.l0["riv_lake"].astype(np.float32), box, dx, 3), 32.0 / dx) > 0.5
+        level0 = W.fine(W.l0["surf"], box, dx, 1)
+        floor0 = W.fine(W.l0["h"], box, dx, 1)
+        held, most, lower = hold_lakes(h, sed, ocean, lake0, level0, floor0, dx, max_m=float(rg.get("hold_lakes_max_m", 3.0)))
+        mark("hold_lakes", t2, lake_km2=round(float(held.sum()) * dx * dx / 1e6, 3), sill_raised_max_m=round(most, 2),
+             held_lower_km2=round(lower, 3))
+        del lake0, level0, floor0
     _, _, nums = clean_up(h, sed, ocean, keep, dx, float(rg.get("clean_depth_m", 3.0)), float(rg.get("clean_area_m2", 5000.0)))
     mark("clean_up", t2, **nums)
     return h

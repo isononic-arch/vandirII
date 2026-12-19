@@ -335,6 +335,50 @@ def test_clean_up_fills_small_hollows_and_keeps_deep_lakes_and_lakes_with_a_caus
     assert nums["lakes_without_cause_km2"] > 0 and sed[21, 21] > 0.2
 
 
+def test_hold_lakes_keeps_the_64m_outline_and_level_and_drains_at_the_8m_outlet():
+    """A 64 m lake whose 8 m outlet gully was cut 4 m below its level and whose floor carries an 8 m ridge: after the hold
+    the floor is under the level, the rim stands above it, and the one outlet is the gully's cell at the level."""
+    n, dx = 80, 8.0
+    yy, xx = np.mgrid[:n, :n]
+    lake0 = (yy - 40) ** 2 + (xx - 40) ** 2 < 12 ** 2
+    h = np.full((n, n), 40.0)
+    h[lake0] = 25.0
+    h[38:42, 30:50] = 45.0                                            # a ridge across the floor
+    rim = ndi.binary_dilation(lake0, np.ones((3, 3))) & ~lake0
+    gully = (xx == 40) & (yy > 40)
+    h[gully] = 26.0                                                   # the outlet cut 4 m under the 30 m level
+    ocean = np.zeros((n, n), bool)
+    sed = np.zeros((n, n), np.float32)
+    level0 = np.full((n, n), 30.0)
+    floor0 = np.full((n, n), 25.0)
+    held, most, lower = region.hold_lakes(h, sed, ocean, lake0, level0, floor0, dx, max_m=5.0)
+    assert held[lake0].all() and h[lake0].max() <= 29.5
+    assert (h[rim] >= 30.0).all() and np.isclose(h[rim].min(), 30.0) and (np.isclose(h[rim], 30.0)).sum() == 1
+    assert np.isclose(most, 4.0)                                      # the outlet raised from 26 to the level
+    h2 = np.full((n, n), 40.0)
+    h2[lake0] = 25.0
+    h2[gully] = 26.0
+    held, most, lower = region.hold_lakes(h2, np.zeros((n, n), np.float32), ocean, lake0, level0, floor0, dx, max_m=3.0)
+    assert np.isclose(most, 3.0) and lower > 0 and np.isclose(h2[rim].min(), 29.0)   # a sill raised 3 m at most
+
+
+def test_hold_flats_lifts_a_sunken_flat_but_not_a_valley_in_the_hills_and_keeps_its_creek():
+    """A bay-head flat 4 m high at 64 m that the 8 m run left 3 m low, with a 2 m creek cut into it, beside hills: the
+    flat comes back up, the creek stays 2 m below it, the hills are untouched."""
+    n, dx = 160, 8.0
+    target = np.full((n, n), 4.0)
+    target[:, 100:] = 4.0 + (np.arange(60) * dx * 0.2)[None, :]       # hills east of x = 100
+    h = target.copy()
+    h[:, :90] -= 3.0                                                   # the flat sunk 3 m
+    h[:, 40] -= 2.0                                                    # a creek on it
+    h[:, 130] -= 15.0                                                  # a valley in the hills
+    sea0 = np.zeros((n, n), bool)
+    lift = region.hold_flats(h, target, sea0, dx)
+    g = h + lift
+    assert abs(g[80, 20] - 4.0) < 0.3 and 1.7 < g[80, 20] - g[80, 40] < 2.3
+    assert lift[:, 120:].max() == 0.0
+
+
 def test_feather_weights_hand_over_smoothly_and_add_up():
     """Two tiles whose inner boxes meet at x = 0: their weights add to 1 everywhere both are present and each is 1 deep in
     its own box."""

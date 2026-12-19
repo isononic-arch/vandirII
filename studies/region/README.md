@@ -29,9 +29,12 @@ The L1 file has the same keys as `L0_64.npz` with `dx = 8`, plus the ice-age rec
 
 1. Cut the box plus `margin_km` from the checkpoint (the whole map just before the sea-level cycle).
 2. Refine 64 -> 32 -> 16 -> 8 m: interpolate on nested cells, add the whole-map run's own refinement roughness (keyed on
-   world position), erode a short burst at the long-term sea level, then pin wavelengths over `steer_km` to the 64 m
-   ground and ease the outer `edge_km` back to it.
-3. The sea-level cycle of `run.sea_cycle`, same years, time steps no longer than `sea_dt_max`.
+   world position), erode a short burst at the long-term sea level, pinning wavelengths over `steer_km` to the 64 m
+   ground (as slow uplift, `pin_as_uplift`) and easing the outer `edge_km` back to it.
+2b. Fine relief from process (`region.relief`, third cut): 120,000 model years at 8 m with the 8 m failure angles per rock,
+   channel heads, nonlinear creep and erodibility x10 on small catchments, long wavelengths held by the pin as uplift.
+3. The sea-level cycle of `run.sea_cycle`, same years, time steps no longer than `sea_dt_max`, with the same 8 m settings
+   and the pin as uplift moving from the checkpoint to the finished 64 m ground in step with the cycle's years.
 4. Ice ages on a `ice_dx` grid reaching `ice_context_km` beyond the box (the surroundings are the finished 64 m ground),
    their change laid on the 8 m ground, 8 m detail planed off under thick ice.
 5. Pin the long wavelengths to the finished 64 m ground (`final_steer`), sort the shore sand, rivers' beds, reefs.
