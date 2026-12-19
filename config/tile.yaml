@@ -58,9 +58,18 @@ shore:
   tidal_reach_m: 320       # mud and marsh only this far from tidal water, and only on ground joined to it
   edge_noise_blocks: 5     # band edges roughened by about this many blocks (noise keyed on position)
   edge_wl_m: [60, 22, 8, 3]
-  exposure_radius_m: 40    # share of open water within this radius stands for wave exposure
-  exposure_wave: [0.5, 0.68]   # no wave-washed band below the first (a sheltered bay head), full width at the second
-  swash_m: 22              # full width of the wave-washed band (sand or shingle)
+  exposure_radius_m: 40    # share of open water within this radius: the sea floor is mud below exposure_open
+  exposure_open: 0.5       # in sheltered water (fetch under fetch_mud)
+  fetch_max_m: 2000        # wave exposure is the fetch: open-water distance along fetch_dirs directions, capped here,
+  fetch_dirs: 16           # averaged as a share of the cap (straight shore on a 2 km basin about 0.35)
+  fetch_beach: [0.2, 0.5]  # beach strip from the first (narrow, gravel) to full width and sand at the second
+  fetch_mud: 0.28          # tidal mud and marsh front the water only below this (bay heads, the river mouth)
+  beach_m: [3, 15]         # beach strip width, blocks from open water (Puget Sound, Saanich Inlet: narrow mixed beaches)
+  beach_slope_deg: [3, 15] # the strip narrows from full at the first shore slope (8 m) to 0.3 of it at the second
+  beach_ragged_blocks: 1.5 # width roughened by about +-3 blocks
+  beach_face_m: 40         # off a beach the floor rises to the waterline over up to this distance,
+  beach_face_grad: [0.125, 0.2]  # at 1 in 8 off sand, 1 in 5 off gravel
+  beach_8m_pull: 0.3       # 8 m shingle-over-sand share tips the gravel or sand choice by up to this
   boulder_slope_deg: 12    # boulders at the water only under ground this steep (8 m slope) or this rocky:
   boulder_rock_share: 0.4
   boulder_m: 6             # boulder band width
@@ -124,8 +133,11 @@ water:
   oxbow_plug_frac: 0.12    # silt plug at each end: this share of the loop's length,
   oxbow_plug_m: [20, 40]   # clipped to this range of metres
   oxbow_marsh_m: 8         # marsh this far out from the old loop's water, and over the plugs
+  oxbow_grade_m: 14        # ground within this distance of the old loop's water slopes down to it,
+  oxbow_grade: 0.35        # rising at most this much per metre (about 19 degrees), not a wall
   oxbow_below_river_m: 0.3 # the loop's water stands this far under the lowest live river level beside it
   riffle_skew: 1.0         # riffle fronts: tangent of their slant across the channel, at most (1 = 45 degrees)
+  riffle_skew_min: 0.5     # never less than this share of it: real riffle crests run across the channel at a slant
   riffle_bow: 0.6          # and how strongly they bow, in channel half-widths
   riffle_wl_m: 160         # how quickly the slant changes along the river
 
