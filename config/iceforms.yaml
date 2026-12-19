@@ -34,7 +34,9 @@ gullies:                          # gullies and ribs down steep walls, talus apr
   slope_deg: [26, 38]             # on ground steeper than this (over smooth_m), fading in between
   smooth_m: 48
   spacing_m: 180                  # gully spacing across the slope (Sognefjord's and Fiordland's walls: a chute every 50 to 200 m)
-  length_m: 600                   # and their length down it
+  length_m: 1000                  # and their length down it (600 with two octaves meandered like worm tracks)
+  octaves: 1
+  straight: true                  # gullies straight down the fall line (zero-lines of 2D noise closed into loops and rings)
   depth_m: 18                     # depth of a gully below its ribs
   sharp: 3.0                      # gully profile: (1 - |n|)^sharp, narrow V-gullies between broad ribs
   talus_m: 6                      # talus apron thickness at the wall foot

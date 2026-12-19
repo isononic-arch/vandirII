@@ -273,7 +273,7 @@ def troughs(t, h, sed, area, c, rep):
     return h, sed, out + add
 
 
-def frames_noise(X, Y, ux, uy, m, across_m, along_m, salt, octaves=1, nfr=16):
+def frames_noise(X, Y, ux, uy, m, across_m, along_m, salt, octaves=1, nfr=16, straight=False):
     """Noise stretched along a direction field (ux, uy east and south) on the cells m. Rotating world coordinates by an
     angle that varies in space makes enormous frequencies, so the noise is made in fixed frames 360/nfr degrees apart
     and each cell blends the two frames nearest its own direction."""
@@ -288,7 +288,12 @@ def frames_noise(X, Y, ux, uy, m, across_m, along_m, salt, octaves=1, nfr=16):
             continue
         a_ = Xm * np.cos(th) + Ym * np.sin(th)
         c_ = -Xm * np.sin(th) + Ym * np.cos(th)
-        out += wk * noise(c_ / across_m * 300.0, a_ / along_m * 300.0, 300.0, salt + k, octaves=octaves)
+        if straight:      # lines straight along the direction: noise across it only, its strength varying along it
+            line = noise(c_ / across_m * 300.0, np.zeros_like(c_), 300.0, salt + k, octaves=octaves)
+            fade = 0.55 + 0.45 * noise(c_ / across_m * 300.0, a_ / along_m * 300.0, 300.0, salt + 50 + k)
+            out += wk * line * np.clip(fade, 0, 1.2)
+        else:
+            out += wk * noise(c_ / across_m * 300.0, a_ / along_m * 300.0, 300.0, salt + k, octaves=octaves)
     return out
 
 
@@ -306,7 +311,8 @@ def gullies(t, h, sed, c, rep):
     m = w > 0.02
     mag = np.hypot(gx, gy) + 1e-9
     n = np.zeros(h.shape)
-    n[m] = frames_noise(t["XX"], t["YY"], -gx / mag, -gy / mag, m, c["spacing_m"], c["length_m"], t["seed"] + 81, octaves=2)
+    n[m] = frames_noise(t["XX"], t["YY"], -gx / mag, -gy / mag, m, c["spacing_m"], c["length_m"], t["seed"] + 81, octaves=c.get("octaves", 1),
+                         straight=c.get("straight", True))
     v = (1 - np.clip(np.abs(n) / 0.7, 0, 1)) ** c["sharp"]                    # 1 on a gully's line, 0 on the ribs
     v_mean = 0.7 / (c["sharp"] + 1) / 1.6                                      # about its mean (measured), so ribs stand
     dz = -c["depth_m"] * (v - v_mean) * w
