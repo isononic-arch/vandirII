@@ -75,6 +75,11 @@ incise:                         # gullies cut by a short run of channel cutting 
   k_base: 0.1
   min_deg: 28                   # no gully cutting on ground gentler than this (smoothed over 24 m): no slots across plateau lips
   max_share: 0.8                # no cell cut more than this x the unit's gully_m
+  lip_m: [20, 80]               # couloir heads eat back this far into the gentle lip above a wall, unevenly (scalloped edges)
+  lip_wl_m: 150
+  lip_min_cut_m: 8               # a gully this deep at the wall's top has a head that eats back
+  lip_head_deg: 40              # the head's walls
+  lip_max_m: 50                 # and no hollow deeper than this below the lip
   recentre: true
   recentre_m: 300
 
@@ -82,6 +87,7 @@ quarry_share: 1.0
 quarry_recentre_m: 300          # the block step's mean change over this is taken back out (the wall keeps its place)               # block quarry amplitude after the gullies are cut
 despeckle: true                 # 3 x 3 median on the exposed cells after the block step
 no_steepen_over_deg: null       # set (for example 46 on West) to trim no face steeper than before where it already passed this
+lake_no_raise_m: 300            # no ground raised within this of a lake (an outlet sill raised would raise the lake)
 summit_guard_m: 1000            # no ground raised above the highest point of the ground before within this
 search_m: 1.0                   # vertical step of the block search (m)
 failure_trim: true              # trim faces steeper than the rock holds at 8 m

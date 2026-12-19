@@ -124,6 +124,26 @@ spectral slope -4.04, sharpness 0.74, steepest 48 m 60.6; bands 0.52, 0.56, 0.61
 only leaves gentle ground alone), no new sea, shore land within 22 m (99th percentile), walls -41 to +39 m, deepest
 cut 142 m; land slope 90th percentile 44.7 to 49.6 degrees. The table above is the third round.
 
+### Scalloped lips (19 December, after the merge)
+
+The plateau edge above a wall was a level line in the isometric view. Where a crush-zone gully is cut 8 m or more at
+the top of a wall, its head now eats back into the gentle lip, 20 to 80 m (varying along the edge), with head walls at
+40 degrees and no hollow deeper than 50 m below the lip (`incise.lip_*`). 2.9 km2 of lip on the North tile changes.
+Whole tile after it: spectral slope -4.05, sharpness 0.75, steepest 48 m 60.6, bands 0.53 / 0.56 / 0.62 / 0.38 of the
+real median, couloirs 5 m or deeper 95th percentile 39.8 m (real 40); summits and trough floors 0 m.
+Picture: `pictures/north_lip_iso.jpg` (map and isometric, before and after, at (-67.5, -67.6)). The isometric wall
+panels now turn each real wall to face the viewer (`pictures/north_wall_iso_vs_real.jpg`: Naeroy from the east,
+Aurland and Romsdal from the south-east).
+
+### Seam on two hooked North tiles (19 December)
+
+Two tiles run through `sim.iceforms` with the fabric on (walls only), x -80..-64 and -72..-56 at y -72..-56, compared
+over their 8 km overlap: ground 99.955 % of land within 1 m (99.3 % within 0.1 m), largest difference 6.9 m at
+(-70.95, -67.68); the ground before the fabric is identical. The lake masks differ on 5.3 % of the overlap, from one
+lake of the 64 m map (6.4 km2, x -72..-68, y -72..-67, on both tiles' north edge) that tile A holds at 168 m and tile B
+drops: that is North's water step (the same box without the fabric holds it at 167.9 m), reported to North. The fabric
+raised that lake by 7.7 m through its outlet sill; it now raises no ground within 300 m of a lake (`lake_no_raise_m`).
+
 ### Walls only (the lead's pass, 19 December)
 
 The lead passed the walls as a proposal and did not pass gentle ground. `walls_only: true` (the default in
