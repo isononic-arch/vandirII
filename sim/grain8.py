@@ -30,8 +30,9 @@ def _smooth(t):
 
 
 def fade64(W, c, box, pad, X, Y):
-    """The warp's weight on the 64 m cells of box (+pad): 0 at the coast, round the 64 m lakes, round the main summits
-    and in the work box's edge band, 1 elsewhere, smooth between. X, Y: the cells' world positions (m)."""
+    """The warp's weight on the 64 m cells of box (+pad): 0 at the coast, round the 64 m lakes, on low ground (64 m
+    ground under low_m[0], if set), round the main summits and in the work box's edge band, 1 elsewhere, smooth between.
+    X, Y: the cells' world positions (m)."""
     d = W.dx
     # the fades, on a window wide enough that every distance inside it is the whole map's own
     E = int(np.ceil(max(float(c.get("coast_m", (0, 600))[1]), float(c.get("lake_m", (100, 600))[1]),
@@ -45,6 +46,9 @@ def fade64(W, c, box, pad, X, Y):
     if lake.any():
         a, b = (float(t) for t in c.get("lake_m", (100, 600)))
         f *= _smooth((ndi.distance_transform_edt(~lake) * d - a) / max(b - a, 1.0))
+    if c.get("low_m"):                                  # low ground: flats and creeks near the sea level keep their shores
+        a, b = (float(t) for t in c["low_m"])
+        f *= _smooth((h - a) / max(b - a, 1e-3))
     k = int(float(c.get("summit_sep_m", 2000)) / d) | 1
     top = (h >= ndi.maximum_filter(h, k)) & ~sea & (h > float(c.get("summit_min_m", 100)))
     if top.any():

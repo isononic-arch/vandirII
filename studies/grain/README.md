@@ -103,6 +103,13 @@ bearings. Real ground: diagonal over axis 0.79 to 1.25, straight 0.0 to 1.4 %.
 | **West iso creep** | 1.05 | 0.84 | 0.92 | 0.90 | 3.0 % | +0.16 % | +0.8, +0.7 % | 18.9 / 41.2 |
 | West iso + warp 60 m, 0.4-3 km | 0.91 | 0.94 | 0.90 | 0.77 | 2.9 % | +0.25 % (vs iso) | +0.8, +0.7 % | 18.0 / 41.2 |
 | West iso + corridor | 1.05 | 0.86 | 0.88 | 0.99 | 1.6 % | -0.04 % (vs iso) | +0.8, +0.8 % | 16.9 / 41.0 |
+| West iso + warp 0.35-3 km, beta 3 (no low-ground fade) | 1.22 | 1.18 | 1.78 | 0.87 | 3.9 % | +0.30 % (vs iso) | +0.8, +0.8 % | 18.0 / 41.3 |
+
+The East re-roll (failure noise 0.15 -> 0.1501 on the iso run) came out identical to three decimals: failure slopes
+do not act on East's gentle ground, so it gives no noise floor there.
+
+West's warp with more short waves moved creeks and ponds on the low flat at the harbour head (shore p90 102 m). Since
+then the warp and the jiggle also fade out on low ground (`low_m: [5, 20]`: none where the 64 m ground is under 5 m).
 
 Coast: the box's shore moved by a median 8 m (one cell) in every West run, the re-roll included (p90 29 m re-roll, 40 m
 iso, 51 m warp). Any change to the kernel re-rolls a run's details, coast included: 46 % of the base's shoreline cells
@@ -124,7 +131,17 @@ What the numbers say:
   cells): 20 m spread over 0.15 to 0.6 km, with the warp's fades. Without it, the 8 m kernel cuts perfectly straight
   one-cell slots, 0.5 to 1 km long, exactly along the 64 m map's small diagonal channels. With the warp it brings
   straight valleys on grid bearings to 0.9 %, inside the real 0 to 1.4 %.
-- **Not fixed: East's short bands (40 to 160 m) stay at 4 to 7** (4.6 / 5.4 with the jiggle). Their power is a sharp X in the spectrum: long,
+- **Not fixed: East's short bands (40 to 160 m) stay at 4 to 7** (4.6 / 5.4 with the jiggle). Most of that is
+  smooth ground. East's box has 1.4 to 1.5 m of relief rms below 160 m; John Day has 2.65 m. A handful of inherited
+  creases therefore dominate the spectrum. With John Day's own texture added on top (as East's recipe C adds real
+  hillslope texture):
+
+  | box | 40-80 | 80-160 | 160-256 | 256-640 |
+  |---|---|---|---|---|
+  | base | 1.37 | 1.40 | 2.19 | 3.07 |
+  | with the jiggle | 1.35 | 1.37 | 1.91 | 1.72 |
+
+  So with texture the short bands are near the real top (1.25), and the B fixes still matter at the long ones. Their power is a sharp X in the spectrum: long,
   straight, sharp diagonal creases, crests and planar diagonal facets carried from the 64 m map (and its 256 m ripple).
   A shift on 64 m cells cannot bend them below about 300 m. The spectral ratio on one 6 km box also swings from run to
   run (the 100 m warp read 6.1 / 7.7 where the 60 m warp read 4.9 / 5.7), because a handful of big creases dominate it.

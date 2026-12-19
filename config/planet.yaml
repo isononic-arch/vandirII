@@ -1942,6 +1942,8 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
       max_m: 250                  # ... never more than this
       coast_m: [0, 600]           # ... none at the 64 m coast, in full this far inland
       lake_m: [100, 600]          # ... none within 100 m of a 64 m lake, in full 600 m away
+      low_m: [5, 20]              # ... none where the 64 m ground is under 5 m, in full above 20 m (West's box: the warp moved
+                                  # ... creeks and ponds on the low flat at the harbour head, shore p90 102 m against a re-roll's 29 m)
       summit_m: [200, 800]        # ... none within 200 m of a main summit (highest within summit_sep_m), in full by 800 m
       summit_sep_m: 2000
       summit_min_m: 100
@@ -1951,6 +1953,7 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
       amp_m: 20                   # ... spread, m (strain: the ground stretched or squeezed by under 50 % on 98 % of it)
       wl_km: [0.15, 0.6]
       beta: 4.0
+      low_m: [5, 20]              # ... and the warp's fades (coast, lakes, summits, edge: their defaults), with low ground as well
     corridor:                     # the other candidate: the whole map's surfaces smoothed across a corridor along each 64 m
       enabled: false              # ... channel (sim/grain8.py), so the 8 m river picks its own line in a broad trough
       a_min_km2: 0.3              # ... channels draining this much (64 m natural flow over runoff)
