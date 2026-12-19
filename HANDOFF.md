@@ -230,7 +230,19 @@ Side sessions' first tiles, reviewed by the lead by 13:35 UTC on 19 December (no
   arcs for the rim, patch reefs under water, a sandy lagoon floor, lagoon depths checked against charts. The
   barrier lagoon goes from 100 to 250 m deep at 64 m to 27 to 36 m. The regional pass leaves 14 to 37 m hills on
   reef flats; the reef step corrects it and must be the last step on every reef land.
-- West's water and West's coast: no first tile yet (harbour tile on the fourth cut takes 95 minutes).
+- West's water (2f8633d harbour tile, 0bba5eb dry-side river mouth; both on the THIRD cut, neither passed): flows
+  1.00 to 1.09 of the 64 m map after re-routing, lakes at their 64 m level. Sent back on the harbour tile: tidal
+  channel must widen seaward, meander belt on the trunk, 1 to 4 falls on rivers. Lead's ruling: lake level wins
+  over lake outline. Dry-side estuary (5.9 km drowned reach, 2.3 m tide, widths in the Deben to Orwell band): sent
+  back for a low-water channel of one width with a blunt end (size it by tidal prism), an unfilled head, a smooth
+  outline with one drowned creek (drowning is geometry, not flow), regraded valley sides, a borrowed 22 m depth,
+  and East Anglian yardsticks only (add Oregon's Salmon River and Nestucca, Devon's Erme and Avon).
+- Found by West's water session, 14:13 UTC: `place_inflow` in `sim/region.py` puts each river entering a tile on the
+  lowest 8 m cell of the first 64 m cell, which need not lie on the 64 m flow path. On the dry-side tile 1.36 m3/s
+  went 12 km south to another mouth and the real valley carried 4 to 9 % of its flow. The West ground worker is
+  measuring this on `west_1` and fixing it; until it is in, every tile cut by a river at its edge is suspect.
+- West's coast (50033af, third cut, not passed): open shores too ragged, sausage spits, 24 tombolos. Lead's ruling:
+  the 8 m coast pass keeps its own wave-exposure scale (real Pacific 30 to 45 kW/m); `config/coast.yaml` untouched.
 
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
