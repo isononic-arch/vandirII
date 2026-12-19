@@ -133,11 +133,35 @@ Still running when this was written (check before starting any of them again):
 | Work | Where | Branch |
 |---|---|---|
 | 8 m pass, third cut: fine relief from the engine built in, the pin as slow uplift, feathered tile overlaps | worker clone `/tmp/work_region3` | local `m3/region3` |
+| West's climate detail, soil, plants and farmland on 8 m tiles (iteration 4), started 19 December | worker clone `/tmp/work_chain8` | local `m3/chain8` |
+| North at 8 m: ice forms, today's snow and ice (iteration 6), started 19 December | cloud session `session_01EjhtbwYAEusEzzfe1TJJWb` | `claude/m3-north` |
+| East at 8 m: real-detail collage for dry country, desert floods in our engine, karst, the crater (iteration 7), started 19 December | cloud session `session_01EjhtbwcLFwtJ3Mv63yc1XD` | `claude/m3-east` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
+## The agreed whole map and how to check it
+
+`python3 -m studies.planet.fingerprint` compares `out/planet/L0_64.npz` with `studies/planet/base_fingerprint.json`
+(land 8,036.5 km2, checksums of the main arrays, each land's area and highest point) and says SAME or DIFFERENT.
+Run it after every rebuild and before building anything on a map. Before merging any change to `sim/lem.c`,
+`sim/planet.py`, `sim/ice.py` or the 64 m settings, rebuild the WHOLE map and run it: a small box is not proof
+(on 19 December a change made for the 8 m pass altered the 256 m and 128 m stages, the island box showed nothing,
+and two side sessions rebuilt a continent with 8,051 km2 of land). The first two stages of a true build print
+`256 m: ... highest 1597 m ... land 9698 km2` and `128 m: ... highest 1890 m ... land 10945 km2`: a two-minute
+early warning.
+
 ## Waiting on Nick
 
+- The batch of changes that need the 64 m whole map (held for Nick with pictures; nothing applied):
+  1. East's missing puy cones.
+  2. 16 km2 of South-west's land still labelled `sea_floor`.
+  3. North has no icefield on today's climate (found by the North session, 19 December): North lies at 54 to 58 N
+     with a coast near 9.9 C and its 1,200 to 1,400 m plateau near +2.4 C (Ben Nevis at 1,345 m: -0.3 C; Finse at
+     1,222 m: -2.1 C), so the snowline is 1,900 to 2,400 m and only 0.9 km2 of glacier stands on the 1,643 m summit.
+     That is what Scotland has at the same latitude and warmth (no glaciers). The checklist's icefield (item 1.17)
+     needs uplands 3 to 4 C colder: Nick's choice between a realistic Scotland-like North without an icefield and a
+     colder North (a cold current, or North set further north).
+- Where to stop (question 5 of the iteration plan) was not answered: the default stands (maps, views, drop reports; no blocks).
 - Storage: Nick ruled "proceed without space as a concern" for now. Facts for later: the whole map as measured is
   about 420 GiB of region files; his server already uses about 187 GB (his panel, 18 December), which is the current
   world; the new world replaces it, nearly fresh apart from plugins. He put the hosting choice on the backlog; Bloom's Performance
