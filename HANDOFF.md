@@ -284,6 +284,31 @@ Second round of reviews, 14:15 to 15:00 UTC on 19 December (none merged):
 - Lead's rulings to West's water, open to Nick: lake level wins over outline; 1 to 4 falls a tile where a river
   crosses a hard bed; small hollows filled as fen; the estuary's size must be derived from our shelf and sediment.
 
+Third round, 15:00 to 16:05 UTC on 19 December (none merged):
+- West's coast (f148c66, third cut; now rebuilding on 4436efe): harbour safe (739 m, 16.69 km2), tombolos 24 to 0,
+  marsh by tide up valley floors, block writer reads 8 m shore classes. Sent back: ruler-straight marsh and flat
+  edges and one quarter-circle, shorelines too crinkled (roughness table owed), even-band spits. Two thirds of the
+  open coast is cliffed already in the 8 m ground: it checks the 64 m share first (layout or 8 m pass?). Guard:
+  islets the 64 m map has stay land.
+- South-west (5fcd91b): old flank fails (smooth plain with drawn ravines; right yardstick is a young dry shield
+  flank such as Kohala's west, 2.46 ravines per km at 12 m, and the relief should come from the lava flows first),
+  cone row fails (even pots on a straight line, no flows from them), fan not visible, lake benches over-drawn
+  (Mono Lake, Lake Abert on 1 m lidar). Accepted: its own `region_over` (k_factor 30, gentle fade [1.5, 3]).
+- South (b47be01, fourth cut): spine matches Mulu on dissection and steep tail, median slope 6 to 10 degrees steep
+  (64 m or 8 m? it checks). Pinnacle 1 m stamp: grikes must follow straight joint sets. Three plant proposals off
+  by default (`config/proposals/south_plants.yaml`); `coast_from_64` in `sim/tile_chain.py` stays off and is not
+  for West (West's shore classes come from the coast session's pass).
+- Rock fabric round two (1d22436): buttresses and oblique benches; still a rake on part of the wall, slots over
+  the lip, too busy at the finest scale (band-by-band power owed). It now also owns the plateau's knobby relief.
+- North (f9f7bea): ice forms pass (seam 99.98 % of 6.2 million cells within 1 m; lakes 7 %, 3.3 per km2; draft of
+  all North in 45 minutes). The lead merges it once it holds 4436efe and sends 30 km panels. Plateau ground
+  between lakes fails by eye and goes to the rock fabric session; both must use the map's joint set.
+- West's water (ea125ec): seam test, flows over 1 m3/s agree within 1 % across tiles; the water stage runs once on
+  joined tiles. Lead's ruling: never more than 2 m of fill to hold a lake level.
+- Trap seen four times today: a side session reports "waiting for your review" while the review sits unread in
+  its queue, even when sent with priority next. Answer such a report with one line naming the times of the unread
+  messages.
+
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
