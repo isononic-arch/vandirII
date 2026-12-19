@@ -144,7 +144,6 @@ Still running when this was written (check before starting any of them again):
 | 8 m pass, third cut: fine relief from the engine built in, the pin as slow uplift, feathered tile overlaps | worker clone `/tmp/work_region3` | local `m3/region3` |
 | North at 8 m: ice forms, today's snow and ice (iteration 6), started 19 December | cloud session `session_01EjhtbwYAEusEzzfe1TJJWb` | `claude/m3-north` |
 | East at 8 m: real-detail collage for dry country, desert floods in our engine, karst, the crater (iteration 7), started 19 December | cloud session `session_01EjhtbwcLFwtJ3Mv63yc1XD` | `claude/m3-east` |
-| A small cold island in the far north-west, as a proposal on a region run (switch off; nothing on the whole map), started 19 December | cloud session `session_01EjhtbuRtQoX7knjmQEXzDd` | `claude/cold-island-proposal` |
 | One West test tile as blocks (about 4 x 4 km near New Vanton, from the 8 m tile; no trees yet), started 19 December; hand-over in `out/testtile/` | worker clone `/tmp/work_tile` | local `m3/testtile` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
@@ -175,6 +174,15 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
   Should the plant communities' European names (beech forest, Celtic rainforest, laurel forest) be renamed or
   re-cast for this land (default: kept)? The 64 m summers are wetter than the real dry-summer coasts (summer rain
   share about 0.40 against 0.20 to 0.27 at Victoria and the Willamette): a 64 m climate question for the batch.
+- The cold island proposal is ready for Nick (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
+  carries copies of the North session's `sim/snow.py` and `sim/iceforms.py`, so merge North first; README and
+  pictures in `studies/layout/cold_island/`; switch `CI_PROPOSAL` off; whole map SAME with it off). Recommended
+  variant A: an ice-capped volcano, 52 km2, summit 1,212 m, 15.4 km2 of ice with 0.6 km of ice front at the sea,
+  made possible by a tongue of polar-front water 3.5 C colder (the size of the Iceland-Faroe front) that fades out
+  26 km before North's shore. It sits 24 km of map from North (about 100 km real). B: a gneiss alpine fragment,
+  31 km2, 1,543 m. C: a low tundra table, no ice. Open: which design; inside the frame or grow it 12 km west and
+  north (about 11 % more cells) for 35 km; its north tip is 1.1 km from the frame edge and must move 2 to 3 km
+  south if the frame stays; names and lore. Not yet run on the whole map with the switch on.
 - Nick asked for one West test tile as blocks ("Write test tile !", 19 December); no blocks at scale.
 - Storage: Nick ruled "proceed without space as a concern" for now. Facts for later: the whole map as measured is
   about 420 GiB of region files; his server already uses about 187 GB (his panel, 18 December), which is the current
