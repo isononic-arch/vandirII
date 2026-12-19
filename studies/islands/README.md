@@ -154,3 +154,26 @@ All inside or at the edge of the real range. Flaws: two small lakes stand on its
 pass left; on karst in 0.6 m of rain they should be dry dolines); its coast has no cliffs like Malta's Dingli (250 m)
 and no calas at the valley mouths like Menorca's; the table-mountain item (2.50) is not built. Pictures:
 `middle_64_vs_8.jpg`, `middle_vs_real.jpg` (Menorca's blue bands are gaps in the source), `middle_oblique.jpg`.
+
+## Fifth tile: New Vincentia (19 December)
+
+Box x -112.5 to -104.5, y -44.5 to -33.5 km; no coral at 51 N, so no reef step. Run both ways:
+
+| | median slope | p90 | top m (64 m map) | valley depth (p90) m | gully spacing m | ridge angle |
+|---|---|---|---|---|---|---|
+| main piece, West's settings | 28.1 | 43.5 | 329 (289) | 192 (269) | 507 | 30.8 |
+| **main piece, islands' settings** | **16.2** | **26.8** | **288** (289) | 155 (183) | 411 | 8.9 |
+| cone, West's settings | 32.3 | 47.3 | 460 (408) | 320 (382) | 545 | 40.4 |
+| **cone, islands' settings** | **22.8** | **32.1** | **400** (408) | 245 (315) | 587 | 16.5 |
+| 64 m map, main / cone | 16.0 / 22.0 | 24.3 / 30.4 | | 156 / 228 | 605 / 1,200 | 10.1 / 16.4 |
+| St Kitts | 9.3 | 28.0 | 1,133 | 119 (278) | 359 | 18.9 |
+| Nevis | 7.0 | 22.6 | 969 | 87 (220) | 318 | 20.6 |
+| San Juan Islands | 3.9 | 16.5 | 583 | 67 (159) | 415 | 13.0 |
+| Saltspring and the Gulf Islands | 9.3 | 23.5 | 708 | 101 (196) | 359 | 9.3 |
+
+West's settings lift small steep islands' summits 13 to 27 % above the 64 m map (here and on the barrier-reef peak) even
+with the summit guard, and over-steepen them. The islands' settings hold the summits and come closer to St Kitts and
+Nevis on the steep tail; ridges are then softer than theirs. The San Juans and Gulf Islands are ice-planed sedimentary
+islands, a guide to the cool coast's look, not to a volcanic pair's relief. New Vincentia is small (12.5 km2 against
+Nevis' 93) and cliffed all round by the open-ocean swell, so it has no broad fan apron like St Kitts and Nevis (the 64 m
+design). Pictures: `vincentia_64_vs_8.jpg`, `vincentia_settings.jpg`, `vincentia_vs_real.jpg`, `vincentia_oblique.jpg`.
