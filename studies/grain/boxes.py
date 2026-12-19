@@ -17,7 +17,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 from studies.grain.measure import axis_ratio, straight_share_turned
-from studies.region.measure import cut, summits
+from studies.region.measure import coast_offset_m, cut, summits
 
 ROOT = Path(__file__).resolve().parents[2]
 REG = ROOT / "out" / "region"
@@ -32,6 +32,11 @@ def load(name, box):
     lake = cut(d, box, "riv_lake").astype(bool) & ~sea if "riv_lake" in d.files else np.zeros(h.shape, bool)
     surf = cut(d, box, "surf").astype(np.float64) if "surf" in d.files else h
     return h, sea, q, lake, surf
+
+
+def interior(pk, shape, m=60):
+    """Summits at least m cells (480 m) inside the box: a maximum on the box edge is a hillside cut by the edge."""
+    return [p for p in pk if m <= p[0] < shape[0] - m and m <= p[1] < shape[1] - m][:5]
 
 
 def grain(h, sea):
@@ -59,6 +64,11 @@ def main(argv):
         out["coast_cells_base"] = int(cb.sum())
         out["coast_cells_moved"] = int((cb & (sea != sb)).sum())         # shoreline cells of the base that changed side
         out["coast_cells_moved_share"] = round(out["coast_cells_moved"] / max(int(cb.sum()), 1), 4)
+        out["coast_offset_m"] = dict(zip(("median", "p90"), coast_offset_m(sb, sea)))   # from this run's shore to the base's
+        out["summits_base"] = []
+        for r, c, z in interior(summits(h0, s0, n=8), h0.shape):
+            w, wb = (a[max(r - 37, 0): r + 38, max(c - 37, 0): c + 38] for a in (h, hb))
+            out["summits_base"].append(round(100 * (float(w.max()) - float(wb.max())) / max(float(wb.max()), 1), 2))
         lv = []
         lab, n = ndi.label(lb)
         for k in range(1, n + 1):
@@ -69,7 +79,7 @@ def main(argv):
                            level=round(float(np.median(np.where(lake, surf, h)[m])), 2)))
         out["lakes"] = lv
     pk = []
-    for r, c, z in summits(h0, s0):
+    for r, c, z in interior(summits(h0, s0, n=8), h0.shape):
         w = h[max(r - 37, 0): r + 38, max(c - 37, 0): c + 38]
         pk.append(dict(l0_m=round(z), l1_m=round(float(w.max())), diff_pct=round(100 * (float(w.max()) - z) / max(z, 1), 2)))
     out["summits"] = pk
@@ -94,7 +104,8 @@ def main(argv):
     (OUT / f"box_{name}.json").write_text(json.dumps(out, indent=1))
     print(json.dumps(dict(name=name, axis=out["axis"], straight_grid=out["straight"]["grid"],
                           straight_control=out["straight"]["control"], land_change_pct=out.get("land_change_pct"),
-                          coast_moved=out.get("coast_cells_moved_share"), summits=[p["diff_pct"] for p in pk],
+                          coast_moved=out.get("coast_cells_moved_share"), coast_offset=out.get("coast_offset_m"),
+                          summits_vs_base=out.get("summits_base"), summits=[p["diff_pct"] for p in pk],
                           rivers=[p["ratio"] for p in pts], slope=out["slope_p50_p90"])))
     return out
 

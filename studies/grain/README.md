@@ -1,0 +1,100 @@
+# Grid grain in the 8 m pass (PROPOSAL)
+
+Side session of 19 December 2026, brief `studies/sessions/grid_grain.md`. Everything here is a proposal; every option is
+off by default, and with the options off the kernel and the 8 m pass are bit for bit what they were (tests/test_grain.py).
+
+The 8 m ground shows the square grid it was computed on. Two separate things:
+
+- **A**: the erosion kernel favours some grid bearings at short waves.
+- **B**: valleys run in straight lines at 45 and 90 degrees, inherited from the 64 m map's eight-way routing.
+
+## Commands
+
+| Command | What it gives |
+|---|---|
+| `python3 -m studies.grain.real` | the real yardsticks at 8 m (16 km boxes) in `out/grain/real/` |
+| `python3 -m studies.grain.yardsticks` | `yardsticks.md`: both measures on real ground |
+| `python3 -m studies.grain.cone CASE[@seed] ...` | the cone test, one line per run |
+| `python3 -m studies.grain.cone_table LOG ...` | means and standard errors over seeds |
+| `python3 -m studies.grain.boxes NAME BASE x0,x1,y0,y1` | both measures and the must-hold checks on a region run |
+| `python3 -m studies.grain.pictures cone` / `box ...` | the pictures in `pictures/` |
+| `VANDIR_REGION_SET='{"grain.creep": 1, "grain.warp.enabled": true}' python3 -m sim.region west x0,x1,y0,y1 NAME` | an 8 m run with the options on |
+
+## The two measures (`measure.py`), the same code on real ground and on ours
+
+1. **Diagonal over axis power** by wavelength band. Plane removed, round Hann window, periodogram; wave vectors within
+   15 degrees of the axes against those within 15 degrees of the diagonals. A square (separable) window leaks the
+   strong long-wave power along the two axes and would itself read as axis bias, so the window is round. White and
+   fractal noise read 1.00 +- 0.05.
+2. **Straight valleys on grid bearings**. The measure works on main stems: channels over 0.1 km2, each followed down
+   through the confluences where it is the larger branch. A straight run is a stretch over 400 m whose cells all lie
+   within 12 m of the run's chord. The result is the share of channel length in straight runs within 5 degrees of
+   0, 45, 90 and 135 degrees. Two traps were found and avoided:
+   - Any D8 tracer draws its own straight grid-bearing lines on planes and flats, on real ground too (a 3 to 7 times
+     "excess" there). So the raster is turned 22.5 degrees before tracing, and run bearings are turned back. The
+     tracer's own bearings then fall halfway between the world's grid bearings.
+   - Cutting channels at every confluence chops a straight trunk into short pieces wherever gullies join it.
+
+## Yardsticks on real ground (`yardsticks.md`)
+
+USGS 3DEP 1/3 arc-second (about 10 m) through the project's terrarium fetcher, at 8 m. Dry places for East: John Day,
+Diablo Range, Book Cliffs. Wet steep places for West: Oregon Coast Range (Cape Perpetua), Olympic foothills (Queets),
+King Range, Klamath coast.
+
+- Diagonal over axis, 40 to 640 m: 0.79 to 1.25 on every place and band.
+- The 16 to 40 m band reads 1.05 to 1.41, and about 1/r when the DEM is turned 45 degrees. That is the data's own
+  separable resampling, not the ground, so ours is judged from 40 m up.
+- Straight valleys on grid bearings: 0.0 to 1.4 % of channel length, about the same as on control bearings.
+
+## A: the cone test (`cone.py`)
+
+A round cone 6 km across and 900 m high, the 8 m relief settings (k x 10, channel heads 2,000 m2, nonlinear creep
+0.005 m2/yr, failure at 39 degrees), 60,000 years, white roughness. The grain is measured on the ground that grew on
+the cone. One cone holds only a few dozen large valleys, so its spectrum is noisy: one seed misled this study once
+(see below). Every number here is a mean over 6 to 8 seeds, with its standard error.
+
+| case | slope bias | 16-40 m | 40-80 m | 80-160 m | 256-640 m |
+|---|---|---|---|---|---|
+| kernel as it is | 1.12 | 0.79 +- 0.01 | 0.75 +- 0.02 | 0.75 +- 0.02 | 1.00 +- 0.03 |
+| linear creep | 0.98 | 0.92 +- 0.04 | 0.94 +- 0.05 | 0.99 +- 0.05 | 1.01 +- 0.07 |
+| no creep | 0.99 | 0.96 +- 0.06 | 1.00 +- 0.08 | 1.02 +- 0.08 | 0.99 +- 0.09 |
+| slope failure alone | 1.00 | 1.00 +- 0.01 | 1.03 +- 0.01 | 1.01 +- 0.02 | 1.02 +- 0.05 |
+| rivers alone | 1.16 | 2.12 +- 0.03 | 1.82 +- 0.05 | 1.54 +- 0.05 | 0.99 +- 0.10 |
+| isotropic creep (bit 1) | 1.00 | 0.85 +- 0.04 | 0.83 +- 0.05 | 0.87 +- 0.05 | 1.29 +- 0.06 |
+| isotropic creep, nine-point (bits 1+2) | 1.00 | 0.92 +- 0.05 | 0.93 +- 0.06 | 0.99 +- 0.06 | 1.55 +- 0.10 |
+
+(Slope bias: mean slope where the fall line faces a diagonal over where it faces an axis.)
+
+- **Cause of the axis lean: the nonlinear soil creep.** Its factor 1 / (1 - (S/Sc)^2) read only the step across each
+  cell edge. A slope facing a grid axis put its whole gradient into that step; a slope facing a diagonal put only 0.7
+  of it. So axis-facing slopes crept faster, and diagonal faces stood 12 % steeper.
+- **The rivers lean the other way.** One-cell channels along a diagonal are narrower than along an axis. On steep
+  ground slope failure cancels most of that.
+- The fix, `grain` bit 1: the factor reads the full slope at the edge. Bit 2 sends creep to the diagonal neighbours
+  too (the isotropic nine-point stencil). Together they bring the cone into the real range at 16 to 160 m. Not
+  solved: they raise the 256 to 640 m band to 1.55.
+- A gentle cone (300 m, 6 degrees, like East's dry hills) leans the other way, 1.2 to 1.3 diagonal at 16 to 80 m:
+  there the rivers win.
+- Cost: about +10 to 20 % kernel time on the cone.
+
+## B: straight valleys, on two 6 km boxes
+
+- East's box: x 28..34, y -9..-3, inside East's dry tile 1.
+- West's box: x -84..-78, y -37..-31, inside `west_1`, the hills east of the harbour.
+- Each run: 21 minutes and 2.4 GB at peak, on a shared machine.
+
+(Results table: see "Before and after" below; filled as the runs finish.)
+
+## The cause at 64 m (for Nick's 64 m batch: written up, not applied)
+
+The whole-map erosion (`sim/lem.c` at 256, 128 and 64 m) routes each cell to one neighbour. The draw is random between
+the two corners of the steepest facet, so the mean direction is true. But each realised channel is still a chain of
+straight cardinal and diagonal steps, and the 64 m map keeps the last one. On East's dry box the 64 m map read at 8 m
+already has 22.8 % of its valley length in straight grid-bearing runs, and 2.6 to 3.1 times more diagonal than axis
+power at 160 to 640 m. The 8 m pass is pinned to that ground. A fix at 64 m would be:
+
+- a channel line drawn after the run, smooth and resampled off the grid (as `sim/rivers.py` already does for rivers
+  25 m wide and more), extended down to small valleys; or
+- multiple-flow routing at 64 m for the valley-forming flows.
+
+Either changes the whole map and goes in Nick's batch. Nothing here is applied.
