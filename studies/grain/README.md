@@ -104,6 +104,7 @@ bearings. Real ground: diagonal over axis 0.79 to 1.25, straight 0.0 to 1.4 %.
 | West iso + warp 60 m, 0.4-3 km | 0.91 | 0.94 | 0.90 | 0.77 | 2.9 % | +0.25 % (vs iso) | +0.8, +0.7 % | 18.0 / 41.2 |
 | West iso + corridor | 1.05 | 0.86 | 0.88 | 0.99 | 1.6 % | -0.04 % (vs iso) | +0.8, +0.8 % | 16.9 / 41.0 |
 | West iso + warp 0.35-3 km, beta 3 (no low-ground fade) | 1.22 | 1.18 | 1.78 | 0.87 | 3.9 % | +0.30 % (vs iso) | +0.8, +0.8 % | 18.0 / 41.3 |
+| **West iso + warp 0.35-3 km + jiggle, low ground faded by distance** | 1.03 | 1.23 | 1.17 | 0.89 | 1.75 % | +0.04 % | +0.8, +0.5 % | 18.7 / 41.3 |
 
 The East re-roll (failure noise 0.15 -> 0.1501 on the iso run) came out identical to three decimals: failure slopes
 do not act on East's gentle ground, so it gives no noise floor there.
@@ -114,7 +115,37 @@ window 0.36 in the base, 0.34 with iso creep, 0.00 to 0.02 with any warp; the 64
 - The first fix faded the shift on low ground by height (`low_m: [5, 20]`). It made things worse: a height fade
   shears a valley's walls, 15 to 30 m up and shifted 30 to 60 m, into its unshifted floor one 64 m cell away.
 - The fade is now by distance: none on 64 m ground under 5 m, in full 500 m from it (`low_m: 5`,
-  `low_fade_m: [0, 500]`). The West box is being re-run with it.
+  `low_fade_m: [0, 500]`). With it the drowned valley stays open (sea share 0.36) and land is +0.04 % against the
+  base.
+- In that same run a 35 m3/s river in the box's margin now meets a drowned estuary about 0.5 km further inland, and
+  the inflow check counts it lost (ratio 0.0). Its 64 m valley floor sits 0 to 3 m above the sea for over 0.5 km,
+  and the shift there is nearly zero. The base, the re-roll, isotropic creep and both plain warps keep it a river;
+  the corridor and this run drown it. A marginal reach, but a real risk on low coasts.
+
+## Recommendation (PROPOSAL; the lead and Nick decide)
+
+1. **Isotropic creep (`region.grain.creep: 1`) on every land.**
+   - West: its axis grain (0.71 to 0.75) comes into the real range.
+   - East: no harm.
+   - The whole map is SAME with this code.
+   - Cost: +5 to 15 % time.
+2. **The warp (0.35 to 3 km, beta 3) and the jiggle on inland ground where the 64 m valleys are straight**, as on
+   East's dry hills, after a full tile and its seam. There they take straight grid-bearing valleys from 17 % to 0.9 %.
+3. **Not yet on West's coastal tiles.** West has few straight valleys (3.0 % to 1.75 %), and its low shores are
+   fragile: a drowned valley closed under a height fade, and a near-sea-level river reach drowned under the
+   distance fade.
+4. The nine-point creep stencil (bit 2): not recommended until its 256 to 640 m excess on the cone is understood.
+
+## Still wrong
+
+- East's 40 to 160 m bands: 4 to 5 against 0.8 to 1.25. Mostly smooth ground letting inherited creases dominate (see
+  the texture test); planar diagonal facets and crests from the 64 m map remain.
+- West's 80 to 160 m band at 1.23 with the full set: at the real top.
+- One 6 km box per land. The spectral ratio on one box swings from run to run; the straight-valley share is steadier.
+- The coast rule "land within 0.1 %": West's re-roll alone moves land by 0.09 %, so the rule sits at the run noise. A
+  kernel option changes coast details as any re-roll does.
+- Straight creeks on the harbour head's filled flat (a known flaw of the 8 m pass): untouched, since the shift is zero
+  on low ground.
 
 Coast: the box's shore moved by a median 8 m (one cell) in every West run, the re-roll included (p90 29 m re-roll, 40 m
 iso, 51 m warp). Any change to the kernel re-rolls a run's details, coast included: 46 % of the base's shoreline cells
