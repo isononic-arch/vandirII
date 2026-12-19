@@ -144,6 +144,8 @@ crater:
   breccia_fill: 0.45          # share of the fresh depth filled at once by fall-back breccia and slope debris (Meteor: about a
                               # third; 0.45 puts the aged depth/width at 0.13, between Meteor's 0.15 and Wolfe Creek's 0.05)
   age_kyr: 100                # PROPOSAL: between Meteor Crater (50) and Wolfe Creek (120)
+  age_engine: stamp           # PROPOSAL: "kernel" ages the fresh crater with our own kernel in a window (sim/east8.age_crater)
+  age_kyr_engine: 50          #   years of kernel ageing, as Meteor Crater (the lead's ruling, 19 December)
   kd_m2yr: 0.002              # slope wear on the walls and rim (dry climate)
   infill_mm_yr: 0.06          # playa silt and dust on the floor: 6 m in 100 kyr, which leaves a flat floor about a fifth of the
                               # width, as at Meteor Crater (233 m) and Wolfe Creek (228 m) (12 m gave 340 m)

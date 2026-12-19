@@ -80,7 +80,7 @@ def gullies(r_norm, theta, R, cfg=None):
     return out
 
 
-def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
+def stamp(h, sed, ocean, x0, z0, dx, cfg=None, fresh=False):
     """Stamp the aged crater on an 8 m raster whose first cell's corner is at (x0, z0) metres. Returns h, sed and a record
     (crater, rim crest, ejecta, playa, the floor level). The raster is returned unchanged if the crater is not on it."""
     c = cfg or ECFG["crater"]
@@ -129,8 +129,9 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
     # and the floor fills with playa silt to a level
     age = float(c["age_kyr"]) * 1e3
     sig = np.sqrt(2 * float(c["kd_m2yr"]) * age) / dx
-    rel = ndi.gaussian_filter(rel, sig, mode="nearest")
-    rel -= gullies(rn, th, R, c) * (rn < 1.05)
+    if not fresh:                                                       # fresh: the kernel ages it (sim/east8.crater)
+        rel = ndi.gaussian_filter(rel, sig, mode="nearest")
+        rel -= gullies(rn, th, R, c) * (rn < 1.05)
     # rock ledges and talus on the walls, blocky hummocks on the ejecta (position-keyed noise, 16 to 120 m)
     from sim.finetools import fbm
     nz = fbm(XX, ZZ, 120.0, 16.0, 2.8, seed_of("east", "crater", "rough") & 0x7FFFFFFF)
@@ -141,7 +142,7 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
     ledge = 3.0 * np.round(rel / 6.0) * 2 - rel                          # strata benches: the wall steps every 6 m
     rel += 0.25 * wall * smoothstep((rn - 0.55) / 0.2) * ledge
     new = base + rel
-    fill = float(c["infill_mm_yr"]) * 1e-3 * age
+    fill = 0.0 if fresh else float(c["infill_mm_yr"]) * 1e-3 * age
     inner = rn < 0.95
     low = float(np.min(new[inner]))
     level = low + fill
@@ -153,7 +154,7 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
     # what the apron still dams (small hollows between its lobes) has filled with silt over the crater's age
     from sim.finetools import clean_drainage
     g, _, _ = clean_drainage(new, ocean[sl], dx, 1e9, 1e12)
-    filled = (rn > 1.0) & (g > new + 0.01)
+    filled = (rn > 1.0) & (g > new + 0.01) & (not fresh)
     silt = np.where(filled, g - new, 0.0)
     new = np.where(filled, g, new)
     out_h = np.array(h, np.float64)
@@ -170,6 +171,7 @@ def stamp(h, sed, ocean, x0, z0, dx, cfg=None):
     rec["playa"][sl] = playa
     rec["floor_level"] = float(level)
     rec["centre_rc"] = ((cz - z0) / dx, (cx - x0) / dx)
+    rec["window"] = (a0, a1, b0, b1)
     return out_h, out_s, rec
 
 

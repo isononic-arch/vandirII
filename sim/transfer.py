@@ -340,7 +340,7 @@ def detail(co, shape, land8, h64, units64, names, area64, ocean64, log=print, un
 
 
 # ---------------------------------------------------------------- the unifying pass
-def unify(h_start, sed, ocean, K, Sc, P, area64, dx, years, origin, salt, log=print):
+def unify(h_start, sed, ocean, K, Sc, P, area64, dx, years, origin, salt, log=print, kd=None):
     """The kernel at 8 m with the fine-relief study's settings (config/relief.yaml `process`), no uplift, wavelengths over
     `nudge_sigma_m` held to the start by a slow uplift or sinking field, an open rim, and the kernel's random draws keyed
     on world position (`origin`, `salt`) so overlapping boxes agree."""
@@ -352,6 +352,8 @@ def unify(h_start, sed, ocean, K, Sc, P, area64, dx, years, origin, salt, log=pr
     pc = dict(RCFG["process"])
     if CFG["transfer"].get("unify_kd") is not None:                 # creep on bare dry ground is slower than on wet ranges
         pc["kd"] = float(CFG["transfer"]["unify_kd"])
+    if kd is not None:                                              # a caller's own creep rate (the crater's rock walls)
+        pc["kd"] = float(kd)
     h = np.asarray(h_start, np.float64).copy()
     sed = np.asarray(sed, np.float32).copy()
     fixed = ocean.copy()

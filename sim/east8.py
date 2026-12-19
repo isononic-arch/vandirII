@@ -122,11 +122,49 @@ def causes(h, icerec, lake_level):
     return np.where(m & ~np.isfinite(ll), h, ll)
 
 
+def age_crater(h, sed, ocean, w, W, box, dx, rec, log=print):
+    """PROPOSAL (the lead's ruling, 19 December): the fresh crater aged by our own kernel for crater.age_kyr in a window
+    round it (the regional pass's 8 m settings, wavelengths over 250 m held to the start, an open rim, draws keyed on
+    world position), so the rim gullies, wall talus and the floor's fill come from the process, and whatever drains at
+    the crater finds its own way. Returns h, sed."""
+    c = CFG["crater"]
+    a0, a1, b0, b1 = rec["window"]
+    sl = (slice(a0, a1), slice(b0, b1))
+    co = tr.Coarse(W.l0, box, dx)
+    names = tr.unit_names(W.l0, w)
+    runoff = co.fine(W.l0["runoff"].astype(np.float64), 1) * w.runoff_share
+    area64 = np.clip(co.fine(W.l0["q"].astype(np.float64), 1), 0, None) / np.maximum(runoff, 0.05) / 1e6
+    rock = w.rock(h - sed)
+    K, _ = w.erodibility(rock)
+    X, Y = co.world_xy(h.shape)
+    Sc = tr.slope_limit_8m(rock, names, X, Y)
+    o = _origin(w, W, dx)
+    years = float(c.get("age_kyr_engine", c["age_kyr"])) * 1e3
+    hw, sw, _ = tr.unify(h[sl], sed[sl], ocean[sl], np.asarray(K)[sl], np.asarray(Sc)[sl], runoff[sl].astype(np.float32),
+                         area64[sl], dx, years, (o[0] + a0, o[1] + b0), 911, log=log, kd=float(c["kd_m2yr"]))
+    hn, sn = np.array(h, np.float64), np.array(sed, np.float32)
+    # the window's edge eases back to the ground outside over 300 m, so the aged window leaves no step
+    ny, nx = hw.shape
+    e = np.minimum.outer(np.minimum(np.arange(ny), ny - 1 - np.arange(ny)), np.minimum(np.arange(nx), nx - 1 - np.arange(nx))) * dx
+    f = np.clip(e / 300.0, 0, 1)
+    hn[sl] = h[sl] + f * (hw - h[sl])
+    sn[sl] = (sed[sl] + f * (sw - sed[sl])).astype(np.float32)
+    return hn, sn
+
+
 def crater(h, sed, ocean, w, W, box, dx, icerec, stats=None, log=print):
     t0 = time.time()
-    hn, sn, rec = cr.stamp(h, sed, ocean, float(box[0]), float(box[2]), dx)
+    kernel = CFG["crater"].get("age_engine", "stamp") == "kernel"
+    hn, sn, rec = cr.stamp(h, sed, ocean, float(box[0]), float(box[2]), dx, fresh=kernel)
     if not rec:
         return h, sed, icerec
+    if kernel:
+        hn, sn = age_crater(hn, sn, ocean, w, W, box, dx, rec, log=log)
+        inner = rec["crater"] & (np.hypot(*np.subtract(np.indices(h.shape), np.reshape(rec["centre_rc"], (2, 1, 1)))) * dx
+                                 < 0.5 * float(CFG["crater"]["diameter_m"]) / 2)
+        low = float(hn[inner].min()) if inner.any() else 0.0
+        rec["playa"] = inner & (hn < low + 0.5)
+        rec["floor_level"] = low
     _rec(stats, "crater", seconds=round(time.time() - t0, 1), floor_level_m=round(rec["floor_level"], 1),
          playa_km2=round(float(rec["playa"].sum()) * dx * dx / 1e6, 3))
     log(f"  crater stamped; floor {rec['floor_level']:.0f} m, playa {rec['playa'].sum() * dx * dx / 1e6:.3f} km2")
