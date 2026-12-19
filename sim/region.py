@@ -366,6 +366,8 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
         surf = np.where(filled, h, surf)
         mark("fill_hollows", t2, filled_km2=round(float(filled.sum()) * dx * dx / 1e6, 2), on_loose_km2=round(float(on_sed) * dx * dx / 1e6, 2))
         del keep, l0lake, filled
+    if (rg.get("iceforms") or {}).get("enabled", False):        # ICE FORMS HOOK (PROPOSAL, North, iteration 6): sim/iceforms.py
+        from sim import iceforms; t2 = time.time(); h, sed, surf_i, lake_i = iceforms.on_region(h, sed, ocean, w.x0, w.z0, dx, rg["iceforms"], log); surf = np.where(lake_i, surf_i, surf); lake_level = np.where(lake_i, surf_i, lake_level if lake_level is not None else np.nan); mark("iceforms", t2)  # noqa: E702
     t1 = time.time()
     h_was = h.copy()
     for _ in range(2):

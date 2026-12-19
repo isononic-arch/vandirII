@@ -786,7 +786,7 @@ def capability(temp, rain, sdeg, soil, stony, ph, fert, drain, sh, names, water,
     rank = np.where(peatb > 0.5, np.maximum(rank, 5), rank)
     rank = np.where((wetl > 0.5) | (drain > 0.85), 7, rank)
     rank = np.where(barren > 0.6, 8, rank)
-    rank = np.where((soil < 0.15) & (rank < 8) & (rank != 7), np.where(trees | (temp > 3), 5, 8), rank)
+    rank = np.where((soil < 0.15) & (rank < 8) & (rank != 7), np.where(trees | (temp > cap_cfg.get("thin_barren_below_c", 3.0)), 5, 8), rank)
     rank = np.where(water, 0, rank)
     if rivc is not None:
         rank = np.where(rivc == 1, 0, rank)
