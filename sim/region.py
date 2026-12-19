@@ -838,7 +838,7 @@ def keep_mask(W, box, dx, lake_level, shape):
     return keep | ndi.binary_dilation(l0lake > 0.5, iterations=max(1, int(64 / dx)))
 
 
-def clean_up(h, sed, ocean, keep, dx, depth_m=3.0, area_m2=5000.0, eps=1e-4):
+def clean_up(h, sed, ocean, keep, dx, depth_m=3.0, area_m2=5000.0, eps=1e-4, gentle=None, gentle_depth_m=0.0):
     """The last drainage clean-up (the fine-relief study's common.clean_drainage, with causes): closed hollows shallower
     than depth_m or smaller than area_m2 are filled by priority-flood with a rise of eps per metre, so every stream runs
     downhill to the sea, a lake or the box edge (Barnes and others 2014). Deeper, larger hollows and any hollow touching
@@ -857,7 +857,13 @@ def clean_up(h, sed, ocean, keep, dx, depth_m=3.0, area_m2=5000.0, eps=1e-4):
         dmax = ndi.maximum(dep, lab, idx)
         area = ndi.sum(np.ones(h.shape), lab, idx) * dx * dx
         kept = ndi.maximum(keep.astype(np.uint8), lab, idx) > 0
-        lake = np.isin(lab, idx[((dmax >= depth_m) & (area >= area_m2)) | kept])
+        deep = dmax >= depth_m
+        if gentle is not None and gentle_depth_m > depth_m:   # fourth cut: a hollow on ground the 64 m map holds gentle is a
+            on_flat = ndi.mean(gentle.astype(np.float64), lab, idx) > 0.5     # fill or a floodplain, not a lake, unless deeper
+            deep = np.where(on_flat, dmax >= gentle_depth_m, deep)          # than gentle_depth_m or it has a cause
+        lake = np.isin(lab, idx[(deep & (area >= area_m2)) & ~kept])
+        lake |= np.isin(lab, idx[kept]) & keep             # a hollow with a cause holds water on the cause's own cells only;
+                                                           # the rest of the hollow is filled to drain into it
     nums = dict(hollow_km2=round(float((wet & ~keep).sum()) * dx * dx / 1e6, 3),
                 hollow_over_1m_km2=round(float((wet & ~keep & (dep > 1.0)).sum()) * dx * dx / 1e6, 3),
                 hollow_volume_m3=round(float(dep[wet & ~keep].sum()) * dx * dx),
@@ -937,7 +943,12 @@ def clean_stage(h, sed, ocean, lake_level, W, box, dx, rg, stats, mark):
         mark("hold_lakes", t2, lake_km2=round(float(held.sum()) * dx * dx / 1e6, 3), sill_raised_max_m=round(most, 2),
              held_lower_km2=round(lower, 3))
         del lake0, level0, floor0
-    _, _, nums = clean_up(h, sed, ocean, keep, dx, float(rg.get("clean_depth_m", 3.0)), float(rg.get("clean_area_m2", 5000.0)))
+    gentle = None
+    rl = rg.get("relief") or {}
+    if rg.get("clean_gentle_depth_m") and rl.get("gentle_deg"):
+        gentle = gentle_weight(W, box, dx, rl) > 0.5
+    _, _, nums = clean_up(h, sed, ocean, keep, dx, float(rg.get("clean_depth_m", 3.0)), float(rg.get("clean_area_m2", 5000.0)),
+                          gentle=gentle, gentle_depth_m=float(rg.get("clean_gentle_depth_m", 0.0)))
     mark("clean_up", t2, **nums)
     return h
 

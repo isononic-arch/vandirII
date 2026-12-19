@@ -463,3 +463,24 @@ def test_catchment_units_split_at_the_trunk_and_never_span_it():
     assert trunk[:-1, 3].all() and (lab[:-1, 3] == -1).all()
     for r in range(1, ny - 2):
         assert lab[r, 0] == lab[r, 2] and lab[r, 4] == lab[r, 6] and lab[r, 0] != lab[r, 4]
+
+
+def test_clean_up_fills_deep_hollows_on_gentle_ground_and_keeps_a_lake_to_its_cause():
+    """Fourth cut: on ground the 64 m map holds gentle a 10 m hollow with no cause is a fill, not a lake; a hollow that
+    holds a 64 m lake keeps water on the lake's own cells only."""
+    n, dx = 120, 8.0
+    h = np.tile(np.linspace(40, 1, n), (n, 1))
+    ocean = np.zeros((n, n), bool)
+    ocean[:, -3:] = True
+    h[ocean] = -5.0
+    yy, xx = np.mgrid[:n, :n]
+    big = (yy - 60) ** 2 + (xx - 40) ** 2 < 15 ** 2
+    h[big] -= 10.0
+    other = (yy - 95) ** 2 + (xx - 60) ** 2 < 12 ** 2                 # a hollow holding a small 64 m lake in one corner
+    h[other] -= 8.0
+    cause = (yy - 95) ** 2 + (xx - 60) ** 2 < 3 ** 2
+    sed = np.zeros(h.shape, np.float32)
+    gentle = np.ones((n, n), bool)
+    filled, lake, _ = region.clean_up(h, sed, ocean, cause, dx, gentle=gentle, gentle_depth_m=15.0)
+    assert filled[60, 40] and not lake[60, 40]
+    assert lake[95, 60] and not lake[95, 70] and filled[95, 70]

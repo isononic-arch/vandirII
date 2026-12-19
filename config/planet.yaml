@@ -1906,6 +1906,9 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   clean_up: true                  # last drainage clean-up instead of the graded fill: hollows under clean_depth_m deep or
   clean_depth_m: 3.0              # ... clean_area_m2 filled (priority-flood + epsilon); deeper, larger ones and lakes with a
   clean_area_m2: 5000             # ... cause (64 m lakes, ice) stay
+  clean_gentle_depth_m: 15        # PROPOSAL (fourth cut): on ground the 64 m map holds gentle, hollows with no cause are filled up to
+                                  # ... this deep (a valley fill or floodplain is not a lake); a hollow with a cause keeps water on the
+                                  # ... cause's own cells only (a held 64 m lake keeps its outline)
   hold_lakes: true                # PROPOSAL (third cut): the 64 m lakes (0.01 km2 and up) keep their outline and level at 8 m:
                                   # ... floor down to the 64 m floor, breaches in the rim closed 0.3 m above the level, one outlet
   hold_lakes_max_m: 10.0          # ... a sill is raised by at most this; a lake whose 8 m outlet is cut deeper stands lower (fourth cut, PROPOSAL:
@@ -1919,6 +1922,14 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   tiles:                          # x0, x1, y0, y1 in world km
     harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin
     range_coast: [-82, -66, -21, -5]    # West's highest summit down to the north-west (windward) coast
+    # PROPOSAL (fourth cut): all of West in six tiles, 22 to 23 km inner boxes overlapping by 3 km, the harbour whole inside
+    # west_1 (studies/region/README.md "Plan for all of West"). Land per tile: 224, 312, 113, 250, 391, 119 km2 (with overlaps); each about 14.3 M cells with its margin
+    west_1: [-94, -72, -46, -23]
+    west_2: [-75, -53, -46, -23]
+    west_3: [-56, -34, -46, -23]
+    west_4: [-94, -72, -26, -4]
+    west_5: [-75, -53, -26, -4]
+    west_6: [-56, -34, -26, -4]
 
 rivers:                           # river planform after the erosion run (sim/rivers.py, sim/cells.py; PROPOSAL, 17 Dec 2026)
   enabled: true
