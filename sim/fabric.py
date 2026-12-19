@@ -775,6 +775,10 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
     # regional pass clips 8 m ground to 1.008 x the 64 m summit within 1 km)
     gm = int(c.get("summit_guard_m", 1000) / dx) | 1
     out = np.minimum(out, ndi.maximum_filter(h, gm))
+    # no ground raised near lakes (a raised outlet sill would raise the lake: North's seam test, 19 December)
+    if lake is not None and lake.any() and c.get("lake_no_raise_m", 300):
+        near = ndi.distance_transform_edt(~lake) * dx < c.get("lake_no_raise_m", 300)
+        out = np.where(near, np.minimum(out, h), out)
     # nothing on the sea or lakes changes, and no land is lowered into the sea
     out = np.where(water, h, out)
     out = np.where(~water & (h > 0), np.maximum(out, np.minimum(h, 1.0)), out)

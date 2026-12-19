@@ -135,6 +135,15 @@ Picture: `pictures/north_lip_iso.jpg` (map and isometric, before and after, at (
 panels now turn each real wall to face the viewer (`pictures/north_wall_iso_vs_real.jpg`: Naeroy from the east,
 Aurland and Romsdal from the south-east).
 
+### Seam on two hooked North tiles (19 December)
+
+Two tiles run through `sim.iceforms` with the fabric on (walls only), x -80..-64 and -72..-56 at y -72..-56, compared
+over their 8 km overlap: ground 99.955 % of land within 1 m (99.3 % within 0.1 m), largest difference 6.9 m at
+(-70.95, -67.68); the ground before the fabric is identical. The lake masks differ on 5.3 % of the overlap, from one
+lake of the 64 m map (6.4 km2, x -72..-68, y -72..-67, on both tiles' north edge) that tile A holds at 168 m and tile B
+drops: that is North's water step (the same box without the fabric holds it at 167.9 m), reported to North. The fabric
+raised that lake by 7.7 m through its outlet sill; it now raises no ground within 300 m of a lake (`lake_no_raise_m`).
+
 ### Walls only (the lead's pass, 19 December)
 
 The lead passed the walls as a proposal and did not pass gentle ground. `walls_only: true` (the default in
