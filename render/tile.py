@@ -713,6 +713,7 @@ def coast8_masks(coast8, up, jit, sc):
     return {"wave": grow(np.isin(cn, ["sand_beach", "shingle", "skerry"])),
             "foot": grow(np.isin(cn, ["cliff_hard", "cliff_soft", "platform", "boulder", "rock_shore"])),
             "tidal": grow(np.isin(cn, ["tidal_flat", "salt_marsh", "mangrove"])),
+            "flat": grow(cn == "tidal_flat"), "marsh": grow(np.isin(cn, ["salt_marsh", "mangrove"])),
             "known": grow(cn != "none")}
 
 
@@ -1098,6 +1099,8 @@ def ground(ctx, cfg, rx, rz):
     below = np.clip(sc["mhwn_m"] - zf, -1, 1)                           # metres under neap high water
     mud_w = np.maximum(sc["mud_m"] * (1 + below / sc["mud_per_m"]), 0) + sc["edge_noise_blocks"] * n1
     mud = joined & sheltered_l & (tdist <= mud_w)
+    if "coast8" in ctx:                                                # mud on the pass's flats, marsh on its marsh
+        mud = (mud & (m8["flat"] | ~m8["known"])) | (joined & m8["flat"] & ~m8["marsh"])
     marsh = joined & ~mud & (zf <= half + sc["high_marsh_above_m"])
     wave &= ~((mud | marsh) & sheltered_l)                              # a flat fronting sheltered water: no beach
     mud &= ~wave

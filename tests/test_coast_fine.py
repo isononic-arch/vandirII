@@ -92,7 +92,7 @@ def test_open_shore_is_smoothed_and_a_bay_islet_drowns():
 
 
 def test_block_writer_reads_the_8m_classes_as_masks():
-    """render/tile.py coast8_masks: beaches allow the wave band, cliffs the boulder foot, flats and marsh the mud;
+    """render/tile.py coast8_masks: beaches allow the wave band, cliffs the boulder foot, flats the mud, marsh the marsh;
     a column far from any class is unknown (the writer's own rule stands there)."""
     from render import tile as RT
 
@@ -104,7 +104,10 @@ def test_block_writer_reads_the_8m_classes_as_masks():
     c[0, 0] = names.index("sand_beach")
     c[5, 5] = names.index("cliff_hard")
     c[0, 5] = names.index("tidal_flat")
+    c[3, 0] = names.index("salt_marsh")
     m = RT.coast8_masks((c, names), Up(), None, {"coast8_reach_m": 2})
+    assert m["flat"][3, 44] and not m["flat"][27, 3]                           # mud only on the pass's flats ...
+    assert m["marsh"][27, 3] and not m["marsh"][3, 44]                         # ... marsh only on its marsh
     assert m["wave"][3, 3] and not m["wave"][45, 45]
     assert m["foot"][44, 44] and not m["foot"][3, 3]
     assert m["tidal"][3, 44] and not m["tidal"][44, 44]

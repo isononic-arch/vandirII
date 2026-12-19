@@ -255,3 +255,12 @@ Tile `out/region/L1_west_4.npz` (lead's box) built in 113 min at 7.3 GB peak; th
   against sheltered 1.133 (pass).
 - Pictures: `west_4_64_vs_8_outer.jpg`, `west_4_64_vs_8_south.jpg`, `west_4_open_iso_*` (1.2 km and 500 m from the
   south-east, with water and drained, heights ×3). The drained floor beyond the cliffs reads spiky at ×3; also to check.
+
+### Mud and marsh in the writer (PROPOSAL, behind `shore.use_8m_classes`)
+
+The hook passed flats and marsh as one "tidal" mask, so the writer split mud from marsh by its own distance rule and
+the harbour mouth's plain came out mostly mud (0.26 km² mud, 0.07 km² marsh; 39% of the mud on the pass's flats).
+Now `coast8_masks` also gives `flat` and `marsh`: mud only on the pass's flats, marsh on its marsh, the writer's 1 m
+rule setting the edge where both are within reach. Mouth after: mud 0.14 km² (95% on flats), marsh 0.19 km² (97% on
+marsh): marsh on the upper plain, bare mud on the seaward lobes, as at Nisqually and Skokomish.
+Picture: `pictures/mouth_mud_marsh_writer.jpg`.
