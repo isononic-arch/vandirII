@@ -137,14 +137,28 @@ What it found: at 8 m the harbour tile's farmland is less than half what the 64 
 is 30); West's forest limit is set by rock and heath, not cold; most of the dry grain land lies east of x -66,
 outside the two tiles built so far.
 
+Merged on 19 December: the 8 m THIRD cut (`studies/region/README.md` "Third cut"; final tiles
+`out/region/L1_harbour_v3_g.npz` and `L1_B_v3_hold.npz`; `L1_harbour_v3.npz` is an earlier, unfixed run). Median
+slope on the range coast 25.0 degrees (real 20.7 to 27.2), river concavity 0.45 (real 0.25 to 0.52), harbour
+narrows 739 m, basin 16.69 km2, no strait, trunk river on its line. Costs: harbour tile 100 minutes and 7.0 GB,
+range coast 46 minutes and 4.6 GB. NOT ready for all of West: gentle ground is dissected like hillside (a bog
+went from 3.1 to 13.3 degrees; the farmland fall reported from the 8 m soil maps is partly this flaw), too many
+faces stand at the failure angle (90th-percentile slope 44 degrees against 36 to 40), and tiles do not match in
+their overlap (75 % within 1 m), so a plain blend would ghost valleys. The fourth cut is on these.
+
+Merged on 19 December: the West test tile as blocks (`python3 -m render.tile write|verify|pictures`, settings in
+`config/tile.yaml`, notes in `studies/tile/README.md`; 4 x 4 km on the harbour's south shore, 100 region files,
+540 MiB, written in 396 s; read back correct in our decoder and in Paper 26.3-277). The hand-over sent to Nick
+(`out/testtile/`) was built on the earlier `L1_harbour_v3.npz`; a rebuild on the final third-cut ground goes to
+`out/testtile_v3g/` (script in the session scratchpad; rebuild after the fourth cut too). No trees.
+
 Still running when this was written (check before starting any of them again):
 
 | Work | Where | Branch |
 |---|---|---|
-| 8 m pass, third cut: fine relief from the engine built in, the pin as slow uplift, feathered tile overlaps | worker clone `/tmp/work_region3` | local `m3/region3` |
+| 8 m pass, FOURTH cut: gentle ground kept gentle, fewer faces at the failure angle, a join along divides and trunk rivers; started 19 December | worker clone `/tmp/work_region4` | local `m3/region4` |
 | North at 8 m: ice forms, today's snow and ice (iteration 6), started 19 December | cloud session `session_01EjhtbwYAEusEzzfe1TJJWb` | `claude/m3-north` |
 | East at 8 m: real-detail collage for dry country, desert floods in our engine, karst, the crater (iteration 7), started 19 December | cloud session `session_01EjhtbwcLFwtJ3Mv63yc1XD` | `claude/m3-east` |
-| One West test tile as blocks (about 4 x 4 km near New Vanton, from the 8 m tile; no trees yet), started 19 December; hand-over in `out/testtile/` | worker clone `/tmp/work_tile` | local `m3/testtile` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
