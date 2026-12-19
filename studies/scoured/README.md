@@ -138,9 +138,63 @@ The trade-off, on the 3 km square round (-65.4, -61.0) (lake share on all gentle
 | 7 m, joint basins off | 1.84 | 3.4 | 2.7 | 3.7 % | 1.29 | 134 |
 | 7 m, joint basins on | 2.04 | 3.7 | 5.7 | 5.1 % | 1.33 | 137 |
 
-By eye (`pictures/iso_1500m_scour_7_vs_15.jpg`): at 15 m the smooth swells between lakes still rule; at 7 m the ground
+By eye (picture not kept): at 15 m the smooth swells between lakes still rule; at 7 m the ground
 is knobby everywhere, as on Lewis, but dry. Isometric pictures: `iso_3km_water.jpg`, `iso_3km_drained.jpg`,
 `iso_600m_water.jpg` (the step with scour 7 m and joint basins off, beside the Vidda, Lewis and Parry Sound).
 
 Moves with scour 7 m and joint basins off: summits 0.0 m, trough floors 0.0 m, walls 0.03 m at the 99th percentile,
 no new sea, mean change over 600 m at most 1.7 m.
+
+## Third round: the lead's review of 18:35 (water, two scales, a grain, grooves, streaks, 16 km)
+
+What changed (`sim/scoured.strength`, `config/scoured.yaml`, all PROPOSAL):
+- **A rock grain.** North's basement gets ONE regional grain, from the 64 m map's own structure: the trend of its
+  fjords and ridges (structure tensor of the 0.5 to 3 km band) runs at 76 degrees in the west (x -84 to -72), 84 in
+  the middle and 99 in the east (x -60 to -48), coherence 0.3 to 0.4. The grain turns between 76 and 99 degrees from
+  x -78 to -54. Knobs and loch arms are stretched 2 x along it; stoss and lee still follow the ice (121 degrees here).
+- **Two scales.** Rough patches 40 to 250 m, and sound rock 250 to 600 m patches stretched 2.5 x along the grain (about
+  a sixth of the ground) that keep half the small relief and are polished three times as fast: smooth whalebacks.
+- **Water.** Broad weak zones 300 m to 1.2 km (about a quarter of the ground) wear three times as fast: loch basins with
+  arms, islands and narrows. A bug had kept them off in the second round (they were gated on a key the config did not
+  have). Strength is shifted down by 0.5 (`erosion.bias`) so most rock wears and sound knobs stand proud: without it,
+  knob relief like Lewis's dug 15 to 28 small pit lakes per km2.
+- **North's grooves** are smoothed over 24 m where the step acts, inside its change (so the guards apply).
+- No land is taken below +0.5 m by the step.
+
+On the 16 km tile x -75 to -59, y -74 to -58 (North's plateau tile), the 3 km square round (-65.4, -61.0):
+
+| | Knob relief m | Tops per km2 | Lakes per km2 (gentle) | Lake share (gentle) | Shore ratio | Knob long/short | Knob width m | Knob bearing, strength |
+|---|---|---|---|---|---|---|---|---|
+| before (North's ice forms) | 2.56 | 4.5 | 3.9 | 8.7 % | **1.18** | 2.19 | **159** | 122, 0.62 (the ice flow) |
+| after, process | 2.25 | 5.4 | 5.6 | 8.0 % | 1.29 | 2.19 | 118 | 107, 0.70 |
+| real (five places) | 1.5 to 3.0 | 1.9 to 16.4 | 2.3 to 6.3 | 1.9 to 23 % | 1.25 to 1.52 | 1.94 to 2.68 | 113 to 143 | 0.5 to 0.8 |
+
+The knob bearing (107) lies between the grain (88 here) and the ice flow (121): both shape them, as the stoss and lee
+faces follow the ice.
+
+What moves, whole 16 km tile (the step's own change): summits 0.0 m (22), trough floors 0.01 m at most, walls 0.08 m at
+the 99th percentile, no new sea from the step (800 cells of 64 m lake floor below sea level are lowered by North's water
+step when it rounds the 64 m lake shores, step on or off); where it acts, -15.6 to +9.5 m (1st to 99th percentile);
+mean change over 600 m at most 3.1 m.
+
+Diagonal streaks of the 64 m map (`check streaks`, power at 256 to 640 m on diagonals over axes, 4 km square round
+(-65.4, -61.0)): 64 m map 0.57, before 0.84, after 0.79. No diagonal excess here, and the step does not add one. Real
+places read 0.96 to 2.14 from their own grain.
+
+16 km tile cost: the step 182 to 195 s; the whole ice-forms run 403 to 407 s, peak 6.1 GB (step off: compare
+`out/iceforms/L1_big_base.json`).
+
+Seam on two 16 km tiles overlapping 8 km (128 km2, x -67 to -59): the step's own change is identical (largest
+difference 0.000001 m), and so is the ground before it. The final ground differs on 0.05 % of cells, by up to 1.6 m,
+and lakes agree on 99.1 %: this comes after the step, in North's water step (its lake filling sees the whole tile).
+
+Pictures (`pictures/`, same scale, light and colours as the real lidar): `plateau_3km_vs_real.jpg`,
+`plateau_1500m_vs_real.jpg`, `plateau_oblique.jpg` (2 km, true height, beside Lewis), `plateau_tile_64m_8m.jpg`
+(the whole 16 km tile), `iso_3km_water.jpg`, `iso_3km_drained.jpg`, `iso_600m_water.jpg` (isometric x3).
+
+Still open:
+- Water is clustered: one big many-armed loch where a weak zone lies, little elsewhere in the square; Lewis spreads its
+  lochs more evenly.
+- Lakes per km2 on gentle ground 5.6 (aim about 3): too many lochans.
+- Our plateau is tilted (3.3 degrees over 250 m against 0.5 to 1.5 on Lewis and the Shield), a 64 m matter.
+- The water step's 0.05 % seam difference is North's.

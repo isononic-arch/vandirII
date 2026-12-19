@@ -136,53 +136,91 @@ def fbm(X, Y, wl_max, wl_min, gain, salt):
     return out / np.sqrt(tot)
 
 
+def _along(Xw, Yw, bearing, stretch, wl_max, wl_min, gain, salt):
+    """fBm in a frame turned to a compass bearing and stretched `stretch` times along it."""
+    ex, ey = np.sin(np.radians(bearing)), -np.cos(np.radians(bearing))   # y is south: bearing b points (sin b, -cos b)
+    a = Xw * ex + Yw * ey
+    q = -Xw * ey + Yw * ex
+    return fbm(a / stretch, q, wl_max, wl_min, gain, salt)
+
+
+def grain_share(X, c):
+    """0..1 between the grain's two bearings, by world x (km): the grain turns slowly across the land."""
+    g = c["grain"]
+    return smooth01((X / 1000.0 - g["x_km"][0]) / (g["x_km"][1] - g["x_km"][0]))
+
+
+def _grained(Xw, Yw, t, c, stretch, wl, gain, salt):
+    b0, b1 = c["grain"]["bearings_deg"]
+    f0 = _along(Xw, Yw, b0, stretch, wl[1], wl[0], gain, salt)
+    if b0 == b1:
+        return f0
+    f1 = _along(Xw, Yw, b1, stretch, wl[1], wl[0], gain, salt)
+    return ((1 - t) * f0 + t * f1) / np.sqrt((1 - t) ** 2 + t ** 2)    # a blend of two unit fields, kept at unit spread
+
+
 def strength(X, Y, c, salt):
-    """Rock strength in patches (unit spread, + strong, - weak): fBm from patch_m[1] down to patch_m[0], the frame turned
-    to the regional grain and stretched along it by `stretch`, warped by `warp_m` so no lattice or line shows."""
+    """Rock strength (+ strong, - weak), and the shares of sound rock and of weak zones, keyed to world position.
+    - rough: patches from patch_m[1] down to patch_m[0] (gradient-noise fBm), stretched along the regional grain.
+    - whalebacks: patches of sound rock 200 to 500 m long along the grain (`whalebacks`), where the small patches are
+      muted: smooth whalebacks beside rough ground.
+    - zones: broad weak zones 300 m to 1.2 km (`zones`, crushed or deeply weathered rock) that the ice digs into
+      loch basins; the knobs inside them stand out as islands and narrows.
+    The frames are turned to the grain (`grain`: two bearings blended slowly by world x) and warped by `warp_m`, so no
+    straight line or lattice shows. Returns S, sound, weak."""
     wx = c["warp_m"] * fbm(X, Y, 4 * c["patch_m"][1], 2 * c["patch_m"][1], 0.5, salt + 1)
     wy = c["warp_m"] * fbm(X, Y, 4 * c["patch_m"][1], 2 * c["patch_m"][1], 0.5, salt + 2)
     Xw, Yw = X + wx, Y + wy
-    # y is south in the world: a compass bearing b points (sin b, -cos b) in (x, y)
-    ex, ey = np.sin(np.radians(c["grain_deg"])), -np.cos(np.radians(c["grain_deg"]))
-    a = Xw * ex + Yw * ey                                    # along the grain
-    q = -Xw * ey + Yw * ex                                   # across it
-    s = fbm(a / c["stretch"], q, c["patch_m"][1], c["patch_m"][0], c["gain"], salt + 3)
-    z = c.get("zones")
-    if z and z.get("amp", 0) > 0:
-        # broad weak zones (crushed or deeply weathered rock): the ice digs shallow basins there, and the sound knobs
-        # inside them stand out as islands and narrows
-        s = s + z["amp"] * fbm(Xw, Yw, z["m"][1], z["m"][0], 0.6, salt + 4)
-    return s
+    t = grain_share(X, c)
+    rough = _grained(Xw, Yw, t, c, c["stretch"], c["patch_m"], c["gain"], salt + 3)
+    sound = np.zeros(X.shape)
+    wb = c.get("whalebacks") or {}
+    if wb.get("share", 0) > 0:
+        L = _grained(Xw, Yw, t, c, wb["stretch"], wb["m"], 0.5, salt + 5)
+        sound = smooth01((L - wb["threshold"]) / wb["edge"])
+    weak = np.zeros(X.shape)
+    zn = c.get("zones") or {}
+    if zn.get("m"):
+        Z = _grained(Xw, Yw, t, c, zn["stretch"], zn["m"], 0.6, salt + 4)
+        weak = smooth01((-Z - zn["threshold"]) / zn["edge"])
+    S = (1 - sound) * rough + sound * (wb.get("strength", 0.0) + wb.get("rough_share", 1.0) * rough)
+    return S, sound, weak
 
 
 _NORM = {}
 
 
 def _norms(cs, ce, salt):
-    """Mean erodibility for abrasion and plucking over a fixed 10 km sample of the strength field at the world origin:
+    """Mean erodibility for abrasion and plucking over a fixed 10 km sample of the strength field near the world origin:
     the same constants in every tile (a tile's own mean made overlapping tiles differ by up to 0.25 m)."""
     key = (repr(cs), repr(ce), salt)
     if key not in _NORM:
-        X, Y = np.meshgrid(np.arange(0, 10000, 25.0), np.arange(0, 10000, 25.0))
-        Sx = np.tanh(strength(X, Y, cs, salt) / ce["contrast"]) if ce.get("contrast", 0) > 0 else strength(X, Y, cs, salt)
+        X, Y = np.meshgrid(np.arange(0, 10000, 25.0) - 66000.0, np.arange(0, 10000, 25.0) - 66000.0)
+        S, sound, weak = strength(X, Y, cs, salt)
+        S = S - ce.get("bias", 0.0)
+        Sx = np.tanh(S / ce["contrast"]) if ce.get("contrast", 0) > 0 else S
         _NORM[key] = (float(np.exp(-ce["weak_log"] * Sx).mean()), float(np.exp(-ce["pluck_weak_log"] * Sx).mean()))
     return _NORM[key]
 
 
-def erode(h, w, S, fx, fy, dx, c, log=print, norms=(1.0, 1.0)):
+def erode(h, w, S, fx, fy, dx, c, log=print, norms=(1.0, 1.0), sound=None, weak=None):
     """A short ice-erosion run on h where w > 0: abrasion (faster on weak rock and stoss faces), plucking of steep lee
     faces and polishing. Rates in m per thousand years, run for `years`. Returns the change."""
     z = h.copy()
     sharp = float(c.get("contrast", 0.0))
+    S = S - c.get("bias", 0.0)                               # bias > 0: most rock wears, sound knobs stand proud (not pits)
     Sx = np.tanh(S / sharp) if sharp > 0 else S              # rock is mostly sound or mostly broken, not every shade between
     E = np.exp(-c["weak_log"] * Sx) / norms[0]               # erodibility: weak rock (S < 0) wears faster; mean 1
     Ep = np.exp(-c["pluck_weak_log"] * Sx) / norms[1]
+    if weak is not None:
+        E = E * (1 + c.get("zone_gain", 0.0) * weak)         # weak zones: the ice digs loch basins
     kyr = c["years"] / 1000.0
     n = int(c["steps"])
     dt = kyr / n
-    K = c["polish_m2_kyr"]
-    if K * dt / dx ** 2 > 0.24:                              # explicit diffusion stays stable
-        n = int(np.ceil(K * kyr / dx ** 2 / 0.24))
+    K = c["polish_m2_kyr"] * (1 + c.get("polish_sound", 0.0) * (sound if sound is not None else 0.0))
+    Kmax = float(np.max(K))
+    if Kmax * dt / dx ** 2 > 0.24:                           # explicit diffusion stays stable
+        n = int(np.ceil(Kmax * kyr / dx ** 2 / 0.24))
         dt = kyr / n
     for _ in range(n):
         gy, gx = np.gradient(z, dx)
@@ -195,9 +233,9 @@ def erode(h, w, S, fx, fy, dx, c, log=print, norms=(1.0, 1.0)):
 
 
 def process(h, w, X, Y, fx, fy, dx, c, salt, log=print):
-    S = strength(X, Y, c["strength"], salt)
-    dz = erode(h, w, S, fx, fy, dx, c["erosion"], log, norms=_norms(c["strength"], c["erosion"], salt))
-    return dz, dict(S=S.astype(np.float32))
+    S, sound, weak = strength(X, Y, c["strength"], salt)
+    dz = erode(h, w, S, fx, fy, dx, c["erosion"], log, norms=_norms(c["strength"], c["erosion"], salt), sound=sound, weak=weak)
+    return dz, dict(S=S.astype(np.float32), scoured_sound=sound.astype(np.float32), scoured_weak=weak.astype(np.float32))
 
 
 # ---------------------------------------------------------------- method 2: real short-wave texture
@@ -309,17 +347,24 @@ def apply(h, sed, ocean, lake64, ice_max, fx, fy, X, Y, dx, cfg=None, log=print,
     w = weight(h, sed, ocean, lake64, ice_max, dx, c["where"], upland)
     salt = seed_of(c["seed"], "scoured")
     fields = dict(scoured_w=w.astype(np.float32))
+    pre = np.zeros(h.shape)
+    gm = c["where"].get("groove_smooth_m", 0)
+    if gm > 0:                                       # North's thin curved grooves smoothed away where the step acts
+        pre = (ndi.gaussian_filter(h, gm / 2 / dx) - h) * smooth01(w * 2)
     if c["method"] == "process":
-        dz, f = process(h, w, X, Y, fx, fy, dx, c["process"], salt, log)
+        dz, f = process(h + pre, w, X, Y, fx, fy, dx, c["process"], salt, log)
+        dz = dz + pre
         fields.update(f)
     else:
         bear = np.degrees(np.arctan2(fx, -fy)) % 360.0              # compass bearing the ice moved towards
         T, cov = texture(X, Y, bear, dx, c["texture"], salt, log)
-        dz = c["texture"]["amp_m"] * T * w
+        dz = c["texture"]["amp_m"] * T * w + pre
         fields["scoured_tex"] = T.astype(np.float32)
     dz = take_long_wave(dz, w, dx, c["where"])
     dz *= summit_guard(h, dx, c["where"])
     dz *= ~ocean
+    land = h > 0.5
+    dz = np.where(land, np.maximum(dz, 0.5 - h), dz)        # no new sea: land is never taken below half a metre
     h2 = h + dz
     sed2 = np.where(w > 0.5, np.minimum(sed, c["where"]["till_after_m"]), sed)
     fields["scoured_dz"] = dz.astype(np.float32)

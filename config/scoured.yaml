@@ -20,31 +20,53 @@ where:                            # where it acts (weights fade smoothly between
   water_m: 24                     # none within this of the sea or a 64 m lake (their shores are North's)
   edge_smooth_m: 40
   till_after_m: 0.5               # where it acts fully, loose cover is thinned to this (scoured rock is bare or nearly)
+  groove_smooth_m: 24            # North's thin curved grooves are smoothed over this where the step acts
   long_m: 600                     # the change keeps no part longer than this (the 64 m ground's shape stays)
   summit_window_m: 1000           # summits: highest ground within this window ...
   summit_reach_m: 150             # ... are left alone, the change fading in over this distance
 
 process:
-  strength:                       # rock strength in patches, not planes
-    patch_m: [40, 400]            # from the smallest patch up to the largest (fBm of gradient noise)
-    gain: 0.9                     # share of each smaller patch size (0.6 left the ground between basins smooth)
-    grain_deg: 40                 # regional grain (compass bearing) the patches stretch along a little: North's gneiss
-                                  # ... joints run at 28 and -58 deg from the x axis (config/planet.yaml), foliation unknown;
-                                  # ... real knobs line up along a regional bearing (strength 0.5 to 0.8) that need not be the ice flow
-    stretch: 1.2                  # patches this much longer along the grain (real knobs: long axis about 2 x the short)
-    warp_m: 60                    # the patch frame warped by this (no lattice, no straight lines)
+  strength:                       # rock strength: patches, not planes (sim.scoured.strength)
+    grain:                        # ONE regional grain for North's basement (PROPOSAL), from the 64 m map's own structure: the
+                                  # ... trend of its fjords and ridges (structure tensor, 0.5 to 3 km band) is 76 deg in the west
+                                  # ... (x -84..-72), 84 in the middle, 99 in the east (x -60..-48), coherence 0.3 to 0.4; not the
+                                  # ... ice flow (121 deg on the plateau). Lewis's knobs follow its gneiss grain the same way.
+      bearings_deg: [76, 99]      # compass bearings of the grain at the two x positions below, blended between them
+      x_km: [-78, -54]
+    patch_m: [40, 250]            # rough patches: from the smallest up to the largest (fBm of gradient noise)
+    gain: 1.0                     # share of each smaller patch size (0.6 left the ground between basins smooth)
+    stretch: 2.0                  # rough patches this much longer along the grain (real knobs: long axis about 2 x the short,
+                                  # ... lined up at strength 0.5 to 0.8)
+    warp_m: 60                    # the frames warped by this (no lattice, no straight lines)
+    whalebacks:                   # sound rock 200 to 500 m long along the grain: smooth, polished whalebacks beside rough ground
+      share: 1
+      m: [250, 600]               # patch sizes of the field that picks them
+      stretch: 2.5
+      threshold: 0.8              # field above this is sound (about a sixth of the ground) ...
+      edge: 0.5                   # ... fading in over this
+      strength: 1.5               # sound rock is this strong ...
+      rough_share: 0.5            # ... and keeps this share of the small patches
+    zones:                        # broad weak zones (crushed or deeply weathered rock) the ice digs into loch basins
+      m: [300, 1200]
+      stretch: 1.6
+      threshold: 0.6              # field below minus this is weak (about a quarter of the ground) ...
+      edge: 0.6
   erosion:                        # a short run of ice erosion (Boulton 1979; Sugden 1978; rates in m per thousand years)
     years: 20000                  # the length of erosion that made the relief (several glaciations' worth, compressed)
     steps: 200
-    abrasion_m_kyr: 0.15          # mean abrasion (0.4 dug 20 lakes per km2)
+    abrasion_m_kyr: 0.25          # mean abrasion (0.4 dug 20 lakes per km2)
     weak_log: 0.8                 # abrasion is exp(-weak_log x strength): weak patches (one spread down) wear 2.2 x faster than mean
                                   # ... (1.2 dug isolated pits in a smooth sheet)
+    bias: 0.5                     # strength shifted down by this: most rock wears and sound knobs stand proud (0 dug pits: too
+                                  # ... many small lakes once the knobs had real relief)
     contrast: 0.4                 # strength is tanh(S / contrast): rock mostly sound or mostly broken (knobs with steep sides)
-    stoss_gain: 1.5               # faces turned up-ice wear this much faster ...
+    stoss_gain: 0.8               # faces turned up-ice wear this much faster ...
     stoss_slope: 0.15             # ... at this gradient and above
     pluck_m_kyr: 3.0              # plucking of lee faces ...
     lee_slope: [0.10, 0.30]       # ... from this gradient (6 deg) to full at this one (17 deg)
     pluck_weak_log: 0.5           # jointed weaker rock plucks a little faster
+    zone_gain: 2.0                # weak zones wear this much faster again (3 x): loch basins
+    polish_sound: 2               # sound rock is polished this much more (whalebacks)
     polish_m2_kyr: 3              # polishing (diffusion): rounds the knobs (spreads about sqrt(2 K t) = 11 m; 60 smoothed 1.5 km)
 
 texture:
