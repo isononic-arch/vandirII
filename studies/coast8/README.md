@@ -181,3 +181,53 @@ What a geologist would still not believe:
 - Spits are short (0.4 to 0.7 km): West's outer shelf drops below 10 m within a few hundred metres almost everywhere.
 - The range coast tile has no open west shore to test the exposed recipe on; a tile on the outer coast south of the
   harbour (x -96 to -80, y -25 to -9) would.
+
+
+## Third round (evening of 19 December): the river mouth, the shore band, causes, rounding
+
+Work on a crop of the harbour tile (`L1_harbour4_crop.npz`, x -94 to -78, y -40 to -22) while `west_4` builds: the two
+do not fit in memory together.
+
+### The harbour river's mouth (km -83.15, -27.65)
+
+Split proposed to West's water session (no reply yet): theirs is the river's own ground down to mean high water neaps
+and the creeks on the plain and marsh; mine is everything below neaps (marsh edge, bare flats, delta front) and the shore
+band in blocks.
+
+- Delta fronts: one per river of 1 m3/s or more that reaches sheltered water (15 on the harbour tile), set at the
+  nearest wide water: a fan of bare flat from mean sea level to low water (radius 300 m x flow^0.5, lobed), then a
+  front at 1:16 down to the basin floor. The river's channel is carried across the flat by the creek routing fed with
+  its flow. Narrow tidal channels are left open.
+- Marsh from neap high water minus 0.25 m (pioneer marsh) to spring high water, with a ragged lower edge; bare mud
+  below. The valley plain at +0.6 to 1 m is marsh.
+- Pictures: `mouth_iso_ours_{1200m,500m}_{water,drained}.jpg` (x3) and `_true_height.jpg`, beside
+  `mouth_iso_real_skokomish_*` and `mouth_iso_real_nisqually_*` (2 m lidar). Goldstream, Cowichan, Nanaimo and
+  Squamish are fetched (CDEM), but CDEM holds water and flats at 0 m, so it shows no flats; the Skokomish delta at the
+  head of Hood Canal (a mountain river into a deep basin) and the Nisqually delta stand in.
+
+### The shore band (block writer and classes)
+
+- `render/tile.py` draws the shore from the 8 m classes when the tile has them: sand only on beaches, mud only on
+  flats, marsh on the marsh, boulders only at cliff feet and on platforms; no nearest-class fill (it drew a ring of one
+  width), and beach, shingle and mud soils and dune plants only near the pass's beaches and flats.
+- The classes are painted only on ground from low water to spring high water plus run-up, joined to the waterline, and
+  on beaches, flats, marsh, platforms and the cells of a face: the width follows the slope and the exposure.
+- `harbour_shore_band_width.jpg`, `band.json` (the landward half: mean sea level up; the lidar's water lies wherever
+  the tide was): ours open median 0 m (69 % none, under faces), sheltered 12 m (39 % none, p90 64 m); real Acadia 4 m
+  (62 % none), Kalaloch 24 m, Otter Rock 68 m (benches), the Skokomish delta 288 m.
+
+### Causes named
+
+- "Outer cliffs" finger spikes: spur ridges of the 8 m relief running past the 64 m shore. Land past the 64 m shore is
+  now smoothed at least at 80 m.
+- "Cove beaches" lobes and thin necks: the 64 m map's own outline (the drowned-valley layout of the west coast); the
+  8 m ground follows it.
+- Spits: none on the harbour tile now; only spits of 1 km or more are built, 50 to 120 m wide. West's outer shelf
+  carries none that long.
+
+### Rounding straight shores (PROPOSAL, off)
+
+`rounding.enabled` (try with `VANDIR_COAST_SET="rounding.enabled=true"`): straight shores (shore cells within 250 m
+against a straight line's count) get coves and points of up to 60 m at about 450 m. `rounding_before_after.jpg`: it
+adds small coves, but the knob's and the north-west island's edges are straight at the kilometre scale, which an 8 m
+pass cannot honestly redraw. The fix belongs to the 64 m layout (for Nick's 64 m batch).
