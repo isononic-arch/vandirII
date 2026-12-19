@@ -149,8 +149,10 @@ their overlap (75 % within 1 m), so a plain blend would ghost valleys. The fourt
 Merged on 19 December: the West test tile as blocks (`python3 -m render.tile write|verify|pictures`, settings in
 `config/tile.yaml`, notes in `studies/tile/README.md`; 4 x 4 km on the harbour's south shore, 100 region files,
 540 MiB, written in 396 s; read back correct in our decoder and in Paper 26.3-277). The hand-over sent to Nick
-(`out/testtile/`) was built on the earlier `L1_harbour_v3.npz`; a rebuild on the final third-cut ground goes to
-`out/testtile_v3g/` (script in the session scratchpad; rebuild after the fourth cut too). No trees.
+(`out/testtile/`) was built on the earlier `L1_harbour_v3.npz`; the rebuild on the final third-cut ground,
+`out/testtile_v3g/` (zip `west_test_tile_regions_USE_THIS.zip`, its own README), was sent to Nick the same day
+as the one to use: decoder read-back right, 308 of 308 Paper checks right. Its shore differs (the low ground at
+the river mouth is land again). Rebuild after the fourth cut too. No trees.
 
 Still running when this was written (check before starting any of them again):
 
