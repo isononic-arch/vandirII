@@ -187,3 +187,31 @@ units:
     trim_deg: 55
     families:
       - {kind: bedding, bed_m: [8, 20], share_hard: 0.4, contrast: 0.6, stagger: 0.0}
+
+canyons:                        # limestone canyons cut at a low sea and backfilled (sim/canyons.py; PROPOSAL, off by default)
+  rocks: [limestone, chalk]
+  mode: graded                  # graded: tree grown from the coast, steady-state floors (try 2); cut: stepwise incision (try 1)
+  low_sea_m: -100               # the glacial lowstand the canyons were cut to
+  wall_deg: 50                  # canyon walls fail back to this (8 m cells; real p90 of land 24 to 30 on the Migjorn)
+  incise:
+    steps: 40
+    k: 0.08                     # cutting rate x sqrt(area above the start) x slope, per step
+    a_start_m2: 100000          # channels start here (limestone swallows the rain: few streams cut); real mouths of valleys
+                                # ... draining 0.1 km2 or more are 1.0 to 1.3 km apart along the Migjorn and Mallorca's south-east
+    floor_m: [30, 160]          # floor planed by the floods, from the channel's start to 100 x that area
+    wander_m: 15                # the flow is steered by a gentle wander of the ground, never added to it
+    wander_wl_m: 250
+  graded:
+    a_start_m2: 100000
+    ks: 40.0                    # steady-state channel slope = ks x area^-theta (area in m2): 1.3 % at 10 km2, 4 % at 1 km2
+    theta: 0.5
+    wander_m: 25                # the tree is grown on the ground plus this wander, never added to it
+    wander_wl_m: 300
+    floor_m: [30, 160]
+  backfill:
+    min_cut_m: 5                # a canyon is ground cut this much or more
+    mouth_m: -2.0               # the fill at today's shore, graded inland at
+    grade: 0.004
+    cala_depth_m: 15            # floors cut this far below today's sea within cala_len_m of the shore stay drowned (calas)
+    cala_len_m: 500
+    cala_fill_m: 6              # with this much sand in them

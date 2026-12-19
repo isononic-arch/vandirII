@@ -3,6 +3,7 @@
 Each place is a square box centred on a wall; `src` says which national model serves it:
   kv     Kartverket's national 1 m terrain model (NHM DTM, WCS at wcs.geonorge.no, EPSG:25833), fetched at 2 m
   hrdem  NRCan HRDEM 1 m lidar (cloud GeoTIFF mosaic, found through the STAC catalogue), read at 2 m
+  ign    Spain's national terrain model at 5 m (IGN MDT05, WCS), resampled to 8 m
   srsp   Scottish Remote Sensing Portal lidar (Outer Hebrides 2019, 50 cm), read at 2 m
   usgs   USGS 3DEP (1 m lidar where flown, else 1/3 arc-second), ImageServer exportImage, fetched at 2 m in UTM
   tz     Mapzen/Tilezen terrarium tiles (New Zealand: LINZ 8 m DEM; Scotland: EU-DEM 25 m) at 8 m
@@ -36,6 +37,15 @@ PLACES = [
          note="Parry Sound, Georgian Bay: Grenville gneiss scoured by the Laurentide ice, ribbed along its foliation, HRDEM 1 m"),
     dict(name="vidda", src="kv", lat=60.33, lon=7.42, km=4, rock="gneiss", kind="knock-and-lochan",
          note="Hardangervidda's western edge: scoured gneiss knobs and rock-basin lakes, Kartverket 1 m"),
+    # limestone platforms cut by canyons (barrancs, calas, wieds)
+    dict(name="migjorn", src="ign", lat=39.955, lon=3.985, km=8, rock="limestone", kind="limestone canyons",
+         note="Menorca's Migjorn: the Miocene platform's barrancs (Algendar, Trebaluger) ending in calas (Galdana, Mitjana), IGN 5 m"),
+    dict(name="migjorn_e", src="ign", lat=39.890, lon=4.170, km=8, rock="limestone", kind="limestone canyons",
+         note="Menorca's Migjorn east of Alaior: barrancs of Cala en Porter and Cales Coves, IGN 5 m"),
+    dict(name="mallorca_se", src="ign", lat=39.365, lon=3.215, km=8, rock="limestone", kind="limestone canyons",
+         note="Mallorca's south-east coast near Cala d'Or and Santanyi: calas at the mouths of torrents, IGN 5 m"),
+    dict(name="malta_wied", src="tz", lat=35.835, lon=14.445, km=8, rock="limestone", kind="limestone canyons",
+         note="Malta's south-east: wieds (Wied iz-Zurrieq, Wied Babu) through Upper Coralline and Globigerina limestone; terrarium only (coarse)"),
     # New Zealand fjords (LINZ 8 m via terrarium)
     dict(name="milford", src="tz", lat=-44.615, lon=167.880, km=4, rock="granite", kind="fjord wall",
          note="Milford Sound under Mitre Peak: diorite and gneiss"),

@@ -224,6 +224,39 @@ Real ribs measured this way are 66 to 120 m apart, not 10 to 30 m: closer ribs e
 the ribs are a texture to lay on the knob field, not a landscape by themselves. A higher `stretch` gives straighter,
 more whaleback-like ribs at the cost of a stronger grain than measured.
 
+## Middle island limestone canyons (`sim/canyons.py`): STOPPED after two tries
+
+The lead's task of 19 December: the middle island's barrancs and calas, by their real cause (incision at a low sea
+with a high channel threshold, backfill to today's sea, fabric walls). 8 m only, off by default (nothing calls it but
+`python3 -m sim.canyons TILE.npz`), PROPOSAL. Tile: `python3 -m sim.region west -35,-25,41,48 middle` on the lead's ground.
+
+Yardsticks (`studies.fabric.canyons_measure`, the same code on all), Spain's national 5 m model (IGN MDT05) at 8 m
+for Menorca's Migjorn round Cala Galdana and east of Alaior and for Mallorca's south-east near Cala d'Or; Malta's
+south-east from terrarium tiles only (coarse):
+
+| | mouth spacing m | coves (share of mouths over 0.4 km2) | depth m | floor m (median, p75) | sinuosity | slope p90 | plateau median | largest catchments km2 |
+|---|---|---|---|---|---|---|---|---|
+| Migjorn (Galdana) | 1,044 | 0.71 | 49.7 | 48, 120 | 1.30 | 24.5 | 4.6 | 16.7, 13.7, 3.2 |
+| Migjorn (east) | 985 | 1.0 | 21.0 | 80, 224 | 1.33 | 10.0 | 3.4 | 11.6, 6.6, 0.8 |
+| Mallorca south-east | 1,325 | 1.0 | 18.0 | 80, 128 | 1.21 | 9.0 | 2.6 | 9.1, 3.5, 2.9 |
+| Malta south-east (coarse) | 2,610 | 0.0 | 16.3 | 200, 416 | 1.12 | 8.8 | 2.7 | |
+| ours before | 2,433 | 0.14 | 35.0 | 184, 304 | 1.09 | 15.3 | 4.5 | 2.7, 2.2, 0.8 |
+| try 1: stepwise incision at -100 m | 2,442 to 3,451 | 0.75 to 0.83 | 36 to 42 | 152 to 200 | 1.03 to 1.10 | 17.8 to 19.1 | 4.9 to 5.3 | |
+| try 2: tree grown from the coast, steady-state floors | 3,337 | 0.50 | 39.4 | 188, 266 | 1.03 | 30.4 | 5.4 | |
+
+1. Stepwise stream-power incision to a sea 100 m lower, channels from 0.1 km2: short notches at the coast; with less
+   steering wander and more steps, straight radial slots with drowned stubs (the islands session's "straight scratches").
+2. The drainage tree grown from the lowstand coast inward and each channel lowered to its steady-state profile
+   (slope = 40 x area^-0.5), floors planed, walls failed back, floors backfilled graded to today's sea: depth (39 m),
+   wall steepness (p90 30) and coves come right, but the canyons are still straight radial trenches with sheer sides,
+   few tributaries, partly drowned (`pictures/middle_canyons_iso.jpg`, beside the Migjorn and Mallorca at one scale).
+
+Why, measured: the real canyons that wind and take tributaries drain 9 to 17 km2 (Algendar's and Trebaluger's
+catchments reach 5 to 8 km inland across a platform tilted gently to the sea). The middle island is 20 km2 of
+land, domed, with its own largest catchments at 2.7 and 2.2 km2: its drainage can only be short and radial, whatever
+the 8 m step does. Long barrancs need a bigger, tilted platform: a 64 m design question (the island's size and shape,
+`middle_south` in `config/planet.yaml`) for Nick's batch, not an 8 m one. The code stays, switched off, as the record.
+
 ## Do tiles agree?
 
 `python3 -m studies.fabric.seam TILE.npz OVERLAP_KM MARGIN_KM` runs the fabric on two overlapping windows of one tile

@@ -112,12 +112,41 @@ def fetch_srsp(p, cell=2.0):
     return a, 27700
 
 
+IGN = ("https://servicios.idee.es/wcs-inspire/mdt?service=WCS&request=GetCoverage&version=2.0.1&coverageId=Elevacion4258_5"
+       "&subset=Lat({la0},{la1})&subset=Long({lo0},{lo1})&format=image/tiff")
+
+
+def fetch_ign(p, cell=8.0):
+    """Spain's national terrain model at 5 m (IGN, MDT05, CC BY 4.0, WCS at servicios.idee.es; whole metres), read in
+    latitude and longitude and resampled (area mean, then bilinear) to `cell` m on a local square grid."""
+    L = p["km"] * 1000.0
+    dlat = L / 2 / 110540.0
+    dlon = L / 2 / (111320.0 * np.cos(np.radians(p["lat"])))
+    la0, la1, lo0, lo1 = p["lat"] - dlat * 1.05, p["lat"] + dlat * 1.05, p["lon"] - dlon * 1.05, p["lon"] + dlon * 1.05
+    a = _get(IGN.format(la0=la0, la1=la1, lo0=lo0, lo1=lo1)).astype(np.float32)
+    ny, nx = a.shape
+    n = int(L / cell)
+    t = (np.arange(n) + 0.5) * cell - L / 2
+    lat = p["lat"] - t / 110540.0
+    lon = p["lon"] + t / (111320.0 * np.cos(np.radians(p["lat"])))
+    rows = (la1 - lat) / (la1 - la0) * ny - 0.5
+    cols = (lon - lo0) / (lo1 - lo0) * nx - 0.5
+    RR, CC = np.meshgrid(rows, cols, indexing="ij")
+    from scipy import ndimage as _ndi
+    a = _ndi.uniform_filter(a, max(1, int(round(cell / 5.0))))
+    return _ndi.map_coordinates(a, [RR, CC], order=1, mode="nearest")
+
+
 def block_mean(a, f):
     ny, nx = (a.shape[0] // f) * f, (a.shape[1] // f) * f
     return np.nanmean(a[:ny, :nx].reshape(ny // f, f, nx // f, f), axis=(1, 3))
 
 
 def fetch(p):
+    if p["src"] == "ign":
+        h = fetch_ign(p)
+        sea = h <= 0.5
+        return dict(h=h.astype(np.float32), sea=sea, src="ign", cell_src=5.0)
     if p["src"] in ("kv", "usgs", "hrdem", "srsp"):
         h2, epsg = {"hrdem": fetch_hrdem, "srsp": fetch_srsp}.get(p["src"], fetch_metric)(p)
         h = block_mean(h2, 4)
