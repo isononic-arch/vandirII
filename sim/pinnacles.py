@@ -99,7 +99,15 @@ def joint_set(X, Y, az_deg, spacing_m, keep, salt, width, seg_m=None, seg_keep=1
     return best, along, jid
 
 
-def stamp_1m(x0, z0, size_m, depth_m, spacing_m, cfg, salt=11):
+def stamp_1m(x0, z0, size_m, depth_m, spacing_m, cfg, salt=11, pad_m=48):
+    """See _stamp. Worked on a pad_m margin and cropped, so a stamp depends only on world position: blocks and tiles
+    stamped separately agree where they meet (the knife edges and block splits look up to about 40 m around)."""
+    p = int(pad_m)
+    z = _stamp(x0 - p, z0 - p, int(size_m) + 2 * p, depth_m, spacing_m, cfg, salt)
+    return z[p:p + int(size_m), p:p + int(size_m)]
+
+
+def _stamp(x0, z0, size_m, depth_m, spacing_m, cfg, salt=11):
     """A pinnacle field at 1 m (for the block writer and for pictures), round 4 after the lead's review (not a street
     grid): one dominant set of long straight joints on the map's first azimuth, gaps between them varying several-fold;
     a weaker cross set 60 to 80 degrees off it whose joints start and stop; corridors from 1 m slots to 15 m canyons
@@ -220,6 +228,15 @@ def run(tile, out=None, cfg=None, log=print):
     # the finished tile for the tile chain: the regional tile with the karst ground (the regional tile is not changed)
     full = dict(t)
     full["h"] = hn.astype(np.float32)
+    # the 1 m stamp's inputs for the block writer (round 6): where, how deep, how far apart, on which bearing. The writer
+    # calls stamp_1m(x0_m, z0_m, size_m, pin_depth_m, pin_spacing_m, cfg) for each block of pinnacle ground, with world
+    # metres, so stamps of neighbouring blocks and tiles agree; heights it returns are relative to this tile's h.
+    a1, a2 = map_joint_azimuths()
+    full["pin_field"] = field                                         # bool: pinnacle ground
+    full["pin_depth_m"] = spire_h.astype(np.float32)                  # spire height above the corridor floors (m)
+    full["pin_spacing_m"] = spacing.astype(np.float32)                # the main joint set's bin spacing (m)
+    full["pin_bearing_deg"] = np.float32(a1)                          # the main set's strike (compass), map rock.joints
+    full["pin_cross_deg"] = np.float32(a1 + float((c.get("stamp") or {}).get("cross_deg", 70.0)))
     wet = t["surf"] > t["h"] + 0.05                                   # water stays where it was; grikes and dolines stay dry
     full["surf"] = np.where(wet, np.maximum(t["surf"], full["h"]), full["h"]).astype(np.float32)
     ft = Path(tile).with_name(f"L1_{name}_karst.npz")

@@ -112,3 +112,16 @@ def test_lobe_walk_follows_the_true_fall_line():
     p = walk(surf, 20, 20, 200, np.random.default_rng(0), wobble_deg=0.0)
     d = p[-1] - p[0]
     assert len(p) > 150 and abs(np.degrees(np.arctan2(d[1], d[0])) - 30.0) < 3.0
+
+
+def test_pinnacle_stamp_agrees_across_blocks():
+    """The block writer stamps block by block in world metres: two neighbouring 64 m stamps must match the same 128 m
+    stamp where they overlap, so no seam shows between blocks."""
+    import numpy as np
+    from sim.pinnacles import stamp_1m
+    big = stamp_1m(-57000, 102000, 128, 30.0, 6.0, {})
+    left = stamp_1m(-57000, 102000, 64, 30.0, 6.0, {})
+    right = stamp_1m(-56936, 102000, 64, 30.0, 6.0, {})
+    inner = slice(0, 64)
+    assert np.abs(big[inner, 0:64] - left).max() < 0.5
+    assert np.abs(big[inner, 64:128] - right).max() < 0.5

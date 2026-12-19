@@ -75,6 +75,8 @@ def region(name, log=print):
     over = sw.get("south_region_over", {}) if name.startswith("s_") else sw.get("region_over", {})
     lay(cfg["region"], over)
     box = tuple(float(v) for v in sw["tiles"][name])
+    if name.startswith("s_") or not (sw.get("ravines") or {}).get("seed"):
+        return R.run(name, box, cfg, log=log)                        # no seeding: one plain run (VANDIR_NO_STATE works)
     R.run(name, box, cfg, stop="refine", log=log)
     st_path = R.state_path(None, name, "refine")
     st = dict(np.load(st_path))

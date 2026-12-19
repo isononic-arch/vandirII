@@ -15,6 +15,11 @@ south_region_over:         # South's overrides (TRIAL, 8 m only). The spine came
                            # 46 m cell): median 28.4, p90 45.5 against Mulu's uplands 27.2, 47.2 (before: 31.9, 47.7).
                            # Kept as South's own 8 m setting, a PROPOSAL for the lead.
 tiles:                     # x0, x1, y0, y1 in world km (x east, y south)
+  sw_a: [-76, -60, 24, 40]          # round 6: whole 16 km tiles; sw_a and sw_b overlap by 3 km for the seam test
+  sw_b: [-63, -47, 24, 40]
+  s_16: [-71, -55, 90, 106]         # South's spine, 16 km, with South's own k_factor 4
+  s_spine_sc: [-70, -56, 91, 105]   # (trial 2's box, same as s_spine)
+  s_spine_base: [-70, -56, 91, 105] # (only for the checks driver: s_spine under its own name)
   sw_dryflank: [-76, -60, 26, 40]   # fog coast, both salt lakes, the shield foot and its fans, the young field's vent
   s_spine: [-70, -56, 91, 105]      # South: the limestone spine's pinnacles down to the lowland and the swamp shore
   s_spine_sc: [-70, -56, 91, 105]   # the same box, run with south_region_over (trial)
