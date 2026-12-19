@@ -115,6 +115,15 @@ the 16 x 16 km tile alone; run inside `sim.iceforms` on its haloed ground, 8 min
 The foliation folded at outcrop scale (70 m over 700 m) is an 8 m texture only: it says nothing about the map's own
 folds (3.6 km long), which stay as they are.
 
+### Fourth round: the low side raised (walls only)
+
+Crush-zone gullies cut faster (gully_m 150, capped at 0.8 x that x the ice factor): on the whole tile, walls only,
+spectral slope -4.04, sharpness 0.74, steepest 48 m 60.6; bands 0.52, 0.56, 0.61, 0.37 of the real median
+(16-32 to 128-256 m); couloirs 5 m or deeper: median spacing 48 m, depth median 7.8 m, 95th percentile 37 m (real 48,
+8.9, 40); 15 m or deeper every 194 m, median 28 m, 95th percentile 76 m. Moves: summits and trough floors 0 m (walls
+only leaves gentle ground alone), no new sea, shore land within 22 m (99th percentile), walls -41 to +39 m, deepest
+cut 142 m; land slope 90th percentile 44.7 to 49.6 degrees. The table above is the third round.
+
 ### Walls only (the lead's pass, 19 December)
 
 The lead passed the walls as a proposal and did not pass gentle ground. `walls_only: true` (the default in
