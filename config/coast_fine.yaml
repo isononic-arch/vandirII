@@ -165,6 +165,9 @@ creeks:                      # tidal creek trees on flats and marsh, drawn at 1 
   depth: [0.4, 0.07]         # depth m = a + b x width
   river_width: [6.0, 0.5]    # a river across its delta flat: width m = a x Q (m3/s)^b ...
   mouth_flare: 1.5           # ... flaring to (1 + this) times that at the low-water edge
+  split_share: 0.6           # the trunk splits into two arms this share of the way across the flat ...
+  arm_deg: 22                # ... parting at this angle each side, around a middle-ground bar
+  bar_above_mlw_m: 0.4       # the bar's crest stands this far above mean low water (dry at low tide)
 
 delta:                       # delta fronts at sheltered river mouths (bay-head deltas: Goldstream, Cowichan, Nanaimo, Squamish, Skokomish)
   min_q_m3s: 1.0             # rivers of this flow or more build a front

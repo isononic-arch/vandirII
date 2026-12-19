@@ -593,7 +593,30 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
         from sim import coast_creeks as CK
         deep = ocean & ~tidal & (h < sp(mlw))
         creek_lines = CK.grow(tidal, deep, float(T["x0"]), float(T["z0"]), dx, ccfg["creeks"], log)
-        creek_lines += river_across_flats(src, qsrc, tidal, deep, float(T["x0"]), float(T["z0"]), dx, ccfg["creeks"])
+        bars = []
+        n_before = len(creek_lines)
+        creek_lines += river_across_flats(src, qsrc, tidal, deep & ~narrow, float(T["x0"]), float(T["z0"]), dx, ccfg["creeks"], bars)
+        # middle-ground bars between the arms: low sand shoals up to about mean low water plus a little
+        XX = float(T["x0"]) + (np.arange(nx) + 0.5) * dx
+        ZZ = float(T["z0"]) + (np.arange(ny) + 0.5) * dx
+        for bx, bz, th, w, L in bars:
+            c0_, c1_ = int((bx - L - float(T["x0"])) / dx), int((bx + L - float(T["x0"])) / dx) + 1
+            r0_, r1_ = int((bz - L - float(T["z0"])) / dx), int((bz + L - float(T["z0"])) / dx) + 1
+            c0_, r0_ = max(c0_, 0), max(r0_, 0)
+            if c1_ <= c0_ or r1_ <= r0_:
+                continue
+            gx_, gz_ = np.meshgrid(XX[c0_:c1_] - bx, ZZ[r0_:r1_] - bz)
+            u = gx_ * np.cos(th) + gz_ * np.sin(th)
+            v = -gx_ * np.sin(th) + gz_ * np.cos(th)
+            e = (u / (0.45 * L)) ** 2 + (v / (0.9 * w)) ** 2
+            crest = sp(mlw)[r0_:r1_, c0_:c1_] + ccfg["creeks"]["bar_above_mlw_m"]
+            hb = np.where(e < 1, crest - (crest - h[r0_:r1_, c0_:c1_]) * e, -1e9)
+            blk = h[r0_:r1_, c0_:c1_]
+            raise_ = ocean[r0_:r1_, c0_:c1_] & (hb > blk)
+            blk[raise_] = hb[raise_]
+            flat[r0_:r1_, c0_:c1_] |= raise_
+        info["mouth_bars"] = len(bars)
+        info["river_lines_m"] = [int(len(P)) for P in creek_lines[n_before:]]
     info["flat_km2"] = float(flat.sum() * dx * dx / 1e6)
     info["marsh_km2"] = float(marsh_zone.sum() * dx * dx / 1e6)
 
@@ -651,10 +674,11 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     return out, info
 
 
-def river_across_flats(src, qsrc, tidal, deep, x0, z0, dx, c):
+def river_across_flats(src, qsrc, tidal, deep, x0, z0, dx, c, bars=None):
     """Each river's channel from its mouth across the delta flat to the low-water edge: down the distance-to-deep
     field, with a slow wander; width from the river's flow (`river_width`: a x Q^b, m)."""
     out = []
+    bars = [] if bars is None else bars
     if not src.any():
         return out
     dist = ndi.distance_transform_edt(~deep) * dx
@@ -685,10 +709,29 @@ def river_across_flats(src, qsrc, tidal, deep, x0, z0, dx, c):
         Z = z0 + (P[:, 0] + 0.5) * dx
         s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Z)))]
         t = np.arange(0, s[-1], 1.0)
-        flare = 1.0 + c["mouth_flare"] * (t / max(s[-1], 1.0)) ** 2           # the channel widens toward the sea
         sm = lambda v: ndi.gaussian_filter1d(np.interp(t, s, v), 3, mode="nearest")
-        out.append(np.c_[sm(X), sm(Z), w / 2 * flare, np.full(len(t), c["depth"][0] + c["depth"][1] * w),
-                         np.zeros(len(t))].astype(np.float32))
+        Xs, Zs = sm(X), sm(Z)
+        dep = c["depth"][0] + c["depth"][1] * w
+        # the trunk splits into two arms around a middle-ground bar (Wright 1977; the Skokomish and Nisqually fronts):
+        # the split stands at `split_share` of the way across, the arms part at `arm_deg` and narrow to width / sqrt 2
+        k = int(len(t) * c["split_share"])
+        if len(t) - k < 3 * w or k < 3:
+            flare = 1.0 + c["mouth_flare"] * (t / max(s[-1], 1.0)) ** 2
+            out.append(np.c_[Xs, Zs, w / 2 * flare, np.full(len(t), dep), np.zeros(len(t))].astype(np.float32))
+            continue
+        out.append(np.c_[Xs[:k], Zs[:k], np.full(k, w / 2), np.full(k, dep), np.zeros(k)].astype(np.float32))
+        ux, uz = Xs[k] - Xs[k - 3], Zs[k] - Zs[k - 3]
+        th0 = np.arctan2(uz, ux)
+        n_arm = len(t) - k + int(2 * w)
+        for sgn in (-1, 1):
+            th = th0 + sgn * np.radians(c["arm_deg"])
+            ta = np.arange(n_arm, dtype=np.float32)
+            bend = sgn * np.radians(c["arm_deg"]) * 0.5 * (ta / n_arm) ** 2         # the arms straighten seaward
+            ax_ = Xs[k] + np.cumsum(np.cos(th - bend))
+            az_ = Zs[k] + np.cumsum(np.sin(th - bend))
+            wa = w / np.sqrt(2) * (1.0 + c["mouth_flare"] * (ta / n_arm) ** 2)
+            out.append(np.c_[ax_, az_, wa / 2, np.full(n_arm, dep * 0.8), np.zeros(n_arm)].astype(np.float32))
+        bars.append((Xs[k] + np.cos(th0) * (n_arm * 0.55), Zs[k] + np.sin(th0) * (n_arm * 0.55), th0, w, n_arm))
     return out
 
 
