@@ -382,6 +382,25 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   shore 59 % against Olympic north 50, Lost Coast 65). Not passed by eye: a shore band of one width on every
   shore (the fault Nick named on the block tile), spits as blunt 430 to 620 m lozenges, finger spikes on the
   outer cliffs. It builds the lead's `west_4` box for the exposed coast. The river mouth scene is still owed.
+- BLOCK WRITER MERGED (a023124, 18:38 UTC; 234 passed, 2 skipped) and TEST TILE v5 SENT to Nick (18:50 UTC):
+  `out/testtile_v5/` (`west_test_tile_v5_regions.zip` 305 MiB, README, pictures; the write itself was the
+  worker's `/tmp/work_writer/out/tt_A`). Same box and same 8 m ground as v4; only the writer changed. Detached
+  water 23 bodies -> 0 (the oxbow is the one allowed; `render.tile verify` now fails on any other over 50
+  blocks); water faces open to air 82 -> 2; decoder 19,200 of 19,200; Paper 26.3-277: 382 of 382, no chunk
+  errors. Shore: mud along tidal water, marsh above, sand only on exposed points; the river widens to the sea as
+  one channel. Before/after isometric views in `out/review/v5/`. Still open with the worker: beaches now too
+  rare (place 5 is grass to the waterline), riffles drawn as ruled bars, hill contour stripes
+  (`detail.step_break_m`, off), the oxbow's fringe. Nick's "squiggles near the bottom of the topdown" are the
+  creeks and the oxbow by the southern bends (the top-down map has north up).
+- WEST 8 m: `west_4` done and checked (84 min, 7.1 GB; flows 1.07 to 1.17 of 64 m; lake 34.0 against 34.0 m).
+  The flow excess is runoff (4 to 7 % above what the 64 m run routed), raised by the river ladder's exponent;
+  catchment areas agree to 1.00 to 1.03. A rescale of `q` in the mosaic is to be proposed, not applied. Seam
+  W12: 99.9 % within 1 m, but 6 of 64 channels broken across the cut: now a hard fault, to be 0. `west_5` runs.
+  West's land (1,066.5 km2, x -92.7 to -39.5, y -45.1 to -4.3) lies wholly inside the six tiles (checked;
+  `land_id` also marks each land's shallow sea, so do not measure land with it alone).
+- DISK: 11 GB free of this session's allowance; `out/region` holds 29 GB, 20.6 GB of it `_state_*` resume
+  files, most from earlier cuts. Nothing is deleted without Nick's word (asked 18:55 UTC). The West worker
+  pauses its queue under 6 GB free.
 - BLOCK WRITER, try 2 seen at 18:02 UTC (`out/review/writer/`): kerbs and mud fingers gone, the squiggle
   joined; still camouflage blobs on the flat, a beach rim of one width round the sheltered bay head, sand
   fields with straight edges by the river, rectangles in the river bed. Told to zone the flat by tide height.
