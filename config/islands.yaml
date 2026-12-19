@@ -17,9 +17,14 @@ reef8:
   flat_m: -1.0                    # one block of water over the flat
   crest_m: -0.5                   # the algal ridge on the crest: awash at low tide (rounds to the flat or 0 in blocks)
   flat_width_m: [210, 500]        # lee .. windward (Moorea's measured median 280 m, Bora Bora 510, Palau 240)
-  atoll_flat_factor: 2.0          # an atoll's rim flat is this much wider (Fakarava's rim 570 m on OSM; atoll rims 300 to 1,000 m)
+  atoll_flat_factor: 1.35         # an atoll's rim flat is this much wider (Fakarava's rim 570 m on OSM; atoll rims 300 to 1,000 m;
+                                  # 2.0 gave rims 1 to 1.5 km wide, which the cold review of 19 December called too wide)
   flat_width_jitter: 0.35         # share of the width that wanders along the reef (position-keyed noise)
-  emergent_share: 0.04            # share of the windward flat thrown up as rubble just above the water (0 m)
+  emergent_share: 0.04
+  hoa_lee: 0.35                   # to leeward of this facing (0 lee .. 1 windward) the flat is cut by hoa: shallow channels ...
+  hoa_spacing_m: 500              # ... about this far apart ...
+  hoa_width: 0.12                 # ... this wide (share of the noise band; about 60 to 120 m) ...
+  hoa_depth_m: 1.5                # ... and this much deeper than the flat            # share of the windward flat thrown up as rubble just above the water (0 m)
   front_rag_m: 90                 # the reef's outline wanders in and out by about this much, at 50 m to 1.2 km
   # the reef front: spur-and-groove to the terrace, then the drop to deep water
   groove_spacing_m: 40            # spurs and grooves, at right angles to the front (real 10 to 50 m apart)
@@ -103,6 +108,7 @@ bottle8:
   basin_slope_m: 300
   rim_width_m: 300               # the restored rim is this thick, from the open sea inward
   rim_top_m: 45
+  apron_m: 150                    # the rim's talus runs this far out under the sea at 25 degrees
   mouth_bearing_deg: 140         # the gorge: where the open mouth faces (south-east)
   neck_width_m: 200
   neck_depth_m: 14

@@ -63,10 +63,16 @@ def build(d, c):
     dopen = ndi.distance_transform_edt(~open_sea) * dx
     t = dopen / W
     from studies.relief.common import fbm
-    wobble = np.clip(1 + 0.35 * fbm(X, Y, 600.0, 48.0, 3.0, 77), 0.4, 1.6)
-    ridge = c["rim_top_m"] * np.sin(np.pi * np.clip(t, 0, 1)) * wobble
+    wobble = np.clip(1 + 0.5 * fbm(X, Y, 500.0, 24.0, 2.6, 77), 0.3, 1.8)       # a ragged crest
+    # a tuff ring: a long gentle outer apron (t near 0, the open sea) and a steep inner wall (t near 1, the basin)
+    tc = np.clip(t, 0, 1)
+    ridge = c["rim_top_m"] * np.where(tc < 0.7, smoothstep(tc / 0.7) ** 1.4, smoothstep((1 - tc) / 0.3)) * wobble
     rim = bay & (t < 1)
     h = np.where(rim, np.maximum(h, ridge - 2.0), h)
+    # the outer apron runs on under the sea as a talus of tuff and blocks
+    dbay = ndi.distance_transform_edt(~rim) * dx
+    apron = open_sea & (dbay < c["apron_m"]) & ndi.binary_dilation(rim, iterations=int(c["apron_m"] / dx))
+    h = np.where(apron, np.maximum(h, -2.0 - dbay * np.tan(np.radians(25))), h)
     # the gorge: from the mouth point nearest the chosen bearing, straight out through the rim
     b = np.radians(c["mouth_bearing_deg"])
     mouth = rim & (t < 0.25)
@@ -83,7 +89,7 @@ def build(d, c):
     floor = -c["neck_depth_m"] * smoothstep((half + 3 * dx - np.abs(across)) / (3 * dx))
     h = np.where(gorge & (h > floor), floor, h)
     # soften the edges of the change (no stair steps where the new rim meets the old floor)
-    zone = ndi.binary_dilation(rim | gorge, iterations=4)
+    zone = ndi.binary_dilation(rim | gorge | apron, iterations=4)
     delta = ndi.gaussian_filter(np.where(zone, h - h_in, 0.0), 2.0)
     h = np.where(zone, h_in + delta, h)
     basin = bay & ~rim

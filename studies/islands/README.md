@@ -177,3 +177,22 @@ Nevis on the steep tail; ridges are then softer than theirs. The San Juans and G
 islands, a guide to the cool coast's look, not to a volcanic pair's relief. New Vincentia is small (12.5 km2 against
 Nevis' 93) and cliffed all round by the open-ocean swell, so it has no broad fan apron like St Kitts and Nevis (the 64 m
 design). Pictures: `vincentia_64_vs_8.jpg`, `vincentia_settings.jpg`, `vincentia_vs_real.jpg`, `vincentia_oblique.jpg`.
+
+## Cold review (19 December) and what was done about it
+
+A second agent judged the pictures alone, as a coastal geomorphologist, without the code or these notes. Its points
+and the response:
+
+| Point | Response |
+|---|---|
+| Atoll rims 1 to 1.5 km wide, real 100 to 500 m | Atoll flat factor 2.0 -> 1.35; the measured flat is now about 150 to 200 m, the band with motu and front about 600 to 800 m (Fakarava's OSM rim 572 m) |
+| Blue hole a perfect circle with vertical walls and a flat floor | Ragged lip, walls near 70 degrees, a bowl floor |
+| Bank interior mottled like noise; real banks have tide-set shoals and channels | Seagrass now in meadows (900 m), bank sand waves scaled by depth. Tide-set sand ridges and channels are not built (open) |
+| Bottle rim reads as a plank laid across the bay | Steep inner wall, a gentle outer apron running on under the sea as talus, a ragged crest |
+| Lee reef a uniform band | Shallow hoa channels break the lee flat every 500 m or so |
+| No coherent barrier reef with a moat round the high island, like Moorea's or Bora Bora's | Disputed in part: the high island is the young kind, and Moorea's own lagoon is narrow (405 m median on OSM). The barrier peak has a 27 to 36 m lagoon. Kept |
+| Middle island: no cliffs (Dingli 250 m), no calas | Open: a coast job (sea cliffs by rock and exposure), not the reef step. The island's 64 m height (110 m) limits cliff height |
+| New Vincentia narrow and steep, no fan apron or coastal plain like St Kitts and Nevis | The 64 m design (12.5 km2, cliffed by the open swell). Open, for the lead or Nick |
+| Grey rock over the high island; no forest | The renderer's slope rule, not the ground; vegetation is a later step |
+| Lakes on the limestone | Fixed: dry dolines on limestone under 1.5 m of rain |
+| Motu differ between 64 m and 8 m | The 64 m islets are kept as motu where they lie on the reef rim; new ones are added on windward flats. Open |

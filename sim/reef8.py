@@ -263,6 +263,12 @@ def build(d, c=None, log=print, h64=None):
     crest = inP & (e < 24)
     h[crest] = c["crest_m"]
     code[crest] = SHORE["reef_crest"]
+    # to leeward the flat is broken by shallow channels (hoa) where water from the lagoon drains out over the reef
+    hoa_n = noise(X, Y, c["hoa_spacing_m"], 23)
+    hoa = flat & (wwd < c["hoa_lee"]) & (np.abs(hoa_n) < c["hoa_width"] * (1 - wwd / max(c["hoa_lee"], 1e-3)))
+    h[hoa] = np.minimum(h[hoa], c["flat_m"] - c["hoa_depth_m"])
+    code[hoa] = SHORE["lagoon_sand"]
+    flat &= ~hoa
     rub = flat & (e > 30) & (e < 0.7 * wf) & (noise(X, Y, 120.0, 14) > 2.2 - 4 * c["emergent_share"]) & (wwd > 0.5)
     h[rub] = 0.2
     # patch reefs and pinnacles in the lagoon
@@ -280,13 +286,16 @@ def build(d, c=None, log=print, h64=None):
 
     # blue holes: steep-walled round shafts, a rim of reef round the lip
     for bx_, by_, diam, depth in c.get("blue_holes", []):
-        rr_ = np.hypot(X - bx_ * 1000, Y - by_ * 1000) / (diam / 2)
+        # an irregular collapse shaft: a ragged lip, walls near 70 degrees, a bowl-shaped floor of fallen blocks and silt
+        R = diam / 2 * (1 + 0.18 * noise(X, Y, diam * 0.6, 51))
+        rr_ = np.hypot(X - bx_ * 1000, Y - by_ * 1000) / R
         shaft = rr_ < 1.0
         if shaft.any():
-            prof = -depth * smoothstep((1.0 - rr_) / 0.25) + c["flat_m"] * (1 - smoothstep((1.0 - rr_) / 0.25))
+            wall = smoothstep((1.0 - rr_) / 0.14)
+            prof = -depth * (0.82 + 0.18 * (1 - rr_ ** 2)) * wall + c["flat_m"] * (1 - wall)
             h[shaft] = np.minimum(h[shaft], prof[shaft])
             code[shaft] = SHORE["blue_hole"]
-            lip = (rr_ >= 1.0) & (rr_ < 1.25)
+            lip = (rr_ >= 1.0) & (rr_ < 1.3) & (noise(X, Y, 60.0, 52) > -0.3)
             h[lip] = np.maximum(h[lip], c["flat_m"] - 0.5)
             code[lip] = SHORE["reef_flat"]
 
@@ -455,7 +464,7 @@ def build(d, c=None, log=print, h64=None):
 
     # seagrass on sheltered lagoon sand 1 to 12 m down (turtle grass of the Bahamas, Posidonia's tropical cousins)
     grass = (code == SHORE["lagoon_sand"]) & (h < -1) & (h > -c["seagrass_max_m"]) & (expo < 0.45) & \
-            (noise(X, Y, 260.0, 41) > -0.4)
+            (noise(X, Y, 900.0, 41) + 0.3 * noise(X, Y, 150.0, 42) > -0.2)   # meadows, not speckle
     code[grass] = SHORE["seagrass"]
     units = units.copy()
     coral = np.isin(code, [SHORE["reef_crest"], SHORE["reef_flat"], SHORE["patch_reef"], SHORE["reef_front"], SHORE["shore_flat"]])
