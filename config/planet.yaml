@@ -1911,6 +1911,8 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   summit_clip: true              # iteration 1 (PROPOSAL): after the last pin, no 8 m ground above the guard's height anywhere within
                                   # ... a kilometre of a 64 m summit, not only on its dome (west_1: a spire stood 2.2 % above its summit)
   summit_clip_band_m: 10.0       # ... ground over the cap is squashed into the last 10 m under it, so a spire stays a peak, not a table
+  join_fix_iterations: 3          # iteration 1 (PROPOSAL): rounds of the join's fix of channels broken at the cut (a joined channel passing
+                                  # ... on to ground where either tile has no such channel is handed, with its 8 m side catchments, to one tile)
   nudge_sigma_m: 250              # ... wavelengths over about 1.3 km (a 250 m Gaussian) are pinned in the relief stage and the cycle
   open_rim: true                  # the box's outer cells follow the cell inside them (no fixed edge damming rivers)
   clean_up: true                  # last drainage clean-up instead of the graded fill: hollows under clean_depth_m deep or

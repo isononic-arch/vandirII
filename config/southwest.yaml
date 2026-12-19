@@ -1,0 +1,283 @@
+# South-west and South at 8 m (iteration 8; PROPOSAL, 19 December 2026). Settings that act only on 8 m tiles.
+# Read by sim/lava_age.py, sim/saltlake.py, sim/fans.py and studies/southwest/. The 64 m map does not read this file.
+# South-west's own 8 m pass settings, laid over the `region` block of config/planet.yaml for this land only (through
+# VANDIR_SET, so sim/region.py is not changed). Why: with West's settings the dry volcanic flank came out cut by about 0.5
+# km of gully per km2 on ground of every age, at the bottom of the real dry range (Tenerife's south 0.62, Famara 1.12).
+# Erosion per unit of runoff is highest in semi-arid country, where sparse plants let flash floods cut (sediment yield
+# peaks near 0.3 m of rain: Langbein and Schumm 1958); the kernel's stream power, tuned in 2 m of rain, misses that.
+# Trial on sw_dryflank: k_factor 30 gives 1.01 km/km2 and 3.5 % cut on 150 ka-1 Ma ground, summit and land unchanged.
+region_set: "region.relief.k_factor=30"
+south_region_over:         # South's overrides (TRIAL, 8 m only). The spine came out 6 to 10 degrees steeper than Mulu and the
+  relief:                  # Cockpit Country (median 31 to 35 against 21 to 25) and the 8 m pass raised it about 7 degrees over
+    k_factor: 4            # the 64 m map's own 24 to 28. Trial 1 (sc_factor 1.3, sc_floor_factor 1.0): no change (35.5, 32.3):
+                           # the slope is cut by the relief stage's rivers in 1 to 4 m of rain, not set by failure. Trial 2:
+                           # less erosion speed-up on South's hillsides (West 10). RESULT (round 4, like for like at Mulu's
+                           # 46 m cell): median 28.4, p90 45.5 against Mulu's uplands 27.2, 47.2 (before: 31.9, 47.7).
+                           # Kept as South's own 8 m setting, a PROPOSAL for the lead.
+tiles:                     # x0, x1, y0, y1 in world km (x east, y south)
+  sw_dryflank: [-76, -60, 26, 40]   # fog coast, both salt lakes, the shield foot and its fans, the young field's vent
+  s_spine: [-70, -56, 91, 105]      # South: the limestone spine's pinnacles down to the lowland and the swamp shore
+  s_spine_sc: [-70, -56, 91, 105]   # the same box, run with south_region_over (trial)
+
+saltlake:                  # sim/saltlake.py: closed lakes in dry country, from a water balance (checklist 1.24, 2.79)
+  seeds: [[-67.4, 34.5], [-65.8, 32.3]]   # one point in each lake of the 64 m map (world km)
+  basin_reach_m: 250       # the 8 m hollow is taken within this of the 64 m lake (so a low outlet valley is not flooded)
+  evap_a: 0.6              # open-water evaporation m/yr = evap_a + evap_b x mean temperature C (Mono Lake about 1.1 m at 9 C,
+  evap_b: 0.05             # ... Fuente de Piedra about 1.4 m at 16 C, Lake Assal over 2 m at 30 C; rounded, from memory)
+  brine_factor: 0.85       # salt water evaporates more slowly (about 10 to 30 % less near saturation)
+  wet_year: 2.5            # a wet year's inflow as a share of the mean: the winter flood level, edge of the salt flats
+  dry_year: 0.3            # a dry year's inflow: the summer low
+  pluvial: [3.0]        # inflows of the ice-age wet spells (as a share of today's): each a still-stand with an old shoreline;
+                           # the spill level of the 64 m lake (its outline) is the highest shoreline
+  fall_steps: 0            # no extra still-stands: the spill level and at most one wet-spell level (the lead: one or two levels)
+  playa_depth_m: 3.0       # a lake shallower than this at its mean level dries most years: a playa (Lake Lucero, Fuente de Piedra)
+  playa_area_share: 0.15   # ... or its mean area is under this share of the 64 m lake's
+  playa_fill_share: 0.7    # ... and its hollow is filled flat with clay, silt and salt this share of the way to its spill
+  crust_slope_deg: 0.8     # inside the flood zone, ground gentler than this carries salt crust; steeper is mud and gravel
+  flat_slope_deg: 1.5      # basin floor gentler than this and within flat_above_m of the flood level is salt flat
+  flat_above_m: 1.0
+  bench_below_m: 2.0       # an old shoreline: the ground from this far below the level ...
+  bench_above_m: 1.0       # ... to this far above it is planed to a bench (slope x bench_squash), ...
+  bench_squash: 0.25
+  riser_m: 2.0             # MEASURED (round 4): Lake Abert's west shore, USGS 3DEP 1/3 arc-second (about 10 m), 1,800 m
+                           # shore-normal profiles (studies/southwest/strandlines.py): benches 40 to 60 m wide, risers 2 to 11 m
+                           # (median 5, which includes channel banks), sparse and broken, clustered at a few levels (27 to 29,
+                           # 34 to 38 and 64 to 72 m above today's lake). Ours: one wet-spell level and the spill level, risers
+                           # at the low end (2 m) so they read faint, as the lead asked
+  bench_min_deg: 1.0       # strandlines are cut and kept only on shore slopes between these (Mono Lake's show on the
+  bench_max_deg: 18        # ... gentle fans and moraines, not on its cliffs or flat floor)
+  bench_gap: 0.9           # ... and broken where gullies and fans crossed them since (noise above this: a gap)
+  fill_depth_m: 2.0        # round 5: a salt lake's bed is filled flat to this far below its mean level (Fuente de Piedra under
+  fill_shelf_m: 150        # ... 2 m, Lake Abert 3 to 5 m), reached over a shore shelf this wide
+  drape_m: 60              # the old lake bed below the high stand is smoothed this much (lake clay and wave planing), which also
+                           # removes the 8 m pass's straight ridge and slot along the 64 m playa's held edge (round 4)
+  lunette:                 # the clay and sand dune on the downwind shore, grassed and low (the lunettes of Lake Mungo and the
+                           # Riverine Plain; Lake Lucero's gypsum is the white exception). Painted as vegetated dune, soft-edged
+    deflate_m: 1.2         # gypsum and clay blown off the flats, metres over the flats' area, stored in the dune
+    offset_m: 120          # crest distance from the flats' edge
+    lake_side_m: 70        # crest-to-foot width on the lake side (steeper) ...
+    land_side_m: 220       # ... and on the land side
+    max_m: 8               # tallest crest (round 4: 12 -> 8, a low lunette; the Riverine Plain's 3 to 10 m, Mungo's up to 40 m)
+    spread_deg: 45         # shore facing within this of downwind gets the dune (Mungo's and Lucero's lie on one shore only)
+    crests_m: 110          # dune crests along the lunette's back, this far apart (White Sands 60 to 150 m)
+    crest_share: 0.0       # their height as a share of the lunette's: 0, one smooth crescent (the lead: not stripes)
+
+lava_age:                  # sim/lava_age.py: the age of the lava surface flow by flow, and the ground it gives (checklist 1.26)
+  # The map's eruption record gives one age per volcano (config/planet.yaml `volcanoes`, age_myr). A real shield's surface is
+  # a patchwork of flows of many ages. RULE (proposal): each volcano's flows span from its own age down to end_share x its
+  # age; the youngest volcano on the land (the active one) runs on to historic flows (youngest_ka). Ages are drawn
+  # uniformly in log-age between the two, so young flows are fewer but cover old ones.
+  end_share: 0.15
+  active_flow_boost: 1.5   # the active field's piles show only as flows, so they get more of them (they cover most of the field)
+  shield_flow_boost: 1.2   # the shields' flows too must cover their piles: every age unit is a tongue, not a painted background
+                           # (round 4: 4.0 -> 1.2, the flows are now twice as wide and longer, so fewer are needed)
+  shield_thick_m: [5.0, 0.35]  # shield flows: Hawaiian a'a 3 to 10 m; on old ground form_fade leaves 2 to 4 m of it
+  shield_width_m: [450, 0.35]  # shield flows are long tongues down the dip (Mauna Kea's and Kohala's flanks: 100 to 500 m;
+                           # round 4: 220 -> 450, the lead's review: far fewer visible edges, margins km long)
+  shield_flows:            # round 4 (lead, 17:35): an old shield flank is a near-smooth plane with a faint downslope grain
+    lobes: 0               # (Haleakala's SW rift flank, Mauna Kea's west): no toe lobes or breakouts at odd bearings,
+    margin_share: 0.08     # ... margins that wander little and only over long wavelengths (1.5 km),
+    margin_scale_m: 1500
+    wander_m: 3.0          # ... paths bent only gently (noise 3 m over 2 km): they run straight down the dip,
+    wander_scale_m: 2000
+    levee_share: 0.0       # round 5: no levee and channel pairs on shield flows (they read as tram tracks starting and stopping mid-slope)
+  form_fade:               # flow relief left by age: floor + (1 - floor) x exp(-age / tau). 5 m flows keep 2.5 m at 1 Ma
+    floor: 0.25            # round 5: 0.5 -> 0.25, old flow edges faint (1 to 1.5 m); the gully grain carries the relief (Mauna Kea's west and Kohala: flow margins 1 to 5 m on 3DEP-era lidar profiles; the lead's 2 to 6 m)
+    tau_ka: 100
+  shield_spread_max: 1.2
+  base_flows:              # a shield's ground not covered by a drawn flow: older flows as strips down the dip
+    enabled: true
+    spacing_m: 500         # strip width (round 4: 300 -> 500; one flow each; Mauna Kea's and Haleakala's flank texture 100 to 300 m)
+    lobe_km: 8.0           # each strip broken into lobes about this long, each its own flow (round 4: 1.5 -> 8, fronts rare)
+    age_share: [0.6, 1.0]  # their ages, as a share of the pile's own age
+    wander_m: 5.0
+  shield_length_km: [7.0, 0.5] # shield flows run far (Mauna Loa's to 50 km; at our pile sizes 3 to 15 km)
+  age_skew: 0.6            # ages are log-uniform in u^age_skew: 0.6 makes about 18 % of the active field's flows historic, so the
+                           # fresh black lava covers about a quarter of the active field, as the 1730-1824 flows do on Lanzarote
+  active_myr: 0.1          # volcanoes younger than this are the active field: their flows run on to youngest_ka
+  background_min_myr: 0.5  # only piles at least this old get a background of older flow strips over their whole footprint;
+                           # younger piles show only as their own flows (round 4: the 100 ka pile's footprint read as round patches)
+  youngest_ka: 0.3         # the last eruption on the active field (Timanfaya 1730-36, Teneguia 1971)
+  flows_per_km2: 0.8       # flows started per km2 of volcano surface (each flow covers about 0.5 to 3 km2)
+  vent_min_share: 0.35     # ... and only where the pile stands at least this share of its height (no flows born on its fringe)
+  vent_bias: 1.5           # flows start preferentially high on the pile: probability ~ (built height share)^vent_bias
+  length_km: [3.0, 0.6]    # flow length: lognormal median km and log-sd (Timanfaya 2 to 8 km; Mauna Loa's up to 50)
+  width_m: [350, 0.5]      # flow width: lognormal median m and log-sd
+  thick_m: [3.0, 0.35]     # flow thickness: a'a 2 to 8 m (Timanfaya 2 to 10 m), median 3 m
+  pahoehoe_slope_deg: 5    # a flow whose path runs gentler than this (median) is pahoehoe (smooth, ropy, tumuli, tube pits);
+                           # steeper, a'a (rubbly, a channel between levees). The block writer gets two classes (surface 1 and 2)
+  pit_every_m: [120, 400]  # lava-tube collapse pits down a pahoehoe flow's axis, this far apart
+  pit_radius_m: [10, 30]
+  pit_depth_m: 5.0
+  edge_deg: 25             # flow fronts and margins at 8 m (the 1 m level steepens them to the real 30 to 40 degrees)
+  wander_m: 6.0            # lava routes over the ground plus noise this tall (150 to 600 m), so paths bend and split as real ones do
+  pile_edge_m: 25          # a pile's outer edge is where its built height passes 5 m plus up to twice this (lobate, not a circle)
+  spread_ref_deg: 6        # flows widen where the ground is gentler than this (x sqrt(tan ref / tan slope), 0.7 to 2.5)
+  spread_max: 1.8
+  hole_fill_m2: 40000      # holes inside a flow smaller than this are filled (larger ones stay: kipukas of older ground)
+  margin_share: 0.35       # flow margins wander by this share of the half-width (noise 100 to 600 m): lobes and embayments
+  lobes: 2.0               # mean number of toe lobes and breakouts per flow
+  cones:                   # fissure rows on the active field (Timanfaya 1730-36, Laki, Mauna Loa's rift; lead's review 19 Dec)
+    piles: 2               # one fissure through the two highest vents of each of the largest active piles
+    fissure_km: [4, 8]     # fissure length
+    segment_km: [0.5, 2.0] # en-echelon segments ...
+    echelon_m: [80, 300]   # ... offset sideways by this ...
+    segment_turn_deg: 8    # ... and turned a little
+    main_per_segment: [2, 3]   # round 5: two or three per segment, overlapping (cluster: true)
+    cluster: true   # main cones per segment, stretched along it and touching or merged
+    width_m: [260, 0.55]   # main cone basal width: lognormal median and log-sd (round 4: 380 -> 260, most cones small;
+    width_min_m: 120       # Timanfaya's and the Chaine des Puys' cones mostly 200 to 500 m across)
+    big_width_m: [700, 1000]   # ... and one or two large ones per pile (Timanfaya's Montana Rajada about 700 m, 0.18 x 1,000 = 180 m)
+    big_per_pile: 0        # round 5: off (big cones belong on the 64 m map)
+    width_max_m: 330       # round 5: no cone over 60 m high at 8 m (0.18 x 330); bigger ones are for the 64 m map (Nick's list)
+    elong: [1.1, 1.4]      # stretched along the fissure (round 5: 1.3-2.0 -> 1.1-1.4, so a cluster reads as separate cones)
+    spatter_per_segment: 4 # small spatter cones beside the main ones (a tenth their size)
+    spatter_width_m: [25, 70]
+    rampart_m: [4, 12]     # a low spatter rampart along each segment, this high ...
+    rampart_width_m: 60    # ... and this wide
+    breached: 0.5          # share of main cones breached on the downslope side; each feeds a young flow out through the breach
+    oldest_ka: 20          # cone ages, log-uniform from youngest_ka to this
+  cone_h_ratio: 0.18       # height / basal width of a fresh cone (Wood 1980)
+  cone_crater: 0.4         # crater width / basal width
+  cone_crater_depth: 0.45  # crater depth as a share of cone height (round 4: 0.35 -> 0.45, a deep bowl: a 300 m cone 55 m high
+                           # with a crater 120 m across and 25 m deep, as Montana Colorada and the Puy de Pariou)
+  ash:                     # round 4: the ash and lapilli apron each cone throws downwind (Timanfaya's black lapilli fields at La
+    near_m: 1.5            # Geria, 0.5 to 2 m deep near the cones; Sunset Crater's apron 1 to 2 km). Thickness at the cone foot,
+    reach_m: 600           # ... falling off downwind over this (scaled by the square root of cone width / 400 m) ...
+    fade_ka: 15            # ... and weathering into soil over this
+  cone_decay_ka: 400       # cones lower with age (Wood: H/W falls from 0.18 to about 0.1 over a few hundred thousand years)
+  levee_share: 0.6         # levees along the first share of a flow's length ...
+  levee_m: 0.0            # round 5: 0.25 -> 0, the young channels' levees read as wiggly raised lines Timanfaya does not show at 31 m
+  channel_m: 0.0           # ... the channel between them sunk this share of it
+  rough_aa_m: 0.4          # a'a surface roughness at 16 to 64 m (rubble ridges, pressure plates); the 1 m rubble is the 1 m level's
+  tumuli_m: 0.5            # pahoehoe tumuli and pressure ridges (at 1.2 m the 8 m ground read twice as cut as Kiholo and Timanfaya)
+  rough_tau_ka: 15         # roughness fades with age: x exp(-age/tau x rain/0.3 m)
+  soften_m: 4.0            # flow forms rounded by creep: gaussian sigma (m) = soften_m x (age ka)^soften_exp: 4 m at 1 ka,
+  soften_exp: 0.3          # ... 18 m at 150 ka, 30 m at 800 ka (fronts stay readable on a 1 Ma flank: Kohala, Mauna Kea's west)
+  # Gullying: the 8 m pass cuts every surface as if it were as old as the land. A flow younger than that has not been cut:
+  # the eroded detail is kept as share d = 1 - exp(-age / tau), tau = gully_tau_ka_1m / rain (m/yr).
+  # Calibrated on the yardsticks: Kohala's 300 ka flows in 0.3 m of rain fully gullied; Kiholo's 1801 and 1859 flows not at all.
+  gully_tau_ka_1m: 30
+  base_sigma_m: 64         # the uncut surface under a young flow: the 8 m ground smoothed this much
+  keep_area_km2: 50        # valleys draining more than this stay as cut; smaller ones fill with young lava (it runs down them)
+  coast_keep_m: 40         # the shore keeps its 8 m form within this distance
+  classes_ka: [2, 20, 150, 1000]
+  margin_gullies:          # gullies along the lateral margins of flows (where water gathers), the lead's review of 19 December.
+    enabled: false         # Targets (3 km transects, 31 to 56 m native): Mauna Kea's dry west (65-250 ka) 1.13 per km, median
+    min_age_ka: 5          # 9 m, p90 17; Haleakala's dry south-west (30-150 ka) 2.1, 10 m, 27; Kohala's dry west (300 ka) 2.46,
+    lateral_deg: 55        # 12 m, 30. Margin at less than this to the slope's direction counts as lateral
+    min_length_m: 1500     # a lateral margin must run this far to carry a gully (round 4: 400 -> 1,500, fewer and longer)
+    depth_m: 26            # depth x (1 - exp(-age / tau)): 10 m at 150 ka, 16 m at 300 ka, 24 m at 800 ka where draining area_ref
+    tau_ka: 300
+    area_ref_km2: 0.2
+    area_exp: 0.25
+    area_clip: [0.5, 1.6]
+    min_slope_deg: 2.0
+    wall_deg: 26
+    round_m: 10
+  ravines:                 # consequent ravines on old ground after the 8 m pass (sim/ravines.py carve), measured targets in the
+    enabled: false         # `ravines` block below: lines straight down the dip, spaced and deepened as on real old dry flanks
+    min_age_ka: 150
+    full_age_ka: 800
+    spacing_m: 650         # start spacing across the dip (Tenerife south 736, Adeje 638, La Gomera 692, Gran Canaria 700)
+    smooth_m: 400          # the lines follow the ground smoothed this much (the shield's dip), with noise so they wander
+    wander_m: 4.0
+    min_slope_deg: 2.0
+    depth_m: 22            # depth at full age where a line drains 1 km2, x area^area_exp (Tenerife south: median 18, Adeje 23)
+    area_exp: 0.4
+    depth_max_m: 90        # La Gomera's and Gran Canaria's deepest, 1 to 10 Ma, reach 160 to 175 m (p90); 800 ka, about half
+    wall_deg: 20           # V walls (barranco sides 20 to 35 degrees at 30 m)
+    round_m: 24            # floors and rims rounded over this
+    rills:                 # a finer net of gullies between the ravines (Kohala's dry flank at 300 ka: 300 m apart, 12 m deep)
+      spacing_m: 220
+      depth_m: 6
+      area_exp: 0.3
+      depth_max_m: 14
+      wall_deg: 18
+      round_m: 14   # surface classes: fresh, lichen-grey, patchy soil, soiled, deeply weathered
+
+gullies:                   # sim/gullies.py, round 5: the gully grain by drainage on the lava ground (heads to the sea, none
+  enabled: true            # ending mid-slope). Targets on 1 km transects (terrarium 31 to 56 m): Haleakala 152 m apart, median
+  head_km2: 0.007          # 3.7 m, p90 12.6, 4.9 per km; Kohala 148 m, 3.5, 16.5, 4.9; Mauna Kea 224 m, 3.4, 9.7, 2.7.
+  depth_m: 4.5             # depth at the head ...    Ours on 150 ka-1 Ma ground (blurred to 31 m): 188 m, 2.8 m, 15.5, 3.6 per km
+  area_exp: 0.12           # ... x (area / head)^area_exp ...
+  depth_max_m: 12.0
+  tau_ka: 150              # ... x (1 - exp(-age / tau)): young lava soaks up the rain, old lava carries runoff
+  wall_deg: 12             # V sides: a 4 m gully about 40 m across, as the real ones at 31 m
+  round_m: 6
+  route_smooth_m: 16       # water routed over the ground smoothed this much ...
+  route_noise_m: 1.5       # ... plus noise this tall over 80 to 400 m, so the gullies meander
+  route_noise_scale_m: [80, 400]
+  router: mfd              # round 5b: multiple-flow routing (Freeman 1991); d8 left straight runs with right-angle jogs
+  mfd_p: 4.0               # flow split by slope^p: high p concentrates flow into hollows
+  mfd_iters: 400           # paths followed up to this many cells (3.2 km)
+
+fans:                      # sim/fans.py: alluvial fans where dry ravines leave the steep ground (checklist 2.80)
+  min_area_km2: 0.3        # ravines draining at least this build a fan
+  steep_deg: 6             # the ravine reaches the apex down ground at least this steep (median over the last 300 m)
+  gentle_deg: 3.5          # ... and opens onto ground gentler than this (a basin floor, a coastal flat)
+  conf_area_km2: 2.0       # ... or a ravine draining at least this leaves its valley: cut more than confined_m (240 m wide
+  confined_m: 4.0          # ... closing) 300 m upstream, less than open_m at the apex (where Death Valley's canyons open)
+  open_m: 1.5
+  slope_a: 0.12            # fan gradient = slope_a x area_km2 ^ -slope_b (Bull 1962's form; 6.8 deg at 1 km2, 4.9 at 10, 3.5 at 100,
+  slope_b: 0.15            # ... spanning Death Valley's Panamint fans, 3.4 to 7.1 degrees, median 4.9, measured here at 16 m from 3DEP)
+  slope_min_deg: 2.0
+  area_a: 0.9              # fan area km2 = area_a x catchment km2 ^ area_b (Bull: 0.5 to 2 x A^0.9 in the Basin and Range)
+  area_b: 0.9
+  max_km2: 6.0
+  sector_deg: 70           # half-angle of the fan about the ravine's direction
+  thick_max_m: 25          # gravel at most this thick at the apex above the smoothed ground there
+  trench_m: 3.0            # fanhead trench: the active channel cut this deep near the apex, fading out mid-fan
+  channels: 7              # distributary channels across the fan, shallow (channel_m), position-keyed
+  channel_m: 0.8
+
+pinnacles:                 # sim/pinnacles.py: tropical pinnacle karst on South's limestone (checklist 2.41 by Nick's substitute)
+  rain_m: [0.6, 1.1]       # grows in from the first rain to full at the second (Bemaraha's tsingy is fully formed in 0.9 to 1 m of seasonal rain; Mulu 5 m)
+  temp_c: [18.0, 21.0]     # tropical only
+  slope_max_deg: 60        # on any slope up to this (Mulu's pinnacles stand on 40 to 50 degree mountainsides)
+  above_m: [60, 150]       # only on limestone this high above the lowest ground within base_km (or the sea): bare, drained rock;
+  base_km: 1.5             # ... low karst near the water table is soil-covered cockpit or swamp, not tsingy
+  depth_m: [8.0, 35.0]     # grike depth: least where the karst is young or dry, most where full (Mulu pinnacles to 45 m;
+                           # Bemaraha's Grand Tsingy to 70 m; Shilin 5 to 30 m)
+  spacing_m: [28, 60]      # two joint sets, spacing of each (Bemaraha's grikes 10 to 50 m apart; the 8 m grid shows 24 m and up)
+  set_angle_deg: 75        # angle between the joint sets
+  strike_deg: 35           # strike of the first set (a regional joint direction, PROPOSAL)
+  grike_m: 6               # grike half-width at the top (narrow slots at 8 m: one cell)
+  dolines_per_km2: 6       # closed hollows 40 to 150 m across (cockpits)
+  doline_m: [40, 150]
+  doline_depth_share: 0.25
+  field_min: 0.35         # karst strength above this is the pinnacle-field class handed to the block writer
+  fine_spacing_m: [6, 14]  # ... with spires this far apart at full strength, wider where weaker (Bemaraha's blades 5 to 15 m)
+  edge_km: 0.08           # fade in from the edge of the limestone (the spine's limestone is in folded bands a few hundred m wide)
+
+springs:                   # sim/springs.py: springs and oases where groundwater leaves the lava (checklist 2.81; PROPOSAL)
+  recharge_share: 0.15     # share of rain that soaks in on lava and ash (Canary Islands: about 10 to 40 %, least in dry country)
+  permeable_ka: 150        # lava younger than this is open rubble and jointed flows that carry water underground; older
+                           # ground (soiled, weathered, tuff, lake clays) is tight, and water meeting it comes up as springs
+  min_m3_yr: 40000         # a spring this strong (1.3 L/s) keeps an oasis green all year (Vega de Rio Palmas, the palm barrancos)
+  pool_m2_per_ls: 2000     # open water, wet ground and palms per L/s of flow (a palm oasis of 5 L/s covers about 1 ha)
+  cluster_m: 250           # springs closer than this are one oasis
+  min_height_m: 5          # springs at the shore seep into the sea: no oasis
+
+ravines:                   # sim/ravines.py: consequent ravines seeded on old ground before the 8 m relief stage (PROPOSAL)
+  seed: false              # OFF since the lead's review of 19 December: the kernel rounds the seeds off in 0.25 m of rain (0.65 ->
+                           # 0.69 ravines per km) and drawn lines read as drawn; gullies now follow flow margins (sim/lava_age.py)
+  # Measured here across the dip (studies/southwest/measure.py ravines, 3 km transects, valleys at least 5 m deep):
+  # Tenerife's dry south 736 m apart, median 18 m deep (90th percentile 50); Tenerife above Adeje 638 m, 23 (95);
+  # La Gomera's south 692 m, 52 (175); Gran Canaria's south 700 m, 38 (163) - shields 1 to 10 Ma in 0.15 to 0.3 m of rain;
+  # Kohala's dry west (300 ka, wet uplands) 300 m, 12 (30). The 8 m pass alone gave our 150 ka-1 Ma ground 0.65 ravines
+  # per km at 13 m (real 1.0 to 1.25 per km), on only 57 % of transects (real 95 to 100 %).
+  min_age_ka: 150          # only ground at least this old (by the map's volcano ages) is seeded; younger lava covers ravines
+  spacing_m: 650           # start spacing across the dip at full age; paths that close in on each other merge
+  full_age_ka: 800         # ground this old gets full depth; younger ground depth x sqrt(age / full)
+  depth_m: 10.0            # seed depth at full age where the ravine drains 1 km2, x (area / 1 km2)^0.3, at most depth_max_m
+  depth_max_m: 25.0
+  wall_deg: 28             # seed cross-section: a V with walls at this angle (the kernel then shapes it)
+  smooth_m: 400            # paths follow the ground smoothed this much: straight down the shield's dip
+  min_slope_deg: 2.5       # no seeds on the basin floors and flats
+  wander_m: 4.0            # paths wander as real ravines do (noise on the routing surface, 300 to 1,500 m)
+region_over:               # South-west's overrides of the `region` block in config/planet.yaml for its own tiles
+  relief:
+    k_factor: 30           # semi-arid erosion (Langbein and Schumm), see region_set above
+    gentle_deg: [1.5, 3.0] # the fourth cut fades fine incision on 64 m ground of 4 to 9 degrees (West's lowlands); the
+                           # shield's flank is 5 to 8 degrees and is hillside, so only basin floors and flats count as gentle here

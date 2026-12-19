@@ -95,6 +95,24 @@ def value_noise(X, Y, wl_m, salt, octaves=2):
     return out / tot
 
 
+def warped_noise(X, Y, wl_m, salt, octaves=2):
+    """Value noise without lattice lines: each octave turned by its own angle and its coordinates warped by a second
+    noise of half the wavelength, so a sharpened field shows no straight edges or rounded boxes (lattice value noise,
+    sharpened, drew both on North's plateau edge)."""
+    out = np.zeros(np.shape(X))
+    amp, tot = 1.0, 0.0
+    for o in range(octaves):
+        L = wl_m / 2 ** o
+        t = 0.7 + 1.3 * o + float(hash01(salt + np.uint64(50 + o), np.array([o]))[0])
+        xr, yr = X * np.cos(t) + Y * np.sin(t), -X * np.sin(t) + Y * np.cos(t)
+        wx = 0.35 * L * value_noise(xr, yr, 0.5 * L, salt + np.uint64(60 + o), 1)
+        wy = 0.35 * L * value_noise(xr, yr, 0.5 * L, salt + np.uint64(70 + o), 1)
+        out += amp * value_noise(xr + wx, yr + wy, L, salt + np.uint64(80 + o), 1)
+        tot += amp
+        amp *= 0.5
+    return out / tot
+
+
 def smooth01(x):
     x = np.clip(x, 0.0, 1.0)
     return x * x * (3 - 2 * x)
@@ -257,6 +275,32 @@ def scour_relief(X, Y, vx, vy, joint_az, c, salt):
     return hgt * np.clip(prof, 0, 1) ** (rnd / 3.0)               # geometric mean of the three profiles, then roundness
 
 
+# ---------------------------------------------------------------- low rock ribs (for the scoured-ground session)
+
+def ribs(X, Y, grain_az_deg=None, strength=1.0, cfg=None):
+    """Low rock ribs on ice-scoured gentle rock: crests along the grain (the rock's foliation or main joint set),
+    discontinuous, pinching out and wandering, scaled by `strength` (0..1: full on sound rock, none in weak zones).
+    X, Y are world metres (any shape); grain_az_deg the crests' compass direction (scalar or array; default the map's
+    first joint set). Returns metres to add, mean about zero, with no exposure applied. Keyed only on world position.
+
+    Measured (studies.fabric.measure.rib_crests, crests 0.5 m or more proud): at 8 m, Lewis 112 m apart and 1.7 m high,
+    Parry Sound 120 m and 1.8 m, Hardangervidda's edge 112 m and 1.3 m (median); at 2 m the same ground shows ribs
+    66 to 76 m apart and 1.0 to 1.2 m high. The grain is mild (crest counts 1.3 to 1.4 times higher across it)."""
+    c = (cfg or load_cfg())["ribs"]
+    if grain_az_deg is None:
+        from sim.tectonics import load_config
+        grain_az_deg = load_config()["rock"]["joints"]["azimuths_deg"][0]
+    salt = salt_of(c.get("salt", "ribs"))
+    a = np.deg2rad(grain_az_deg)
+    along = X * np.sin(a) - Y * np.cos(a)
+    across = X * np.cos(a) + Y * np.sin(a)
+    v = warped_noise(across, along / c["stretch"], 2.0 * c["spacing_m"], salt, 2)
+    ridge = np.clip(1 - np.abs(v) / c["ridge_width"], 0, 1) ** c["sharp"]                # crests where v crosses zero
+    pinch = smooth01((warped_noise(X, Y, c["pinch_m"], salt + np.uint64(5), 2) + c["pinch_bias"]) / 0.6)
+    r = c["height_m"] * ridge * pinch * np.clip(strength, 0, 1)
+    return r - c["height_m"] * c["mean_share"] * np.clip(strength, 0, 1)
+
+
 # ---------------------------------------------------------------- the block search
 
 class Family:
@@ -271,7 +315,7 @@ class Family:
             a = np.deg2rad(joint_az[spec.get("map_set", 0)] + spec.get("turn_deg", 0.0))      # ... couloirs, smooth slabs and rotten belts
             acr = X * np.cos(a) + Y * np.sin(a)
             along = X * np.sin(a) - Y * np.cos(a)
-            v = value_noise(acr, along / spec.get("stretch", 3.0), spec["wl_m"], self.salt + np.uint64(9), spec.get("octaves", 3))
+            v = warped_noise(acr, along / spec.get("stretch", 3.0), spec["wl_m"], self.salt + np.uint64(9), spec.get("octaves", 3))
             self.v = np.tanh(spec.get("edge", 2.0) * v) / np.tanh(spec.get("edge", 2.0) * 0.6)   # sharpened: zones have edges
             self.sp = np.ones(len(X))
             return
@@ -719,9 +763,25 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
         # and only on walls: none under min_deg
         K = gi["k_base"] + smooth01((weak_m - gi["weak_thr_m"]) / gi["weak_ref_m"])
         K = K * smooth01((slope_s - gi["min_deg"]) / 6)
+        w_inc = w
         before = out.copy()
-        out = incise(out, K, w, depth, water, tan_i, dx, c)
+        out = incise(out, K, w_inc, depth, water, tan_i, dx, c)
         cutm = before - out
+        if gi.get("lip_m"):                            # couloir heads eat back into the gentle lip above a wall, unevenly
+            wall = w > 0.5
+            if wall.any():
+                dist = ndi.distance_transform_edt(~wall) * dx
+                lo, hi = gi["lip_m"]
+                dlim = lo + (hi - lo) * 0.5 * (1 + value_noise(XX, YY, gi.get("lip_wl_m", 150.0), salt + np.uint64(400), 2))
+                lip = (w < 0.5) & ~water & (dist < dlim)
+                L = np.where(wall & (cutm > gi.get("lip_min_cut_m", 8.0)), cutm, 0.0)
+                step = dx * np.tan(np.deg2rad(gi.get("lip_head_deg", 40.0)))
+                for _ in range(int(hi / dx) + 2):     # each head's hollow reaches back with walls at lip_head_deg
+                    L = np.where(lip, np.maximum(L, ndi.maximum_filter(L, 3) - step), L)
+                L = np.where(lip, np.clip(L, 0, gi.get("lip_max_m", 50.0)), 0.0)
+                out = out - L
+                cutm = cutm + L
+                stats["lip"] = dict(km2=round(float((L > 1).sum() * dx * dx / 1e6), 2), max_m=round(float(L.max()), 1))
         if c["incise"].get("recentre", True):
             out = out + ndi.gaussian_filter(cutm, c["incise"]["recentre_m"] / dx / 2) * w
         lower = lower + cutm
@@ -757,8 +817,17 @@ def apply(h, sed, ocean, units, unit_names, x0, z0, dx, cfg=None, lake=None, ice
     sed2 = np.maximum(sed, 0) + dep
     # no ground above the highest point of the ground before within summit_guard_m (summits keep their height; the
     # regional pass clips 8 m ground to 1.008 x the 64 m summit within 1 km)
+    # only round the summits themselves: a guard applied everywhere clipped raised ground into flat rectangles (the
+    # square window of the maximum filter), seen by the lead on North's plateau edge
     gm = int(c.get("summit_guard_m", 1000) / dx) | 1
-    out = np.minimum(out, ndi.maximum_filter(h, gm))
+    hm = ndi.maximum_filter(h, gm)
+    peaks = (h >= hm) & (h > ndi.minimum_filter(h, gm) + 50)
+    near = ndi.distance_transform_edt(~peaks) * dx < c.get("summit_guard_near_m", 200)
+    out = np.where(near, np.minimum(out, hm), out)
+    # no ground raised near lakes (a raised outlet sill would raise the lake: North's seam test, 19 December)
+    if lake is not None and lake.any() and c.get("lake_no_raise_m", 300):
+        near = ndi.distance_transform_edt(~lake) * dx < c.get("lake_no_raise_m", 300)
+        out = np.where(near, np.minimum(out, h), out)
     # nothing on the sea or lakes changes, and no land is lowered into the sea
     out = np.where(water, h, out)
     out = np.where(~water & (h > 0), np.maximum(out, np.minimum(h, 1.0)), out)

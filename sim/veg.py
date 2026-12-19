@@ -587,7 +587,7 @@ def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large
     G.update({"dist_sea": dist, "shore_open": shore_open.astype(np.float16), "salt": salt.astype(np.float16),
               "open_water": open_water.astype(np.float16)})
     del shore_open, salt, open_water
-    G["cold"] = cf.cold_current(f["ocean"], dx, x0, z0, cfg.get("cold_current")).astype(np.float16)
+    G["cold"] = (f["pre_cold"] if "pre_cold" in f else cf.cold_current(f["ocean"], dx, x0, z0, cfg.get("cold_current"))).astype(np.float16)
     if coast is not None:
         G.update(coast_drivers(f["ocean"], dist, coast, cfg))
         if release_inputs:

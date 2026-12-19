@@ -46,3 +46,12 @@ def test_flats_and_water_untouched_and_wall_roughened():
     d = (new - h)[10:-10, wall]
     assert d.std() > 2.0                                              # real relief added on the wall
     assert abs(d.mean()) < 6.0                                        # without moving the wall far
+
+
+def test_ribs_keyed_on_world_position_and_fade_with_strength():
+    x, y = np.meshgrid(-70000 + np.arange(120) * 8.0, -65000 + np.arange(100) * 8.0)
+    a = fabric.ribs(x, y, 28.0, 1.0)
+    b = fabric.ribs(x[:, 40:], y[:, 40:], 28.0, 1.0)
+    assert np.allclose(a[:, 40:], b)                          # tiles agree
+    assert 0.2 < a.std() < 3.0 and abs(a.mean()) < 1.0
+    assert np.abs(fabric.ribs(x, y, 28.0, 0.0)).max() == 0.0  # none in weak zones

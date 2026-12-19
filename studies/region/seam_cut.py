@@ -14,6 +14,7 @@ which holds `join_owner` (which tile each cell came from). Measured over the ove
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import sys
 
 import numpy as np
@@ -34,6 +35,9 @@ def main(a_path, b_path, j_path, out_jpg, out_json=None):
     A, B, J = np.load(a_path), np.load(b_path), np.load(j_path)
     ea, eb = inner(a_path), inner(b_path)
     box = (max(ea[0], eb[0]), min(ea[1], eb[1]), max(ea[2], eb[2]), min(ea[3], eb[3]))
+    dxj, xj, zj = int(J["dx"]), int(J["x0"]), int(J["z0"])           # iteration 1: and inside the joined raster (a join box
+    ej = (xj, xj + J["h"].shape[1] * dxj, zj, zj + J["h"].shape[0] * dxj)   # ... is snapped to the grid's 1024 m lines)
+    box = (max(box[0], ej[0]), min(box[1], ej[1]), max(box[2], ej[2]), min(box[3], ej[3]))
     wa, wb, wj = win(A, box), win(B, box), win(J, box)
     ha, hb, hj = (d["h"][w].astype(np.float64) for d, w in ((A, wa), (B, wb), (J, wj)))
     sea = A["ocean"][wa].astype(bool) & B["ocean"][wb].astype(bool)
@@ -73,7 +77,12 @@ def main(a_path, b_path, j_path, out_jpg, out_json=None):
             qjm = ndi.maximum_filter(qj, 5)[sl][m].max()
             total += 1
             broken += int(qjm < 0.5 * qt)
-    res.update(channels_crossing=total, channels_broken=broken)
+    res.update(tile_channels_near_cut=total, tile_channels_near_cut_lost=broken)   # channels of either tile near the cut whose
+    # joined flow is under half (it counts the other tile's channels too, which are not in the joined ground)
+    js = json.load(open(str(j_path)[:-4] + ".json"))
+    res.update(channels_crossing=js.get("channels_crossing_cut"), channels_broken=js.get("channels_broken_at_cut"))   # the
+    # join's own count (iteration 1): joined channels passing from one tile's ground to the other's where either tile has
+    # no such channel; above 0 is a failure
     print(json.dumps(res, indent=1))
     if out_json:
         open(out_json, "w").write(json.dumps(res, indent=1))
@@ -90,17 +99,19 @@ def main(a_path, b_path, j_path, out_jpg, out_json=None):
         rgb[sea] = (0.55, 0.7, 0.85, 1.0)
         return rgb
 
-    fig, ax = plt.subplots(3, 1, figsize=(14, 13))
+    tall = (box[3] - box[2]) > 1.5 * (box[1] - box[0])            # iteration 1: strips side by side when the overlap is tall
+    fig, ax = plt.subplots(1, 3, figsize=(15, 12)) if tall else plt.subplots(3, 1, figsize=(14, 13))
+    na, nb = Path(a_path).stem.replace("L1_", ""), Path(b_path).stem.replace("L1_", "")
     ax[0].imshow(shade(hj), extent=ext)
     ax[0].contour(line.astype(float), levels=[0.5], colors="r", linewidths=0.6, extent=ext, origin="upper")
-    ax[0].set_title("Joined ground, the cut drawn in red (left of it, as the owner map says: tile A = harbour, B = range coast)")
+    ax[0].set_title(f"Joined ground, the cut in red\n(A = {na}, B = {nb})", fontsize=10)
     ax[1].imshow(shade(hj), extent=ext)
-    ax[1].set_title("Joined ground, no line drawn")
+    ax[1].set_title("Joined ground, no line drawn", fontsize=10)
     d = np.where(land, ha - hb, np.nan)
     im = ax[2].imshow(d, cmap="RdBu_r", vmin=-5, vmax=5, extent=ext)
     ax[2].contour(line.astype(float), levels=[0.5], colors="k", linewidths=0.4, extent=ext, origin="upper")
-    ax[2].set_title(f"Tile A minus tile B (m); the cut in black. Step on the cut: median {res['step_median_m']} m, "
-                    f"95th percentile {res['step_p95_m']} m; channels crossing {total}, broken {broken}")
+    ax[2].set_title(f"A minus B (m), the cut in black.\nStep on the cut: median {res['step_median_m']} m, "
+                    f"p95 {res['step_p95_m']} m;\nchannels crossing {total}, broken {broken}", fontsize=10)
     fig.colorbar(im, ax=ax[2], shrink=0.6)
     for a in ax:
         a.set_xlabel("x km")

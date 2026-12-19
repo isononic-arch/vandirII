@@ -124,6 +124,26 @@ spectral slope -4.04, sharpness 0.74, steepest 48 m 60.6; bands 0.52, 0.56, 0.61
 only leaves gentle ground alone), no new sea, shore land within 22 m (99th percentile), walls -41 to +39 m, deepest
 cut 142 m; land slope 90th percentile 44.7 to 49.6 degrees. The table above is the third round.
 
+### Scalloped lips (19 December, after the merge)
+
+The plateau edge above a wall was a level line in the isometric view. Where a crush-zone gully is cut 8 m or more at
+the top of a wall, its head now eats back into the gentle lip, 20 to 80 m (varying along the edge), with head walls at
+40 degrees and no hollow deeper than 50 m below the lip (`incise.lip_*`). 2.9 km2 of lip on the North tile changes.
+Whole tile after it: spectral slope -4.05, sharpness 0.75, steepest 48 m 60.6, bands 0.53 / 0.56 / 0.62 / 0.38 of the
+real median, couloirs 5 m or deeper 95th percentile 39.8 m (real 40); summits and trough floors 0 m.
+Picture: `pictures/north_lip_iso.jpg` (map and isometric, before and after, at (-67.5, -67.6)). The isometric wall
+panels now turn each real wall to face the viewer (`pictures/north_wall_iso_vs_real.jpg`: Naeroy from the east,
+Aurland and Romsdal from the south-east).
+
+### Seam on two hooked North tiles (19 December)
+
+Two tiles run through `sim.iceforms` with the fabric on (walls only), x -80..-64 and -72..-56 at y -72..-56, compared
+over their 8 km overlap: ground 99.955 % of land within 1 m (99.3 % within 0.1 m), largest difference 6.9 m at
+(-70.95, -67.68); the ground before the fabric is identical. The lake masks differ on 5.3 % of the overlap, from one
+lake of the 64 m map (6.4 km2, x -72..-68, y -72..-67, on both tiles' north edge) that tile A holds at 168 m and tile B
+drops: that is North's water step (the same box without the fabric holds it at 167.9 m), reported to North. The fabric
+raised that lake by 7.7 m through its outlet sill; it now raises no ground within 300 m of a lake (`lake_no_raise_m`).
+
 ### Walls only (the lead's pass, 19 December)
 
 The lead passed the walls as a proposal and did not pass gentle ground. `walls_only: true` (the default in
@@ -183,6 +203,26 @@ Mount Finlayson (median wall 42.5 against 34.3, steepest 48 m 53.9 against 40.6)
 35.5 degrees at 64 m), a question for Nick's 64 m batch, not something the 8 m pass can undo. Knob summit 467.4 m (the
 lead's final ground: 468). Cost: soil step 11 minutes, fabric 9 minutes on the 30 km tile with its margin.
 Picture: `pictures/west_knob_iso_vs_real.jpg` (isometric from the south, true height, beside Finlayson and the Chief).
+
+## Low rock ribs for the scoured-ground session (`sim.fabric.ribs`)
+
+`dz = fabric.ribs(X, Y, grain_az_deg=None, strength=1.0)`: world metres in, metres to add out (mean about zero, no
+exposure applied, keyed on world position), crests along the grain, pinching out over about 250 m, scaled by a 0..1
+sound-rock strength (none in weak zones). Settings under `ribs:` in `config/fabric.yaml`. Measured with
+`studies.fabric.measure.rib_crests` (crests 0.5 m or more proud, profiles across the grain), quartiles:
+
+| | spacing m | height m | grain (crest counts across / along) |
+|---|---|---|---|
+| Lewis, Scottish lidar at 8 m | 80 / 112 / 152 | 1.0 / 1.7 / 3.0 | 1.4 |
+| Parry Sound, HRDEM at 8 m | 88 / 120 / 160 | 1.0 / 1.8 / 3.1 | 1.3 |
+| Hardangervidda edge, Kartverket at 8 m | 80 / 112 / 160 | 0.9 / 1.3 / 2.2 | |
+| the same three at 2 m (band 4 to 40 m) | median 66 to 76 | median 1.0 to 1.2 | |
+| `ribs` alone at 8 m | 80 / 120 / 168 | 0.9 / 1.6 / 2.5 | 1.31 |
+
+Real ribs measured this way are 66 to 120 m apart, not 10 to 30 m: closer ribs exist but stand under 0.5 m. By eye
+(`pictures/ribs_vs_lewis.jpg`) the ribs alone read as meandering crests; Lewis at this scale is dominated by knobs, so
+the ribs are a texture to lay on the knob field, not a landscape by themselves. A higher `stretch` gives straighter,
+more whaleback-like ribs at the cost of a stronger grain than measured.
 
 ## Do tiles agree?
 

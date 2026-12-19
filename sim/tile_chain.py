@@ -48,6 +48,8 @@ def load_cfg(path: Path = CONFIG) -> dict:
     cfg = yaml.safe_load(Path(path).read_text())
     if os.environ.get("VANDIR_FINE_NO_TREE_TW"):                    # switch for comparisons: trees read the plain summer warmth
         cfg["veg"]["derived"].pop("tree_tw", None)
+    for extra in filter(None, os.environ.get("VANDIR_FINE_OVER", "").split(":")):   # switch, off unless set: proposal files
+        _merge(cfg, yaml.safe_load(Path(extra).read_text()))     # laid over this config (8 m tiles only), for side-by-side trials
     return cfg
 
 
@@ -132,7 +134,21 @@ def climate(h8, x0, z0, dx, l0, lat8, cfg):
             (1 - w) * (gx * np.sin(np.radians(245.0)) - gy * np.cos(np.radians(245.0)))
         rain = rain * np.exp(ro["gain"] * np.clip(lift, -ro["clip"], ro["clip"]))
         del hs, hb, gy, gx, lift
-    rain = conserve(rain, rain64[inner], c["conserve_iters"], mult=True)
+    target = rain64[inner]
+    rr = c.get("rain_relief") or {}
+    if rr.get("enabled"):                                             # PROPOSAL, off by default (config/proposals/south_plants.yaml):
+        # rain follows the ground within windows of rr["km"]: ridges and spurs wetter, valley floors and basins drier,
+        # each window's mean kept. The 64 m rain is smooth over several km, so without this a dry pocket in the lee of a
+        # range has a round outline that the plants trace (South's seasonal-forest disc near -62.5, 101).
+        hpos = np.maximum(h8, 0.0)
+        sig = rr["km"] * 1000.0 / dx / 2.0
+        rel = (hpos - ndi.gaussian_filter(hpos, sig)) / 100.0
+        fac = np.exp(rr["gain_per_100m"] * np.clip(rel, -rr["clip_100m"], rr["clip_100m"]))
+        fb = block_mean(fac)
+        fb = fb / ndi.gaussian_filter(fb, sig / F)                    # each window keeps its mean
+        rain = rain * fac
+        target = target * fb
+    rain = conserve(rain, target, c["conserve_iters"], mult=True)
     runoff64 = np.maximum(cut("runoff"), 1e-4)
     runoff = conserve(np.exp(up8(np.log(runoff64), pad, h8.shape, 3)), runoff64[inner], c["conserve_iters"], mult=True)
     check = {"temp_sea_level_c_max_abs": float(np.abs(block_mean(temp + lap * np.maximum(h8, 0)) - tsl[inner]).max()),
@@ -186,7 +202,8 @@ def prepare(tile_path, box_km, wdir: Path, fcfg, log=print):
     shape = (w[3] - w[2], w[1] - w[0])
     x0, z0 = float(t["x0"]) + w[0] * dx, float(t["z0"]) + w[2] * dx
     wdir.mkdir(parents=True, exist_ok=True)
-    keep = ("h", "ocean", "units", "sed", "q", "surf", "riv_class", "riv_lake", "lat", "land_id", "ice_max", "ice_till")
+    keep = ("h", "ocean", "units", "sed", "q", "surf", "riv_class", "riv_lake", "lat", "land_id", "ice_max", "ice_till",
+            "vol_age")                                                # vol_age: lava age by flow (sim/dryflank.py), when present
     a = {k: np.ascontiguousarray(t[k][sl]) for k in keep if k in t.files}
     a["recv"] = remap_recv(t["recv"][sl], t["h"].shape[1], w[2], w[0], shape).astype(np.int32)
     temp, rain, runoff, check = climate(a["h"], x0, z0, dx, l0, a["lat"], fcfg)
@@ -235,6 +252,31 @@ def dist_sea_64(x0, z0, shape, dx, l0, reach_km):
     return out
 
 
+def coast_on_crop(x0, z0, shape, dx, fcfg):
+    """PROPOSAL, off by default (`coast_from_64` in a proposal file): the 64 m coast stage's shore types, widths and tide
+    (out/coast/coast_64.npz, written by python3 -m sim.chain) read onto an 8 m crop, so the soil stage lays beaches,
+    tidal flats, marsh and mangrove where the coast stage found them (sheltered by fetch and reefs, with the tide),
+    instead of its stand-in rules, which count any sea upwind as exposure. Shares and widths are read on smoothly; the
+    soil stage places each type by its width from the 8 m waterline and the tide's height bands."""
+    path = Path(os.environ.get("VANDIR_OUT") or ROOT / "out") / "coast" / "coast_64.npz"
+    d = np.load(path)
+    d0 = int(d["dx"])
+    ny, nx = shape
+    rr = (z0 + (np.arange(ny) + 0.5) * dx - int(d["z0"])) / d0 - 0.5
+    cc = (x0 + (np.arange(nx) + 0.5) * dx - int(d["x0"])) / d0 - 0.5
+    RR, CC = np.meshgrid(rr, cc, indexing="ij")
+    rd = lambda a, o: ndi.map_coordinates(np.asarray(a, np.float32), [RR, CC], order=o, mode="nearest")
+    out = {"class_names": d["class_names"]}
+    out["shares"] = np.stack([rd(a, 1) for a in d["shares"]]).astype(np.float32) / (250.0 if d["shares"].dtype == np.uint8 else 1.0)
+    out["shore"] = rd(d["shore"], 0) > 0.5
+    for k in ("beach_width_m", "tidal_flat_width_m", "tide_range_spring", "tide_high_water"):
+        out[k] = rd(np.nan_to_num(d[k]), 1)
+    for k in ("dune", "raised_beach"):
+        a = d[k]
+        out[k] = rd(a, 1) / (250.0 if a.dtype == np.uint8 else 1.0)
+    return out
+
+
 def coast_pre(ocean, h, lat, x0, z0, dx, l0, vcfg, fcfg):
     """Distance to the sea and the nearest shore's openness and salt, once over the whole work area (as the water
     fields), so crops agree at their seams; the distance also reads the whole map's sea beyond the work area."""
@@ -243,8 +285,11 @@ def coast_pre(ocean, h, lat, x0, z0, dx, l0, vcfg, fcfg):
     dist, shore_open, salt, open_water = cf.coast_fields(ocean, h, dx, lat_rows, vcfg["coast"])
     far = dist_sea_64(x0, z0, ocean.shape, dx, l0, fcfg["work"].get("sea_reach_km", 12.0))
     dist = np.where(ocean, 0.0, np.minimum(dist, np.maximum(far, 0.0))).astype(np.float32)
+    # the cold current's reach (nearest shore, then a blur) once over the whole work area too: per crop it drew straight
+    # seams in the fog and the plants along the crop edges (found on South-west's fog coast, 19 December)
+    cold = cf.cold_current(ocean, dx, x0, z0, vcfg.get("cold_current")).astype(np.float16)
     return dict(pre_dist_sea=dist, pre_shore_open=shore_open.astype(np.float16), pre_salt=salt.astype(np.float16),
-                pre_open_water=open_water.astype(np.float16))
+                pre_open_water=open_water.astype(np.float16), pre_cold=cold)
 
 
 def crops(meta, fcfg):
@@ -282,19 +327,27 @@ def run_crop(wdir: str, win, inner, out_path: str, fcfg_path: str = str(CONFIG))
     have = {p.stem for p in wdir.glob("*.npy")}
     x0, z0 = meta["x0"] + c0 * dx, meta["z0"] + r0 * dx
     f = {k: ld(k) for k in ("h", "ocean", "units", "rain", "temp", "runoff", "q", "sed", "surf", "riv_class", "riv_lake", "lat",
-                            "land_id", "ice_max", "ice_till") if k in have}
+                            "land_id", "ice_max", "ice_till", "vol_age") if k in have}
     f["lands"] = np.array(meta["lands"])
     f.update(dx=int(dx), x0=int(x0), z0=int(z0))
     t0 = time.time()
     scfg = soil_cfg(fcfg)
-    s_out = SO.build(f, cfg=scfg)
+    cfc = fcfg.get("coast_from_64") or {}
+    cs = None
+    if cfc.get("enabled") and "land_id" in f:                       # only on lands with no 8 m coast pass of their own
+        ids, n_ = np.unique(f["land_id"][~f["ocean"]], return_counts=True)
+        main = str(f["lands"][ids[np.argmax(n_)]]) if len(ids) and ids[np.argmax(n_)] < len(f["lands"]) else ""
+        if main in cfc.get("lands", []):
+            cs = coast_on_crop(x0, z0, f["h"].shape, dx, fcfg)
+    s_out = SO.build(f, cfg=scfg, coast=cs)
     t_soil = time.time() - t0
     vcfg = veg_cfg(fcfg)
     vf = {k: f[k] for k in ("h", "ocean", "rain", "temp", "runoff", "q", "surf", "sed", "units", "riv_class", "riv_lake", "lat")}
     vf["recv"] = remap_recv(ld("recv"), nx_w, r0, c0, shape)
     vf["riv_class_names"] = np.array(meta["riv_class_names"])
     vf["unit_names"] = VG.unit_names()
-    for k in ("pre_twi", "pre_hand", "pre_qs", "pre_closed", "pre_dist_sea", "pre_shore_open", "pre_salt", "pre_open_water"):
+    for k in ("pre_twi", "pre_hand", "pre_qs", "pre_closed", "pre_dist_sea", "pre_shore_open", "pre_salt", "pre_open_water",
+              "pre_cold"):
         if k in have:
             vf[k] = ld(k)
     large = VG.large_from_l0(x0, z0, dx, shape, cfg=vcfg)

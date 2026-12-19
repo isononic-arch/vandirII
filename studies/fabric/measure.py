@@ -301,3 +301,88 @@ def knobs(h, sea, lake=None, dx=DX, win_m=150.0, trend_m=600.0, max_deg=8.0, min
     hp = z - ndi.gaussian_filter(z, 50 / dx)            # knob-scale relief (under about 300 m), free of local tilt
     return dict(area_km2=round(float(area), 2), knob_rms_m=round(float(d[gentle].std()), 2), knob_hp_m=round(float(hp[gentle].std()), 2),
                 relief_150_m=round(float(np.median(loc[gentle])), 2), tops_per_km2=round(float(tops.sum() / area), 1))
+
+
+def ribs_measure(h2, sea2, dx=2.0, win_m=512.0, band=(8.0, 80.0), max_deg=12.0):
+    """Low rock ribs on scoured gentle ground, from fine (2 m) data: in windows of win_m on gentle land, the band-passed
+    relief (between band metres) gives rib height (rms, and the 90th percentile of crest-to-trough over 30 m); its 2D
+    spectrum gives the dominant spacing (peak of power x wavenumber in the band), the grain (direction of the crests)
+    and the anisotropy (power across the grain over power along it)."""
+    z = np.where(sea2, np.nan, h2).astype(float)
+    land = np.isfinite(z)
+    zf = np.where(land, z, np.nanmedian(z))
+    zs = ndi.gaussian_filter(zf, 60 / dx)
+    gy, gx = np.gradient(zs, dx)
+    gentle = land & (np.degrees(np.arctan(np.hypot(gx, gy))) < max_deg)
+    hb = ndi.gaussian_filter(zf, 1.0) - ndi.gaussian_filter(zf, band[1] / 2.5 / dx)
+    n = int(win_m / dx)
+    ky = np.fft.fftfreq(n, dx)[:, None]
+    kx = np.fft.fftfreq(n, dx)[None, :]
+    K = np.hypot(kx, ky)
+    ang = np.degrees(np.arctan2(ky, kx)) % 180                       # direction of the wave vector (across the crests)
+    inb = (K >= 1 / band[1]) & (K <= 1 / band[0])
+    w = np.outer(np.hanning(n), np.hanning(n))
+    rows = []
+    for i in range(0, z.shape[0] - n + 1, n // 2):
+        for j in range(0, z.shape[1] - n + 1, n // 2):
+            g = gentle[i:i + n, j:j + n]
+            if g.mean() < 0.8:
+                continue
+            a = hb[i:i + n, j:j + n]
+            P = np.abs(np.fft.fft2((a - a.mean()) * w)) ** 2
+            # spacing: wavelength of the peak of power x k in the band
+            kb = np.logspace(np.log10(1 / band[1]), np.log10(1 / band[0]), 16)
+            idx = np.digitize(K, kb)
+            pk = np.array([(P * K)[idx == q].mean() if (idx == q).any() else 0 for q in range(1, 16)])
+            kc = np.sqrt(kb[1:] * kb[:-1])
+            spacing = 1 / kc[int(np.argmax(pk))]
+            # grain: direction bins of in-band power
+            ab = np.linspace(0, 180, 19)
+            pa = np.array([P[inb & (ang >= ab[q]) & (ang < ab[q + 1])].sum() for q in range(18)])
+            q = int(np.argmax(pa))
+            across = 0.5 * (ab[q] + ab[q + 1])
+            perp = pa[(q + 9) % 18]
+            rows.append(dict(spacing_m=spacing, rms_m=float(a[g].std()),
+                             relief_p90_m=float(np.percentile((ndi.maximum_filter(a, int(30 / dx)) - ndi.minimum_filter(a, int(30 / dx)))[g], 90)),
+                             crest_az_deg=float((90 - across + 90) % 180), aniso=float(pa[q] / max(perp, 1e-9))))
+    if not rows:
+        return dict(windows=0)
+    f = lambda k: round(float(np.median([r[k] for r in rows])), 2)
+    return dict(windows=len(rows), spacing_m=f("spacing_m"), rms_m=f("rms_m"), relief30_p90_m=f("relief_p90_m"),
+                crest_az_deg=f("crest_az_deg"), aniso=f("aniso"))
+
+
+def rib_crests(h2, sea2, crest_az_deg, dx=2.0, band=(4.0, 40.0), max_deg=12.0, prom=0.5, n_lines=300, seed=3):
+    """Rib spacing and height by counting crests: profiles across the grain (perpendicular to crest_az_deg, the crests'
+    compass direction) on gentle land, through the relief band-passed between band metres; a crest stands at least prom
+    above the lower of the troughs on either side. Returns median and quartiles of spacing and height (m)."""
+    from scipy.signal import find_peaks
+    z = np.where(sea2 | ~np.isfinite(h2), np.nan, h2).astype(float)
+    land = np.isfinite(z)
+    zf = np.where(land, z, np.nanmedian(z))
+    hb = ndi.gaussian_filter(zf, band[0] / 4 / dx) - ndi.gaussian_filter(zf, band[1] / 2.5 / dx)
+    zs = ndi.gaussian_filter(zf, 60 / dx)
+    gy, gx = np.gradient(zs, dx)
+    gentle = land & (np.degrees(np.arctan(np.hypot(gx, gy))) < max_deg)
+    a = np.deg2rad(crest_az_deg)
+    ux, uy = np.cos(a), np.sin(a)                     # across the crests (compass: crest along (sin a, -cos a))
+    rng = np.random.default_rng(seed)
+    L = int(400 / dx)
+    sp, ht = [], []
+    cand = np.argwhere(gentle[L:-L, L:-L]) + L
+    for (i, j) in cand[rng.choice(len(cand), min(n_lines, len(cand)), replace=False)]:
+        t = np.arange(-L, L)
+        rr, cc = i - t * uy, j + t * ux
+        prof = ndi.map_coordinates(hb, [rr, cc], order=1)
+        ok = ndi.map_coordinates(gentle.astype(float), [rr, cc], order=0) > 0.5
+        if ok.mean() < 0.9:
+            continue
+        pk, pr = find_peaks(prof, prominence=prom)
+        if len(pk) >= 2:
+            sp.extend(np.diff(pk) * dx)
+            ht.extend(pr["prominences"])
+    sp, ht = np.array(sp), np.array(ht)
+    if not len(sp):
+        return dict(crests=0)
+    q = lambda a: [round(float(x), 1) for x in np.percentile(a, [25, 50, 75])]
+    return dict(crests=int(len(ht)), spacing_m_q=q(sp), height_m_q=q(ht))
