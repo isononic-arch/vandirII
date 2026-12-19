@@ -1865,6 +1865,29 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   drape_m: 6.0                    # mud fills narrow low-stand channels on drowned floors by up to this much
   drape_width_m: 64               # ... channels narrower than this
   drape_below_m: 2.0              # ... on sea floor deeper than this
+  # Third cut of 19 December (PROPOSAL, studies/region/README.md "Third cut"):
+  relief:                         # fine relief from process (the fine-relief study's candidate A) after the 64 -> 8 m refinement
+    enabled: true
+    years: 120000                 # model years at the long-term sea level; with k_factor this stands for about a million years
+    dt: 500
+    nudge_every: 10               # steps between recomputing the pin's uplift field
+    k_factor: 10.0                # erodibility x this on hillsides and small valleys ...
+    k_fade_km2: [0.3, 3.0]        # ... fading to x1 between these 64 m drainage areas (trunk rivers were graded at 64 m)
+    a_ch_m2: 2000                 # channel heads (runoff-weighted area); below it creep and slope failure shape the ground
+    kd: 0.01                      # soil creep, m2/yr, nonlinear with
+    nl_creep: 1.0                 # ... critical slope = this x the 8 m failure slope (sc8_deg in config/relief.yaml)
+    a_lat_km2: 0.3                # bank erosion and floodplains from this drainage area up
+    in_sea_cycle: true            # keep the 8 m failure angles, channel heads, nonlinear creep and faded k in the sea-level cycle
+    sc_floor_factor: 1.1          # the 8 m failure slope is never gentler than 1.1 x the 64 m ground's own slope there (West's range
+                                  # stands at a median 44.5 degrees above 1,000 m at 64 m; the per-rock angles alone chopped it down)
+  pin_as_uplift: true             # the long-wavelength pin applied as slow uplift or sinking over each chunk of steps, not at once
+  pin_memory: 0.5                 # ... with memory: the uplift also keeps up with the erosion it met in earlier chunks (0 = plain relaxation)
+  pin_years: 5000                 # ... recomputed this often in the sea-level cycle (the relief stage: every relief.nudge_every steps)
+  nudge_sigma_m: 250              # ... wavelengths over about 1.3 km (a 250 m Gaussian) are pinned in the relief stage and the cycle
+  open_rim: true                  # the box's outer cells follow the cell inside them (no fixed edge damming rivers)
+  clean_up: true                  # last drainage clean-up instead of the graded fill: hollows under clean_depth_m deep or
+  clean_depth_m: 3.0              # ... clean_area_m2 filled (priority-flood + epsilon); deeper, larger ones and lakes with a
+  clean_area_m2: 5000             # ... cause (64 m lakes, ice) stay
   ice_overrides:                  # ice-step sizes set for 64 m cells, re-set for the 32 m ice grid
     fail_deg: 56                  # walls freed of ice stand steeper on finer cells (52 at 64 m; the 8 m pass uses 1.5 x the tangent)
     drumlin_len_m: 450            # real drumlins: 250 to 1,000 m long, 100 to 300 m wide (Clew Bay, Boston Harbor)
