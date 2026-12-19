@@ -166,6 +166,24 @@ Merged on 19 December (9e1bb18): the 8 m FOURTH cut (`studies/region/README.md` 
   be 20 to 25), and the 64 m map's own 90th-percentile slope on the range is 34 degrees; the 8 m pass cannot undo
   either.
 
+Merged on 19 December (e8b9933): iteration 1's fixes to the 8 m pass, and the first of West's six tiles checked
+(`out/region/L1_west_1_v4.npz`, box -94,-72,-46,-23; 212 tests).
+- A river entering a tile now puts its water four 64 m cells down its own 64 m course (`region.inflow_steps`),
+  with a check (`python3 -m studies.region.inflow_check`). `west_1` was built before it: every inflow there is a
+  creek of 0.02 to 0.05 m3/s, so it was not re-run. `west_2` started before the fix; its inflows are measured when
+  it ends and it is re-run if a trunk over 1 m3/s was starved. Tiles 3 to 6 have the fix.
+- The ice context box stops at the map edge on every side (tiles south of y 117 failed before).
+- Summit clip (`region.summit_clip`): no 8 m ground above 1.008 x the 64 m summit within a kilometre. `west_1` had
+  a 16-cell spire 2.2 % above its summit; the tile is re-finished from its sea state after `west_2` (old files kept
+  as `*_first`). It is a hard cut: look for a flat table on that spire.
+- Channel heads at 18 degrees (was 25), hard beds that vary in thickness and pinch out, the mosaic
+  (`python3 -m sim.region mosaic OUT --box ... L1...`).
+- `west_1` on the harbour box: narrows 755 m (64 m: 776), basin 16.48 km2 (16.51), no strait (lowest pass 261 m),
+  summits +0.4 to +0.8 %, trunk flow 1.08 of the 64 m map, gentle ground 70.3 % under 5 degrees, slope median 24.4
+  and 90th percentile 43.6 (real 36 to 40: still open), drainage density 5.49 per km (real 5.6 to 7.0), the
+  0.68 km2 lake at 34.0 m (64 m: 34.0). 69 minutes, 7.5 GB.
+- `strait_check` now needs a far water body of 1 km2 or more (rock pools fooled it).
+
 Merged on 19 December: the West test tile as blocks (`python3 -m render.tile write|verify|pictures`, settings in
 `config/tile.yaml`, notes in `studies/tile/README.md`; 4 x 4 km on the harbour's south shore, 100 region files,
 540 MiB, written in 396 s; read back correct in our decoder and in Paper 26.3-277). The hand-over sent to Nick
@@ -240,7 +258,7 @@ Side sessions' first tiles, reviewed by the lead by 13:35 UTC on 19 December (no
 - Found by West's water session, 14:13 UTC: `place_inflow` in `sim/region.py` puts each river entering a tile on the
   lowest 8 m cell of the first 64 m cell, which need not lie on the 64 m flow path. On the dry-side tile 1.36 m3/s
   went 12 km south to another mouth and the real valley carried 4 to 9 % of its flow. The West ground worker is
-  measuring this on `west_1` and fixing it; until it is in, every tile cut by a river at its edge is suspect.
+  fixed it (e8b9933, above); tiles of any land built before that commit and cut by a river at an edge are suspect.
 - West's coast (50033af, third cut, not passed): open shores too ragged, sausage spits, 24 tombolos. Lead's ruling:
   the 8 m coast pass keeps its own wave-exposure scale (real Pacific 30 to 45 kW/m); `config/coast.yaml` untouched.
 
