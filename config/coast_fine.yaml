@@ -75,7 +75,11 @@ platform:
   outer_drop: 0.08
   cut_share: 0.8             # where the foot is deeper than max_fill_m, the cliff retreats over up to this share of the full width ...
   cut_exposure: [0.3, 0.8]   # ... on shores this exposed (0 to 1), fully above the second
-  keep_body: 3.0             # land bodies narrower than this many cut widths are not cut (no neck of the mainland is cut through)           # gradient of the step from the platform's edge down to the old floor
+  keep_body: 3.0             # land bodies narrower than this many cut widths are not cut (no neck of the mainland is cut through)
+  edge_smooth_m: 80          # headlands are cut hardest: the cliff foot is the shore blurred over this (Gaussian sigma) moved inland
+                             # by the cut width, so thin spurs are planed whole; 0 = the old rule (offset of the old shore, keep_body)
+  max_reach: 3.0             # no cut reaches further than this many cut widths from the old waterline
+  stack_keep_m2: 5000        # pieces of the mainland left standing on the platform smaller than this stay as stacks (no undo)
 
 stacks:
   min_share: 0.25            # stacks share (jointed hard cliff under big storm waves) at which stacks may stand

@@ -124,3 +124,32 @@ def test_creek_trees_grow_headward_and_branch():
     lens = [np.hypot(np.diff(P[:, 0]), np.diff(P[:, 1])).sum() for P in lines]
     assert max(lens) > 3 * c["stop_m"]
     assert all(P.shape[1] == 5 for P in lines)
+
+
+def test_retreat_planes_a_thin_spur_whole_on_an_exposed_cliffed_shore():
+    """Deep water at a basalt cliff under big waves: a spur 80 m wide is planed to platform along its length (headlands
+    are cut hardest), the knobbly straight cliff behind retreats to an even line, and the mainland stays one piece."""
+    T = _coast()
+    n = T["h"].shape[0]
+    shore = n // 3
+    h = T["h"]
+    h[:n // 2, :shore] = -20.0                                                 # plunging water at the cliff foot
+    h[40:50, shore - 40:shore] = 25.0                                          # a spur of the plateau out into it
+    for r in range(70, 110, 8):
+        h[r:r + 4, shore - 4:shore] = 22.0                                     # knobs 32 m wide on the straight cliff
+    T["ocean"] = h < 0
+    cfg, ccfg = CF.exposure_cfg(CO.load_cfg(), CF.load_cfg()), CF.load_cfg()
+    W = _waves(T, power=60.0, hs=3.0)
+    Td = dict(range_spring=np.full(h.shape, 3.5, np.float32), current_spring=np.zeros(h.shape, np.float32))
+    S = np.zeros((len(CF.CLASSES),) + h.shape, np.float32)
+    S[CF.CLASSES.index("cliff_hard")] = 1.0                                    # hard cliff all along (the recipe's job)
+    R = dict(shares_s=S, hard=np.ones(h.shape, np.float32))
+    h2, oc2, info = CF.retreat(h.copy(), T["ocean"].copy(), W, Td, R, cfg, ccfg, 8.0, log=lambda s: None)
+    assert info["retreat_km2"] > 0
+    assert oc2[45, shore - 30:shore - 5].all()                                 # the spur is planed whole, not notched
+    cliff_x = [int(np.argmax(~oc2[r, :])) for r in range(70, 110)]             # the cliff foot behind a straight shore
+    assert max(cliff_x) - min(cliff_x) <= 2 and min(cliff_x) > shore          # retreats, and evenly
+    from scipy import ndimage as ndi
+    lab, k = ndi.label(~oc2)
+    sz = np.bincount(lab.ravel())[1:]
+    assert (np.sort(sz)[:-1] * 64 < 5000).all()                                # no piece but stacks left off the mainland

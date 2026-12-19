@@ -847,76 +847,72 @@
     "sheltered": {
      "shares": {
       "all": {
-       "n": 5749,
-       "cliff": 0.102,
-       "steep": 0.215,
-       "low": 0.683,
-       "cliff_h_median": 95.7
+       "n": 5782,
+       "cliff": 0.1,
+       "steep": 0.214,
+       "low": 0.686,
+       "cliff_h_median": 96.2
       },
       "range front": {
-       "n": 3599,
-       "cliff": 0.149,
-       "steep": 0.24,
-       "low": 0.612,
+       "n": 3624,
+       "cliff": 0.147,
+       "steep": 0.237,
+       "low": 0.616,
        "cliff_h_median": 102.4
       },
       "lowland": {
-       "n": 2150,
-       "cliff": 0.024,
-       "steep": 0.174,
-       "low": 0.801,
-       "cliff_h_median": 32.2
+       "n": 2158,
+       "cliff": 0.022,
+       "steep": 0.175,
+       "low": 0.803,
+       "cliff_h_median": 33.0
       }
      },
      "roughness": {
-      "n": 199,
-      "median": 1.091
+      "n": 200,
+      "median": 1.088
      }
     },
     "partly": {
      "shares": {
       "all": {
-       "n": 431,
-       "cliff": 0.313,
-       "steep": 0.251,
-       "low": 0.436,
-       "cliff_h_median": 43.7
+       "n": 375,
+       "cliff": 0.251,
+       "steep": 0.259,
+       "low": 0.491,
+       "cliff_h_median": 48.2
       },
       "range front": {
-       "n": 223,
-       "cliff": 0.498,
-       "steep": 0.256,
-       "low": 0.247,
-       "cliff_h_median": 56.9
+       "n": 182,
+       "cliff": 0.379,
+       "steep": 0.319,
+       "low": 0.302,
+       "cliff_h_median": 113.5
       },
       "lowland": {
-       "n": 208,
-       "cliff": 0.115,
-       "steep": 0.245,
-       "low": 0.639,
-       "cliff_h_median": 37.7
+       "n": 193,
+       "cliff": 0.13,
+       "steep": 0.202,
+       "low": 0.668,
+       "cliff_h_median": 37.6
       }
      },
      "roughness": {
-      "n": 16,
-      "median": 1.136
+      "n": 15,
+      "median": 1.112
      }
     },
     "exposed": {
      "shares": {
       "all": {
-       "n": 37,
-       "cliff": 0.081,
-       "steep": 0.162,
-       "low": 0.757,
-       "cliff_h_median": 23.8
+       "n": 21,
+       "cliff": 0.0,
+       "steep": 0.0,
+       "low": 1.0,
+       "cliff_h_median": null
       },
       "range front": {
-       "n": 20,
-       "cliff": 0.15,
-       "steep": 0.3,
-       "low": 0.55,
-       "cliff_h_median": 23.8
+       "n": 4
       },
       "lowland": {
        "n": 17,
@@ -927,37 +923,37 @@
       }
      },
      "roughness": {
-      "n": 1,
-      "median": 1.228
+      "n": 0,
+      "median": null
      }
     },
     "open (partly + exposed)": {
      "shares": {
       "all": {
-       "n": 468,
-       "cliff": 0.295,
-       "steep": 0.244,
-       "low": 0.462,
-       "cliff_h_median": 43.5
+       "n": 396,
+       "cliff": 0.237,
+       "steep": 0.245,
+       "low": 0.518,
+       "cliff_h_median": 48.2
       },
       "range front": {
-       "n": 243,
-       "cliff": 0.469,
-       "steep": 0.259,
-       "low": 0.272,
-       "cliff_h_median": 47.8
+       "n": 186,
+       "cliff": 0.371,
+       "steep": 0.312,
+       "low": 0.317,
+       "cliff_h_median": 113.5
       },
       "lowland": {
-       "n": 225,
-       "cliff": 0.107,
-       "steep": 0.227,
-       "low": 0.667,
-       "cliff_h_median": 37.7
+       "n": 210,
+       "cliff": 0.119,
+       "steep": 0.186,
+       "low": 0.695,
+       "cliff_h_median": 37.6
       }
      },
      "roughness": {
-      "n": 17,
-      "median": 1.155
+      "n": 15,
+      "median": 1.112
      }
     }
    }

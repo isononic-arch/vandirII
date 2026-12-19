@@ -344,6 +344,184 @@
     "median": 1.054
    }
   },
+  "goldstream": {
+   "expo": "sheltered",
+   "note": "Goldstream estuary at the head of Saanich Inlet",
+   "shares": {
+    "all": {
+     "n": 114,
+     "cliff": 0.263,
+     "steep": 0.579,
+     "low": 0.158,
+     "cliff_h_median": 113.2
+    },
+    "range front": {
+     "n": 114,
+     "cliff": 0.263,
+     "steep": 0.579,
+     "low": 0.158,
+     "cliff_h_median": 113.2
+    },
+    "lowland": {
+     "n": 0
+    }
+   },
+   "roughness": {
+    "n": 5,
+    "median": 1.362
+   }
+  },
+  "cowichan": {
+   "expo": "sheltered",
+   "note": "Cowichan Bay: the Cowichan and Koksilah delta",
+   "shares": {
+    "all": {
+     "n": 540,
+     "cliff": 0.115,
+     "steep": 0.219,
+     "low": 0.667,
+     "cliff_h_median": 146.7
+    },
+    "range front": {
+     "n": 257,
+     "cliff": 0.21,
+     "steep": 0.362,
+     "low": 0.428,
+     "cliff_h_median": 172.4
+    },
+    "lowland": {
+     "n": 283,
+     "cliff": 0.028,
+     "steep": 0.088,
+     "low": 0.883,
+     "cliff_h_median": 55.6
+    }
+   },
+   "roughness": {
+    "n": 27,
+    "median": 1.628
+   }
+  },
+  "nanaimo_estuary": {
+   "expo": "sheltered",
+   "note": "Nanaimo River estuary",
+   "shares": {
+    "all": {
+     "n": 723,
+     "cliff": 0.084,
+     "steep": 0.35,
+     "low": 0.566,
+     "cliff_h_median": 99.5
+    },
+    "range front": {
+     "n": 52,
+     "cliff": 0.885,
+     "steep": 0.115,
+     "low": 0.0,
+     "cliff_h_median": 116.3
+    },
+    "lowland": {
+     "n": 671,
+     "cliff": 0.022,
+     "steep": 0.368,
+     "low": 0.61,
+     "cliff_h_median": 37.5
+    }
+   },
+   "roughness": {
+    "n": 38,
+    "median": 1.828
+   }
+  },
+  "squamish": {
+   "expo": "sheltered",
+   "note": "Squamish estuary at the head of Howe Sound",
+   "shares": {
+    "all": {
+     "n": 411,
+     "cliff": 0.192,
+     "steep": 0.348,
+     "low": 0.46,
+     "cliff_h_median": 289.7
+    },
+    "range front": {
+     "n": 388,
+     "cliff": 0.204,
+     "steep": 0.353,
+     "low": 0.443,
+     "cliff_h_median": 289.7
+    },
+    "lowland": {
+     "n": 23,
+     "cliff": 0.0,
+     "steep": 0.261,
+     "low": 0.739,
+     "cliff_h_median": null
+    }
+   },
+   "roughness": {
+    "n": 22,
+    "median": 1.576
+   }
+  },
+  "skokomish": {
+   "expo": "sheltered",
+   "note": "Skokomish delta at the head of Hood Canal (lidar)",
+   "shares": {
+    "all": {
+     "n": 845,
+     "cliff": 0.102,
+     "steep": 0.103,
+     "low": 0.795,
+     "cliff_h_median": 39.8
+    },
+    "range front": {
+     "n": 242,
+     "cliff": 0.062,
+     "steep": 0.112,
+     "low": 0.826,
+     "cliff_h_median": 32.7
+    },
+    "lowland": {
+     "n": 603,
+     "cliff": 0.118,
+     "steep": 0.1,
+     "low": 0.783,
+     "cliff_h_median": 41.4
+    }
+   },
+   "roughness": {
+    "n": 30,
+    "median": 1.189
+   }
+  },
+  "nisqually": {
+   "expo": "sheltered",
+   "note": "Nisqually delta, Puget Sound (lidar)",
+   "shares": {
+    "all": {
+     "n": 1502,
+     "cliff": 0.066,
+     "steep": 0.089,
+     "low": 0.845,
+     "cliff_h_median": 30.5
+    },
+    "range front": {
+     "n": 0
+    },
+    "lowland": {
+     "n": 1502,
+     "cliff": 0.066,
+     "steep": 0.089,
+     "low": 0.845,
+     "cliff_h_median": 30.5
+    }
+   },
+   "roughness": {
+    "n": 49,
+    "median": 1.127
+   }
+  },
   "dungeness": {
    "expo": "partly",
    "note": "Dungeness Spit, 8 km, under till bluffs 30 to 60 m",
@@ -657,76 +835,76 @@
     "sheltered": {
      "shares": {
       "all": {
-       "n": 7031,
-       "cliff": 0.156,
-       "steep": 0.224,
-       "low": 0.62,
-       "cliff_h_median": 95.4
+       "n": 6791,
+       "cliff": 0.153,
+       "steep": 0.231,
+       "low": 0.617,
+       "cliff_h_median": 97.8
       },
       "range front": {
-       "n": 5034,
-       "cliff": 0.21,
-       "steep": 0.253,
+       "n": 4932,
+       "cliff": 0.205,
+       "steep": 0.258,
        "low": 0.538,
-       "cliff_h_median": 97.1
+       "cliff_h_median": 99.4
       },
       "lowland": {
-       "n": 1997,
-       "cliff": 0.02,
-       "steep": 0.153,
-       "low": 0.828,
-       "cliff_h_median": 47.6
+       "n": 1859,
+       "cliff": 0.015,
+       "steep": 0.16,
+       "low": 0.826,
+       "cliff_h_median": 52.6
       }
      },
      "roughness": {
-      "n": 245,
-      "median": 1.146
+      "n": 237,
+      "median": 1.133
      }
     },
     "partly": {
      "shares": {
       "all": {
-       "n": 574,
-       "cliff": 0.552,
-       "steep": 0.179,
-       "low": 0.268,
-       "cliff_h_median": 80.9
+       "n": 514,
+       "cliff": 0.481,
+       "steep": 0.22,
+       "low": 0.3,
+       "cliff_h_median": 103.8
       },
       "range front": {
-       "n": 483,
-       "cliff": 0.607,
-       "steep": 0.172,
-       "low": 0.222,
-       "cliff_h_median": 89.1
+       "n": 445,
+       "cliff": 0.524,
+       "steep": 0.213,
+       "low": 0.263,
+       "cliff_h_median": 108.4
       },
       "lowland": {
-       "n": 91,
-       "cliff": 0.264,
-       "steep": 0.22,
-       "low": 0.516,
-       "cliff_h_median": 39.1
+       "n": 69,
+       "cliff": 0.203,
+       "steep": 0.261,
+       "low": 0.536,
+       "cliff_h_median": 37.2
       }
      },
      "roughness": {
-      "n": 23,
-      "median": 1.14
+      "n": 21,
+      "median": 1.115
      }
     },
     "exposed": {
      "shares": {
       "all": {
-       "n": 28,
-       "cliff": 0.25,
-       "steep": 0.321,
-       "low": 0.429,
-       "cliff_h_median": 47.7
+       "n": 16,
+       "cliff": 0.0,
+       "steep": 0.5,
+       "low": 0.5,
+       "cliff_h_median": null
       },
       "range front": {
-       "n": 28,
-       "cliff": 0.25,
-       "steep": 0.321,
-       "low": 0.429,
-       "cliff_h_median": 47.7
+       "n": 16,
+       "cliff": 0.0,
+       "steep": 0.5,
+       "low": 0.5,
+       "cliff_h_median": null
       },
       "lowland": {
        "n": 0
@@ -734,317 +912,36 @@
      },
      "roughness": {
       "n": 1,
-      "median": 1.069
+      "median": 1.151
      }
     },
     "open (partly + exposed)": {
      "shares": {
       "all": {
-       "n": 602,
-       "cliff": 0.538,
-       "steep": 0.186,
-       "low": 0.276,
-       "cliff_h_median": 79.7
+       "n": 530,
+       "cliff": 0.466,
+       "steep": 0.228,
+       "low": 0.306,
+       "cliff_h_median": 103.8
       },
       "range front": {
-       "n": 511,
-       "cliff": 0.587,
-       "steep": 0.18,
-       "low": 0.233,
-       "cliff_h_median": 86.9
+       "n": 461,
+       "cliff": 0.505,
+       "steep": 0.223,
+       "low": 0.271,
+       "cliff_h_median": 108.4
       },
       "lowland": {
-       "n": 91,
-       "cliff": 0.264,
-       "steep": 0.22,
-       "low": 0.516,
-       "cliff_h_median": 39.1
+       "n": 69,
+       "cliff": 0.203,
+       "steep": 0.261,
+       "low": 0.536,
+       "cliff_h_median": 37.2
       }
      },
      "roughness": {
-      "n": 24,
-      "median": 1.13
-     }
-    }
-   }
-  },
-  {
-   "tile": "L1_range_coast4_coast.npz",
-   "64 m map": {
-    "sheltered": {
-     "shares": {
-      "all": {
-       "n": 1845,
-       "cliff": 0.007,
-       "steep": 0.15,
-       "low": 0.843,
-       "cliff_h_median": 56.4
-      },
-      "range front": {
-       "n": 999,
-       "cliff": 0.013,
-       "steep": 0.137,
-       "low": 0.85,
-       "cliff_h_median": 56.4
-      },
-      "lowland": {
-       "n": 846,
-       "cliff": 0.0,
-       "steep": 0.164,
-       "low": 0.836,
-       "cliff_h_median": null
-      }
-     },
-     "roughness": {
-      "n": 60,
-      "median": 1.044
-     }
-    },
-    "partly": {
-     "shares": {
-      "all": {
-       "n": 8
-      },
-      "range front": {
-       "n": 0
-      },
-      "lowland": {
-       "n": 8
-      }
-     },
-     "roughness": {
-      "n": 0,
-      "median": null
-     }
-    },
-    "exposed": {
-     "shares": {
-      "all": {
-       "n": 0
-      },
-      "range front": {
-       "n": 0
-      },
-      "lowland": {
-       "n": 0
-      }
-     },
-     "roughness": {
-      "n": 0,
-      "median": null
-     }
-    },
-    "open (partly + exposed)": {
-     "shares": {
-      "all": {
-       "n": 8
-      },
-      "range front": {
-       "n": 0
-      },
-      "lowland": {
-       "n": 8
-      }
-     },
-     "roughness": {
-      "n": 0,
-      "median": null
-     }
-    }
-   },
-   "8 m ground": {
-    "sheltered": {
-     "shares": {
-      "all": {
-       "n": 2027,
-       "cliff": 0.005,
-       "steep": 0.067,
-       "low": 0.928,
-       "cliff_h_median": 127.0
-      },
-      "range front": {
-       "n": 1219,
-       "cliff": 0.008,
-       "steep": 0.066,
-       "low": 0.926,
-       "cliff_h_median": 130.9
-      },
-      "lowland": {
-       "n": 808,
-       "cliff": 0.001,
-       "steep": 0.068,
-       "low": 0.931,
-       "cliff_h_median": 16.0
-      }
-     },
-     "roughness": {
-      "n": 74,
-      "median": 1.048
-     }
-    },
-    "partly": {
-     "shares": {
-      "all": {
-       "n": 18,
-       "cliff": 0.0,
-       "steep": 0.611,
-       "low": 0.389,
-       "cliff_h_median": null
-      },
-      "range front": {
-       "n": 0
-      },
-      "lowland": {
-       "n": 18,
-       "cliff": 0.0,
-       "steep": 0.611,
-       "low": 0.389,
-       "cliff_h_median": null
-      }
-     },
-     "roughness": {
-      "n": 0,
-      "median": null
-     }
-    },
-    "exposed": {
-     "shares": {
-      "all": {
-       "n": 0
-      },
-      "range front": {
-       "n": 0
-      },
-      "lowland": {
-       "n": 0
-      }
-     },
-     "roughness": {
-      "n": 0,
-      "median": null
-     }
-    },
-    "open (partly + exposed)": {
-     "shares": {
-      "all": {
-       "n": 18,
-       "cliff": 0.0,
-       "steep": 0.611,
-       "low": 0.389,
-       "cliff_h_median": null
-      },
-      "range front": {
-       "n": 0
-      },
-      "lowland": {
-       "n": 18,
-       "cliff": 0.0,
-       "steep": 0.611,
-       "low": 0.389,
-       "cliff_h_median": null
-      }
-     },
-     "roughness": {
-      "n": 0,
-      "median": null
-     }
-    }
-   },
-   "8 m after the coast pass": {
-    "sheltered": {
-     "shares": {
-      "all": {
-       "n": 2057,
-       "cliff": 0.009,
-       "steep": 0.074,
-       "low": 0.916,
-       "cliff_h_median": 27.4
-      },
-      "range front": {
-       "n": 1249,
-       "cliff": 0.008,
-       "steep": 0.066,
-       "low": 0.926,
-       "cliff_h_median": 130.9
-      },
-      "lowland": {
-       "n": 808,
-       "cliff": 0.011,
-       "steep": 0.088,
-       "low": 0.901,
-       "cliff_h_median": 22.4
-      }
-     },
-     "roughness": {
-      "n": 71,
-      "median": 1.041
-     }
-    },
-    "partly": {
-     "shares": {
-      "all": {
-       "n": 18,
-       "cliff": 0.056,
-       "steep": 0.556,
-       "low": 0.389,
-       "cliff_h_median": 30.1
-      },
-      "range front": {
-       "n": 0
-      },
-      "lowland": {
-       "n": 18,
-       "cliff": 0.056,
-       "steep": 0.556,
-       "low": 0.389,
-       "cliff_h_median": 30.1
-      }
-     },
-     "roughness": {
-      "n": 0,
-      "median": null
-     }
-    },
-    "exposed": {
-     "shares": {
-      "all": {
-       "n": 0
-      },
-      "range front": {
-       "n": 0
-      },
-      "lowland": {
-       "n": 0
-      }
-     },
-     "roughness": {
-      "n": 0,
-      "median": null
-     }
-    },
-    "open (partly + exposed)": {
-     "shares": {
-      "all": {
-       "n": 18,
-       "cliff": 0.056,
-       "steep": 0.556,
-       "low": 0.389,
-       "cliff_h_median": 30.1
-      },
-      "range front": {
-       "n": 0
-      },
-      "lowland": {
-       "n": 18,
-       "cliff": 0.056,
-       "steep": 0.556,
-       "low": 0.389,
-       "cliff_h_median": 30.1
-      }
-     },
-     "roughness": {
-      "n": 0,
-      "median": null
+      "n": 22,
+      "median": 1.126
      }
     }
    }

@@ -916,7 +916,17 @@ def retreat(h, ocean, W, Td, R, cfg, ccfg, dx, log=print):
     cut_w = np.where(foot > pc["max_fill_m"], cut_w, 0.0)
     cut_w = ndi.gaussian_filter(cut_w.astype(np.float32), 3.0)            # the retreat varies smoothly along the shore
     body = ndi.maximum_filter(d_sea, size=2 * int(np.ceil(pc["cut_share"] * pc["width_m"]["soft"][1] * pc["keep_body"] / dx)) + 1)
-    cut = land & (d_sea <= cut_w) & (cut_w > dx) & (body >= pc["keep_body"] * np.maximum(cut_w, dx))
+    sig = pc.get("edge_smooth_m", 0) / dx
+    if sig > 0:
+        # waves refract on to headlands and cut them back hardest (the Olympic coast's Point of Arches: the points are
+        # planed to reef and stacks, the cliff line behind runs smooth). The cliff foot is the shore blurred over
+        # `edge_smooth_m`, moved inland by the cut width: a thin spur is planed whole to platform, coves are left be;
+        # no cut reaches further than `max_reach` cut widths from the old waterline. The mainland check below holds.
+        phi = (d_sea - ndi.distance_transform_edt(ocean) * dx).astype(np.float32)
+        phi = ndi.gaussian_filter(np.clip(phi, -4 * sig * dx, 4 * sig * dx), sig)
+        cut = land & (phi <= cut_w) & (cut_w > dx) & (d_sea <= pc.get("max_reach", 3.0) * cut_w)
+    else:
+        cut = land & (d_sea <= cut_w) & (cut_w > dx) & (body >= pc["keep_body"] * np.maximum(cut_w, dx))
     Rng = Td["range_spring"]
     lvl = (-0.05 * Rng - 0.3 * Rng * np.clip(1 - d_sea / np.maximum(cut_w, 1), 0, 1)).astype(np.float32)
     h2 = np.where(cut, np.minimum(h, lvl), h)
@@ -932,6 +942,9 @@ def retreat(h, ocean, W, Td, R, cfg, ccfg, dx, log=print):
         main0 = lab0 == np.argmax(sz0)
         main1 = lab == np.argmax(sz)
         lost = main0 & ~oc2 & ~main1
+        if sig > 0:                                     # small pieces left on the platform stand as stacks and reefs
+            sz_l = np.bincount(lab.ravel(), minlength=n + 1) * dx * dx
+            lost &= sz_l[lab] >= pc.get("stack_keep_m2", 5000)
         if lost.any():
             undo = ndi.binary_dilation(lost, iterations=int(pc["width_m"]["soft"][1] / dx)) & cut
             h2 = np.where(undo, h, h2)

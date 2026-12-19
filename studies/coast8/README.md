@@ -241,7 +241,17 @@ Tile `out/region/L1_west_4.npz` (lead's box) built in 113 min at 7.3 GB peak; th
 - Cliff settings tightened (exposure ≥ 0.5 for hard and soft rock, cliff share ≥ 0.5). Cliffed share of the open shore
   (`tables_west_4.json`): 64 m map 13%, 8 m ground 16%, after the pass 29.5% (range front 47%, lowland 11%).
   Sheltered shore 10%. Yardsticks: Olympic and Big Sur range fronts are mostly cliffed; Willapa lowland almost none.
-- Roughness (16 m over 128 m ruler) on the open shore: 1.08 on the 8 m ground, 1.155 after the pass; sheltered 1.09.
-  Still a FAIL: open shore should be smoother than sheltered (real mountain coasts 0.96–1.13). Next work item.
+- Roughness (16 m over 128 m ruler) on the open shore: 1.08 on the 8 m ground, 1.155 after the first pass; sheltered 1.09.
+  Cause found by drawing the roughest stretches (x -92 km, z -15 to -18): spurs of the 8 m relief 100 to 200 m wide ran
+  out into the swell; the platform cut followed each one at a set offset and spared the thin ones (`keep_body`), so the
+  cliff foot zig-zagged. New rule (`platform.edge_smooth_m` 80, `max_reach` 3, `stack_keep_m2` 5000): headlands are cut
+  hardest, as refraction does on the Olympic coast at Point of Arches. The cliff foot is the shore blurred over 80 m
+  and moved inland by the cut width; thin spurs are planed whole to platform; small pieces left on the platform stand
+  as stacks. After it: open median 1.112 (inside the real mountain coasts' 0.96 to 1.13), upper quartile 1.156 against
+  sheltered 1.173; on 500 m stretches open 1.032 against sheltered 1.063. At the 1 km median the open shore is still a
+  little rougher than the sheltered (1.112 against 1.088): partly fixed. Land -0.27%, mainland one piece, 8 of 8 islets.
+  Cliffed share of the open shore after it: 23.7% (range front 37%, lowland 12%); planed headlands count as platform.
+- Harbour tile with the new rule: narrows 760 m, basin 16.72 km², land -0.23%, 4 of 4 islets; roughness open 1.126
+  against sheltered 1.133 (pass).
 - Pictures: `west_4_64_vs_8_outer.jpg`, `west_4_64_vs_8_south.jpg`, `west_4_open_iso_*` (1.2 km and 500 m from the
   south-east, with water and drained, heights ×3). The drained floor beyond the cliffs reads spiky at ×3; also to check.
