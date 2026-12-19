@@ -301,6 +301,30 @@ picture only; nothing is written back.
 - **Karst density is unverifiable:** our dolines are within the real range of detected densities, but real small
   dolines are lost in the 25 m and 10 m data we compare with, so the density is not checked against the ground truth.
 
+## Round 5 (after the lead's 21:00 review)
+
+- **Straight slots (spot 2).** The thin north-south ruler lines in C were not the kernel's: both came from one
+  Caineville window (node x 34, y -2; source cell row 617, col 1367), the ruler-straight cliff rim of a mesa, turned
+  and laid as hillside texture. Every source window within 800 m of a straight run of strong curvature 600 m or longer
+  is now dropped (`transfer.straight_screen`, PROPOSAL: 78 of 1,800 windows, mostly Caineville's mesa rims and strike
+  ridge, a few cut banks on the Devils River). Spot 2 re-run: the lines are gone. The other straight slots are A's own
+  (21,300 of 22,147 straight-slot cells in C are slots in A too): the kernel's 45 and 90 degree valleys, grid grain's.
+  Slot counter: `python3 -m studies.east.slots file.npz` (real 10 m ground also scores: John Day 11,126 straight-slot
+  cells per 256 km2, so use it as before/after on one box).
+- **Seam.** Measured on the tiles' kept boxes (not their 4 km run margins), the two tiles agree within 1 m on 97.5 %
+  of the overlap and 98.4 % beyond 1 km of a box edge (target 98 %). The sea-level state before any East step gives
+  the same 97.5 %: East's steps add no disagreement. (Round 4's 77 % counted the run margins.)
+- **Dolines.** The uphill wall now rises smoothly over the outer half of the radius (round 4's cut left a circular step,
+  a ring in the hillshade), and no doline is placed where its own rim tilts more than 6 degrees across it (a closed bowl
+  there needs a cliff on its uphill wall). Test in tests/test_east8.py.
+- **Crater site (`studies/east/crater_site.py`, `pictures/crater_site.jpg`).** Scored every centre on a 40 m grid
+  within 1 km of spot B by the upslope catchment its footprint (1.3 radii) blocks and its mean slope. No plain or bench
+  exists there: spot B blocks 15.2 km2 on 7 degrees; the best three block 0.10 to 3.6 km2 but lie on 10 to 19 degree
+  hillsides with 310 to 540 m of relief under the footprint. Within 3 km the best is x 19.2, y 4.6 (2.7 km west):
+  4.1 degrees, 0.15 km2 blocked, 113 m of relief. Stopped here as the ruling says; the kernel ageing waits on the site.
+- Rim and bowl (round 4 stamp): ours 41.7 m above the old ground, bowl 158 m deep; Meteor 50 m above its plain and
+  170 m deep, Tswaing 33 and 99, Wolfe Creek 22 and 47, Lonar 27 and 176.
+
 ## Plan for all of East (measured)
 
 - 31 tiles of 16 km hold East's land (24 with more than 20 km2). Each is a 24 km box with its margin: on the third
