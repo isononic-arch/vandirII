@@ -61,68 +61,123 @@ From published sources (not measured here):
 - Dungeness Spit: about 8 km long, grown about 4.4 m a year to the north-east from 1855 to 1985
   ([NASA Earth Observatory](https://earthobservatory.nasa.gov/images/149674/dungeness-spit)).
 
-## First tile: the harbour (19 December, first look)
+## Tiles on the fourth cut (19 December, second round after the lead's reviews)
 
-Tile `out/region/L1_harbour.npz` (third cut, rebuilt on the agreed map: fingerprint SAME; narrows 739 m, basin
-16.69 km2, the same as the recorded third cut). Tide from `python3 -m sim.chain --tides` on the same map: spring range
-3.1 to 3.5 m along the tile's shores (New Vanton 3.5 m).
+Tiles `out/region/L1_harbour4.npz` (95 minutes, 6.5 GB) and `L1_range_coast4.npz` (51 minutes), built on the lead
+branch at 4436efe (fourth cut, inflow fix, summit clip); fingerprint SAME. Tide from `python3 -m sim.chain --tides`:
+spring range 3.1 to 3.5 m on the harbour tile, about 2.5 m on the range coast's south shore.
 
-| Check | Before the pass | After |
+What the pass does now, in order (`sim/coast_fine.py`):
+
+1. Waves on a 32 m grid of the whole map's sea with the tile's 8 m shoreline laid in. The ocean swell is the real NE
+   Pacific's (mean 3 m, storm 9 m), so the open west shore gets 25 to 45 kW/m (lead's ruling); exposure on the 64 m
+   chain's real-scale thresholds (5 and 25 kW/m). `config/coast.yaml` is unchanged.
+2. Coast types: the 64 m recipe on the 8 m ground, in blocks, smoothed along the shore.
+3. Islets of the 8 m ground with no cause go back under water as shoals: kept are islets on or beside land of the 64 m
+   map, islets of 0.05 km2 or more, and hard rock off an exposed shore within 600 m of the mainland (stacks, skerries).
+4. Platforms cut into exposed rock where the water at the foot is deep (the cliff has retreated across its bench),
+   the cut width smooth along the shore.
+5. The shore smoothed by exposure: the signed distance to the waterline is smoothed with a Gaussian 8 m wide on
+   sheltered shores and up to 120 m on exposed ones, blended continuously; small headlands are cut to platform, small
+   inlets filled to below spring high water (beach or flat). River mouths and fast tidal water stay open; the
+   mainland stays one piece; no sea pockets inside the land.
+6. Cliff faces built up on exposed rocky shores (hard and soft rock both need exposure 0.3 or more: sheltered shores
+   stay low); platforms laid in front where the foot is shallow; stacks on jointed hard rock.
+7. Beaches with a berm, a storm ridge on exposed shores and the Dean profile out to the closure depth; pocket beaches
+   in coves at valley mouths.
+8. Spits on the Dungeness pattern (narrow root, wider recurved tip, older recurves, crest 2 to 4 m above spring high
+   water, lagoon behind), only where the shore turns away down-drift over a shelf under 10 m; at most 3 per tile, 4 km
+   apart. Drift is capped by supply: 0.5 million m3/yr times the shore's sand supply. Tombolos only behind islets of
+   0.01 km2 or more within 1.5 of their own widths of the shore, with waves and sand at the gap.
+9. The floor off rocky shores drops away at 1:25 to 1:10 until it meets the 64 m map's floor (no intertidal shelf at
+   the foot of a mountain shore), blended by the flat score.
+10. Tidal flats: the quiet floor between low water and mean sea level, the floor down to low water minus 4 m lifted
+    towards low water and deeper floor (channels) left; edges are contours of the floor, not distances. Salt marsh on
+    low land joined to a flat shore, between mean high water neaps and springs; bare mud below neaps. Creeks routed on
+    the roughened flat and marsh.
+11. Classes: a cliff or platform class only where a face (35 degrees or more, 5 m or more of rise) or a platform
+    exists; majority-filtered.
+
+### Harbour tile
+
+| Check | Before the pass | After | Bar |
+|---|---|---|---|
+| Narrows | 758 m | 758 m | 700 to 780 m |
+| Water in the basin box | 16.72 km2 | 16.72 km2 | 16.4 to 16.8 km2 |
+| No strait (lowest pass, basin to the far sea) | 224.6 m | 224.6 m | |
+| Mainland in one piece | yes | yes (16 rocks under 0.001 km2 left standing off cut platforms) | |
+| Land area | 571.61 km2 | 570.67 km2 (-0.16 %) | within 1 % |
+| 64 m map islets on the tile | 11 (4 of them above water in the 8 m ground) | all 4 kept | |
+| Islets of the 8 m ground drowned | | 58 of 196 (0.47 km2) | |
+
+Built: platforms 1.37 km2 (0.50 cut into exposed rock), cliff faces 0.35 km2, beaches 1.67 km2, tidal flats 7.6 km2,
+salt marsh 0.69 km2, creeks 0.26 km2, 2 spits (430 and 620 m, 0.08 km2 each, drift 0.37 and 0.46 million m3/yr after
+the supply cap), no tombolos. Cost: 307 s, peak 8.4 GB.
+
+### Range coast tile
+
+Its shore is West's south coast on the channel to South-west: sheltered from the north-west swell (18 transects of
+partly exposed shore, none exposed). It holds no open west shore. Land 352.77 to 352.65 km2 (-0.03 %); both 64 m
+islets kept; flats 10.1 km2, marsh 1.39 km2 at the estuary and along the south shore, creeks 0.77 km2, 1 spit (700 m),
+no cliffs built. Cost: 181 s, 5.2 GB.
+
+### Roughness (studies/coast8/tables.py): 16 m ruler length over 128 m ruler length, per 1 km of waterline
+
+| | Sheltered | Open (partly + exposed) |
 |---|---|---|
-| Harbour narrows | 739 m | 739 m |
-| Water in the basin box | 16.69 km2 | 16.69 km2 |
-| West's mainland in one piece | yes | yes (13 rocks of under 0.001 km2 left standing off cut platforms: stacks) |
-| Land cut to platform | | 0.68 km2 |
-| New land (spits and bars) | | 0.33 km2 in all; 5 spits of 0.26 to 1.0 km, none over 0.1 km2; no tombolos |
+| 64 m map, harbour tile | 1.07 | 1.04 |
+| 8 m ground (fourth cut) | 1.16 | 1.16 |
+| After the coast pass | 1.15 | 1.13 |
+| Real open mountain and rocky coasts | | Lost Coast 0.96, La Push 1.00, Kalaloch 1.01, Paparoa 1.05, Big Sur 1.07, Olympic north 1.09, Acadia 1.13, Schoodic 1.20 |
+| Real coasts with wave-washed benches (lidar waterline crosses the rocks) | | Cannon Beach 1.39, Otter Rock 1.62, Cape Perpetua 1.87; Vancouver Island 1.98 (CDEM, 20 m) |
+| Real sheltered | Willapa 1.06, Padilla Bay 1.29, Dungeness 1.28 | |
 
-Shore profiles on the tile against the real places (same measure; exposure by our mean wave power, under 1.5 kW/m
-sheltered, 12 and over exposed; our open coast gets 10 to 20 kW/m from the shared wave model):
+Open shores now come out a little smoother than sheltered ones and at the top of the real open-coast range. Only 24
+open stretches of 1 km on the harbour tile, so the number moves by about 0.02 with small changes.
 
-| | Cliffed share | Cliff height median (p25 to p75) | Beach width median (p25 to p75) | Ground above low water, seaward, median (p75) |
-|---|---|---|---|---|
-| Ours, exposed and partly (1,051 transects) | 62 to 70 % (54 to 63 % before the pass) | 34 to 67 m (22 to 114) | 52 m (20 to 188) | 40 m (76) |
-| Ours, sheltered (9,983) | 16 % | 77 m (44 to 126) | 44 m (12 to 156) | 28 m (268) |
-| Real open coasts, Oregon and Olympic | 6 to 34 % | 28 to 62 m | 36 to 212 m | |
-| Real drowned rocky and mountain coasts, Maine and Big Sur | 0 to 91 % | 25 to 116 m | 12 to 84 m | |
-| Real sheltered, Willapa and Padilla | 2 to 13 % | 29 to 70 m | 32 to 40 m | flats a few hundred m to 1 km (Willapa) |
+### Cliffed share (a, b, c of the lead's review)
 
-Built: cliffs 0.79 km2, platforms 2.22 km2 (0.68 of it cut into exposed rock), 54 stacks, beaches 2.76 km2 (pocket
-beaches in coves included), tidal flats 2.11 km2, salt marsh 3.75 km2, creeks 0.44 km2.
+Definitions: cliff, a face of 35 degrees or more over 16 m within 80 m of the waterline with 5 m or more of rise;
+steep rocky shore, 20 to 35 degrees; low shore, gentler. Range front: ground within 1 km inland reaches 150 m.
 
-Cost: the coast pass about 300 s (waves 4 s, coast types 190 s in blocks at 4.1 GB, landforms 45 s), peak 8.3 GB. The
-8 m tile itself 112 minutes and 7.2 GB, sharing the machine with the tide solve (87 minutes).
+| Open shore of the harbour tile | Cliff | Steep rocky | Low | Range front: cliff | Lowland: cliff |
+|---|---|---|---|---|---|
+| 64 m map | 14 % | 44 % | 42 % | 17 % | 0 % |
+| 8 m ground (fourth cut) | 39 % | 35 % | 26 % | 46 % | 8 % |
+| After the coast pass | 54 % | 19 % | 28 % | 59 % | 26 % |
 
-## Second tile: the range coast (West's south shore)
+| Real (6 to 12 km windows, 8 m) | Cliff | Steep rocky | Low | Range front: cliff | Lowland: cliff |
+|---|---|---|---|---|---|
+| Big Sur | 91 % | 4 % | 5 % | 91 % | |
+| Lost Coast (King Range) | 65 % | 28 % | 7 % | 65 % | |
+| Olympic coast north (Point of Arches) | 50 % | 25 % | 26 % | | 50 % |
+| Kalaloch | 34 % | 48 % | 18 % | 35 % | 18 % |
+| Otter Rock | 26 % | 13 % | 62 % | 30 % | 11 % |
+| Acadia, Maine | 24 % | 56 % | 20 % | 12 % | 32 % |
+| La Push | 17 % | 9 % | 74 % | | 17 % |
+| Cape Perpetua | 11 % | 15 % | 74 % | 11 % | |
+| Cannon Beach | 6 % | 3 % | 92 % | 8 % | 5 % |
+| Vancouver Island, Carmanah (CDEM 20 m, smooths cliffs) | 5 % | 48 % | 47 % | | 5 % |
+| Paparoa at Punakaiki (coastal plain) | 0 % | 0 % | 99 % | 0 % | 0 % |
+| Schoodic Point | 0 % | 11 % | 90 % | | 0 % |
 
-`python3 -m sim.region west range_coast range_coast` (45 minutes, 4.1 GB), then the pass (172 s, 5.1 GB). Its shore is
-West's south coast on the channel to South-west, sheltered from the north-west swell (no exposed shore; 82 partly
-exposed transects).
-
-| | Cliffed share | Cliff height median | Beach width median (p25 to p75) | Ground above low water, seaward, median (p75) |
-|---|---|---|---|---|
-| Ours, partly exposed (82) | 40 % | 36 m | 28 m (20 to 170) | 20 m (32) |
-| Ours, sheltered (2,556) | 2 % | 36 m | 84 m (20 to 260) | 48 m (437) |
-
-Built: tidal flats 3.55 km2 and salt marsh 2.76 km2 at the estuary on the south coast (the marsh follows the valley
-floor up to spring high water, as on Willapa's rivers), 2 spits (0.55 and 1.3 km), creeks 0.46 km2.
+So: the 64 m map's open shore is 14 % cliffed; the 8 m ground raises it to 39 % (the fourth cut's steep faces at the
+shore), and the coast pass to 54 % (cliff faces built on exposed rock). On range fronts 59 % sits between the Olympic
+coast north (50 %) and the Lost Coast (65 %); on lowland 26 % between La Push (17 %) and Acadia (32 %). Both inside
+the real range of range coasts; the pass's own share of it is 15 points.
 
 Pictures (`pictures/`): `harbour_64_vs_8_*.jpg` and `range_64_vs_8_estuary.jpg` (the 64 m coast types beside the 8 m
-pass), `harbour_oblique_*.jpg` and `range_oblique_*.jpg` (3/4 views at true scale), `harbour_vs_real.jpg` (ours beside
-Big Sur, Otter Rock, Acadia and Padilla Bay, 3 km squares, same colours), `before_after_*`, `classes_*`, `exposure_*`
-for the outer coast.
+pass; `knob_and_nw_island` for the boxy 64 m edges), `harbour_oblique_*.jpg` and `range_oblique_estuary.jpg` (3/4 views
+at true scale), `harbour_vs_real.jpg` (the same four panels beside Big Sur, Otter Rock, Acadia, Padilla Bay and
+Vancouver Island).
 
-What a geologist would not believe yet:
+What a geologist would still not believe:
 
-- The open coast is too steep for Oregon: about two thirds of it is a face of 35 degrees or more, against 6 to 34 % in
-  Oregon and on the Olympic coast. Most of this is the 8 m ground itself (54 to 63 % before the pass), whose hillsides
-  plunge into the sea at their failure angle. It sits inside the real range only if West is read as a drowned
-  mountain coast (Big Sur 91 %), not as Oregon's terraces or Maine's ledges.
-- Spits are smooth bands of near-even width; the longest is 1.3 km. Real spits carry ridges and runnels at 1 m that
-  the 8 m grid cannot hold (the block writer's job).
-- Tidal flats still end in smooth outer edges that follow distance from the shore, not channels.
-- Sheltered beaches are wider than Willapa's and Padilla Bay's (44 to 84 m against 32 to 40 m).
-- The wave model is the 64 m chain's, unchanged: our open coast gets 10 to 20 kW/m against 30 to 45 on the real
-  Pacific coast, so the 8 m pass uses its own exposure scale (`exposure.power_kw: [1.5, 12]`).
-- Drift volumes on the outer coast reach 0.5 to 1.9 million m3 a year (the CERC formula of the 64 m chain): high
-  against the Pacific Northwest's 0.1 to 0.5 million (memory). Spits are short there because the water is deep,
-  not because sand runs out.
+- The straight, boxy shore edges the 64 m map drew (the knob on the harbour's south shore, the south end of the
+  north-west island, the city peninsula's south side) are sheltered shores, so the exposure smoothing leaves them; they
+  want a rounding of their own (the lead's next item).
+- Flats are wide where the 8 m ground left a broad shallow floor near tide level (10 km2 on the south shore): honest
+  to that floor, but the floor itself is the region pass's drape.
+- Spits are short (0.4 to 0.7 km): West's outer shelf drops below 10 m within a few hundred metres almost everywhere.
+- The range coast tile has no open west shore to test the exposed recipe on; a tile on the outer coast south of the
+  harbour (x -96 to -80, y -25 to -9) would.

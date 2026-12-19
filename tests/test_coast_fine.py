@@ -18,7 +18,7 @@ def _coast(n=240, dx=8.0):
     units = np.where(north, names.index("basalt"), names.index("shale")).astype(np.uint8)
     T = dict(h=h, ocean=h < 0, units=units, sed=np.where(north, 0.1, 3.0).astype(np.float32),
              q=np.zeros_like(h), lat=np.full_like(h, 49.0), rain=np.full_like(h, 2.0), dx=dx, x0=-80000.0, z0=-30000.0,
-             ocean64=h < 0)
+             ocean64=h < 0, h64=h.copy())
     return T
 
 

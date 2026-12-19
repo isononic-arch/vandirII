@@ -22,11 +22,12 @@ exposure:
   classes_kw: [5, 25]        # the checks' split: sheltered, partly, exposed
 
 smooth:
-  radius_m: [8, 72]          # waves smooth the shore at this radius, sheltered to exposed: wiggles narrower than twice it go
+  radius_m: [8, 120]         # waves smooth the shore at this radius, sheltered to exposed: wiggles narrower than twice it go
+  exposure_power: 0.5        # radius = sheltered + (exposed - sheltered) x exposure^this: partly exposed shores are smoothed too
   river_q_m3s: 0.3           # river mouths stay open ...
   river_m: 120               # ... within this of such a stream
   scour_speed_ms: 0.8        # and so does water with a fast tide
-  fill_height_share: 0.5     # a filled inlet becomes beach this share of the spring range (plus 0.5 m) above mean sea level
+  fill_height_share: 0.4     # a filled inlet becomes beach or flat this share of the spring range above mean sea level (under spring high water)
 
 islets:
   keep_km2: 0.05             # islets this big are kept
@@ -52,7 +53,7 @@ cliff:
   reach_m: 64                # the cliff top is the highest ground within this distance of the shore
   face_deg: {hard: 70, soft: 45}   # face angle (Oregon basalt and the Olympic sea stacks near vertical; Kalaloch's till bluffs 32 to 40 on 8 m lidar)
   min_top_m: 6               # lower shores are not cliffed
-  min_exposure: {hard: 0.3, soft: 0.1}   # exposure (0 sheltered, 1 exposed; config/coast.yaml exposed_power_kw) below which no face is cut
+  min_exposure: {hard: 0.3, soft: 0.3}   # exposure (0 sheltered, 1 exposed; config/coast.yaml exposed_power_kw) below which no face is cut
   min_share: 0.35            # cliff share (hard + soft) at which the face is built
   valley_ratio: 0.35         # ground lower than this share of the cliff top is a valley mouth: left open
   stream_q_m3s: 0.05         # and so is any cell carrying this much water
@@ -132,6 +133,11 @@ spits:                       # Dungeness (8 km, 30 to 150 m wide above high wate
   recurve_share: 0.15        # the last share of its length hooks landward
   recurve_deg: 80
   lee_m: 500                 # the lagoon behind: quiet water within this of the spit, on its landward side
+
+nearshore:                   # the floor off rocky and steep shores (not beaches, flats or platforms)
+  toe_m: 0.5                 # depth at the waterline
+  slope: [0.04, 0.10]        # floor gradient, soft to hard rock (rocky shores of Maine and Vancouver Island drop 5 to 10 m in 100 m; memory)
+  reach_m: 3000              # it descends until it meets the 64 m map's floor (or this far out)
 
 tombolo:
   island_km2: [0.01, 2.0]   # islets smaller than this are rocks: waves wash round them without building a bar

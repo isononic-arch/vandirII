@@ -285,8 +285,8 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     ocean0 = np.asarray(T["ocean"], bool)
     q = np.asarray(T["q"], np.float32) / YEAR
     h, ocean, isl_info = drown_islets(h0, ocean0, np.asarray(T["ocean64"], bool), R, W, cfg, ccfg, dx, log)
-    h, ocean, sm_info = smooth_shore(h, ocean, W, Td, R, q, Td["current_spring"], cfg, ccfg, dx, log)
     h, ocean, cut_info = retreat(h, ocean, W, Td, R, cfg, ccfg, dx, log)
+    h, ocean, sm_info = smooth_shore(h, ocean, W, Td, R, q, Td["current_spring"], cfg, ccfg, dx, log)   # cleans the cut edges too
     cut_info.update(isl_info, **sm_info)
     land = ~ocean
     ny, nx = h.shape
@@ -484,6 +484,16 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     wgt = np.maximum(wgt, sp_lee.astype(np.float32))
     wgt = wgt * np.clip(1.0 - d_land / fc["max_width_m"], 0, 1) ** 0.5
     wgt = np.clip(wgt * (1.0 + fc["edge_wobble"] * vnoise(xi, zi, fc["edge_scale_m"] / dx, 61)), 0, 1)
+    # the floor in front of rocky and steep shores drops away: a shelf left at the tide's level by the 8 m ground
+    # (its drape of drowned floors) does not fit a mountain shore. Blended by the flat score, so flats keep theirs.
+    nf = ccfg["nearshore"]
+    # it descends at the rock's slope until it meets the 64 m map's own floor there, then follows that: no step, no ditch
+    rock_floor = -(nf["toe_m"] + d_land * (nf["slope"][0] + (nf["slope"][1] - nf["slope"][0]) * sp(hard)))
+    rock_floor = np.maximum(rock_floor, np.minimum(np.asarray(T["h64"], np.float32), -nf["toe_m"]))
+    lower_zone = ocean & ~platform & ~stacks & ~built & ~sea_ok & (d_land <= nf["reach_m"])
+    target = wgt * h + (1 - wgt) * np.minimum(h, rock_floor)
+    h = np.where(lower_zone, np.minimum(h, target), h).astype(np.float32)
+    info["nearshore_lowered_km2"] = round(float((lower_zone & (target < h + 0.01) & (rock_floor < h)).sum() * dx * dx / 1e6), 3)
     F = fc["max_fill_m"]
     mlw_s = sp(mlw)
     raise_by = np.clip(mlw_s - h, 0, F) * np.clip((h - (mlw_s - 2 * F)) / F, 0, 1) * wgt
@@ -537,6 +547,13 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     # a cliff or platform class only where one was built here; elsewhere the shore is a low rocky one
     cliffy = np.isin(base, [ix["cliff_hard"], ix["cliff_soft"], ix["platform"]])
     base = np.where(cliffy, ix["rock_shore"], base).astype(np.uint8)
+    # ... and wherever the ground itself meets the sea in a face (35 degrees or more, 5 m or more of rise within
+    # 24 m of the waterline), whoever made it: the same definition as studies/coast8/tables.py
+    gy, gx = np.gradient(h, dx)
+    steep = np.degrees(np.arctan(np.hypot(gx, gy))) >= 35
+    face = land & (d_sea <= 3 * dx) & ndi.maximum_filter(steep & land, size=5) & \
+        (ndi.maximum_filter(np.where(land, h, -1e9), size=7) - pick(np.zeros_like(h)) >= 5)
+    base = np.where(face & (base == ix["rock_shore"]), np.where(hard >= 0.5, ix["cliff_hard"], ix["cliff_soft"]), base).astype(np.uint8)
     cls = np.where(near_shore, base, 255).astype(np.uint8)
     bsel = beach_land | (sea_ok & (h > pick(mlw) - 0.5))
     cls[bsel] = np.where(pick(shingle), ix["shingle"], ix["sand_beach"])[bsel]
@@ -581,29 +598,40 @@ def smooth_shore(h, ocean, W, Td, R, q, cur, cfg, ccfg, dx, log=print):
     expo = ramp(np.log(np.maximum(W["power_kw"], 0.01)), np.log(cfg["coast"]["exposed_power_kw"][0]),
                 np.log(cfg["coast"]["exposed_power_kw"][1]))
     radii = np.array(c["radius_m"], np.float32) / dx                     # [sheltered, exposed] in cells
-    rcell = radii[0] + (radii[1] - radii[0]) * expo
-    levels = np.arange(1, int(np.ceil(radii[1])) + 1)
-    edt_l = ndi.distance_transform_edt(land)
-    edt_s = ndi.distance_transform_edt(ocean)
-    cut = np.zeros(h.shape, bool)
-    fill = np.zeros(h.shape, bool)
-    for r in levels:
-        sel = (rcell >= r - 0.5) & (rcell < r + 0.5) if r < levels[-1] else (rcell >= r - 0.5)
-        if not sel.any():
-            continue
-        opened = ndi.distance_transform_edt(~(edt_l > r)) <= r           # land after opening with a disc of r
-        closed = ~(ndi.distance_transform_edt(~(edt_s > r)) <= r)        # land after closing
-        cut |= sel & land & ~opened
-        fill |= sel & ocean & closed
+    rcell = radii[0] + (radii[1] - radii[0]) * expo ** c["exposure_power"]
+    # the signed distance to the waterline (cells; land positive), smoothed with a Gaussian whose width follows the
+    # exposure, blended continuously between a few widths so there are no seams; the new waterline is its zero
+    phi = (ndi.distance_transform_edt(land) - ndi.distance_transform_edt(ocean)).astype(np.float32)
+    phi = np.clip(phi, -3 * radii[1], 3 * radii[1])
+    levels = np.linspace(radii[0], radii[1], 5)
+    sm = [ndi.gaussian_filter(phi, max(lv / 2.0, 0.5)) for lv in levels]
+    t = np.clip((rcell - levels[0]) / (levels[1] - levels[0]), 0, len(levels) - 1 - 1e-6)
+    k = np.floor(t).astype(int)
+    f = (t - k).astype(np.float32)
+    phis = np.zeros_like(phi)
+    for i in range(len(levels) - 1):
+        m = k == i
+        phis[m] = (1 - f[m]) * sm[i][m] + f[m] * sm[i + 1][m]
+    del sm
+    new_land = phis > 0
+    cut = land & ~new_land
+    fill = ocean & new_land
     river = ndi.maximum_filter((q >= c["river_q_m3s"]).astype(np.uint8), size=2 * int(c["river_m"] / dx) + 1) > 0
     fill &= ~river & (cur < c["scour_speed_ms"])
     cut &= ~river
     Rng = Td["range_spring"]
     h2 = h.copy()
     h2[cut] = np.minimum(h[cut], (-0.15 * Rng[cut] - 0.3)).astype(np.float32)            # planed to the platform
-    berm = (c["fill_height_share"] * Rng + 0.5).astype(np.float32)
-    h2[fill] = np.maximum(h[fill], berm[fill])                                         # a bay-head beach
+    fill_h = (c["fill_height_share"] * Rng).astype(np.float32)                         # below spring high water
+    h2[fill] = np.maximum(h[fill], fill_h[fill])                                       # a bay-head beach or flat
     oc2 = (ocean & ~fill) | cut
+    # new water must join the sea it was cut from: pockets inside the land stay land
+    lab_s, ns = ndi.label(oc2)
+    joined = np.unique(lab_s[ocean & oc2])
+    pocket = oc2 & ~np.isin(lab_s, joined[joined > 0])
+    oc2 &= ~pocket
+    h2 = np.where(pocket, h, h2)
+    cut &= ~pocket
     # the mainland stays one piece
     lab0, _ = ndi.label(land)
     sz0 = np.bincount(lab0.ravel()); sz0[0] = 0
@@ -637,7 +665,7 @@ def drown_islets(h, ocean, ocean64, R, W, cfg, ccfg, dx, log=print):
     d_main = ndi.distance_transform_edt(lab != main) * dx
     expo = ramp(np.log(np.maximum(W["power_kw"], 0.01)), np.log(cfg["coast"]["exposed_power_kw"][0]),
                 np.log(cfg["coast"]["exposed_power_kw"][1]))
-    near64 = ndi.binary_dilation(~ocean64, iterations=c["map64_reach_cells"])
+    near64 = ndi.binary_dilation(~ocean64, iterations=c["map64_reach_cells"])   # an islet on or beside 64 m land stays
     ids = np.arange(1, n + 1)
     has64 = ndi.maximum(near64, lab, ids)
     hard_m = ndi.mean(R["hard"], lab, ids)
@@ -679,6 +707,7 @@ def retreat(h, ocean, W, Td, R, cfg, ccfg, dx, log=print):
     e = expo[sr, sc]
     cut_w = pc["cut_share"] * w_full * ramp(e, pc["cut_exposure"][0], pc["cut_exposure"][1]) * ramp(rocky[sr, sc], 0.25, 0.6)
     cut_w = np.where(foot > pc["max_fill_m"], cut_w, 0.0)
+    cut_w = ndi.gaussian_filter(cut_w.astype(np.float32), 3.0)            # the retreat varies smoothly along the shore
     body = ndi.maximum_filter(d_sea, size=2 * int(np.ceil(pc["cut_share"] * pc["width_m"]["soft"][1] * pc["keep_body"] / dx)) + 1)
     cut = land & (d_sea <= cut_w) & (cut_w > dx) & (body >= pc["keep_body"] * np.maximum(cut_w, dx))
     Rng = Td["range_spring"]
@@ -985,6 +1014,15 @@ def exposure_cfg(cfg, ccfg):
     return cfg
 
 
+def h64_on(T, L):
+    """The whole map's ground on the tile's grid (cubic, smooth)."""
+    from sim import tides as TD_
+    X, Z = TD_.centres(T["h"].shape, float(T["dx"]), float(T["x0"]), float(T["z0"]))
+    fc = (X - float(L["x0"])) / float(L["dx"]) - 0.5
+    fr = (Z - float(L["z0"])) / float(L["dx"]) - 0.5
+    return ndi.map_coordinates(np.asarray(L["h"], np.float32), [fr, fc], order=3, mode="nearest").astype(np.float32)
+
+
 def ocean64_on(T, L):
     """The whole map's sea on the tile's grid (nearest 64 m cell)."""
     dx = float(T["dx"])
@@ -1013,6 +1051,7 @@ def run(tile: Path, out: Path | None = None, cfg=None, ccfg=None, log=print):
     stats["waves"] = dict(seconds=round(time.time() - t0), **wi)
     Td = tide_on(T, C)
     T["ocean64"] = ocean64_on(T, L)
+    T["h64"] = h64_on(T, L)
     t0 = time.time()
     R = classes(T, W, Td, cfg, ccfg, log)
     stats["classes"] = dict(seconds=round(time.time() - t0), peak_mb=round(peak_mb()))

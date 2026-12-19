@@ -66,6 +66,19 @@ def main(path):
         res["harbour_before"] = harbour(before)
         res["harbour_after"] = harbour(d)
     res["mainland"] = mainland(d["ocean_before_coast"], d["ocean"])
+    # land area before and after (bar: within 1 %), and the 64 m map's islets kept
+    la0, la1 = float((~d["ocean_before_coast"]).sum() * 64e-6), float((~d["ocean"]).sum() * 64e-6)
+    res["land_km2"] = dict(before=round(la0, 2), after=round(la1, 2), change_pct=round(100 * (la1 - la0) / la0, 2))
+    from sim.coast_fine import ocean64_on
+    L = np.load(Path(__file__).resolve().parents[2] / "out" / "planet" / "L0_64.npz")
+    o64 = ocean64_on({"dx": d["dx"], "x0": d["x0"], "z0": d["z0"], "h": d["h"]}, L)
+    lab, n = ndi.label(~o64)
+    if n > 1:
+        sz = np.bincount(lab.ravel()); sz[0] = 0
+        ids = [i for i in range(1, n + 1) if i != int(np.argmax(sz))]
+        kept0 = ndi.maximum((~d["ocean_before_coast"]).astype(np.uint8), lab, ids)
+        kept = ndi.maximum((~d["ocean"]).astype(np.uint8), lab, ids)
+        res["islets_64m"] = dict(on_tile=len(ids), in_8m_ground=int(np.sum(kept0)), kept_after=int(np.sum(kept)))
     h = d["h"].astype(np.float32)
     sea = d["ocean"]
     R = d["coast_tide_range"].astype(np.float32)

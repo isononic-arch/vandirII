@@ -63,7 +63,9 @@ def main(argv):
         h, o = real(name, tuple(int(v) for v in rc.split(",")) if rc else None)
         ax[1, i].imshow(PI.land_rgb(h, o, 8.0, flat_sea=True), extent=(0, SIZE_KM, SIZE_KM, 0))
         note = next(p["note"] for p in RL.PLACES if p["name"] == name)
-        ax[1, i].set_title(f"REAL: {note.split(':')[0]}\n{name.replace('_', ' ')} (USGS 3DEP lidar)", fontsize=9)
+        src = next(p.get("src", "") for p in RL.PLACES if p["name"] == name)
+        data = "terrarium tiles: CDEM or LINZ" if src == "terrarium" else "USGS 3DEP lidar"
+        ax[1, i].set_title(f"REAL: {note.split(':')[0]}\n{name.replace('_', ' ')} ({data})", fontsize=9)
     fig.suptitle("PROPOSAL: our 8 m coast (top) beside real coasts (bottom), each 3 x 3 km, same colours and shading")
     fig.tight_layout()
     PI.save(fig, out)
