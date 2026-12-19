@@ -146,6 +146,36 @@ def measure(tile, names=None):
         print(k[:33].ljust(34) + "".join(f"{v.get(kk, np.nan):12.4g}" for kk in keys))
 
 
+def pictures(tile, km=4.0):
+    """B beside the desert-flood engine (F) and our kernel as it is (A), whole tile and a 4 km window, with two real
+    dry places at the same scale and light."""
+    from studies.east import draw as dr
+    from studies.east.real import load
+    t = rt.load(tile)
+    isl = rt.inner(t)
+    files = {"start: 64 m upsampled": f"{tile}_start", "A: our kernel": f"{tile}_A",
+             "F: our kernel + desert floods": f"{tile}_F_a_ch_m2400.0_k_bare8.0_kd0.004_theta3.0", "B: real detail": f"{tile}_B"}
+    have = {k: np.load(OUT / f"{v}.npz")["h"][isl] for k, v in files.items() if (OUT / f"{v}.npz").exists()}
+    sea = t["ocean"][isl]
+    lo, hi = np.percentile(t["h0"][isl], 2), np.percentile(t["h0"][isl], 99.8)
+    whole = [dr.label(dr.panel(h, sea, 8.0, lo, hi)[::3, ::3], k + " (16 km)") for k, h in have.items()]
+    half = int(km * 1000 / 16)
+    n = sea.shape[0]
+    r, c = int(n * 0.62), int(n * 0.38)
+    win = [dr.label(dr.panel(h[r - half: r + half, c - half: c + half], sea[r - half: r + half, c - half: c + half], 8.0), k + " (4 km)")
+           for k, h in have.items()]
+    for name in ("tabernas", "john_day"):
+        h, sr = load(name)
+        m = h.shape[0] // 2
+        win.append(dr.label(dr.panel(h[m - half: m + half, m - half: m + half], sr[m - half: m + half, m - half: m + half], 8.0), f"real: {name.replace('_', ' ')} (4 km)"))
+    out = rt.ROOT / "out" / "east" / f"floods_{tile}.jpg"
+    dr.save(dr.grid(whole, 4), out.with_name(f"floods_{tile}_whole.jpg"), "East's dry hills: our kernel, with desert floods, and real detail (PROPOSAL)")
+    dr.save(dr.grid(win, 3), out, "4 km windows: our kernel, with desert floods, real detail, and two real places (PROPOSAL)",
+            "Same sun and colour rule. F = bare-ground erodibility x8, channel heads 400 m2, creep 0.004 m2/yr, floods 1% of the time, threshold 3.")
+    for f in (out, out.with_name(f"floods_{tile}_whole.jpg")):
+        dr.small(f, rt.ROOT / "studies" / "east" / "pictures" / f.name, 1600)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "prepare":
@@ -156,3 +186,5 @@ if __name__ == "__main__":
         run(a[1], a[2], sets)
     elif a[0] == "measure":
         measure(a[1])
+    elif a[0] == "pictures":
+        pictures(a[1])

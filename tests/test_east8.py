@@ -77,3 +77,20 @@ def test_hooks_leave_boxes_off_east_unchanged():
 def test_spread_multiplier_keeps_repeats_far_apart():
     b, d = tr.spread_multiplier(500)
     assert d >= 20                                                # 20 lattice steps of 1 km: beyond a 16 km view
+
+
+def test_east_settings_load_as_numbers():
+    """YAML reads 1.0e9 as text (it needs 1.0e+9); every value that looks like a number must load as one."""
+    import re
+
+    def walk(v, path=""):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                walk(x, f"{path}.{k}")
+        elif isinstance(v, list):
+            for i, x in enumerate(v):
+                walk(x, f"{path}[{i}]")
+        elif isinstance(v, str):
+            assert not re.fullmatch(r"[-+]?[0-9.]+(e[-+]?[0-9]+)?", v), f"{path} = {v!r} loads as text"
+
+    walk(tr.CFG)

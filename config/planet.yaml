@@ -1881,6 +1881,7 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
     range_coast: [-82, -66, -21, -5]    # West's highest summit down to the north-west (windward) coast
     east_dry: [24, 40, -12, 4]          # East's dry lee hills: the fine-relief study's East tile (iteration 7)
     east_crater: [14, 30, -3, 13]       # East's dry limestone hills round spot B, the crater (iteration 7)
+    east_graben: [38, 48, -24, -10]     # East's graben with the four puy vents: picture of the missing cones only (iteration 7)
 
 rivers:                           # river planform after the erosion run (sim/rivers.py, sim/cells.py; PROPOSAL, 17 Dec 2026)
   enabled: true

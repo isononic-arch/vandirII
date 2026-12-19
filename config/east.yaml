@@ -50,8 +50,8 @@ transfer:
   valley_keep: 0.5            # ... to this share at ten times it (wider damping left featureless smooth patches, tile 1)
   unify_years: 20000          # the short unifying erosion pass (same kernel settings as the fine-relief study's A)
   unify_margin_km: 1.5        # the pass runs on the tile plus this, not on the whole 4 km margin (time, memory)
-  lake_min_depth_m: 1.0e9     # the clean-up after the pass fills every closed hollow: in 0.3 m of rain a hollow on shale fills
-  lake_min_area_m2: 1.0e12    # with silt (tile 1 kept 2.8 km2 of false ponds); dolines and the crater are added after it
+  lake_min_depth_m: 1.0e+9    # the clean-up after the pass fills every closed hollow: in 0.3 m of rain a hollow on shale fills
+  lake_min_area_m2: 1.0e+12   # with silt (tile 1 kept 2.8 km2 of false ponds); dolines and the crater are added after it
   # rambla floors: dry-country channels get the flat gravel bed of flash floods (Rambla de Tabernas, the Negev's wadis):
   # width = coef x sqrt(area km2) m, from from_km2 up. Real: 30 to 60 m at 10 km2, 100 to 200 m at 100 km2.
   rambla_coef_m: 20.0

@@ -416,7 +416,7 @@ def apply(h, sed, ocean, w, l0, box, dx, origin, log=print, stats=None, years=No
     # gravel beds in dry channels, then small closed hollows filled (the study's clean-up), only where B acts
     hn, sn, floors = rambla_floors(hn, sn, ocean, wgt, dx, origin)
     from studies.relief.common import clean_drainage
-    g, _, lake = clean_drainage(hn, ocean, dx, tc["lake_min_depth_m"], tc["lake_min_area_m2"])
+    g, _, lake = clean_drainage(hn, ocean, dx, float(tc["lake_min_depth_m"]), float(tc["lake_min_area_m2"]))
     act = wgt > 0.01
     hn = np.where(act, g, hn)
     sn = np.where(act, sn + np.maximum(g - hn, 0.0).astype(np.float32), sn)

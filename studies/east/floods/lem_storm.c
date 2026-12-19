@@ -121,8 +121,8 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
     // Floodplains and lake fills spread to a WIDTH IN METRES: 64 x (1 + sqrt(A km2)/3) m either side, at most 704 m, the
     // widths the 64 m run has always used (1 + sqrt(A)/3 cells of 64 m, at most 11). Counted in cells they were 8 times
     // narrower on 8 m cells. At 64 m the cell counts are exactly as before.
-    #define FPW(A) ((int)floor(64.0*(1+(int)(sqrt((A)/1e6)/3))/dx+0.5))
-    int wmax=(int)floor(704.0/dx+0.5); if(wmax<1)wmax=1; int *list=malloc((2*wmax+2)*sizeof(int));
+    #define FPW(A) (dx>=64.0 ? 1+(int)(sqrt((A)/1e6)/3) : (int)floor(64.0*(1+(int)(sqrt((A)/1e6)/3))/dx+0.5))
+    int wmax=dx>=64.0 ? 11 : (int)floor(704.0/dx+0.5); if(wmax<1)wmax=1; int *list=malloc((2*wmax+2)*sizeof(int));
     unsigned char *fell=malloc(N);
     // The delta walker's reach is an AREA: 600 cells of 64 m at 64 m, so 600 x (64/dx)^2 cells on finer grids.
     int walk=(int)(600.0*(64.0/dx)*(64.0/dx)+0.5); if(walk<600)walk=600;
