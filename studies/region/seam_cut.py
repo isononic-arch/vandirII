@@ -1,0 +1,114 @@
+"""The fourth cut's seam: tiles joined along whole catchments, measured on the real overlap (PROPOSAL).
+
+    python3 -m studies.region.seam_cut A.npz B.npz JOINED.npz OUT.jpg [OUT.json]
+
+A and B are the two tiles (their .json give the inner boxes); JOINED is `python3 -m sim.region join OUT A B --cut`,
+which holds `join_owner` (which tile each cell came from). Measured over the overlap of the two inner boxes:
+
+- the step across the cut: |A - B| on the cut line (what the feather has to hand over), median and 95th percentile, and
+  the steepest ground on the cut against the same tiles' ground away from it;
+- channels that cross the cut broken: each tile's own channels (natural flow from 0.02 km2) that cross the cut, and how
+  many of them the joined ground no longer carries on (joined flow under half the tile's own at the crossing);
+- the share of overlap land whose joined ground is within 1 m of the tile it came from.
+"""
+from __future__ import annotations
+
+import json
+import sys
+
+import numpy as np
+from scipy import ndimage as ndi
+
+
+def win(d, box):
+    dx, x0, z0 = float(d["dx"]), float(d["x0"]), float(d["z0"])
+    return (slice(int(round((box[2] - z0) / dx)), int(round((box[3] - z0) / dx))),
+            slice(int(round((box[0] - x0) / dx)), int(round((box[1] - x0) / dx))))
+
+
+def inner(path):
+    return [v * 1000 for v in json.load(open(str(path)[:-4] + ".json"))["box_km"]]
+
+
+def main(a_path, b_path, j_path, out_jpg, out_json=None):
+    A, B, J = np.load(a_path), np.load(b_path), np.load(j_path)
+    ea, eb = inner(a_path), inner(b_path)
+    box = (max(ea[0], eb[0]), min(ea[1], eb[1]), max(ea[2], eb[2]), min(ea[3], eb[3]))
+    wa, wb, wj = win(A, box), win(B, box), win(J, box)
+    ha, hb, hj = (d["h"][w].astype(np.float64) for d, w in ((A, wa), (B, wb), (J, wj)))
+    sea = A["ocean"][wa].astype(bool) & B["ocean"][wb].astype(bool)
+    own = J["join_owner"][wj]
+    land = ~sea & ~J["ocean"][wj].astype(bool)
+    cut = (own != ndi.grey_erosion(own, size=3)) | (own != ndi.grey_dilation(own, size=3))
+    line = cut & land & (ndi.binary_erosion(np.ones(own.shape, bool), iterations=2))
+    step = np.abs(ha - hb)[line]
+    gy, gx = np.gradient(hj, 8.0)
+    sj = np.degrees(np.arctan(np.hypot(gx, gy)))
+    ga, gb = (np.degrees(np.arctan(np.hypot(*np.gradient(h, 8.0)))) for h in (ha, hb))
+    s_own = np.where(own == 0, ga, gb)
+    band = ndi.binary_dilation(line, iterations=6)
+    src = np.where(own == 0, ha, hb)
+    res = dict(overlap_km=[round(v / 1000, 2) for v in box], cut_km=round(float(line.sum()) * 8 / 1000 / 1.2, 1),
+               step_median_m=round(float(np.median(step)), 2), step_p95_m=round(float(np.percentile(step, 95)), 2),
+               step_max_m=round(float(step.max()), 1),
+               slope_on_cut_p50_p95=[round(float(np.percentile(sj[line], q)), 1) for q in (50, 95)],
+               slope_tiles_same_cells_p50_p95=[round(float(np.percentile(s_own[line], q)), 1) for q in (50, 95)],
+               joined_within_1m_of_source=round(float((np.abs(hj - src)[land] < 1).mean()), 3),
+               joined_within_1m_of_source_off_band=round(float((np.abs(hj - src)[land & ~band] < 1).mean()), 3),
+               plain_tiles_within_1m=round(float((np.abs(ha - hb)[land] < 1).mean()), 3))
+    # channels crossing the cut
+    qj = J["q"][wj].astype(np.float64)
+    pa = np.maximum(A["runoff"][wa].astype(np.float64), 0.05) if "runoff" in A.files else 1.0
+    thr = 0.02e6
+    broken = total = 0
+    for d, w, me in ((A, wa, 0), (B, wb, 1)):
+        q = d["q"][w].astype(np.float64)
+        area = q / pa / 1.0
+        ch = (area > thr) & land
+        cross = ch & ndi.binary_dilation(line, iterations=1)
+        lab, n = ndi.label(cross, np.ones((3, 3)))
+        for i, sl in enumerate(ndi.find_objects(lab), start=1):
+            m = lab[sl] == i
+            qt = q[sl][m].max()
+            qjm = ndi.maximum_filter(qj, 5)[sl][m].max()
+            total += 1
+            broken += int(qjm < 0.5 * qt)
+    res.update(channels_crossing=total, channels_broken=broken)
+    print(json.dumps(res, indent=1))
+    if out_json:
+        open(out_json, "w").write(json.dumps(res, indent=1))
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import LightSource
+    ls = LightSource(315, 40)
+    ext = [box[0] / 1000, box[1] / 1000, box[3] / 1000, box[2] / 1000]
+
+    def shade(h):
+        rgb = ls.shade(np.where(sea, 0.0, h), cmap=plt.get_cmap("gist_earth"), vert_exag=1.5, dx=8, dy=8, blend_mode="soft",
+                       vmin=-50, vmax=max(400.0, float(np.percentile(h, 99))))
+        rgb[sea] = (0.55, 0.7, 0.85, 1.0)
+        return rgb
+
+    fig, ax = plt.subplots(3, 1, figsize=(14, 13))
+    ax[0].imshow(shade(hj), extent=ext)
+    ax[0].contour(line.astype(float), levels=[0.5], colors="r", linewidths=0.6, extent=ext, origin="upper")
+    ax[0].set_title("Joined ground, the cut drawn in red (left of it, as the owner map says: tile A = harbour, B = range coast)")
+    ax[1].imshow(shade(hj), extent=ext)
+    ax[1].set_title("Joined ground, no line drawn")
+    d = np.where(land, ha - hb, np.nan)
+    im = ax[2].imshow(d, cmap="RdBu_r", vmin=-5, vmax=5, extent=ext)
+    ax[2].contour(line.astype(float), levels=[0.5], colors="k", linewidths=0.4, extent=ext, origin="upper")
+    ax[2].set_title(f"Tile A minus tile B (m); the cut in black. Step on the cut: median {res['step_median_m']} m, "
+                    f"95th percentile {res['step_p95_m']} m; channels crossing {total}, broken {broken}")
+    fig.colorbar(im, ax=ax[2], shrink=0.6)
+    for a in ax:
+        a.set_xlabel("x km")
+        a.set_ylabel("y km")
+    fig.tight_layout()
+    fig.savefig(out_jpg, dpi=110)
+    return res
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

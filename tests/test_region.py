@@ -415,3 +415,72 @@ def test_resume_picks_the_newest_saved_state(tmp_path):
     os.utime(region.state_path(tmp_path, "box", "part"), (2000, 2000))   # a part state inside seg1, newer than seg0
     assert region.latest_state(tmp_path, "box") == "part"
     assert region.latest_state(tmp_path, "other") is None
+
+
+def test_channel_heads_grow_on_gentle_ground():
+    """Fourth cut: the head rule needs far more area on gentle ground (A_c tan^2 = const), and leaves steep ground as the
+    kernel has it."""
+    rl = {"ach_by_slope": {"ref_deg": 25, "max_m2": 5e5}}
+    q = np.full((1, 3), 1.5 * 20000.0)                           # 20,000 m2 of runoff-weighted area
+    s = np.tan(np.radians(np.array([[30.0, 5.0, 1.0]])))
+    k = region.channel_head_k(q, s, rl, 2000.0)
+    assert abs(k[0, 0] - 1.0) < 1e-6                              # steeper than the reference: the kernel's own rule
+    assert k[0, 1] < 0.2 and k[0, 2] < k[0, 1]                    # gentle ground: a head of tens of thousands of m2 and more
+
+
+def test_strata_step_the_failure_slope_in_bands():
+    class W:
+        pass
+    w = W()
+    yy, xx = np.mgrid[0:50, 0:50]
+    w.X, w.Y, w.dip_wander = xx * 0.008, yy * 0.008, np.zeros((50, 50), np.float32)
+    rl = {"strata": {"share_hard": 0.3, "hard": 1.6, "soft": 0.8, "period_m": [100, 100], "wander_m": 0}}
+    h = np.tile(np.linspace(0, 400, 50), (50, 1))
+    b = region.strata_band(w, h, rl)
+    assert set(np.unique(b)) == {np.float32(0.8), np.float32(1.6)}
+    assert 0.2 < (b > 1).mean() < 0.4
+
+
+def test_catchment_units_split_at_the_trunk_and_never_span_it():
+    """Fourth cut: small catchments for the join come from the 64 m map's drainage; the two banks of a trunk river are
+    different units, so a seam along the trunk never cuts a catchment."""
+    ny, nx = 8, 7
+    recv = np.full((ny, nx), -1, np.int64)
+    ocean = np.zeros((ny, nx), bool)
+    ocean[-1] = True
+    for r in range(ny - 1):
+        for c in range(nx):
+            recv[r, c] = (r + 1) * nx + 3 if c == 3 else r * nx + (c + 1 if c < 3 else c - 1)
+    q = np.full((ny, nx), 1e5)
+    q[:, 3] = 1e7
+
+    class FakeW:
+        dx, x0, z0 = 64, 0, 0
+        l0 = dict(recv=recv, ocean=ocean)
+        runoff = staticmethod(lambda sea, final=False: np.ones((ny, nx)))
+        natural_q = staticmethod(lambda: q)
+    lab, trunk = region.catchment_units(FakeW(), (0, nx * 64, 0, ny * 64), a_trunk_km2=2.0)
+    assert trunk[:-1, 3].all() and (lab[:-1, 3] == -1).all()
+    for r in range(1, ny - 2):
+        assert lab[r, 0] == lab[r, 2] and lab[r, 4] == lab[r, 6] and lab[r, 0] != lab[r, 4]
+
+
+def test_clean_up_fills_deep_hollows_on_gentle_ground_and_keeps_a_lake_to_its_cause():
+    """Fourth cut: on ground the 64 m map holds gentle a 10 m hollow with no cause is a fill, not a lake; a hollow that
+    holds a 64 m lake keeps water on the lake's own cells only."""
+    n, dx = 120, 8.0
+    h = np.tile(np.linspace(40, 1, n), (n, 1))
+    ocean = np.zeros((n, n), bool)
+    ocean[:, -3:] = True
+    h[ocean] = -5.0
+    yy, xx = np.mgrid[:n, :n]
+    big = (yy - 60) ** 2 + (xx - 40) ** 2 < 15 ** 2
+    h[big] -= 10.0
+    other = (yy - 95) ** 2 + (xx - 60) ** 2 < 12 ** 2                 # a hollow holding a small 64 m lake in one corner
+    h[other] -= 8.0
+    cause = (yy - 95) ** 2 + (xx - 60) ** 2 < 3 ** 2
+    sed = np.zeros(h.shape, np.float32)
+    gentle = np.ones((n, n), bool)
+    filled, lake, _ = region.clean_up(h, sed, ocean, cause, dx, gentle=gentle, gentle_depth_m=15.0)
+    assert filled[60, 40] and not lake[60, 40]
+    assert lake[95, 60] and not lake[95, 70] and filled[95, 70]
