@@ -236,3 +236,29 @@ takes 1.5 to 3 minutes and up to 6.2 GB (most of it recomputing the fourth cut's
 Seam, fourth-cut harbour and range-coast tiles, 81.6 km2 overlap 3 km inside both: river flows agree within 0.3 %
 (p10 to p90 0.997 to 1.002), 92 % of channel cells within 16 m, water levels median 0.12 m apart (p90 1.7 m); the raw
 tiles' ground agrees on 65 % of land within 1 m, so the stage runs once on joined tiles (`sim.region join`).
+
+## Harbour mouth in blocks (PROPOSAL, 19 December)
+
+Isometric views of the written blocks round the harbour mouth (16 regions, `studies/water/isoview.py`):
+`pictures/iso_harbour_mouth_water_drained.jpg` (1.2 km, water and drained, heights x3),
+`pictures/iso_harbour_mouth_500.jpg` (500 m) and `pictures/iso_harbour_mouth_vs_salmon.jpg` (beside the Salmon River
+estuary, Oregon, from lidar; the lidar shows the water surface as ground, so its flats read as one tan plain).
+
+Faults found in Nick's "bizarre" scene, and fixed:
+- The drowned flood took every low pocket under high water within 9 km of the mouth (2,211 pieces, 4.6 km2), so its
+  "head" lay in another bay and this river's valley counted as "near the mouth" everywhere: all sand, no marsh. Now
+  only the piece of flooded ground holding the river's trunk: 0.36 km2, 0.59 km long, marsh 0.11 km2.
+- The river-floor step ran after the estuary and cut its marsh plain below neap high water. The estuary's fill now
+  stands.
+- Sea sand covered every flat. Sand now shows only where open water fills at least 45 % of a 150 m radius (the open
+  edge); sheltered flats are mud, as at the heads of Cowichan Bay and Saanich Inlet.
+- The block writer paints bare mud out to 80 m or more from any tidal water, so a marsh with creeks came out all mud.
+  The water stage's marsh, flats and sand now set the writer's style (one hook, `sim.water8.writer_shore`).
+- The low-water channel was handed to the writer in 40 m stubs (points over the 8 m sea were dropped): round pools.
+  Tidal channel points are now kept.
+- The main channel hugged one wall dead straight (bend room was measured to the nearest shore). Room is now measured on
+  each side, so it swings out across its flats and back.
+
+Still open: at the estuary head two channel beds braid round each other (clear in the drained view). It is not the
+distributaries (keeping them off the main channel changed nothing). The flats' colour is the writer's mud palette.
+Marsh creeks (0.4 km, 1 to 2 m wide) do not show at 1.2 km.

@@ -46,7 +46,7 @@ from sim.tectonics import ROOT
 CONFIG = ROOT / "config" / "water8.yaml"
 OUT = Path(os.environ.get("VANDIR_OUT") or ROOT / "out")
 YEAR = 3.156e7
-KIND = dict(dry=0, river=1, lake=2, sea=3, tidal=4, rapid=5, fall=6, marsh=7, flat=8, fen=9)
+KIND = dict(dry=0, river=1, lake=2, sea=3, tidal=4, rapid=5, fall=6, marsh=7, flat=8, fen=9, sandflat=10)
 
 
 def load_cfg(path=CONFIG) -> dict:
@@ -633,8 +633,8 @@ def bend(P, t, V, b):
     amp = ndi.uniform_filter1d(amp, max(int(4 * w), 3), mode="nearest")
     ends = np.minimum(np.minimum(t, t[-1] - t) / max(2 * w * b["wl_widths"] / 4, 40.0), 1.0)
     amp = amp * ends
-    if b.get("_tidal") is not None and len(b["_tidal"]) == len(amp):
-        amp = amp * ~b["_tidal"]
+    if b.get("_tidal") is not None and len(b["_tidal"]) == len(amp) and w >= b.get("wander_max_width_m", 15):
+        amp = amp * ~b["_tidal"]                                     # big tidal reaches keep their line; creeks wander
     lam = b["wl_widths"] * w
     phase = (P[0, 0] * 0.0137 + P[0, 1] * 0.0091) % (2 * np.pi)
     tx, ty = np.gradient(P[:, 0]), np.gradient(P[:, 1])
@@ -800,7 +800,7 @@ def intertidal(h, sea, hw, cfg, wl, kind, chan, dx):
     joined = np.isin(lab, ids[ids > 0]) & low
     near = ndi.distance_transform_edt(~(chan & (np.nan_to_num(wl, nan=1e9) <= hw + 0.5))) * dx <= cfg["tide"]["mouth_reach_m"]
     joined &= near
-    marsh = joined & (h > hw - lo)
+    marsh = joined & (h > cfg["estuary"]["neap_share"] * hw)          # salt marsh lies between neap and spring high water
     flat = joined & ~marsh
     kind = np.where(flat & (kind == 0), KIND["flat"], kind)
     kind = np.where(marsh & (kind == 0), KIND["marsh"], kind)
@@ -808,6 +808,21 @@ def intertidal(h, sea, hw, cfg, wl, kind, chan, dx):
 
 
 # ------------------------------------------------------------------------------------------------ estuary
+def upstream_of(recv, start):
+    """Cells whose downstream path passes through `start` (flat bool), by pointer doubling."""
+    anc = recv.ravel().astype(np.int64).copy()
+    hit = np.zeros(anc.size, bool)
+    hit[start] = True
+    for _ in range(64):
+        live = anc >= 0
+        if not live.any():
+            break
+        a = anc[live]
+        hit[live] |= hit[a]
+        anc[live] = anc[a]
+    return hit
+
+
 def main_stem(Q, recv, start, nx, q_min=0.0):
     """Cells from `start` up the river, always to the donor carrying the most water."""
     r = recv.ravel()
@@ -993,6 +1008,94 @@ def lowstand_ground(tile_path, stages=("relief", "seg0", "seg2")):
     return low
 
 
+estuary_vectors = []                                               # 1 m centrelines of estuary channels and marsh creeks
+estuary_masks = {}                                                 # rasters the estuary step leaves for the kind map
+
+
+def river_yield(T, start, ec, pcfg):
+    """Sediment yield from the model itself: the whole map's uplift rate (which erosion balances over millions of years
+    in our engine) averaged over the river's 64 m catchment, times rock density, times the share delivered to the mouth
+    (delivery ratio for a basin of a few hundred km2). t/km2/yr."""
+    from sim.grid import Grid
+    from sim.tectonics import World
+    l0 = np.load(OUT / "planet" / "L0_64.npz")
+    dx = float(T["dx"])
+    nx = T["h"].shape[1]
+    X = float(T["x0"]) + (start % nx + 0.5) * dx
+    Y = float(T["z0"]) + (start // nx + 0.5) * dx
+    R, C = int((Y - l0["z0"]) // 64), int((X - l0["x0"]) // 64)
+    recv = l0["recv"]
+    nyl, nxl = recv.shape
+    qq = l0["q"][max(R - 4, 0):R + 5, max(C - 4, 0):C + 5]
+    i, j = np.unravel_index(int(np.argmax(qq)), qq.shape)
+    st = (max(R - 4, 0) + i) * nxl + max(C - 4, 0) + j
+    d = depth_order(recv)
+    lab = np.zeros(recv.size, bool)
+    lab[st] = True
+    rf = recv.ravel()
+    for k in np.argsort(d):
+        jj = rf[k]
+        if jj >= 0 and lab[jj]:
+            lab[k] = True
+    m = lab.reshape(recv.shape) & ~l0["ocean"]
+    w = World(64, Grid.load(), pcfg, None)
+    U = float(np.asarray(w.U)[m].mean())
+    return U * ec["rock_t_m3"] * 1e6 * ec["delivery"]
+
+
+def mouth_drift(T, mx, my):
+    """Gross wave-driven drift along the shore at a mouth (m3/yr), from the chain's coast map."""
+    try:
+        c = np.load(OUT / "coast" / "coast_64.npz")
+    except OSError:
+        return 0.0
+    R, C = int((my * 1000 - float(c["z0"])) // 64), int((mx * 1000 - float(c["x0"])) // 64)
+    return float(np.nanmax(c["wave_drift_gross"][max(R - 3, 0):R + 4, max(C - 3, 0):C + 4]))
+
+
+def marsh_creeks(surf, marsh, outlets, dx, x0, z0, ec, nz):
+    """Tidal creeks draining a marsh: water routed over the marsh surface (with its own small relief) to the channels
+    and the flats; a creek wherever the marsh area draining through a cell passes creek_min_m2, its width growing with
+    the square root of that area (creeks widen seaward and branch landward, as on the Salmon River's and the Nanaimo
+    River's marshes). Returns 1 m centrelines (x, y, half width, depth, level 0, kind tidal, 0)."""
+    if not marsh.any():
+        return []
+    from studies.water.measure import route
+    b = ndi.find_objects(marsh.astype(np.int8))[0]
+    pad = 4
+    sl = np.s_[max(b[0].start - pad, 0): b[0].stop + pad, max(b[1].start - pad, 0): b[1].stop + pad]
+    m = marsh[sl]
+    zz = surf[sl] + ec["creek_relief_m"] * nz[sl]
+    out_ = (~m) | outlets[sl]
+    q, s_, oc, rc = route(np.where(out_, -1.0, zz + 2.0), out_, dx)
+    A = q / 1.0                                                     # m2 (uniform unit runoff over m2 cells)
+    cr = m & (A >= ec["creek_min_m2"])
+    lines = []
+    if not cr.any():
+        return lines
+    rcf = rc.ravel()
+    order = depth_order(rc)
+    chains = channel_chains(A, rc, cr, order)
+    for cells, into in chains:
+        rr, cc = np.divmod(cells, m.shape[1])
+        if into >= 0:
+            ri2, ci2 = divmod(int(into), m.shape[1])
+            rr, cc = np.r_[rr, ri2], np.r_[cc, ci2]
+        if len(rr) < 2:
+            continue
+        Pc = np.c_[(cc + sl[1].start + 0.5) * dx, (rr + sl[0].start + 0.5) * dx].astype(np.float64)
+        a_ = A[rr, cc]
+        Pc = smooth_line(np.c_[Pc, a_], 3)
+        s2 = np.r_[0, np.cumsum(np.hypot(*np.diff(Pc[:, :2], axis=0).T))]
+        t2 = np.arange(0, s2[-1], 1.0)
+        if len(t2) < 2:
+            continue
+        X2, Y2, A2 = (np.interp(t2, s2, Pc[:, k]) for k in range(3))
+        wv = np.clip(ec["creek_width_coef"] * np.sqrt(A2), ec["creek_width_min_m"], ec["creek_width_max_m"])
+        lines.append(np.c_[X2 + x0, Y2 + z0, wv / 2, 0.3 + wv / 4, np.zeros(len(t2)), np.full(len(t2), KIND["tidal"]), np.zeros(len(t2))])
+    return lines
+
+
 def drowned_valley(T, h, Q, W, D, sea, hw, cfg, low, log=print):
     """A drowned river mouth from causes (PROPOSAL, after the lead's review of 19 December).
     1. The buried valley: the 8 m pass's ground at the end of its last low stand. Where the river and its tributaries
@@ -1007,6 +1110,8 @@ def drowned_valley(T, h, Q, W, D, sea, hw, cfg, low, log=print):
        margins; what yield is left over turns flats into marsh from the head down (a bay-head delta and marsh).
     Returns h and a report."""
     ec = cfg["estuary"]
+    estuary_vectors.clear()
+    estuary_masks.clear()
     if low is None or not ec.get("mouths"):
         return h, []
     dx = float(T["dx"])
@@ -1053,6 +1158,13 @@ def drowned_valley(T, h, Q, W, D, sea, hw, cfg, low, log=print):
         seedm[start // nx, start % nx] = True
         ids = np.unique(lab[sea & ndi.binary_dilation(seedm, iterations=3)])
         F = np.isin(lab, ids[ids > 0]) & under & ~sea & (np.hypot(yy - r0, xx - c0) * dx <= reach)
+        # only this river's own drowned valley: the piece of flooded ground holding its trunk (joined over land, not
+        # through the sea); low pockets elsewhere along the shore belong to other streams and the coast stage
+        lab_f, _ = ndi.label(F)
+        on_ = np.zeros(h.size, bool)
+        on_[path] = True
+        keep_f = np.unique(lab_f[on_.reshape(h.shape) & F])
+        F = np.isin(lab_f, keep_f[keep_f > 0])
         if F.sum() < 4:
             rep.append(dict(mouth_x_km=mx, mouth_y_km=my, drowned_km2=0.0, low_stand_cut_max_m=round(float(cut_c.max()), 1)))
             continue
@@ -1066,131 +1178,193 @@ def drowned_valley(T, h, Q, W, D, sea, hw, cfg, low, log=print):
         xfm, _ = mcp.find_costs(mouth_cells)
         xfm = np.where(F, xfm * dx, np.nan)
         L = float(np.nanmax(xfm))
-        # tidal prism landward of each distance: area landward x spring range (the intertidal part counts for half)
-        rng = 2.0 * hw
-        order = np.argsort(np.nan_to_num(xfm[F], nan=0))[::-1]
-        xs = xfm[F][order]
-        prism_l = np.cumsum(dx * dx * rng[F][order] * ec["prism_share"])
-        Ac = ec["jarrett"] * np.interp(xfm, xs[::-1], prism_l[::-1])    # channel cross-section (m2)
-        dch = np.sqrt(np.maximum(Ac, 0) / ec["channel_wd"])
-        wch = np.maximum(ec["channel_wd"] * dch, W.ravel()[start])
-        dch = np.maximum(dch, D.ravel()[start])
-        # the channel: one continuous path through the drowned valley from its head to the mouth, along the old thalweg
+        hwn = ec["neap_share"] * hw                                 # neap high water: the marsh's seaward edge
+        from render.testworld import value_noise
+        nz = value_noise(int(x0 // dx), int(z0 // dx), max(ny, nx), max(int(ec["front_noise_m"] / dx), 2), 777)[:ny, :nx]
+        xf = np.nan_to_num(xfm, nan=-1.0)
+        # the main channel's line: from the drowned valley's head to the sea along the old thalweg
         head = np.unravel_index(int(np.nanargmax(xfm)), xfm.shape)
         cost = np.where(F | sea, np.exp(np.clip((pre - np.nanmin(np.where(F, pre, np.nan))) / 3.0, 0, 20)), np.inf)
         m2 = MCP_Geometric(cost)
         cc_, _ = m2.find_costs([head])
         ends = np.argwhere(sea & ndi.binary_dilation(F, iterations=1))
         e = tuple(ends[np.argmin(cc_[ends[:, 0], ends[:, 1]])])
-        axis = np.zeros(h.shape, bool)
-        tb = np.array(m2.traceback(e))
-        axis[tb[:, 0], tb[:, 1]] = True
-        axis = ndi.binary_dilation(axis) & F                        # no diagonal-only links: the water must pass
-        da = ndi.distance_transform_edt(~axis) * dx
-        half = np.where(F, wch / 2.0, 0.0)
-        hfl = hw - ec["marsh_below_hw_m"]
-        # the tidal surface: channel under mean sea level, flats rising to the marsh, marsh at the edges
-        dshore = ndi.distance_transform_edt(F) * dx                 # distance to the high-water line
-        flat_w = np.maximum(dshore + da - half, 1.0)
-        tfrac = np.clip((da - half) / flat_w, 0, 1)
-        zt = np.where(da <= half, -0.3 - dch * (1 - (da / np.maximum(half, 1.0)) ** 2),
-                      -0.3 + (hfl + 0.3) * tfrac ** ec["flat_exp"])
-        zt = np.where((dshore <= ec["marsh_edge_m"]) & (da > half), np.maximum(zt, hfl + 0.25), zt)   # never over the channel
-        # 3. the fill, from the head (sediment comes in with the river): marsh first, with the river's own creek winding
-        #    through it, as far down the valley as the yield reaches; then flats and channel at the tidal surface; what
-        #    is still left goes out to sea. Head marsh length x_m solves: marsh volume above x_m + tidal-surface volume
-        #    below it = the yield's volume.
+        tb = np.array(m2.traceback(e))                              # head to mouth
+        # sediment from both ends (the lead's review): river mud from the head, sea sand from the mouth
         from sim.tectonics import load_config as _lc
-        rb = _lc()["run"].get("river_boost", {})
-        qn_m = float(unboost(np.array(Qm), rb))                    # natural flow at the mouth (m3/s)
+        pcfg_ = _lc()
+        rb = pcfg_["run"].get("river_boost", {})
+        qn_m = float(unboost(np.array(Qm), rb))
         ro = float(np.median(T["runoff"][F | ch])) if (F | ch).any() else 0.1
-        A_nat = float(ec["catchment_km2"]) if ec.get("catchment_km2") else qn_m * YEAR / max(ro, 0.02) / 1e6
-        Vs = ec["yield_t_km2_yr"] * A_nat * ec["highstand_years"] / ec["bulk_t_m3"] * ec["trap"]
-        creek_half = max(float(W.ravel()[start]) / 2.0, 4.0)
-        # the creek winds through the marsh (bends at about 12 of its widths, swinging 2.5 widths either side)
-        P = np.c_[tb[:, 1] * dx, tb[:, 0] * dx].astype(np.float64)
-        sa_ = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
-        tx_, ty_ = np.gradient(ndi.gaussian_filter1d(P[:, 0], 3)), np.gradient(ndi.gaussian_filter1d(P[:, 1], 3))
-        gy_, gx_ = np.nonzero(F)
-        dd_, jj_ = cKDTree(P).query(np.c_[gx_ * dx, gy_ * dx])
-        vx_, vy_ = gx_ * dx - P[jj_, 0], gy_ * dx - P[jj_, 1]
-        tn_ = np.hypot(tx_[jj_], ty_[jj_]) + 1e-9
-        lat_ = (tx_[jj_] * vy_ - ty_[jj_] * vx_) / tn_
-        lam_ = 24.0 * creek_half
-        off_ = 5.0 * creek_half * np.sin(2 * np.pi * sa_[jj_] / lam_ + 0.9 * mx)
-        dcr = np.full(h.shape, 1e9)
-        dcr[gy_, gx_] = np.abs(lat_ - off_)
-        ch_r = max(creek_half, dx)                                 # at least one 8 m cell, so the creek is continuous
-        if ec.get("own_creek", False):
-            zm = np.where(dcr <= ch_r, -0.3 - float(D.ravel()[start]) * (1 - (dcr / ch_r) ** 2), hw - 0.1)   # marsh, creek
-        else:                                                       # the creek is the river's own channel (its bends and
-            zm = np.full(h.shape, hw - 0.1)                         # level from the channel stage; the writer cuts it)
-        xf = np.nan_to_num(xfm, nan=-1.0)
+        A_nat = qn_m * YEAR / max(ro, 0.02) / 1e6
+        yld = river_yield(T, start, ec, pcfg_) if ec.get("yield_t_km2_yr") in (None, "model") else float(ec["yield_t_km2_yr"])
+        Vs = yld * A_nat * ec["highstand_years"] / ec["bulk_t_m3"] * ec["trap"]
+        drift = mouth_drift(T, mx, my)
+        Vm = drift * ec["highstand_years"] * ec["sand_capture"]
+        # target surfaces: a plain falling seaward from spring high water at the head to neap high water (marsh), and
+        # sand flats from the mouth rising inland towards neap high water
+        frac = np.clip(xf / max(L, 1.0), 0, 1)                      # 1 at the head, 0 at the mouth
+        z_marsh = hwn + (hw - 0.05 - hwn) * frac ** ec["plain_exp"]
+        z_flat = -0.2 + (hwn - 0.15 + 0.2) * np.clip(frac + 0.08 * nz, 0, 1) ** 0.3   # flats show at mid-tide, lobed
         cells = np.flatnonzero(F.ravel())
-        from render.testworld import value_noise
-        nz = value_noise(int(x0 // dx), int(z0 // dx), max(ny, nx), max(int(ec["front_noise_m"] / dx), 2), 777)[:ny, :nx]
-        cells = cells[np.argsort(-(xf.ravel()[cells] + ec["front_noise_m"] * nz.ravel()[cells]))]   # head first, ragged front
-        vm = np.maximum(zm.ravel()[cells] - pre.ravel()[cells], 0) * dx * dx
-        vt = np.maximum(zt.ravel()[cells] - pre.ravel()[cells], 0) * dx * dx
-        V_acc = float(vt.sum())
-        need = np.cumsum(vm) + (vt.sum() - np.cumsum(vt))           # marsh down to cell i, tidal surface below it
-        if need[0] > Vs:                                            # not even the tidal surface: flats fill head first
-            k_m = 0
-            ft = np.cumsum(vt) <= Vs
-        else:
-            k_m = int(np.flatnonzero(need <= Vs).max()) + 1
-            ft = np.ones(len(cells), bool)
-        # the channel again, now that the marsh is known: marsh holds almost no tide, so the prism (and the channel)
-        # starts at the marsh front and grows to the mouth
-        marsh_m = np.zeros(h.size, bool)
-        marsh_m[cells[:k_m]] = True
-        marsh_m = marsh_m.reshape(h.shape)
-        open_ = F & ~marsh_m
-        if open_.any():
-            xs2 = xfm[open_]
-            o2 = np.argsort(xs2)[::-1]
-            dep = np.clip(hw - np.maximum(zt, -hw), 0, 2 * hw)[open_][o2]
-            pr2 = np.cumsum(dx * dx * dep) + dx * dx * 0.1 * float(marsh_m.sum())
-            Ac = ec["jarrett"] * np.interp(xfm, xs2[o2][::-1], pr2[::-1])
-            dch = np.sqrt(np.maximum(Ac, 0) / ec["channel_wd"])
-            wch = np.maximum(ec["channel_wd"] * dch, W.ravel()[start])
-            dch = np.maximum(dch, D.ravel()[start])
-            half = np.where(F, wch / 2.0, 0.0)
-            flat_w = np.maximum(dshore + da - half, 1.0)
-            tfrac = np.clip((da - half) / flat_w, 0, 1)
-            zt = np.where(da <= half, -0.3 - dch * (1 - (da / np.maximum(half, 1.0)) ** 2),
-                          -0.3 + (hfl + 0.3) * tfrac ** ec["flat_exp"])
-            zt = np.where((dshore <= ec["marsh_edge_m"]) & (da > half), np.maximum(zt, hfl + 0.25), zt)
-        target = np.where(np.arange(len(cells)) < k_m, zm.ravel()[cells], zt.ravel()[cells])
-        newf = h.ravel().copy()
-        pref = pre.ravel()
-        newf[cells] = np.where(ft | (np.arange(len(cells)) < k_m), np.maximum(target, np.minimum(pref[cells], target)),
-                               np.minimum(pref[cells], zt.ravel()[cells]))
-        new = newf.reshape(h.shape)
-        used = float(need[k_m - 1]) if k_m > 0 else min(Vs, V_acc)
-        exported = max(Vs - (float(need[-1]) if k_m >= len(cells) else used), 0.0)
-        head_marsh = k_m * dx * dx / 1e6
-        x_m = float(xf.ravel()[cells[k_m - 1]]) if k_m > 0 else L
-        # where tidal water meets a slope the valley side is undercut a little: a low bluff, nothing more
-        edge = ndi.binary_dilation(F, iterations=1) & ~F & ~sea
+        need_m = np.maximum(z_marsh.ravel()[cells] - pre.ravel()[cells], 0) * dx * dx
+        need_f = np.maximum(z_flat.ravel()[cells] - pre.ravel()[cells], 0) * dx * dx
+        key = xf.ravel()[cells] + ec["front_noise_m"] * nz.ravel()[cells]        # ragged, lobed fronts
+        from_head = cells[np.argsort(-key)]
+        from_mouth = cells[np.argsort(key)]
+        # sea sand first (it builds the flood-tide flats at the mouth), then river mud from the head as marsh
+        sand = np.zeros(h.size, bool)
+        cs = np.cumsum(np.maximum(z_flat.ravel()[from_mouth] - pre.ravel()[from_mouth], 0) * dx * dx)
+        sand[from_mouth[cs <= Vm]] = True
+        marsh = np.zeros(h.size, bool)
+        base_ = np.where(sand, np.maximum(z_flat.ravel(), pre.ravel()), pre.ravel())    # mud builds marsh on sand too,
+        shelter = (frac.ravel() + 0.12 * nz.ravel()) >= 1 - ec["marsh_reach_share"]   # but not in the outer reach (ragged)
+        rest = from_head[shelter[from_head]]
+        cm = np.cumsum(np.maximum(z_marsh.ravel()[rest] - base_[rest], 0) * dx * dx)
+        marsh[rest[cm <= Vs]] = True
+        used_s = float(cm[cm <= Vs][-1]) if (cm <= Vs).any() else 0.0
+        left = Vs - used_s
+        # what river mud is left fills the gap between marsh and sand to flat level, head first
+        gap = from_head[~marsh[from_head] & ~sand[from_head]]
+        cg = np.cumsum(np.maximum(z_flat.ravel()[gap] - pre.ravel()[gap], 0) * dx * dx)
+        mudflat = np.zeros(h.size, bool)
+        mudflat[gap[cg <= left]] = True
+        exported = max(left - (float(cg[-1]) if len(cg) else 0.0), 0.0) + max(Vm - (float(cs[-1]) if len(cs) else 0.0), 0.0)
+        surf = pre.ravel().copy()
+        surf[marsh] = z_marsh.ravel()[marsh]
+        surf[sand | mudflat] = np.maximum(z_flat.ravel()[sand | mudflat], np.minimum(pre.ravel()[sand | mudflat], z_flat.ravel()[sand | mudflat]))
+        surf[marsh] = z_marsh.ravel()[marsh]
+        sand &= ~marsh
+        surf = surf.reshape(h.shape)
+        marsh = marsh.reshape(h.shape)
+        # the low-water channel, sized by the prism the final surface holds landward of each section (Jarrett 1976),
+        # meandering across its flats at about 12 of its widths and tapering to the river's width at the head
+        depth_t = np.clip(hw - np.maximum(surf, -hw), 0, 2 * hw)
+        depth_t = np.where(marsh, 0.1 * depth_t, depth_t)         # marsh holds little of the tide
+        o_ = np.argsort(-xf[F])
+        pr_l = np.cumsum(dx * dx * depth_t[F][o_])
+        Ac = ec["jarrett"] * np.interp(xf, xf[F][o_][::-1], pr_l[::-1])
+        dch = np.sqrt(np.maximum(Ac, 0) / ec["channel_wd"])
+        wch = np.maximum(ec["channel_wd"] * dch, W.ravel()[start])
+        dch = np.maximum(dch, D.ravel()[start])
+        P = np.c_[(tb[:, 1] + 0.5) * dx, (tb[:, 0] + 0.5) * dx].astype(np.float64)
+        P = np.c_[ndi.gaussian_filter1d(P[:, 0], 3), ndi.gaussian_filter1d(P[:, 1], 3)]
+        sa_ = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        tx_, ty_ = np.gradient(P[:, 0]), np.gradient(P[:, 1])
+        tn_ = np.hypot(tx_, ty_) + 1e-9
+        wl_ = wch[tb[:, 0], tb[:, 1]]
+        dist_shore = ndi.distance_transform_edt(F) * dx
+        room = dist_shore[tb[:, 0], tb[:, 1]]
+        # room on each side separately: a channel along one wall swings out across its flats and back to the wall
+        nxv, nyv = -ty_ / tn_, tx_ / tn_
+        steps = np.arange(1, int(400 / dx) + 1) * dx
+        side = []
+        for sgn in (1.0, -1.0):
+            Xs = P[:, 0][:, None] + sgn * nxv[:, None] * steps[None, :]
+            Ys = P[:, 1][:, None] + sgn * nyv[:, None] * steps[None, :]
+            ri_ = np.clip((Ys // dx).astype(int), 0, ny - 1)
+            ci_ = np.clip((Xs // dx).astype(int), 0, nx - 1)
+            out_ = ~F[ri_, ci_]
+            first = np.where(out_.any(1), out_.argmax(1), len(steps))
+            side.append(ndi.uniform_filter1d(np.r_[0.0, steps][first].astype(np.float64), 15, mode="nearest"))
+        room_p = np.clip(0.8 * side[0] - wl_ / 2, 0, None)
+        room_m = np.clip(0.8 * side[1] - wl_ / 2, 0, None)
+        amp_ = ec["bend_amp_widths"] * wl_ * np.clip(sa_ / 60.0, 0, 1) * np.clip((sa_[-1] - sa_) / 60.0, 0, 1)
+        phase_ = np.cumsum(np.r_[0, np.diff(sa_)] / (ec["bend_channel_widths"] * np.maximum(wl_, 4.0))) * 2 * np.pi
+        off_ = np.clip(amp_ * np.sin(phase_ + 0.9 * mx), -room_m, room_p)
+        off_ = ndi.gaussian_filter1d(off_, 6, mode="nearest")
+        CL = np.c_[P[:, 0] - ty_ / tn_ * off_, P[:, 1] + tx_ / tn_ * off_]            # the channel's centreline (m)
+        lines = [(CL, wl_, dch[tb[:, 0], tb[:, 1]])]
+        # distributaries on the seaward plain: one or two more channels from a fork to the plain's seaward edge
+        n_d = int(ec["distributaries"])
+        if n_d > 0:
+            kf = int(np.argmin(np.abs(xf[tb[:, 0], tb[:, 1]] - ec["fork_share"] * L)))
+            edge_c = np.argwhere(F & ndi.binary_dilation(sea, iterations=1) & ~ndi.binary_dilation(
+                np.isin(np.arange(h.size).reshape(h.shape), tb[-3:, 0] * nx + tb[-3:, 1]), iterations=int(150 / dx)))
+            if len(edge_c):
+                fork = tuple(tb[kf])
+                nz2 = value_noise(int(x0 // dx), int(z0 // dx), max(ny, nx), max(int(90 / dx), 2), 991)[:ny, :nx]
+                cst = np.where(F | sea, 1.0 + 3.0 * marsh + 4.0 * (nz2 + 1.0) + 0.5 * np.maximum(surf, 0), np.inf)
+                # keep off the (bent) main channel except at the fork: distributaries part from it, never cross it
+                mc_ = np.zeros(h.shape, bool)
+                mc_[np.clip((CL[:, 1] // dx).astype(int), 0, ny - 1), np.clip((CL[:, 0] // dx).astype(int), 0, nx - 1)] = True
+                d_mc = ndi.distance_transform_edt(~mc_) * dx
+                yy_, xx_ = np.ogrid[:ny, :nx]
+                d_fk = np.hypot(yy_ - tb[kf][0], xx_ - tb[kf][1]) * dx
+                cst = np.where((d_mc < 0.5 * float(wl_[kf]) + 2 * dx) & (d_fk > 2.5 * float(wl_[kf])) & ~sea, cst + 60.0, cst)
+                m3 = MCP_Geometric(cst)
+                c3, _ = m3.find_costs([fork])
+                cand = edge_c[np.isfinite(c3[edge_c[:, 0], edge_c[:, 1]])]
+                chosen = []
+                for _ in range(n_d):
+                    if not len(cand):
+                        break
+                    dmin = np.full(len(cand), 1e9)
+                    for q_ in [tb[-1]] + chosen:
+                        dmin = np.minimum(dmin, np.hypot(cand[:, 0] - q_[0], cand[:, 1] - q_[1]))
+                    j_ = int(np.argmax(dmin))
+                    if dmin[j_] * dx < 150:
+                        break
+                    chosen.append(cand[j_])
+                    tb2 = np.array(m3.traceback(tuple(cand[j_])))
+                    P2 = np.c_[(tb2[:, 1] + 0.5) * dx, (tb2[:, 0] + 0.5) * dx].astype(np.float64)
+                    P2 = np.c_[ndi.gaussian_filter1d(P2[:, 0], 3), ndi.gaussian_filter1d(P2[:, 1], 3)]
+                    s2_ = np.r_[0, np.cumsum(np.hypot(*np.diff(P2, axis=0).T))]
+                    tx2, ty2 = np.gradient(P2[:, 0]), np.gradient(P2[:, 1])
+                    tn2 = np.hypot(tx2, ty2) + 1e-9
+                    w2 = max(float(wl_[kf]) * ec["distributary_share"] ** 0.5, 6.0)
+                    a2 = ec["bend_amp_widths"] * w2 * np.clip(s2_ / 100.0, 0, 1) * np.clip((s2_[-1] - s2_) / 60.0, 0, 1)
+                    o2 = a2 * np.sin(2 * np.pi * s2_ / (ec["bend_channel_widths"] * w2) + 1.3 * len(chosen))
+                    P2 = np.c_[P2[:, 0] - ty2 / tn2 * o2, P2[:, 1] + tx2 / tn2 * o2]
+                    share = ec["distributary_share"]
+                    lines.append((P2, np.full(len(P2), max(wl_[kf] * share ** 0.5, W.ravel()[start] * 0.6)),
+                                  np.full(len(P2), max(float(dch[fork]) * share ** 0.4, 0.8))))
+        # cut the channels into the surface (and keep them as 1 m centrelines for the writer)
+        chan_m = np.zeros(h.shape, bool)
+        V_out = []
+        for Cl, wv, dv in lines:
+            s_ = np.r_[0, np.cumsum(np.hypot(*np.diff(Cl, axis=0).T))]
+            t_ = np.arange(0, s_[-1], 1.0)
+            X_, Y_ = np.interp(t_, s_, Cl[:, 0]), np.interp(t_, s_, Cl[:, 1])
+            wv_, dv_ = np.interp(t_, s_, wv), np.interp(t_, s_, dv)
+            V_out.append(np.c_[X_ + x0, Y_ + z0, wv_ / 2, dv_, np.zeros(len(t_)), np.full(len(t_), KIND["tidal"]), np.zeros(len(t_))])
+            ri = np.clip((Y_ // dx).astype(int), 0, ny - 1)
+            ci = np.clip((X_ // dx).astype(int), 0, nx - 1)
+            for half_w in np.unique(np.clip((wv_ / 2 // dx).astype(int), 0, 40)):
+                sel = (wv_ / 2 // dx).astype(int).clip(0, 40) == half_w
+                mm = np.zeros(h.shape, bool)
+                mm[ri[sel], ci[sel]] = True
+                if half_w > 0:
+                    mm = ndi.binary_dilation(mm, iterations=int(half_w))
+                chan_m |= mm
+                dcut = float(np.median(dv_[sel])) if sel.any() else 1.0
+                surf = np.where(mm & (F | sea), np.minimum(surf, -0.3 - dcut), surf)
+        # marsh creeks: a branching network draining the marsh to the channels, widening seaward with the area it drains
+        creekV = marsh_creeks(surf, marsh, chan_m | ~F, dx, x0, z0, ec, nz)
+        V_out += creekV
+        new = np.where(F, surf, h)
+        edge = ndi.binary_dilation(F, iterations=1) & ~F & ~sea   # where tidal water meets a slope: a low bluff at most
         new = np.where(edge, np.maximum(np.minimum(h, hw + ec["bluff_m"]), np.minimum(h, new.max())), new)
-        if os.environ.get("VANDIR_DEBUG"):
-            print("axis cells", int(axis.sum()), "axis new<0 share", float((new[axis] < 0).mean()),
-                  "axis touches sea", bool((ndi.binary_dilation(axis, np.ones((3, 3), bool)) & sea).any()),
-                  "zt axis max", float(zt[axis].max()), "pre axis max", float(pre[axis].max()),
-                  "half axis min", float(half[axis].min()), "edge on axis", int((edge & axis).sum()))
         lowered = h - new
         h = new
+        estuary_vectors.extend(V_out)
+        sm_ = sand.reshape(h.shape) if sand.ndim == 1 else sand
+        estuary_masks["sand"] = estuary_masks.get("sand", np.zeros(h.shape, bool)) | sm_
+        mk_ = marsh.reshape(h.shape) if marsh.ndim == 1 else marsh
+        estuary_masks["marsh"] = estuary_masks.get("marsh", np.zeros(h.shape, bool)) | mk_
+        estuary_masks["plain"] = estuary_masks.get("plain", np.zeros(h.shape, bool)) | F
+        prism = float((dx * dx * depth_t[F]).sum())
         rep.append(dict(mouth_x_km=mx, mouth_y_km=my, river_Q_m3s=round(Qm, 2), river_width_m=round(float(W.ravel()[start]), 1),
                         low_stand_cut_max_m=round(float(cut_c.max()), 1),
-                        low_stand_cut_at_mouth_m=round(float(cut_c[pr[:20], pc[:20]].max()), 1),
                         drowned_km2=round(float(F.sum()) * dx * dx / 1e6, 2), drowned_length_km=round(L / 1000, 2),
-                        channel_area_mouth_m2=round(float(np.nanmax(np.where(F, Ac, np.nan))), 0),
-                        channel_width_mouth_m=round(float(np.nanmax(np.where(F, wch, np.nan))), 0),
-                        sediment_m3=round(Vs, -3), room_to_tidal_surface_m3=round(V_acc, -3),
-                        head_marsh_reaches_km_from_mouth=round(x_m / 1000, 2),
-                        catchment_natural_km2=round(A_nat, 1), head_marsh_km2=round(head_marsh, 3),
-                        exported_to_sea_m3=round(exported, -3), yield_t_km2_yr=ec["yield_t_km2_yr"],
+                        catchment_natural_km2=round(A_nat, 1), yield_t_km2_yr=round(yld, 1), river_sediment_m3=round(Vs, -3),
+                        drift_m3_yr=round(drift, 0), sea_sand_m3=round(Vm, -3), exported_m3=round(exported, -3),
+                        marsh_km2=round(float(marsh.sum()) * dx * dx / 1e6, 3),
+                        sand_flats_km2=round(float(sand.sum()) * dx * dx / 1e6, 3),
+                        mud_flats_km2=round(float(mudflat.sum()) * dx * dx / 1e6, 3),
+                        spring_prism_m3=round(prism, -3), inlet_area_jarrett_m2=round(ec["jarrett"] * prism, 0),
+                        channel_width_mouth_m=round(float(wl_[-1]), 0), distributaries=len(lines) - 1,
+                        marsh_creeks_km=round(sum(len(v) for v in creekV) / 1000, 2),
                         lowered_max_m=round(float(lowered.max()), 1), raised_max_m=round(float(-lowered.min()), 1)))
     log(f"drowned valley: {rep}")
     return h, rep
@@ -1225,10 +1399,11 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
     hw = tide_hw(T, cfg, l0)
     t = time.time()
     if cfg["estuary"].get("method", "funnel") == "drowned":
-        h_e, erep = drowned_valley(T, h, Q, W, D, sea, hw, cfg, lowstand_ground(tile), log)
+        h_e, erep = drowned_valley(T, h, Q, W, D, sea, hw, cfg, lowstand_ground(tile, tuple(cfg["estuary"]["buried_from"])), log)
     else:
         h_e, erep = estuary(T, h, Q, W, sea, hw, cfg, log)
     est_cut = (h - h_e).astype(np.float32)
+    h_est = h_e if erep else None
     h = h_e
     sea = ndi.binary_propagation(sea, structure=np.ones((3, 3), bool), mask=sea | (h < 0))   # the drowned channel joins the sea
     # specks: land under speck_m2 and speck_m high wholly in the sea (single cells the 8 m pass's shore sorting left a
@@ -1265,6 +1440,10 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
     t = time.time()
     chan = np.isfinite(level)
     h2, cut = floors(T, h, level, Q, W, Db, chan, lake, sea, T["units"], unit_names, cfg, log)
+    if "plain" in estuary_masks:                                   # the estuary's own fill stands: no river floor cut
+        keep = estuary_masks["plain"] & ~chan                       # into its marsh and flats
+        h2 = np.where(keep, h, h2)
+        cut = np.where(keep, 0.0, cut)
     mark("floors", t, km2=round(float((cut > 0.5).sum()) * 64 / 1e6, 2))
     cut = (cut + est_cut).astype(np.float32)
     # the bed under the channel cells, the water surface
@@ -1276,6 +1455,20 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
     kind = np.where(sea, KIND["sea"], kind)
     kind = intertidal(h2, sea, hw, cfg, wl, kind, chan, float(T["dx"]))
     kind = np.where(fen & (kind == 0), KIND["fen"], kind)
+    if "plain" in estuary_masks:
+        # the estuary's marsh as its fill made it (above neap high water); flats elsewhere on the plain
+        em = estuary_masks["marsh"] & ~sea & ~chan & (h2 > cfg["estuary"]["neap_share"] * hw - 0.1)
+        kind = np.where(em & np.isin(kind, [0, KIND["flat"]]), KIND["marsh"], kind)
+    if "sand" in estuary_masks:
+        # sea sand shows at the surface only near open water, where waves keep the mud winnowed out (the outer flats of
+        # the Nanaimo and Cowichan estuaries); further in, the same fill is capped by mud
+        # exposure: the share of the tile's open water within a radius (a narrow tidal arm is sheltered, the open
+        # harbour edge is not; the block writer judges its beaches the same way)
+        ecf = cfg["estuary"]
+        rad = max(int(ecf["sand_exposure_radius_m"] / float(T["dx"])), 1)
+        expo = ndi.uniform_filter(T["ocean"].astype(np.float32), 2 * rad + 1, mode="nearest")
+        near = expo >= ecf["sand_exposure"]
+        kind = np.where(estuary_masks["sand"] & near & (kind == KIND["flat"]), KIND["sandflat"], kind)
     bc = cfg["channel"]["bends"]
     bends = None
     if bc.get("enabled", True):
@@ -1288,6 +1481,15 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
     if bends is not None:
         bends["oxbows"] = []
     V = densify(vecs, cfg["channel"]["smooth_passes"], cfg["channel"]["round_widths"], bends)
+    if estuary_vectors:                                            # the estuaries' channels and marsh creeks
+        if len(V) and "plain" in estuary_masks:
+            # inside a drowned valley the estuary's own channel replaces the river's line (two lines there twisted
+            # round each other at the head)
+            dxx = float(T["dx"])
+            vr = ((V[:, 1] - float(T["z0"])) // dxx).astype(int).clip(0, h2.shape[0] - 1)
+            vc = ((V[:, 0] - float(T["x0"])) // dxx).astype(int).clip(0, h2.shape[1] - 1)
+            V = V[~ndi.binary_erosion(estuary_masks["plain"], iterations=1)[vr, vc]]
+        V = np.concatenate([V] + [np.asarray(v, np.float32) for v in estuary_vectors])
     if len(V):
         # the tidal reach over the flats is the main low-water channel: carve it under mean sea level at its width (it
         # widens seaward), so it is never narrower than its river; the tile's own narrower channel stays as a side creek
@@ -1350,7 +1552,9 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out, h=h2.astype(np.float32), fill=lfill, wl=wl.astype(np.float32), bed=bed.astype(np.float32), kind=kind.astype(np.int8),
                         Q=Q, Qn=Qn, A=A, width=np.where(chan, W, 0).astype(np.float32), cut=cut, hw=hw, lake=lake,
-                        lake_level=lake_level, V=V, x0=T["x0"], z0=T["z0"], dx=T["dx"])
+                        lake_level=lake_level, V=V, x0=T["x0"], z0=T["z0"], dx=T["dx"],
+                        **{f"estuary_{k}": v.astype(np.uint8) for k, v in estuary_masks.items()},
+                        **({"h_estuary": h_est.astype(np.float32)} if h_est is not None else {}))
     stats["seconds"] = round(time.time() - t0, 1)
     stats["peak_gb"] = round(peak_gb(), 2)
     out.with_suffix(".json").write_text(json.dumps(stats, indent=1))
@@ -1374,7 +1578,20 @@ if __name__ == "__main__":
     run(a[0], a[1] if len(a) > 1 else None, box, mouths=mouths)
 
 
-def writer_context(ctx, water_path, sl, log=print):
+def writer_shore(style, wk, up, low, zf, mhwn_m):
+    """Block writer hook (render/tile.py): on low dry ground the water stage's salt marsh, mud flats and sand flats set
+    the style. The writer alone paints bare mud out to 80 m or more from any tidal water, so a marsh threaded by creeks
+    came out all mud; on real marshes (Nanaimo, Cowichan, the Deben) the sward runs to the creek banks and bare mud
+    lies below about neap high water. Edges follow the 8 m map read linearly on to 1 m."""
+    share = lambda code: up.lin((wk == code).astype(np.float32)) > 0.5
+    marsh = low & share(KIND["marsh"]) & (zf >= mhwn_m - 0.3)
+    style[marsh] = "marsh"
+    style[low & share(KIND["flat"])] = "mud"
+    style[low & share(KIND["sandflat"])] = "beach"
+    style[low & share(KIND["fen"])] = "wet"
+
+
+def writer_context(ctx, water_path, sl, log=print, kinds_names=None, group_names=None):
     """Hand the water stage to the block writer (render/tile.py, --water): the ground after floors and sills, the lakes
     at their held levels, and every channel as 1 m points (x, y, half width, depth, level). Creeks are in the same list,
     so the writer's own creek tracing is switched off."""
@@ -1389,8 +1606,27 @@ def writer_context(ctx, water_path, sl, log=print):
     V = V[inside]
     ci = np.clip(((V[:, 0] - ctx["x0"]) / 8).astype(int), 0, nx - 1)
     ri = np.clip(((V[:, 1] - ctx["z0"]) / 8).astype(int), 0, ny - 1)
-    V = V[~(ctx["ocean"][ri, ci] & (V[:, 4] < 0.3))]
+    # river points out over the sea go, but the estuary's tidal channels stay wherever they still run over ground higher
+    # than their bed (dropping them where the 8 m map calls the drowned plain sea left short stubs: round pools)
+    tidal = (V[:, 5] == KIND["tidal"]) & (ctx["h"][ri, ci] > -V[:, 3] - 0.5)
+    V = V[~(ctx["ocean"][ri, ci] & (V[:, 4] < 0.3)) | tidal]
     ctx["rivers"] = V[:, :5].astype(np.float32)
     ctx["creeks"] = np.zeros((0, 5), np.float32)
     ctx["water_source"] = str(water_path)
+    if kinds_names is not None and "kinds" in ctx:
+        # the stage's own marsh, flats and fen set the ground kind where it made them (the coast stage repaints below
+        # neap high water after it)
+        wk = Wt["kind"][sl]
+        ctx["water_kind"] = wk.astype(np.uint8)
+        K, G = ctx["kinds"], ctx["groups"]
+        for code, kname, gname in ((KIND["marsh"], "alluvium", "wet"), (KIND["flat"], "mud", None),
+                                   (KIND["sandflat"], "beach", None), (KIND["fen"], "wet", "wet")):
+            m = wk == code
+            if not m.any():
+                continue
+            K[:, m] = 0.0
+            K[kinds_names.index(kname), m] = 1.0
+            G[:, m] = 0.0
+            if gname:
+                G[group_names.index(gname), m] = 1.0
     log(f"water stage {water_path}: {len(V)} channel points")

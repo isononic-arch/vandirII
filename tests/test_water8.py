@@ -66,3 +66,11 @@ def test_drowned_valley_only_lowers_and_has_channel_flats_and_marsh():
     assert (lowest < 0).mean() > 0.9                # ... it lies under mean sea level
     band = new[:, 40]
     assert ((band > 0) & (band <= 1.2)).sum() * dx > 60    # flats and marsh between mean sea level and high water
+
+
+def test_upstream_of_follows_links():
+    from sim.water8 import upstream_of
+    # 0 <- 1 <- 2, 3 -> 0 ; 4 <- 5 (separate)
+    recv = np.array([-1, 0, 1, 0, -1, 4])
+    up = upstream_of(recv, 1)
+    assert up.tolist() == [False, True, True, False, False, False]

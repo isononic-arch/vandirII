@@ -25,8 +25,8 @@ from sim.tectonics import ROOT
 
 LAND = LinearSegmentedColormap.from_list("land", [(0.0, "#6f8f58"), (0.08, "#8fa86a"), (0.25, "#b9b77f"), (0.5, "#a68c6a"),
                                                   (0.8, "#8c7d74"), (1.0, "#e8e6e2")])
-WATER = {1: "#2f6db5", 2: "#3d7cc9", 3: "#244f86", 4: "#3a86b8", 5: "#9fd3f0", 6: "#ffffff", 7: "#4e8a78", 8: "#c9b48c", 9: "#6f7f4a"}
-WNAME = {1: "river", 2: "lake", 3: "sea, low-water channel", 4: "tidal reach", 5: "rapids", 6: "falls", 7: "salt marsh", 8: "tidal flats", 9: "fen"}
+WATER = {1: "#2f6db5", 2: "#3d7cc9", 3: "#244f86", 4: "#3a86b8", 5: "#9fd3f0", 6: "#ffffff", 7: "#4e8a78", 8: "#a08a6a", 9: "#6f7f4a", 10: "#ddc99a"}
+WNAME = {1: "river", 2: "lake", 3: "sea, low-water channel", 4: "tidal reach", 5: "rapids", 6: "falls", 7: "salt marsh", 8: "mud flats", 9: "fen", 10: "sand flats"}
 
 
 def stamp(fig, text="PROPOSAL"):
@@ -78,7 +78,7 @@ def burn_width(Wt, sl, dx, kind):
             w = int(V[k, 2] // dx)
             rr, cc = slice(max(r[k] - w, 0), r[k] + w + 1), slice(max(c[k] - w, 0), c[k] + w + 1)
             sub = out[rr, cc]
-            sub[np.isin(sub, (0, 7, 8, 9))] = int(V[k, 5]) if int(V[k, 5]) else 1   # channels over flats and marsh too
+            sub[np.isin(sub, (0, 7, 8, 9, 10))] = int(V[k, 5]) if int(V[k, 5]) else 1   # channels over flats and marsh too
     return out
 
 

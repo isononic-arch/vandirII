@@ -114,6 +114,10 @@ tide:
                            # flats and marsh belong to the coast stage)
 
 estuary:
+  buried_from: [seg2]      # the surface under today's fill: the 8 m pass's ground at the end of its last low stand (seg2).
+                           # [relief, seg0, seg2] takes the deepest ground of the whole cycle instead: on the dry side a
+                           # valley 18 m deep at the coast, on the harbour 56 m, both buried under the cycle's lumped high
+                           # stand fill, which the 7,000-year yield cannot have laid (the harbour would become a deep bay)
   method: drowned          # drowned: the valley the 8 m pass's last low stand cut, flooded and filled (sim/water8.py
                            # drowned_valley; the lead's review of 19 December); funnel: the earlier shaped funnel
   reach_km: 9              # the drowned valley is looked for this far from the mouth
@@ -127,15 +131,33 @@ estuary:
   jarrett: 6.6e-5          # channel cross-section m2 per m3 of spring prism (Jarrett 1976, inlets without jetties)
   channel_wd: 60           # width over depth of the low-water channel
   marsh_edge_m: 24         # salt marsh fringe at the high-water line
-  yield_t_km2_yr: 32       # sediment yield of the river's natural catchment (a dry lowland below a range; Oregon coast
-                           # rivers give 100 to 300, East Anglia 10 to 20): a PROPOSAL to be checked
+  yield_t_km2_yr: model    # "model": the whole map's uplift rate over the river's 64 m catchment (erosion balances it over
+                           # millions of years in our engine) x rock_t_m3 x delivery; or a number in t/km2/yr
+  rock_t_m3: 2.6
+  delivery: 0.2            # sediment delivery ratio for a basin of 100 to 300 km2 (Roehl 1962; Walling 1983: 0.1 to 0.3)
   highstand_years: 7000    # since the sea came back to near today's level
   bulk_t_m3: 1.6           # dry bulk density of estuary mud and sand
   trap: 0.5                # share of the yield the estuary keeps
   catchment_km2: null      # null: the river's catchment at the mouth from the tile (natural flow over runoff)
-  marsh_reach_share: 0.5   # the surplus turns flats to marsh only in this landward share of the drowned reach (towards
+  marsh_reach_share: 0.75   # the surplus turns flats to marsh only in this landward share of the drowned reach (towards
                            # the mouth waves and tidal currents keep flats open); the rest goes out to sea
   front_noise_m: 120       # the marsh front wanders by about this (a bay-head marsh is ragged, not a line)
+  sand_capture: 0.05       # share of the shore's gross wave drift (chain's coast map) the mouth traps as a flood-tide sand
+                           # body over the high stand (the Erme's and Avon's lower flats are sea sand)
+  sand_exposure_radius_m: 150  # sea sand shows at the surface only where open water fills at least sand_exposure of
+  sand_exposure: 0.45          # this radius (waves winnow the mud); in sheltered arms the same fill is capped by mud
+                               # (Cowichan Bay and Saanich Inlet heads: mud flats, sand only on the open edge)
+  neap_share: 0.5          # neap high water as a share of spring high water (New Vanton: +0.88 against +1.75)
+  plain_exp: 1.0           # the marsh plain falls from spring high water at the head to neap high water seaward
+  bend_amp_widths: 1.5     # the low-water channel swings this many of its widths
+  distributaries: 2        # extra channels across the seaward plain, from a fork at fork_share of the reach from the mouth
+  fork_share: 0.45
+  distributary_share: 0.4  # ... each taking this share of the flow
+  creek_relief_m: 0.15     # the marsh's own small relief that steers its creeks (position-keyed)
+  creek_min_m2: 4000       # a marsh creek where this much marsh drains through
+  creek_width_coef: 0.02   # creek width m = coef x sqrt(area drained, m2): 1.3 m at 4,000 m2, 6 m at 0.1 km2
+  creek_width_min_m: 1.2
+  creek_width_max_m: 15
   bluff_m: 3.0             # where tidal water meets a slope, a bluff this high at most
   # Width below high water W(x) = W0 exp(-x / Lb) from the mouth, narrowing over head_taper_km to the river at the
   # drowned reach's head. Yardsticks (studies/water/yardsticks.json, measured the same way at 8 m): small estuaries on

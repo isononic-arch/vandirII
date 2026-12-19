@@ -348,11 +348,11 @@ def build_context(cfg, paths, log=print):
     V = V[~(oc[ri, ci] & (V[:, 4] < 0.3) & (V[:, 10] <= 0))]
     ctx["rivers"] = V.astype(np.float32)
     ctx["creeks"] = _creeks(ctx, cfg, V).astype(np.float32)
-    if paths.get("water"):                                       # PROPOSAL: the 8 m water stage (sim/water8.py) replaces both
-        from sim.water8 import writer_context
-        writer_context(ctx, paths["water"], sl, log)
     log(f"context: rivers {len(V)} points, creeks {len(ctx['creeks'])} points, {time.time() - t0:.0f} s")
     _surface_inputs(ctx, cfg, paths, log)
+    if paths.get("water"):                                       # PROPOSAL: the 8 m water stage (sim/water8.py): ground,
+        from sim.water8 import writer_context                    # lakes, channels and its marsh and flats
+        writer_context(ctx, paths["water"], sl, log, KINDS, GROUPS)
     for k in ("q", "runoff", "surf", "recv"):
         del ctx[k]
     return ctx
@@ -1000,6 +1000,9 @@ def ground(ctx, cfg, rx, rz):
     stray = dry & ~mud & ~marsh & ~wave & ~foot & np.isin(style, ["mud", "beach", "backshore", "shingle"])
     style[stray] = np.where(edge[stray] < sc["stray_sand_riparian_m"], "riparian",
                             np.where(style[stray] == "mud", "wet", "open"))
+    if "water_kind" in ctx:                                            # PROPOSAL: the 8 m water stage's own marsh and
+        from sim.water8 import writer_shore                            # flats win over distance from tidal water
+        writer_shore(style, ctx["water_kind"], up, dry & (top <= hw + 1), zf, sc["mhwn_m"])
     # point bars: sand and gravel on the inside of river bends, a crescent widest at the bend's apex
     rk = rv["kappa"].reshape(n, n)
     rb = np.maximum(rv["b"].reshape(n, n), 1.0)
