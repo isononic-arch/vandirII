@@ -130,7 +130,7 @@ def main(tile):
     from sim.tectonics import ROOT
     rows = {}
     l0 = np.load(ROOT / "out" / "planet" / "L0_64.npz")
-    for tag, label in (("", "ours B"), ("_A", "ours A")):
+    for tag, label in (("", "ours C"), ("_B", "ours B"), ("_A", "ours A")):
         try:
             d, s = load_tile(tile, tag)
         except FileNotFoundError:

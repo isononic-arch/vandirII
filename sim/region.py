@@ -1442,6 +1442,10 @@ def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box
     wbest = np.zeros(shape, np.float32)
     acc = {k: np.zeros(shape) for k in ("h", "sed", "ice_max", "ice_till")}
     disc = {k: np.zeros(shape, bool) for k in ("ocean", "ice_limit", "ice_fjord")}
+    # >>> m3-east: the crater, dolines and swallow holes come through the join from the tile that gives the ground
+    if rg.get("east_karst", False) or rg.get("east_crater", False):
+        disc.update({k: np.zeros(shape, bool) for k in ("east_doline", "east_crater", "east_ponor", "east_playa")})
+    # <<< m3-east
     cutw = owner = None
     if mode == "cut":                                            # PROPOSAL (fourth cut): whole catchments from one tile
         ext = [(int(d["x0"]), int(d["x0"]) + d["h"].shape[1] * dx, int(d["z0"]), int(d["z0"]) + d["h"].shape[0] * dx) for d, _ in tiles]
@@ -1481,6 +1485,13 @@ def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box
                   ice_limit=disc["ice_limit"], ice_fjord=disc["ice_fjord"] & (h < 0))
     if owner is not None:
         icerec["join_owner"] = owner
+    # >>> m3-east: ... and are hollows with a cause, so the join's clean-up leaves them open (sim/east8.causes)
+    lake_level = None
+    if rg.get("east_karst", False) or rg.get("east_crater", False):
+        from sim import east8
+        icerec.update({k: disc[k] for k in ("east_doline", "east_crater", "east_ponor", "east_playa")})
+        lake_level = east8.causes(h, icerec, None)
+    # <<< m3-east
     del cutw
     del acc, disc, wbest, bg
     stats["stages"]["blend"] = dict(seconds=round(time.time() - t0, 1), peak_mb=round(peak_mb()), cells=int(h.size))
@@ -1491,7 +1502,7 @@ def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box
         log(f"[{stage}] {time.time() - t1:.0f} s, peak {peak_mb():.0f} MB " + " ".join(f"{k}={v}" for k, v in kw.items()))
 
     if rg.get("clean_up", False):
-        h = clean_stage(h, sed, ocean, None, W, box, dx, rg, stats, mark)
+        h = clean_stage(h, sed, ocean, lake_level, W, box, dx, rg, stats, mark)   # m3-east: lake_level (None off East)
     t1 = time.time()
     kept = kept_share(w)
     origin = (int((w.z0 - grid.z0) // dx), int((w.x0 - grid.x0) // dx))
@@ -1500,6 +1511,8 @@ def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box
     q, surf_k, ocean_k, recv = route_only(h, P, dx, kept, origin, cfg)
     ocean = sea_mask(h, ocean | ocean_k)
     surf = np.where(ocean, 0.0, np.maximum(surf_k, h))
+    if lake_level is not None:                                    # m3-east: dry dolines and crater stand at their ground
+        surf = np.where(np.isfinite(lake_level), np.maximum(lake_level, h), surf)
     del P, surf_k, ocean_k
     mark("route", t1)
     riv = {}

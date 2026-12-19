@@ -389,7 +389,8 @@ def rambla_floors(h, sed, ocean, weight, dx, origin):
         lv = ndi.grey_erosion(src, footprint=(xx * xx + yy * yy) <= r * r + 0.5, mode="constant", cval=np.inf)
         level = np.minimum(level, lv)
     floor = np.isfinite(level) & (level < h) & ~ocean
-    dz = np.where(floor, (level + 0.15 - h) * weight, 0.0)        # a gravel bed a little above the low-water line
+    with np.errstate(invalid="ignore"):
+        dz = np.where(floor, (level + 0.15 - h) * weight, 0.0)        # a gravel bed a little above the low-water line
     dz = np.minimum(dz, 0.0)
     # the level steps down where the lowest channel cell in reach changes: smoothed over about 20 m so the floor falls
     # evenly (one cell of smoothing left a ladder of cross steps along trunk floors), and the banks are steep, not sheer
