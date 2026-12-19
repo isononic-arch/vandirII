@@ -394,6 +394,10 @@ def bare_share(S, H, hard, iv, ice_m, cfg, temp=None, rain=None):
     if temp is not None and rain is not None:                                 # wet tropics: deep rotten rock and roots hold soil steeper
         tr = cfg["tropics"]["red_clay"]
         crit = crit + b["tropic_crit_deg"] * up(temp, tr["temp_c"][0], tr["temp_c"][1]) * up(rain, tr["rain_m"][0], tr["rain_m"][1])
+        fo = b.get("forest")                                                   # 8 m tiles only (config/fine.yaml): roots and moss mats of
+        if fo:                                                                 # wet temperate forest hold soil on steeper ground
+            wet = up(rain, fo["rain_m"][0], fo["rain_m"][1] - fo["rain_m"][0]) * up(temp, fo["temp_c"][0], fo["temp_c"][1] - fo["temp_c"][0])
+            crit = crit + fo["crit_deg"] * wet * (1 - up(temp, tr["temp_c"][0], tr["temp_c"][1]))
     from scipy.special import ndtr
     p_steep = ndtr((mu - crit) / sd).astype(np.float32)
     cap = b["gentle_cap"] + (b["steep_cap"] - b["gentle_cap"]) * up(deg, b["cap_deg"][0], b["cap_deg"][1] - b["cap_deg"][0])

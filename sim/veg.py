@@ -195,6 +195,9 @@ def local_drivers(f, win, inner, dx, x0, z0, lat_rows, LS, G, cfg, dom):
     D["lat_belt"] = (lat + wb["belt_deg"] * world_noise(XX, ZZ, wb["belt_scale_m"], seed=604)).astype(np.float32)
     del XX, ZZ, wx, wz, rr_, cc_
     D["fog"] = cf.fog_belt(h, lat, D["windward"], D["sea_up"], rain, cfg["fog"])
+    fcst = cfg.get("fog_coast")                                      # 8 m tiles only (config/fine.yaml): sea fog and low cloud that the
+    if fcst:                                                         # onshore wind carries a few km inland on the windward coast
+        D["fog"] = np.maximum(D["fog"], fog_coast(h, D["dist_sea"], D["sea_up"], D["windward"], rain, fcst))
     cc_cfg = cfg.get("cold_current") or {}
     if cc_cfg:                                                       # low summer fog on a cold-current coast (Namib, Baja)
         D["fog"] = np.maximum(D["fog"], D["cold"] * cf.smooth(h, cc_cfg["fog_top_m"], 0.5 * cc_cfg["fog_top_m"]) * cc_cfg["fog_strength"])
@@ -234,6 +237,18 @@ def local_drivers(f, win, inner, dx, x0, z0, lat_rows, LS, G, cfg, dom):
     rr, cc = np.nonzero(dm)
     flat = (rr + inner[0].start) * nx + (cc + inner[1].start)
     return {k: a[iy, ix][dm].astype(np.float32) for k, a in D.items()}, flat
+
+
+def fog_coast(h, dist_sea, sea_up, windward, rain, c):
+    """0 to 1: summer sea fog and low stratus on a windward coast (PROPOSAL, 8 m tiles only).
+
+    The Pacific Northwest's outer coast sits in a fog belt a few km wide and a few hundred metres high: the Sitka
+    spruce zone of Oregon and Washington is that belt (Franklin and Dyrness 1973). It fades inland over `reach_km`,
+    and above `top_m`; it needs sea air (sea upwind) and a wet coast (the 64 m rain)."""
+    near = np.exp(-dist_sea / (c["reach_km"] * 1000.0))
+    low = cf.smooth(h, c["top_m"], 0.5 * c["top_m"])
+    sea = np.clip(sea_up * 1.6, 0, 1) * cf.smooth(rain, c["rain_m"][0], c["rain_m"][1])
+    return (c["strength"] * near * low * sea * (0.5 + 0.5 * windward)).astype(np.float32)
 
 
 def domain(f, dist_sea, cfg):
@@ -276,6 +291,14 @@ def derived(v, cfg):
     v["steep"] = cf.smooth(v["slope"], 30, 42)
     ts = c.get("thin_soil_m", [0.6, 0.15])
     v["thin"] = cf.smooth(v["soil"], ts[0], ts[1]).astype(np.float32) if "soil" in v else np.zeros_like(v["steep"])
+    if c.get("droughty_mm") and "awc" in v:                          # 8 m tiles (config/fine.yaml): how little water the soil stores for
+        dm = c["droughty_mm"]                                        # roots: shallow or sandy, stony soil dries out early in summer
+        v["droughty"] = cf.smooth(np.clip(v["soil"], 0, 1.5) * v["awc"], dm[0], dm[1]).astype(np.float32)
+        v["sunny"] = cf.smooth(v["sun"], 1.0, 1.2).astype(np.float32)   # facing the midday sun (south-west to south-east slopes)
+    tt = c.get("tree_tw")                                            # 8 m tiles (config/fine.yaml), PROPOSAL: the summer warmth trees feel.
+    if tt:                                                           # Wind on an exposed outer coast and summer cloud on its hills
+        outer = np.exp(-v["dist_sea"] / (tt["coast_km"] * 1000.0)) * np.clip(v["sea_up"] * 1.6, 0, 1)   # pull the treeline
+        v["tw_tree"] = (v["tw"] - outer * (tt["wind_dt"] * v["expo"] + tt["cloud_dt"] * v["fog"])).astype(np.float32)  # down (Scotland, outer Norway)
     # blanket bog: peat over whole hillsides where it is cool, very wet and oceanic (Flow Country, Connemara)
     v["blanket"] = (cf.smooth(v["tw"], 16, 13) * cf.smooth(v["pe"], 1.2, 1.9) * cf.smooth(v["slope"], 16, 7)
                     * cf.smooth(v["cont"], 0.6, 0.35) * cf.smooth(v["tc"], -5, -2)).astype(np.float32)
@@ -293,8 +316,9 @@ def scores(v, cfg, xs, zs, log=print):
         s = np.full(v["h"].size, float(c.get("weight", 1.0)), np.float32)
         realm = c.get("realm", "land")
         s *= {"land": (1 - v["ocean"]) * (1 - v["lake"]), "lake": v["lake"] * (1 - v["ocean"]), "sea": v["ocean"], "shore": 1 - v["lake"]}[realm]
+        tree = "tw_tree" in v and c.get("canopy", 0.0) >= cfg["derived"]["tree_tw"]["canopy_min"]
         for drv, rng in c["when"].items():
-            s *= trap(v[drv], rng)
+            s *= trap(v["tw_tree" if (tree and drv == "tw") else drv], rng)
         for drv, gain in (c.get("boost") or {}).items():          # soft preferences: multiply by 1 + gain x driver
             s *= np.clip(1 + gain * v[drv], 0.0, None)
         if c.get("patchy", True) and s.any():
@@ -511,18 +535,21 @@ def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large
     lat_rows = (f["lat"][:, 0] if "lat" in f else lat_of_z(z0 + dx * (np.arange(shape[0]) + 0.5))).astype(np.float32)
     LS = large if large is not None else cf.large_scale(h, f["ocean"], lat_rows, dx, cfg=cfg["large"])
     log("  wide view done")
-    slope, _, _ = cf.terrain(h, dx)
-    surf = f.get("surf", h)
-    twi, hand, qs = cf.wetness(h, surf, f.get("q", np.zeros_like(h)), f["runoff"], slope, dx, f.get("recv"), cfg["water"])
-    del slope
-    if hand is None:
-        hand = np.maximum(cf.tpi(h, dx, 400.0) + 20.0, 0).astype(np.float32)
-        qs = np.zeros_like(h)
-    if f.get("recv") is not None and cf.LAST_OUTLET is not None:
-        closed = (~f["ocean"].ravel()[cf.LAST_OUTLET.ravel()]).reshape(h.shape)    # water ends inland: a closed basin
+    if all(k in f for k in ("pre_twi", "pre_hand", "pre_qs", "pre_closed")):   # a crop of an 8 m tile: the water fields
+        twi, hand, qs, closed = f["pre_twi"], f["pre_hand"], f["pre_qs"], f["pre_closed"]   # come from the whole tile (sim/tile_chain.py)
     else:
-        closed = np.ones(h.shape, bool)
-    cf.LAST_OUTLET = None
+        slope, _, _ = cf.terrain(h, dx)
+        surf = f.get("surf", h)
+        twi, hand, qs = cf.wetness(h, surf, f.get("q", np.zeros_like(h)), f["runoff"], slope, dx, f.get("recv"), cfg["water"])
+        del slope
+        if hand is None:
+            hand = np.maximum(cf.tpi(h, dx, 400.0) + 20.0, 0).astype(np.float32)
+            qs = np.zeros_like(h)
+        if f.get("recv") is not None and cf.LAST_OUTLET is not None:
+            closed = (~f["ocean"].ravel()[cf.LAST_OUTLET.ravel()]).reshape(h.shape)    # water ends inland: a closed basin
+        else:
+            closed = np.ones(h.shape, bool)
+        cf.LAST_OUTLET = None
     flood, corridor = cf.flood_and_corridor(hand, qs, f.get("riv_class"), f.get("riv_class_names"), cfg["water"])
     G = {"closed": closed.astype(np.float16), "twi": twi.astype(np.float16), "hand": np.minimum(hand, 6e4).astype(np.float16), "qs": qs.astype(np.float16),
          "flood": flood.astype(np.float16), "corridor": corridor.astype(np.float16)}

@@ -1,0 +1,78 @@
+# The surface chain on 8 m tiles (sim/tile_chain.py): climate that follows the 8 m ground, soil, plants and land
+# capability. Every number here is a PROPOSAL (19 December 2026) until Nick confirms it.
+# Nothing in this file is read by the 64 m whole-map chain (python3 -m sim.chain): the 64 m map stays as it is.
+# Lengths are metres or km, never cells.
+
+work:
+  margin_km: 2.5          # each crop is worked with this much ground round it, then only its inner part is kept
+  crop_km: 5             # crops of about this size (inner part); each runs in its own process (about 2.5 GB each at 8 m)
+
+climate:                  # module B
+  lapse_c_per_km: 6.0     # the whole-map run's lapse rate (sim/climate.py: 6.0 C per km)
+  conserve_iters: 5       # the 8 m fields are corrected so that their 64 m block means equal the 64 m fields
+  rain_orog:              # small hills catch more rain on their windward side and less in their lee (seeder-feeder,
+    gain: 0.30            # Bergeron); rain x exp(gain x uplift), uplift = rise of the ground along the wind (tan),
+    smooth_m: 200         # read on ground smoothed over this length, for the part finer than the 64 m grid only
+    clip: 0.5             # uplift is capped at this gradient (27 degrees): +/- 16% at most
+  tolerance:              # checked by tests and reported per tile: the 8 m fields averaged over each 64 m pixel
+    temp_c: 0.05          # sea-level-equivalent temperature (temperature + lapse x height) within this of the 64 m field
+    rain_share: 0.01      # rain within this share of the 64 m field
+
+# --- laid over config/soil.yaml on 8 m tiles
+soil:
+  bare:                   # an 8 m pixel shows its own slope: the spread of slopes inside it is small (at 64 m: gain 1.15,
+    gain: 1.0             # spread 0.35 x mean + 4 degrees). Walls are still bare above 42 to 48 degrees
+    sd_frac: 0.10
+    sd_min_deg: 2.0
+    gentle_cap: 0.2       # bare rock from thin soil, at most this share of a gentle 8 m pixel and steep_cap of a steep one (64 m:
+    steep_cap: 0.3        # 0.3 and 0.5): thin soil over rock at 8 m carries moss, heath and rooted trees more often than not
+    forest:               # roots, root mats and moss of wet temperate forest hold soil on steeper ground: at 8 m the real
+      crit_deg: 7         # Clayoquot Sound tile has 21% of its land over 40 degrees and 11% over 45, nearly all of it forest;
+      rain_m: [0.8, 1.4]  # bare rock there is the walls over about 50 degrees (5% of the land). Walls stand at 49 degrees on
+      temp_c: [3.0, 6.0]  # hard rock and 55 on soft in wet, mild country (42 and 48 elsewhere)
+  cold:
+    wall_slope: [1.0, 0.4]  # a wall that sheds stones: 45 degrees rising to full at 54 on 8 m ground (at 64 m, 35 to 45, because a
+                            # 64 m pixel hides its steepest parts)
+
+# --- laid over config/veg.yaml on 8 m tiles
+veg:
+  tiles: {size_m: 20000, margin_m: 3500}
+  fog_coast:              # sea fog and low stratus on the windward coast: the Sitka spruce belt of the Oregon and Washington
+    reach_km: 3.0         # coast is a fog belt reaching a few km inland and up to about 300 to 600 m (Franklin and Dyrness 1973)
+    top_m: 400
+    strength: 0.45
+    rain_m: [0.9, 1.6]
+  derived:
+    droughty_mm: [110, 45]   # water the soil stores for roots (depth x available water): no summer drought at the first,
+                             # early and hard drought at the second (rocky knolls, gravelly and sandy soils)
+    tree_tw:                 # PROPOSAL, flaw (a): trees (canopy at least canopy_min) read their summer warmth less a wind
+      canopy_min: 0.4        # and cloud penalty. Real gaps: Scotland's west coast treeline 300 to 400 m against 600 to
+      wind_dt: 2.0           # 650 m inland (about 250 m, 1.5 C at 6 C/km); outer Norway 400 to 600 m against 900 to 1,200 m
+      cloud_dt: 1.0          # in the inner fjords (about 500 m, 3 C, part of it continentality). C at full exposure / fog.
+      coast_km: 5.0          # the penalty fades inland over this distance from the sea (only the outer coast)
+  communities:            # added on 8 m tiles only. Natural openings in the dry lee lowland (flaw b of ITERATION_PLAN.md).
+    # They come from causes the 64 m grid cannot see: soil that holds little water for roots (rocky knolls, shallow
+    # soil over rock, sandy and gravelly ground), slopes facing the sun, and the summer drought (deficit) that dries
+    # them and lets lightning fires carry. Real: Saanich's shallow-soil Garry oak knolls (Mount Tolmie, Mount Douglas,
+    # Uplands), the Puget prairies on droughty gravel (Mima, Glacial Heritage), the Willamette's upland prairies.
+    # Openings kept by people burning are NOT modelled (a lore question for Nick).
+    oak_savanna:
+      label: Garry oak savanna and rock-knoll meadow (PROPOSAL, 19 December)
+      when: {tw: [15, 16.5, 24, 26], tc: [-2, 0, 9, 11], alpha: [0.4, 0.5, 0.8, 0.88], deficit: [0.12, 0.22, null, null], sshare: [null, null, 0.44, 0.5], lat: [40, 43, null, null]}
+      boost: {droughty: 3.0, sunny: 2.5, thin: 0.8}
+      weight: 0.25
+      canopy: 0.25
+      height_m: 14
+      colour: "#a7a861"
+      analogues: Saanich's Garry oak knolls (Mount Tolmie, Uplands Park), the San Juan Islands' oak balds, the Willamette's oak savanna at Finley and Baskett Slough
+      species: [Garry oak (Oregon white oak), Pacific madrone, scattered Douglas fir, common camas, Roemer's fescue, snowberry, Nootka rose]
+    camas_prairie:
+      label: Upland prairie of camas and fescue (PROPOSAL, 19 December)
+      when: {tw: [15, 16.5, null, null], tc: [-3, -1, 9, 11], alpha: [0.4, 0.5, 0.75, 0.85], deficit: [0.1, 0.2, null, null], slope: [null, null, 10, 18], sshare: [null, null, 0.44, 0.5], lat: [40, 43, null, null]}
+      boost: {droughty: 4.0, rock_sand: 1.0, sunny: 0.5}
+      weight: 0.5
+      canopy: 0.02
+      height_m: 0.8
+      colour: "#d2c27a"
+      analogues: the Puget prairies (Mima Mounds, Glacial Heritage, Weir Prairie), the Willamette's upland prairie (Kingston Prairie), Beacon Hill Park's meadows in Victoria
+      species: [Roemer's fescue, common and great camas, golden paintbrush, prairie lupine, white-topped aster, chocolate lily]
