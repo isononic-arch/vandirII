@@ -139,6 +139,17 @@ Still running when this was written (check before starting any of them again):
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
+## The agreed whole map and how to check it
+
+`python3 -m studies.planet.fingerprint` compares `out/planet/L0_64.npz` with `studies/planet/base_fingerprint.json`
+(land 8,036.5 km2, checksums of the main arrays, each land's area and highest point) and says SAME or DIFFERENT.
+Run it after every rebuild and before building anything on a map. Before merging any change to `sim/lem.c`,
+`sim/planet.py`, `sim/ice.py` or the 64 m settings, rebuild the WHOLE map and run it: a small box is not proof
+(on 19 December a change made for the 8 m pass altered the 256 m and 128 m stages, the island box showed nothing,
+and two side sessions rebuilt a continent with 8,051 km2 of land). The first two stages of a true build print
+`256 m: ... highest 1597 m ... land 9698 km2` and `128 m: ... highest 1890 m ... land 10945 km2`: a two-minute
+early warning.
+
 ## Waiting on Nick
 
 - Storage: Nick ruled "proceed without space as a concern" for now. Facts for later: the whole map as measured is
