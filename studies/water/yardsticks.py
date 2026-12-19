@@ -37,6 +37,12 @@ ESTUARIES = {
     "deben": dict(hw=2.0, seed=(20, 430), q=1.0, tide=3.4),
     "orwell_stour": dict(hw=2.0, seed=(120, 730), q=1.5, tide=3.6),
     "blackwater": dict(hw=2.5, seed=(850, 20), q=2.0, tide=4.8),
+    # hill-country estuaries (Oregon heights are NAVD88, about 1 m under mean sea level: spring high water and the marsh top
+    # stand about +2.5 to +3.0, so +3.0 is used there)
+    "salmon_or": dict(hw=3.0, seed=(500, 950, 150, 1100), q=10.0, tide=2.3),
+    "nestucca": dict(hw=3.0, seed=(300, 1050, 430, 1100), q=25.0, tide=2.3),
+    "erme": dict(hw=2.4, seed=(150, 950, 250, 800), q=2.0, tide=4.7),
+    "avon_devon": dict(hw=2.4, seed=(150, 700, 300, 1000), q=2.0, tide=4.7),
 }
 
 

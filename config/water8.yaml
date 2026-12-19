@@ -7,7 +7,8 @@ flow:
   # The 8 m pass routes runoff from the climate block WITHOUT the climate proposal Nick switched on (sim/region.py,
   # Whole.runoff); the 64 m map routes it WITH. Re-route the 8 m ground here with the runoff the 64 m map used, until
   # the region driver is fixed (studies/water/flowcheck.py measures the difference).
-  reroute: true
+  reroute: false           # off: the fourth cut routes with the climate proposal and places inflow itself (9e1bb18, 43e4b45);
+                           # on for tiles made before it
   inflow_in_cells: 4       # water from 64 m rivers entering the tile is put on the 8 m valley line this many 64 m cells
                            # inside the edge (the 8 m pass's own placement can drain the wrong way)
   # the life-size ladder of run.river_boost is read from config/planet.yaml, so widths match the 64 m map's rule
@@ -46,6 +47,11 @@ profile:
   fall_min_cap_m: 8.0      # ... capped here
   contact_reach_m: 240     # falls at rock contacts: the drop of this reach below a hard-to-weak contact, beyond the
                            # grade further down, gathers at the contact
+  ledges: true             # falls where a river crosses a hard bed of the fourth cut's strata standing proud of its profile
+  ledge_grade_m: 400       # ... the graded profile: the bed's lower envelope smoothed over this
+  ledge_proud_m: 3.0       # ... a hard bed standing more than this over it (the lead's ruling)
+  ledge_min_width_m: 4.0   # ... on rivers from this wide
+  ledge_min_drop_m: 3.0    # ... dropping at least this (Englishman River Falls about 12 m, Little Qualicum 10, Elk 25)
   rock_sed_m: 1.0          # the bed is rock where loose sediment is thinner than this
   smooth_m: 24             # bed noise shorter than this is smoothed out of the long profile before steps are found
 
@@ -72,15 +78,14 @@ floors:
   min_flow: 0.5            # life-size flow (m3/s) from which a river makes a floor at all
 
 lakes:
-  # Each 64 m lake (min_km2 and up) keeps its 64 m level and outline (within near_m: one 64 m cell). Ground under the
-  # level in the band out to band_m (shore or side valley worn lower at 8 m) is filled to flat_over_m over the level:
-  # lake-head flats. The outlet's lip is set at the level; where the 8 m outlet was cut deeper that is rock put back.
+  # The lead's ruling (19 December): the 64 m LEVEL wins; the outline is what the 8 m ground gives at that level, within
+  # a third of the 64 m area. A rock lip of at most lip_max_m on the outlet; no other fill; lakes joined at one level
+  # are one lake.
   min_km2: 0.01
   near_m: 32
-  band_m: 256
-  flat_over_m: 0.4
-  max_fill_m: 15.0         # a lake whose lip or flats would need more than this is not held: it keeps the tile's own
-                           # level (holding it would be a dam, not a lake)
+  search_m: 1500           # the lake is looked for this far round its 64 m outline
+  lip_max_m: 2.0
+  max_area_ratio: 3.0      # water spreading over this many times the 64 m area has run away: the lip did not hold it
   own_min_km2: 0.05        # lakes the 8 m tile holds and the 64 m map does not: kept from this size (fan- or slide-dammed
                            # lakes on valley floors: Quamichan and Somenos lakes by Duncan); smaller hollows are filled as fen
 
@@ -89,10 +94,37 @@ tide:
   file: coast/tides_64.npz
   hw_share: 0.5            # high water: the map's high_water_m (springs); without it, this share of the spring range
   marsh_band_m: [0.3, 0.05]   # salt marsh from (high water - first) to (high water + second)
+  channel_lb_km: 2.5       # tidal channels widen seaward over this length (Salmon River and Nestucca: Lb 2 to 3 km)
+  channel_max_factor: 6.0  # ... to at most this many times the river's width
+  speck_m2: 1000           # land specks smaller than this and lower than speck_m, wholly in the sea, become sea
+  speck_m: 1.5
   mouth_reach_m: 400       # flats and marsh are marked only this close to a river's tidal reach (the open shore's
                            # flats and marsh belong to the coast stage)
 
 estuary:
+  method: drowned          # drowned: the valley the 8 m pass's last low stand cut, flooded and filled (sim/water8.py
+                           # drowned_valley; the lead's review of 19 December); funnel: the earlier shaped funnel
+  reach_km: 9              # the drowned valley is looked for this far from the mouth
+  net_min_m3s: 0.02        # channels (life-size flow) whose low-stand cut lowers the floor
+  thalweg_m: 48            # the old valley's floor is the lowest low-stand ground within this of today's channel
+  floor_band_m: 8          # ... the floor band: ground standing more than this over the river today keeps its height
+  old_side_m: 6            # the old valley is uncovered up to this over high water: its own side slopes are the banks, and
+                           # only the step left above it (today's valley floor as a terrace) stands as a low bluff
+  floor_reach_m: 400       # ... and nothing further than this from a channel is lowered
+  prism_share: 0.75        # tidal prism per m2 of estuary landward = spring range x this (the flats hold water half the time)
+  jarrett: 6.6e-5          # channel cross-section m2 per m3 of spring prism (Jarrett 1976, inlets without jetties)
+  channel_wd: 60           # width over depth of the low-water channel
+  marsh_edge_m: 24         # salt marsh fringe at the high-water line
+  yield_t_km2_yr: 32       # sediment yield of the river's natural catchment (a dry lowland below a range; Oregon coast
+                           # rivers give 100 to 300, East Anglia 10 to 20): a PROPOSAL to be checked
+  highstand_years: 7000    # since the sea came back to near today's level
+  bulk_t_m3: 1.6           # dry bulk density of estuary mud and sand
+  trap: 0.5                # share of the yield the estuary keeps
+  catchment_km2: null      # null: the river's catchment at the mouth from the tile (natural flow over runoff)
+  marsh_reach_share: 0.5   # the surplus turns flats to marsh only in this landward share of the drowned reach (towards
+                           # the mouth waves and tidal currents keep flats open); the rest goes out to sea
+  front_noise_m: 120       # the marsh front wanders by about this (a bay-head marsh is ragged, not a line)
+  bluff_m: 3.0             # where tidal water meets a slope, a bluff this high at most
   # Width below high water W(x) = W0 exp(-x / Lb) from the mouth, narrowing over head_taper_km to the river at the
   # drowned reach's head. Yardsticks (studies/water/yardsticks.json, measured the same way at 8 m): small estuaries on
   # dry mesotidal coasts are weakly convergent drowned valleys, not big funnels: the Deben (spring tide 3.4 m, river

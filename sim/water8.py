@@ -216,17 +216,14 @@ def geometry(Q, cfg):
 
 # ------------------------------------------------------------------------------------------------ lakes
 def lakes(T, l0, cfg, h, log=print):
-    """Lakes held to the 64 m lakes: outline and level together. For each 64 m lake (min_km2 and up):
-    - the level is the 64 m level; the lake is the ground under it, connected to the 64 m outline, within near_m of it
-      (one 64 m cell: the outline is no surer than that);
-    - ground under the level in the band from near_m to band_m round it (where the 8 m pass wore the shore or a
-      side valley lower than the 64 m map holds it) is filled to just over the level: lake-head and shore flats of
-      fine sediment, as at the heads of Cowichan and Kennedy lakes; so the water cannot spread past its outline;
-    - the outlet: from the lake's lowest point down the flow, the first cell past near_m is the lip, set exactly at the
-      level; where the 8 m outlet was cut deeper, the lip and the stretch of gorge behind it are rock put back (a rock
-      sill), the fill of the other leaks is sediment.
-    Lakes the 8 m tile holds that the 64 m map does not keep their own level. Returns h, the lake mask, the level
-    raster (NaN off lakes), a fill raster (m added: sills and flats) and a report."""
+    """Lakes at the 64 m level (the lead's ruling, 19 December: the level wins over the outline). A lake's surface is flat
+    at its outlet's sill. For each 64 m lake (min_km2 and up): the water stands at the 64 m level and fills the ground
+    under that level joined to the 64 m outline, whatever outline the 8 m ground gives. If that water would run away
+    (off the window, into the sea, or over max_area_ratio x the 64 m area), a rock lip of at most lip_max_m is put on the
+    outlet; if that is not enough the lake keeps the tile's own level and is reported. No other fill. Lakes joined at one
+    level are one lake. The tile's own lakes the 64 m map lacks keep their level (own_min_km2 and up); smaller hollows
+    are filled to their spill as fen. Returns h, the lake mask, the level raster (NaN off lakes), the fill raster (m
+    added), a report per lake, totals, and the fen mask."""
     lc = cfg["lakes"]
     dx = int(T["dx"])
     x0, z0 = int(T["x0"]), int(T["z0"])
@@ -246,7 +243,6 @@ def lakes(T, l0, cfg, h, log=print):
     rep = []
     recv = T["recv"].ravel()
     near_c = max(1, int(round(lc["near_m"] / dx)))
-    band_c = max(near_c + 1, int(round(lc["band_m"] / dx)))
     covered = np.zeros(h.shape, bool)
     for i in range(1, n0 + 1):
         m0 = lab0 == i
@@ -265,63 +261,80 @@ def lakes(T, l0, cfg, h, log=print):
         up0[rr0:rr0 + hh_, cc0:cc0 + ww_] = share[:hh_, :ww_] > 0.5
         if not up0.any():
             continue
-        b0 = ndi.find_objects(up0.astype(np.int8))[0]
-        pad = band_c + 4
-        sl = np.s_[max(b0[0].start - pad, 0): b0[0].stop + pad, max(b0[1].start - pad, 0): b0[1].stop + pad]
-        o = up0[sl]
-        near = ndi.binary_dilation(o, iterations=near_c)
-        band = ndi.binary_dilation(o, iterations=band_c) & ~near
-        hs = h[sl]
-        before = float(np.median(surf8[sl][o & lake8[sl]])) if (o & lake8[sl]).any() else float(hs[o].min())
-        under = hs < target
-        lab, _ = ndi.label(under & (near | band))
-        ids = np.unique(lab[o & under])
-        wet = np.isin(lab, ids[ids > 0])
-        leaks = wet & band
-        # the outlet: down the flow from the lake's lowest point to the first cell past near
-        cand = np.flatnonzero((o & under).ravel())
-        lip = None
-        sill_m = 0.0
-        if len(cand):
-            rr_, cc_ = np.divmod(cand, o.shape[1])
-            j = int((rr_[np.argmin(hs.ravel()[cand])] + sl[0].start) * nx + cc_[np.argmin(hs.ravel()[cand])] + sl[1].start)
-            steps = 0
-            while j >= 0 and steps < 5000:
-                r_, c_ = divmod(j, nx)
-                lr, lc_ = r_ - sl[0].start, c_ - sl[1].start
-                if not (0 <= lr < o.shape[0] and 0 <= lc_ < o.shape[1]) or not near[lr, lc_]:
-                    lip = (lr, lc_)
-                    break
-                j = int(recv[j])
-                steps += 1
-        add = np.where(leaks, target + lc["flat_over_m"] - hs, 0.0)
-        add = np.maximum(add, 0.0)
-        if lip is not None and 0 <= lip[0] < o.shape[0] and 0 <= lip[1] < o.shape[1]:
-            sill_m = float(max(target - hs[lip], 0.0))
-            add[lip] = max(target - hs[lip], 0.0)                      # the lip: exactly at the level
-        if float(add.max()) > lc["max_fill_m"]:
-            # the 8 m ground lies too far under the 64 m level to hold it believably: the lake keeps the tile's own level
-            own = o & lake8[sl]
-            if own.any():
-                lv = float(np.median(surf8[sl][own]))
-                mask[sl] |= own
-                level[sl][own] = lv
-            covered[sl] |= near | band
-            rep.append(dict(km2_64=round(float(m0.sum()) * dx0 * dx0 / 1e6, 3), km2_8=round(float(own.sum()) * dx * dx / 1e6, 3),
-                            level_64=round(target, 1), level_8_before=round(before, 1), held=False,
-                            fill_needed_m=round(float(add.max()), 1),
+        if (mask & up0).sum() > 0.5 * up0.sum():                    # joined to a lake already made at this level: one lake
+            rep.append(dict(km2_64=round(float(m0.sum()) * dx0 * dx0 / 1e6, 3), level_64=round(target, 1), held=True, joined=True,
                             x_km=round((x0 + float(np.mean(np.nonzero(up0)[1])) * dx) / 1000, 2),
                             y_km=round((z0 + float(np.mean(np.nonzero(up0)[0])) * dx) / 1000, 2)))
             continue
-        hs += add
-        fill[sl] += add.astype(np.float32)
-        lake_now = wet & near
-        mask[sl] |= lake_now
-        level[sl][lake_now] = target
-        covered[sl] |= near | band
-        rep.append(dict(km2_64=round(float(m0.sum()) * dx0 * dx0 / 1e6, 3), km2_8=round(float(lake_now.sum()) * dx * dx / 1e6, 3),
-                        level_64=round(target, 1), level_8_before=round(before, 1), held=True, lip_rock_m=round(sill_m, 1),
-                        flats_km2=round(float((add > 0).sum()) * dx * dx / 1e6, 3), flats_max_m=round(float(add.max()), 1),
+        b0 = ndi.find_objects(up0.astype(np.int8))[0]
+        pad = int(lc["search_m"] / dx)
+        sl = np.s_[max(b0[0].start - pad, 0): b0[0].stop + pad, max(b0[1].start - pad, 0): b0[1].stop + pad]
+        o = up0[sl]
+        hs = h[sl]
+        sea_s = T["ocean"][sl]
+        near = ndi.binary_dilation(o, iterations=near_c)
+        before = float(np.median(surf8[sl][o & lake8[sl]])) if (o & lake8[sl]).any() else float(hs[o].min())
+        area64 = float(m0.sum()) * dx0 * dx0
+
+        def flood(hh):
+            under = hh < target
+            lab, _ = ndi.label(under)
+            ids = np.unique(lab[o & under])
+            R = np.isin(lab, ids[ids > 0])
+            edge = R[0].any() or R[-1].any() or R[:, 0].any() or R[:, -1].any()
+            leak = edge or (R & sea_s).any() or R.sum() * dx * dx > lc["max_area_ratio"] * area64
+            return R, leak
+
+        R, leak = flood(hs)
+        lip_m, held = 0.0, True
+        add = np.zeros(hs.shape)
+        if leak:
+            # the outlet: down the flow from the lake's lowest point to the first cell past `near`: put a rock lip there
+            # at the level, if a lip of at most lip_max_m does it (a lake's surface is flat at its outlet's sill)
+            cand = np.flatnonzero((o & (hs < target)).ravel())
+            lip = None
+            if len(cand):
+                k_ = cand[np.argmin(hs.ravel()[cand])]
+                j = int((k_ // o.shape[1] + sl[0].start) * nx + k_ % o.shape[1] + sl[1].start)
+                path = []
+                for _ in range(5000):
+                    r_, c_ = divmod(j, nx)
+                    lr, lc_ = r_ - sl[0].start, c_ - sl[1].start
+                    if not (0 <= lr < o.shape[0] and 0 <= lc_ < o.shape[1]):
+                        break
+                    if not near[lr, lc_]:
+                        path.append((lr, lc_))
+                        if len(path) >= 3:
+                            break
+                    j = int(recv[j])
+                    if j < 0:
+                        break
+                if path:
+                    lipm = np.zeros(hs.shape, bool)
+                    for pr_, pc_ in path:
+                        lipm[pr_, pc_] = True
+                    lipm = ndi.binary_dilation(lipm, iterations=2)
+                    add = np.where(lipm, np.maximum(target + 0.05 - hs, 0.0), 0.0)
+                    lip_m = float(add.max())
+            if lip_m <= lc["lip_max_m"] and lip_m > 0:
+                R, leak = flood(hs + add)
+            held = not leak
+        if held:
+            hs += add
+            fill[sl] += add.astype(np.float32)
+            mask[sl] |= R
+            level[sl][R] = target
+        else:
+            own = near & lake8[sl]                                     # the tile's own lake there, at its own level
+            if own.any():
+                mask[sl] |= own
+                level[sl][own] = float(np.median(surf8[sl][own]))
+            R = own
+        covered[sl] |= near
+        rep.append(dict(km2_64=round(area64 / 1e6, 3), km2_8=round(float(R.sum()) * dx * dx / 1e6, 3),
+                        area_ratio=round(float(R.sum()) * dx * dx / area64, 2), level_64=round(target, 1),
+                        level_8_before=round(before, 1), held=bool(held), lip_rock_m=round(lip_m, 1) if held else 0.0,
+                        lip_needed_m=round(lip_m, 1),
                         x_km=round((x0 + float(np.mean(np.nonzero(up0)[1])) * dx) / 1000, 2),
                         y_km=round((z0 + float(np.mean(np.nonzero(up0)[0])) * dx) / 1000, 2)))
     # the 8 m tile's own lakes where the 64 m map has none: those of own_min_km2 and up keep their own level; smaller ones
@@ -341,7 +354,7 @@ def lakes(T, l0, cfg, h, log=print):
             h[s_] += add
             fill[s_] += add.astype(np.float32)
             fen[s_] |= mk
-    log(f"lakes: {sum(r['held'] for r in rep)} of {len(rep)} held to the 64 m map, {sum(r.get('lip_rock_m', 0) > 0 for r in rep)} with a rock lip; "
+    log(f"lakes: {sum(r['held'] for r in rep)} of {len(rep)} held at the 64 m level, {sum(r.get('lip_rock_m', 0) > 0 for r in rep)} with a rock lip; "
         f"{kept} of the tile's own lakes kept ({own:.2f} km2), {nxl - kept} small hollows filled as fen ({fen.sum() * dx * dx / 1e6:.2f} km2)")
     return h, mask, level, fill, rep, dict(own_lakes=kept, own_lakes_km2=round(own, 3), fen_hollows=int(nxl - kept),
                                            fen_km2=round(float(fen.sum()) * dx * dx / 1e6, 3)), fen
@@ -380,7 +393,7 @@ def smooth_line(P, passes):
     return P
 
 
-def profile_levels(zb, s, D, W, rock, pc, hardness=None):
+def profile_levels(zb, s, D, W, rock, pc, hardness=None, hardbed=None):
     """Water level along a chain (upstream first) from the bed zb at distances s: bed smoothed over smooth_m, the water D
     above it, never rising downstream. Then the steps, on rock only:
     - a fall where the bed drops at least fall_min_m (and at least fall_min_w times the river's width, capped) over a
@@ -435,12 +448,53 @@ def profile_levels(zb, s, D, W, rock, pc, hardness=None):
             lev[a + 1: b + 1] = np.minimum(lev[a + 1: b + 1], np.maximum(drop_to - grade * (s[a + 1: b + 1] - s[a + 1]), lev[b]))
             kind[a] = KIND["fall"]
         lev = np.minimum.accumulate(lev)
-    rap = rock & (loc > pc["rapid_slope"]) & (kind == KIND["river"])
+    if hardbed is not None and n > 8:
+        # falls where a river crosses a hard bed standing proud of its graded profile (the fourth cut's strata): the
+        # water runs over the ledge and drops at its downstream edge into a short gorge cut back through the soft beds
+        # below, as Elk Falls, Englishman River Falls and Little Qualicum Falls drop off resistant basalt and conglomerate
+        wg = max(int(pc["ledge_grade_m"] / ds), 3)
+        zg = np.minimum.accumulate(ndi.uniform_filter1d(ndi.minimum_filter1d(zb, wg, mode="nearest"), wg, mode="nearest"))
+        proud = (zs - zg > pc["ledge_proud_m"]) & hardbed & (W >= pc["ledge_min_width_m"]) & (kind != KIND["fall"])
+        lab, nl = ndi.label(proud)
+        for i in range(1, nl + 1):
+            j = np.flatnonzero(lab == i)
+            b = int(j[-1])
+            floor_b = float(zg[b] + D[b])
+            drop = float(lev[b] - floor_b)
+            if drop < max(pc["fall_min_m"], pc["ledge_min_drop_m"]):
+                continue
+            lev[b + 1:] = np.minimum(lev[b + 1:], np.maximum(zg[b + 1:] + D[b + 1:], floor_b - 0.0))
+            kind[b] = KIND["fall"]
+        lev = np.minimum.accumulate(lev)
+    # rapids: broken water over rock, measured over two widths at least (a big river's bed is not read cell by cell)
+    kw = np.maximum(k, (2 * W / ds).astype(int))
+    rough = np.array([(lev[i] - lev[min(i + kw[i], n - 1)]) / max((min(i + kw[i], n - 1) - i) * ds, ds) for i in range(n)])
+    rap = rock & (rough > pc["rapid_slope"]) & (kind == KIND["river"])
     kind[rap] = KIND["rapid"]
     return lev, kind
 
 
-def build_channels(T, h, Q, A, W, D, lake, lake_level, sea, cfg, tide_hw, log=print, hardness=None):
+def hard_beds(T, pcfg, log=print):
+    """The fourth cut's hard beds (sim/region.py strata_band, `region.relief.strata`) on the tile: they are keyed on world
+    position and on the rock's height, so they are worked out again here, not read from the file."""
+    from sim.grid import Grid
+    from sim.region import strata_band
+    from sim.tectonics import World
+    rl = pcfg["region"].get("relief") or {}
+    if not rl.get("strata"):
+        return None
+    ny, nx = T["h"].shape
+    x0, z0, dx = float(T["x0"]), float(T["z0"]), int(T["dx"])
+    w = World(dx, Grid.load(), pcfg, (x0 / 1000, (x0 + nx * dx) / 1000, z0 / 1000, (z0 + ny * dx) / 1000))
+    band = strata_band(w, (T["h"] - T["sed"]).astype(np.float64), rl)
+    if band is None or band.shape != (ny, nx):
+        return None
+    hard = (band > 1.0) & (T["sed"] < 1.0)
+    log(f"hard beds: {hard.mean() * 100:.0f} % of the tile at the surface")
+    return hard
+
+
+def build_channels(T, h, Q, A, W, D, lake, lake_level, sea, cfg, tide_hw, log=print, hardness=None, hardbed=None):
     """Water level, kind and vectors along every channel. Returns rasters wl, kind (on channel cells) and vectors."""
     c, pc = cfg["channel"], cfg["profile"]
     dx = float(T["dx"])
@@ -468,7 +522,8 @@ def build_channels(T, h, Q, A, W, D, lake, lake_level, sea, cfg, tide_hw, log=pr
         rr, cc = np.divmod(cells, nx)
         s = np.r_[0, np.cumsum(np.hypot(np.diff(rr), np.diff(cc)) * dx)]
         lev, kind = profile_levels(zb, s, Df[cells], Wf[cells], rock[cells], pc,
-                                   None if hardness is None else hardness.ravel()[cells])
+                                   None if hardness is None else hardness.ravel()[cells],
+                                   None if hardbed is None else hardbed.ravel()[cells])
         # never below what it runs into
         if into >= 0 and seaf[into]:
             floor_l = 0.0
@@ -494,6 +549,15 @@ def build_channels(T, h, Q, A, W, D, lake, lake_level, sea, cfg, tide_hw, log=pr
             tidal = np.zeros(len(cells), bool)
         lev = np.where(tidal, 0.0, lev)
         kind = np.where(tidal, KIND["tidal"], kind)
+        if tidal.any():
+            # a tidal channel is never narrower than its river and widens seaward (the tide's prism grows toward the
+            # mouth): W = W_river exp((L - x) / Lb) from the tidal limit (x = L) to the mouth (x = 0), capped
+            tc = cfg["tide"]
+            xm = s[-1] - s
+            Lt = float(xm[tidal].max())
+            f = np.where(tidal, np.minimum(np.exp((Lt - xm) / (tc["channel_lb_km"] * 1000)), tc["channel_max_factor"]), 1.0)
+            wnew = np.maximum.accumulate(Wf[cells] * f)               # never narrower downstream
+            Wf[cells] = np.where(tidal, wnew, Wf[cells])
         level[cells] = lev
         kindr[cells] = kind
         X = x0 + (cc + 0.5) * dx
@@ -854,6 +918,226 @@ def estuary(T, h, Q, W, sea, hw, cfg, log=print):
     return h, rep
 
 
+def lowstand_ground(tile_path, stages=("relief", "seg0", "seg2")):
+    """The deepest ground the 8 m pass's rivers cut before today's high stand: the lowest of its saved states at the end
+    of the fine-relief stage (graded to the long-term sea level) and of each low stand of the sea-level cycle. The
+    lumped high stand of the cycle filled that valley and the final pin to the 64 m map (which holds no drowned valley)
+    raised it, so the tile itself does not show it. On the dry-side tile (fourth cut) the valley lay at -15 to -23 m at
+    today's coast, -2 m 1 km inland, +3 m 2 km inland; the high stand filled 17 m of it; the last low stand (30,000
+    years) recut only 1 to 2 m."""
+    name = Path(tile_path).stem.replace("L1_", "")
+    low = None
+    for st in stages:
+        p = Path(tile_path).parent / f"_state_{name}_{st}.npz"
+        if p.exists():
+            a = np.load(p)["h"].astype(np.float64)
+            low = a if low is None else np.minimum(low, a)
+    return low
+
+
+def drowned_valley(T, h, Q, W, D, sea, hw, cfg, low, log=print):
+    """A drowned river mouth from causes (PROPOSAL, after the lead's review of 19 December).
+    1. The buried valley: the 8 m pass's ground at the end of its last low stand. Where the river and its tributaries
+       cut below today's ground then, the valley floor is lowered to that cut (the floor band only: ground standing
+       more than floor_band_m over the river today keeps its height, so the valley sides keep their slopes).
+    2. The flood: everything under high water joined to the sea through that lowered floor is estuary; side valleys
+       whose floors lie under high water drown whatever their streams carry.
+    3. The fill: tidal mud and sand from the river's sediment yield (yield_t_km2_yr over the river's natural catchment,
+       over highstand_years, trapped share trap) fills the drowned valley head first to the tidal surface: a low-water
+       channel whose cross-section follows the tidal prism landward of it (Jarrett 1976: about 6.6e-5 m2 per m3 for
+       unjettied inlets) and narrows to the river's own channel at the head, mud flats beside it, salt marsh at the
+       margins; what yield is left over turns flats into marsh from the head down (a bay-head delta and marsh).
+    Returns h and a report."""
+    ec = cfg["estuary"]
+    if low is None or not ec.get("mouths"):
+        return h, []
+    dx = float(T["dx"])
+    ny, nx = h.shape
+    x0, z0 = float(T["x0"]), float(T["z0"])
+    recv = T["recv"]
+    rep = []
+    h = h.copy()
+    for mx, my in ec["mouths"]:
+        r0, c0 = int((my * 1000 - z0) // dx), int((mx * 1000 - x0) // dx)
+        k = int(ec.get("search_m", 600) // dx)
+        win = np.s_[max(r0 - k, 0): r0 + k + 1, max(c0 - k, 0): c0 + k + 1]
+        cand = np.where(~sea[win] & ndi.binary_dilation(sea[win], iterations=2), Q[win], 0)
+        if cand.max() <= 0:
+            continue
+        rr, cc = np.unravel_index(int(np.argmax(cand)), cand.shape)
+        start = (rr + win[0].start) * nx + (cc + win[1].start)
+        Qm = float(Q.ravel()[start])
+        path = main_stem(Q, recv, start, nx, q_min=0.2 * Qm)
+        pr, pc = np.divmod(path, nx)
+        sd = np.r_[0, np.cumsum(np.hypot(np.diff(pr), np.diff(pc)) * dx)]
+        # the network near the mouth: channels within reach_km of it
+        reach = ec["reach_km"] * 1000
+        ch = (Q >= ec["net_min_m3s"]) & ~sea
+        yy, xx = np.ogrid[:ny, :nx]
+        ch &= np.hypot(yy - r0, xx - c0) * dx <= reach
+        # 1. the buried floor: how far the low stand cut under today's ground along each channel (smoothed)
+        low_v = ndi.minimum_filter(low, size=2 * int(ec["thalweg_m"] / dx) + 1)   # the old valley's thalweg near today's
+        cut_c = np.where(ch, np.maximum(h - low_v, 0.0), 0.0)                    # channel (it need not lie under it)
+        dist = ndi.distance_transform_edt(~ch) * dx
+        # the old valley as the low stand left it, where it lay under today's high water near the network; everything
+        # above keeps today's ground, so today's valley floor beside it stands as a low terrace over a short bluff
+        low_s = ndi.gaussian_filter(low, 1.0)
+        old_v = ((low_s < hw + ec["old_side_m"]) & (low_s < h - 0.5) & (dist <= ec["floor_reach_m"])
+                 & (h < hw + ec["old_side_m"] + 2 * ec["bluff_m"]))    # only where today's floor is itself low: a low bluff
+        lab_v, _ = ndi.label(old_v)                                 # only the old valley joined to the drowned part
+        keep_v = np.unique(lab_v[old_v & (low_s < hw)])
+        old_v = np.isin(lab_v, keep_v[keep_v > 0])
+        pre = np.where(old_v, np.minimum(h, low_s), h)              # the old valley's own sides as banks up to old_side_m
+        # 2. the flood: under high water, joined to the sea
+        under = pre < hw
+        lab, _ = ndi.label(under | sea)
+        seedm = np.zeros(h.shape, bool)
+        seedm[start // nx, start % nx] = True
+        ids = np.unique(lab[sea & ndi.binary_dilation(seedm, iterations=3)])
+        F = np.isin(lab, ids[ids > 0]) & under & ~sea & (np.hypot(yy - r0, xx - c0) * dx <= reach)
+        if F.sum() < 4:
+            rep.append(dict(mouth_x_km=mx, mouth_y_km=my, drowned_km2=0.0, low_stand_cut_max_m=round(float(cut_c.max()), 1)))
+            continue
+        # distance along the water from the mouth, and the axis (the trunk's cells inside F)
+        on = np.zeros(h.size, bool)
+        on[path] = True
+        axis = on.reshape(h.shape) & F
+        from skimage.graph import MCP_Geometric
+        mcp = MCP_Geometric(np.where(F | sea, 1.0, np.inf))
+        mouth_cells = np.argwhere(sea & ndi.binary_dilation(F, iterations=1))
+        xfm, _ = mcp.find_costs(mouth_cells)
+        xfm = np.where(F, xfm * dx, np.nan)
+        L = float(np.nanmax(xfm))
+        # tidal prism landward of each distance: area landward x spring range (the intertidal part counts for half)
+        rng = 2.0 * hw
+        order = np.argsort(np.nan_to_num(xfm[F], nan=0))[::-1]
+        xs = xfm[F][order]
+        prism_l = np.cumsum(dx * dx * rng[F][order] * ec["prism_share"])
+        Ac = ec["jarrett"] * np.interp(xfm, xs[::-1], prism_l[::-1])    # channel cross-section (m2)
+        dch = np.sqrt(np.maximum(Ac, 0) / ec["channel_wd"])
+        wch = np.maximum(ec["channel_wd"] * dch, W.ravel()[start])
+        dch = np.maximum(dch, D.ravel()[start])
+        # the channel: one continuous path through the drowned valley from its head to the mouth, along the old thalweg
+        head = np.unravel_index(int(np.nanargmax(xfm)), xfm.shape)
+        cost = np.where(F | sea, np.exp(np.clip((pre - np.nanmin(np.where(F, pre, np.nan))) / 3.0, 0, 20)), np.inf)
+        m2 = MCP_Geometric(cost)
+        cc_, _ = m2.find_costs([head])
+        ends = np.argwhere(sea & ndi.binary_dilation(F, iterations=1))
+        e = tuple(ends[np.argmin(cc_[ends[:, 0], ends[:, 1]])])
+        axis = np.zeros(h.shape, bool)
+        tb = np.array(m2.traceback(e))
+        axis[tb[:, 0], tb[:, 1]] = True
+        axis = ndi.binary_dilation(axis) & F                        # no diagonal-only links: the water must pass
+        da = ndi.distance_transform_edt(~axis) * dx
+        half = np.where(F, wch / 2.0, 0.0)
+        hfl = hw - ec["marsh_below_hw_m"]
+        # the tidal surface: channel under mean sea level, flats rising to the marsh, marsh at the edges
+        dshore = ndi.distance_transform_edt(F) * dx                 # distance to the high-water line
+        flat_w = np.maximum(dshore + da - half, 1.0)
+        tfrac = np.clip((da - half) / flat_w, 0, 1)
+        zt = np.where(da <= half, -0.3 - dch * (1 - (da / np.maximum(half, 1.0)) ** 2),
+                      -0.3 + (hfl + 0.3) * tfrac ** ec["flat_exp"])
+        zt = np.where((dshore <= ec["marsh_edge_m"]) & (da > half), np.maximum(zt, hfl + 0.25), zt)   # never over the channel
+        # 3. the fill, from the head (sediment comes in with the river): marsh first, with the river's own creek winding
+        #    through it, as far down the valley as the yield reaches; then flats and channel at the tidal surface; what
+        #    is still left goes out to sea. Head marsh length x_m solves: marsh volume above x_m + tidal-surface volume
+        #    below it = the yield's volume.
+        from sim.tectonics import load_config as _lc
+        rb = _lc()["run"].get("river_boost", {})
+        qn_m = float(unboost(np.array(Qm), rb))                    # natural flow at the mouth (m3/s)
+        ro = float(np.median(T["runoff"][F | ch])) if (F | ch).any() else 0.1
+        A_nat = float(ec["catchment_km2"]) if ec.get("catchment_km2") else qn_m * YEAR / max(ro, 0.02) / 1e6
+        Vs = ec["yield_t_km2_yr"] * A_nat * ec["highstand_years"] / ec["bulk_t_m3"] * ec["trap"]
+        creek_half = max(float(W.ravel()[start]) / 2.0, 4.0)
+        # the creek winds through the marsh (bends at about 12 of its widths, swinging 2.5 widths either side)
+        P = np.c_[tb[:, 1] * dx, tb[:, 0] * dx].astype(np.float64)
+        sa_ = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        tx_, ty_ = np.gradient(ndi.gaussian_filter1d(P[:, 0], 3)), np.gradient(ndi.gaussian_filter1d(P[:, 1], 3))
+        gy_, gx_ = np.nonzero(F)
+        dd_, jj_ = cKDTree(P).query(np.c_[gx_ * dx, gy_ * dx])
+        vx_, vy_ = gx_ * dx - P[jj_, 0], gy_ * dx - P[jj_, 1]
+        tn_ = np.hypot(tx_[jj_], ty_[jj_]) + 1e-9
+        lat_ = (tx_[jj_] * vy_ - ty_[jj_] * vx_) / tn_
+        lam_ = 24.0 * creek_half
+        off_ = 5.0 * creek_half * np.sin(2 * np.pi * sa_[jj_] / lam_ + 0.9 * mx)
+        dcr = np.full(h.shape, 1e9)
+        dcr[gy_, gx_] = np.abs(lat_ - off_)
+        ch_r = max(creek_half, dx)                                 # at least one 8 m cell, so the creek is continuous
+        if ec.get("own_creek", False):
+            zm = np.where(dcr <= ch_r, -0.3 - float(D.ravel()[start]) * (1 - (dcr / ch_r) ** 2), hw - 0.1)   # marsh, creek
+        else:                                                       # the creek is the river's own channel (its bends and
+            zm = np.full(h.shape, hw - 0.1)                         # level from the channel stage; the writer cuts it)
+        xf = np.nan_to_num(xfm, nan=-1.0)
+        cells = np.flatnonzero(F.ravel())
+        from render.testworld import value_noise
+        nz = value_noise(int(x0 // dx), int(z0 // dx), max(ny, nx), max(int(ec["front_noise_m"] / dx), 2), 777)[:ny, :nx]
+        cells = cells[np.argsort(-(xf.ravel()[cells] + ec["front_noise_m"] * nz.ravel()[cells]))]   # head first, ragged front
+        vm = np.maximum(zm.ravel()[cells] - pre.ravel()[cells], 0) * dx * dx
+        vt = np.maximum(zt.ravel()[cells] - pre.ravel()[cells], 0) * dx * dx
+        V_acc = float(vt.sum())
+        need = np.cumsum(vm) + (vt.sum() - np.cumsum(vt))           # marsh down to cell i, tidal surface below it
+        if need[0] > Vs:                                            # not even the tidal surface: flats fill head first
+            k_m = 0
+            ft = np.cumsum(vt) <= Vs
+        else:
+            k_m = int(np.flatnonzero(need <= Vs).max()) + 1
+            ft = np.ones(len(cells), bool)
+        # the channel again, now that the marsh is known: marsh holds almost no tide, so the prism (and the channel)
+        # starts at the marsh front and grows to the mouth
+        marsh_m = np.zeros(h.size, bool)
+        marsh_m[cells[:k_m]] = True
+        marsh_m = marsh_m.reshape(h.shape)
+        open_ = F & ~marsh_m
+        if open_.any():
+            xs2 = xfm[open_]
+            o2 = np.argsort(xs2)[::-1]
+            dep = np.clip(hw - np.maximum(zt, -hw), 0, 2 * hw)[open_][o2]
+            pr2 = np.cumsum(dx * dx * dep) + dx * dx * 0.1 * float(marsh_m.sum())
+            Ac = ec["jarrett"] * np.interp(xfm, xs2[o2][::-1], pr2[::-1])
+            dch = np.sqrt(np.maximum(Ac, 0) / ec["channel_wd"])
+            wch = np.maximum(ec["channel_wd"] * dch, W.ravel()[start])
+            dch = np.maximum(dch, D.ravel()[start])
+            half = np.where(F, wch / 2.0, 0.0)
+            flat_w = np.maximum(dshore + da - half, 1.0)
+            tfrac = np.clip((da - half) / flat_w, 0, 1)
+            zt = np.where(da <= half, -0.3 - dch * (1 - (da / np.maximum(half, 1.0)) ** 2),
+                          -0.3 + (hfl + 0.3) * tfrac ** ec["flat_exp"])
+            zt = np.where((dshore <= ec["marsh_edge_m"]) & (da > half), np.maximum(zt, hfl + 0.25), zt)
+        target = np.where(np.arange(len(cells)) < k_m, zm.ravel()[cells], zt.ravel()[cells])
+        newf = h.ravel().copy()
+        pref = pre.ravel()
+        newf[cells] = np.where(ft | (np.arange(len(cells)) < k_m), np.maximum(target, np.minimum(pref[cells], target)),
+                               np.minimum(pref[cells], zt.ravel()[cells]))
+        new = newf.reshape(h.shape)
+        used = float(need[k_m - 1]) if k_m > 0 else min(Vs, V_acc)
+        exported = max(Vs - (float(need[-1]) if k_m >= len(cells) else used), 0.0)
+        head_marsh = k_m * dx * dx / 1e6
+        x_m = float(xf.ravel()[cells[k_m - 1]]) if k_m > 0 else L
+        # where tidal water meets a slope the valley side is undercut a little: a low bluff, nothing more
+        edge = ndi.binary_dilation(F, iterations=1) & ~F & ~sea
+        new = np.where(edge, np.maximum(np.minimum(h, hw + ec["bluff_m"]), np.minimum(h, new.max())), new)
+        if os.environ.get("VANDIR_DEBUG"):
+            print("axis cells", int(axis.sum()), "axis new<0 share", float((new[axis] < 0).mean()),
+                  "axis touches sea", bool((ndi.binary_dilation(axis, np.ones((3, 3), bool)) & sea).any()),
+                  "zt axis max", float(zt[axis].max()), "pre axis max", float(pre[axis].max()),
+                  "half axis min", float(half[axis].min()), "edge on axis", int((edge & axis).sum()))
+        lowered = h - new
+        h = new
+        rep.append(dict(mouth_x_km=mx, mouth_y_km=my, river_Q_m3s=round(Qm, 2), river_width_m=round(float(W.ravel()[start]), 1),
+                        low_stand_cut_max_m=round(float(cut_c.max()), 1),
+                        low_stand_cut_at_mouth_m=round(float(cut_c[pr[:20], pc[:20]].max()), 1),
+                        drowned_km2=round(float(F.sum()) * dx * dx / 1e6, 2), drowned_length_km=round(L / 1000, 2),
+                        channel_area_mouth_m2=round(float(np.nanmax(np.where(F, Ac, np.nan))), 0),
+                        channel_width_mouth_m=round(float(np.nanmax(np.where(F, wch, np.nan))), 0),
+                        sediment_m3=round(Vs, -3), room_to_tidal_surface_m3=round(V_acc, -3),
+                        head_marsh_reaches_km_from_mouth=round(x_m / 1000, 2),
+                        catchment_natural_km2=round(A_nat, 1), head_marsh_km2=round(head_marsh, 3),
+                        exported_to_sea_m3=round(exported, -3), yield_t_km2_yr=ec["yield_t_km2_yr"],
+                        lowered_max_m=round(float(lowered.max()), 1), raised_max_m=round(float(-lowered.min()), 1)))
+    log(f"drowned valley: {rep}")
+    return h, rep
+
+
 # ------------------------------------------------------------------------------------------------ run
 def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=None):
     t0 = time.time()
@@ -882,17 +1166,31 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
     mark("lakes", t, lakes=lrep, **lown)
     hw = tide_hw(T, cfg, l0)
     t = time.time()
-    h_e, erep = estuary(T, h, Q, W, sea, hw, cfg, log)
+    if cfg["estuary"].get("method", "funnel") == "drowned":
+        h_e, erep = drowned_valley(T, h, Q, W, D, sea, hw, cfg, lowstand_ground(tile), log)
+    else:
+        h_e, erep = estuary(T, h, Q, W, sea, hw, cfg, log)
     est_cut = (h - h_e).astype(np.float32)
     h = h_e
-    sea = ndi.binary_propagation(sea, mask=sea | (h < 0))          # the drowned funnel's channel joins the sea
+    sea = ndi.binary_propagation(sea, structure=np.ones((3, 3), bool), mask=sea | (h < 0))   # the drowned channel joins the sea
+    # specks: land under speck_m2 and speck_m high wholly in the sea (single cells the 8 m pass's shore sorting left a
+    # few decimetres proud) are sea, not islets
+    lab_l, nl_ = ndi.label(~sea)
+    if nl_:
+        sz = ndi.sum(np.ones(h.shape), lab_l, np.arange(1, nl_ + 1)) * float(T["dx"]) ** 2
+        mx_ = ndi.maximum(h, lab_l, np.arange(1, nl_ + 1))
+        drop = np.flatnonzero((sz < cfg["tide"]["speck_m2"]) & (mx_ < cfg["tide"]["speck_m"])) + 1
+        spk = np.isin(lab_l, drop)
+        h = np.where(spk, np.minimum(h, -0.3), h)
+        sea = sea | spk
     mark("estuary", t, estuaries=erep)
     t = time.time()
     unit_names = list(pcfg["rock"]["units"])
     fcfg = cfg["floors"]
     hardness = np.where(np.isin(T["units"], [unit_names.index(u) for u in fcfg["weak"] if u in unit_names]), 0,
                         np.where(np.isin(T["units"], [unit_names.index(u) for u in fcfg["hard"] if u in unit_names]), 2, 1)).astype(np.int8)
-    level, kind, vecs = build_channels(T, h, Q, A, W, D, lake, lake_level, sea, cfg, hw, log, hardness)
+    hardbed = hard_beds(T, pcfg, log) if cfg["profile"].get("ledges", True) else None
+    level, kind, vecs = build_channels(T, h, Q, A, W, D, lake, lake_level, sea, cfg, hw, log, hardness, hardbed)
     fl_i = np.flatnonzero(kind.ravel() == KIND["fall"])
     rcv = T["recv"].ravel()[fl_i]
     ok_ = rcv >= 0

@@ -169,8 +169,52 @@ def cmd_profiles(l1, wfile, box, out):
     fig.savefig(out, pil_kwargs=dict(quality=85))
 
 
+def cmd_estuary(l1, wfile, box, out):
+    """Width below high water and channel cross-section under mean sea level along the reach: ours against the real
+    hill-country and East Anglian estuaries (box: r0,r1,c0,c1 cells of the water file round our estuary)."""
+    Wt = np.load(wfile)
+    b = tuple(int(v) for v in box.split(","))
+    hw = float(np.median(Wt["hw"][b[0]:b[1], b[2]:b[3]]))
+    ours = M.funnel_path(Wt["h"].astype(np.float64), 8.0, hw, b, every_m=50.0)
+    fig, ax = plt.subplots(1, 2, figsize=(16, 6), dpi=85)
+    for n, i in ESTUARIES.items():
+        hr = np.load(REAL / f"{n}.npz")["h"].astype(np.float64)
+        r = M.funnel_path(hr, 8.0, i["hw"], i["seed"])
+        ax[0].plot(np.array(r["x"]) / 1000, ndi_s(r["W"]), lw=1.0, alpha=0.8, label=f"{n} (tide {i['tide']} m, river {i['q']:g} m3/s)")
+    ax[0].plot(np.array(ours["x"]) / 1000, ndi_s(ours["W"]), color="k", lw=2.4, label=f"ours, dry-side river (tide {2 * hw:.1f} m, 2.6 m3/s)")
+    ax[0].set_yscale("log")
+    ax[0].set_ylim(5, 8000)
+    ax[0].set_xlim(0, 16)
+    ax[0].set_xlabel("km from the mouth along the axis")
+    ax[0].set_ylabel("width of ground below spring high water (m), smoothed over 300 m")
+    ax[0].legend(fontsize=7)
+    ax[0].grid(alpha=0.3, which="both")
+    xo, Wo, Ao = np.array(ours["x"]), np.array(ours["W"]), np.array(ours["A"])
+    inside = np.flatnonzero(Wo < 1500)                               # the estuary proper, not the coastal bay outside it
+    i0 = int(inside[0]) if len(inside) else 0
+    ax[1].plot(xo[i0:] / 1000, np.maximum(ndi_s(Ao[i0:], 3), 0.5), color="k", lw=2.2, label="ours: low-water channel under mean sea level")
+    ax[1].set_yscale("log")
+    ax[1].set_xlabel("km from the mouth along the axis")
+    ax[1].set_ylabel("cross-section under mean sea level (m2)")
+    ax[1].set_title("Channel cross-section along the reach (sized by the tidal prism landward, Jarrett 1976)", fontsize=9)
+    ax[1].grid(alpha=0.3)
+    ax[1].legend(fontsize=8)
+    fig.suptitle("The dry-side estuary against real estuaries, measured the same way at 8 m", fontsize=11)
+    stamp(fig)
+    fig.tight_layout()
+    fig.savefig(out, pil_kwargs=dict(quality=85))
+    return dict(ours_width_m=[round(v) for v in ours["W"][::6]], ours_area_m2=[round(v) for v in ours["A"][::6]],
+                ours_x_km=[round(v / 1000, 2) for v in ours["x"][::6]])
+
+
+def ndi_s(v, n=6):
+    from scipy.ndimage import uniform_filter1d
+    v = np.asarray(v, float)
+    return uniform_filter1d(v, n, mode="nearest") if len(v) > n else v
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
-    r = {"sections": cmd_sections, "funnel": cmd_funnel, "profiles": cmd_profiles}[a[0]](*a[1:])
+    r = {"sections": cmd_sections, "funnel": cmd_funnel, "profiles": cmd_profiles, "estuary": cmd_estuary}[a[0]](*a[1:])
     if r:
         print(r)

@@ -212,6 +212,13 @@ def funnel_path(h, dx, hw, seed_rc, open_sea_m=400.0, deep_m=-2.0, every_m=100.0
     wet = (h <= hw) | sea
     dbank = ndi.distance_transform_edt(wet) * dx
     cost = np.where(wet, 1.0 / (1.0 + dbank / 50.0), np.inf)
+    if len(seed_rc) == 4:                                           # a box (r0, r1, c0, c1): the wet cell in it farthest
+        b = seed_rc                                                 # along the water from the open sea
+        dcost = MCP_Geometric(np.where(wet, 1.0, np.inf))
+        dd, _ = dcost.find_costs(np.argwhere(sea)[:: max(1, int(sea.sum() // 20000))])
+        sub = np.where(np.isfinite(dd[b[0]:b[1], b[2]:b[3]]), dd[b[0]:b[1], b[2]:b[3]], -1)
+        i, j = np.unravel_index(int(np.argmax(sub)), sub.shape)
+        seed_rc = (b[0] + i, b[2] + j)
     r0, c0 = int(seed_rc[0]), int(seed_rc[1])
     if not wet[r0, c0]:                                            # the seed snaps to the nearest wet cell
         _, ind = ndi.distance_transform_edt(~wet, return_indices=True)
@@ -226,7 +233,7 @@ def funnel_path(h, dx, hw, seed_rc, open_sea_m=400.0, deep_m=-2.0, every_m=100.0
     p = path[::-1]                                                  # mouth first
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T) * dx)]
     s = np.arange(-reach_m, reach_m + dx / 2, dx / 2)
-    xs, Ws = [], []
+    xs, Ws, As = [], [], []
     nxt = 0.0
     for kk in range(len(p)):
         if d[kk] < nxt:
@@ -250,6 +257,8 @@ def funnel_path(h, dx, hw, seed_rc, open_sea_m=400.0, deep_m=-2.0, every_m=100.0
             b_ += 1
         xs.append(float(d[kk]))
         Ws.append((b_ - a_ + 1) * dx / 2)
+        seg = z[a_:b_ + 1]
+        As.append(float(np.clip(-seg, 0, None).sum() * dx / 2))     # cross-section under mean sea level (m2)
     xs, Ws = np.array(xs), np.array(Ws)
     fit = {}
     ok = Ws < 2 * reach_m - dx
@@ -257,4 +266,4 @@ def funnel_path(h, dx, hw, seed_rc, open_sea_m=400.0, deep_m=-2.0, every_m=100.0
         b, a = np.polyfit(xs[ok], np.log(Ws[ok]), 1)
         fit = dict(W0=round(float(np.exp(a)), 1), Lb_km=round(float(-1 / b) / 1000, 2) if b < 0 else None,
                    length_km=round(float(xs[-1]) / 1000, 2))
-    return dict(x=xs.tolist(), W=Ws.tolist(), path=p, **fit)
+    return dict(x=xs.tolist(), W=Ws.tolist(), A=As, path=p, **fit)

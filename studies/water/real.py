@@ -50,6 +50,15 @@ PLACES = [
          note="Blackwater estuary, Essex: driest coast in Britain, spring tide about 4.5 to 5 m, river about 2 m3/s"),
     dict(name="odiel", lat=37.24, lon=-6.96, width_km=16, height_km=16, cell_m=8,
          note="Odiel and Tinto marshes at Huelva: about 0.5 m of rain a year, dry summer, spring tide about 3.2 m"),
+    # small hill-country estuaries (the lead's review: hills and a range behind, not a till plateau)
+    dict(name="salmon_or", lat=45.035, lon=-123.97, width_km=10, height_km=10, cell_m=8,
+         note="Salmon River estuary, Oregon: Coast Range hills, spring tide about 2.3 m, river about 10 m3/s"),
+    dict(name="nestucca", lat=45.17, lon=-123.94, width_km=12, height_km=12, cell_m=8,
+         note="Nestucca and Little Nestucca estuary, Oregon: Coast Range hills, spring tide about 2.3 m, river about 25 m3/s"),
+    dict(name="erme", lat=50.32, lon=-3.94, width_km=8, height_km=8, cell_m=8,
+         note="Erme ria, Devon: drowned valley in slate hills, spring tide about 4.7 m, river about 2 m3/s"),
+    dict(name="avon_devon", lat=50.29, lon=-3.86, width_km=8, height_km=8, cell_m=8,
+         note="Avon ria (Aune), Devon: drowned valley in slate hills, spring tide about 4.7 m, river about 2 m3/s"),
     # hard folded greywacke uplands: V-shaped valleys
     dict(name="ettrick", lat=55.44, lon=-3.05, width_km=12, height_km=12, cell_m=8,
          note="Ettrick and Yarrow valleys, Southern Uplands: Silurian greywacke and shale, V valleys with narrow floors"),
