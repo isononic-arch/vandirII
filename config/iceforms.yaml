@@ -29,6 +29,17 @@ troughs:                          # U cross-sections in valleys the ice filled t
   # Rock steps on the walls were tried twice (contour-wise benches; patchy, wandering steps) and dropped: they drew stripes
   # and moved the steepest 48 m of wall only from 49 to 52 degrees (real 56 to 61). See studies/iceforms/README.md.
 
+gullies:                          # gullies and ribs down steep walls, talus aprons at their foot (PROPOSAL, lead's review)
+  enabled: true
+  slope_deg: [26, 38]             # on ground steeper than this (over smooth_m), fading in between
+  smooth_m: 48
+  spacing_m: 180                  # gully spacing across the slope (Sognefjord's and Fiordland's walls: a chute every 50 to 200 m)
+  length_m: 600                   # and their length down it
+  depth_m: 18                     # depth of a gully below its ribs
+  sharp: 3.0                      # gully profile: (1 - |n|)^sharp, narrow V-gullies between broad ribs
+  talus_m: 6                      # talus apron thickness at the wall foot
+  talus_reach_m: 120
+
 fjords:                           # a sill at each ice-cut inlet's mouth, the basin behind it deepened
   enabled: true
   sill_share: 0.2                 # sill crest depth as a share of the basin's greatest depth (Sognefjord 0.13, Hardanger 0.17, Milford 0.22, Doubtful 0.24)
@@ -61,7 +72,7 @@ cirques:
       flat_max: 0.3               # but no more than this share flat (under 4 deg): flat valley floors are not cirque floors
   ela_offset_m: [-250, 250]       # cirque floors between these heights about the ice-age snowline (real floors sit near the former ELA)
   area_km2: [0.15, 4.0]           # valley heads draining this much at the floor's lip
-  spacing_m: 900                  # no two cirque floors closer than this
+  spacing_m: 1200                 # no two cirque floors closer than this (fewer and right: lead's review)
   back_m: 600                     # the ground this far up-slope of the lip must stand
   rise_min_m: 220                 # ... at least this much higher (a headwall to cut)
   fall_min_m: 60                  # and the ground this far down-slope at least this much lower (a valley to open into)
@@ -79,6 +90,10 @@ cirques:
   wall_curv: 0.0022               # ... steepening by this much per metre (tan per m)
   wall_max_deg: 62                # ... to at most this (real headwalls: 35 to 45 degrees overall, 60 to 70 at their steepest)
   reach_m: 1100                   # largest distance from the floor centre carved
+  head_sigma_m: 200               # an existing valley head: the ground's Laplacian over this scale ...
+  head_concave_m: 4.0             # ... at least this concave (m of hollow against its surroundings)
+  lee_m: 400                      # wind shelter looked for this far upwind (sim/snow.py's Sx index)
+  favour_min: 0.6                 # shade (1 - sun share, /0.5) plus lee (shelter deg / 15) at least this: snow-favoured hollows only
   face_deg: 45                    # cirques face this way most often (north-east: shade and the north-west wind's drift)
   face_weight: 0.6                # 0: no preference; 1: only cirques facing within 90 degrees of face_deg
   keep_share: 0.8                 # share of good sites that hold a cirque
@@ -100,7 +115,7 @@ scour:                            # knock-and-lochan on gentle scoured hard rock
   slope_max_deg: [8, 16]          # knobs fade out between these slopes (64 m ground)
   amp_m: 11                       # knob relief rms, m (measured on real plateaus: Hardangervidda 8.7, Eidfjord 10.6, Aurland 10.9;
                                   # the 64 m ground already carries some, and real plateaus stay gentle: median slope 5.6 to 7.4 deg)
-  knob_m: [300, 450]              # knob sizes across and along the ice flow (a little longer along it)
+  knob_m: [260, 750]              # knob sizes across and along the ice flow: rock basins and their lakes long along the flow
   octaves: 1                      # one size of knob: a second, half as big, made the plateau as steep as a valley side
   joint_m: 420                    # joint spacing of the two fracture sets
   joint_deg: [40, 125]            # bearings (east of the x axis) of the two joint sets: fixed across a region, as real gneiss joints are
@@ -126,8 +141,21 @@ deposits:
   kettle_r_m: [15, 70]
   kettle_depth_m: [2, 9]
 
+deltas:                           # flats at fjord and lake heads (PROPOSAL, lead's review)
+  enabled: true
+  q_min_m3s: 0.5                  # rivers of the 64 m map at least this big
+  radius_m: [150, 900]            # delta radius 150 m + radius_per_sqrt_q x sqrt(flow m3/s), at most 900
+  radius_per_sqrt_q: 90           # (Aurland's and Eidfjord's delta flats: 300 to 800 m)
+  top_m: 1.2                      # the flat stands this far above the water at the mouth
+  grade: 0.002                    # falling seaward this much
+  front_drop_m: 25                # the front drops this far below the water
+  fill_max_m: 40
+
 water:
   lake_min_m: 1.5                 # closed hollows this deep and
+  shore_m: 1.2                    # ragged shores and islets: knobs this high near the waterline
+  shore_reach_m: 80
+  shore_wl_m: 60
   lake_min_m2: 2000               # ... this large hold a lake; smaller ones fill with peat and silt
 
 bare:

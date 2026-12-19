@@ -47,20 +47,22 @@ def sun_index(h, dx, lat_deg, c):
     gy, gx = np.gradient(h, dx)                       # gy: rise per metre southward (rows run south)
     nz = 1.0 / np.sqrt(1 + gx * gx + gy * gy)
     nxe, nyn = -gx * nz, gy * nz                      # surface normal: east and north components
-    phi = np.radians(np.median(lat_deg))
+    phi = np.radians(np.asarray(lat_deg, np.float64))          # each cell's own latitude: a tile's median would make tiles disagree
     dec = np.radians(c["sun_declination_deg"])
     tot = np.zeros(h.shape)
-    flat = 0.0
+    flat = np.zeros(h.shape)
     for hr in np.linspace(-np.pi, np.pi, 48, endpoint=False):
         sin_el = np.sin(phi) * np.sin(dec) + np.cos(phi) * np.cos(dec) * np.cos(hr)
-        if sin_el <= 0.02:
+        up_ = sin_el > 0.02
+        if not np.any(up_):
             continue
-        cos_el = np.sqrt(1 - sin_el ** 2)
+        sin_c = np.clip(sin_el, 0.02, 1.0)
+        cos_el = np.sqrt(1 - sin_c ** 2)
         az = np.arctan2(-np.sin(hr) * np.cos(dec), np.cos(phi) * np.sin(dec) - np.sin(phi) * np.cos(dec) * np.cos(hr))
         se, sn = cos_el * np.sin(az), cos_el * np.cos(az)  # sun direction: east, north, up
-        att = np.exp(-0.2 / sin_el)                       # air mass: low sun counts for less
-        tot += np.clip(nxe * se + nyn * sn + nz * sin_el, 0, None) * att
-        flat += sin_el * att
+        att = np.exp(-0.2 / sin_c) * up_                  # air mass: low sun counts for less
+        tot = tot + np.clip(nxe * se + nyn * sn + nz * sin_c, 0, None) * att
+        flat = flat + sin_c * att
     return tot / flat
 
 
