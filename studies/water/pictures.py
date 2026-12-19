@@ -25,8 +25,8 @@ from sim.tectonics import ROOT
 
 LAND = LinearSegmentedColormap.from_list("land", [(0.0, "#6f8f58"), (0.08, "#8fa86a"), (0.25, "#b9b77f"), (0.5, "#a68c6a"),
                                                   (0.8, "#8c7d74"), (1.0, "#e8e6e2")])
-WATER = {1: "#2f6db5", 2: "#3d7cc9", 3: "#244f86", 4: "#3a86b8", 5: "#9fd3f0", 6: "#ffffff", 7: "#4e8a78", 8: "#c9b48c"}
-WNAME = {1: "river", 2: "lake", 3: "sea", 4: "tidal reach", 5: "rapids", 6: "falls", 7: "salt marsh", 8: "tidal flats"}
+WATER = {1: "#2f6db5", 2: "#3d7cc9", 3: "#244f86", 4: "#3a86b8", 5: "#9fd3f0", 6: "#ffffff", 7: "#4e8a78", 8: "#c9b48c", 9: "#6f7f4a"}
+WNAME = {1: "river", 2: "lake", 3: "sea", 4: "tidal reach", 5: "rapids", 6: "falls", 7: "salt marsh", 8: "tidal flats", 9: "fen"}
 
 
 def stamp(fig, text="PROPOSAL"):

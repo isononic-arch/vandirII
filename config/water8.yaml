@@ -22,6 +22,7 @@ channel:
   min_width_m: 1.5         # a brook is never narrower than this
   min_depth_m: 0.8         # every channel holds at least one block of water (render/tile.py water.min_depth_m)
   smooth_passes: 3         # Chaikin passes rounding the 8 m zigzag of creek centrelines
+  round_widths: 1.5        # centrelines are rounded over this many widths (8 m flow paths zigzag; real rivers bend)
 
 profile:
   # The water surface along each channel never rises downstream. Where the bed steps down over rock the water steps too.
@@ -34,6 +35,8 @@ profile:
   fall_min_m: 2.0          # ... dropping at least this
   fall_min_w: 0.5          # ... and at least this share of the river's width (a 20 m river needs a 10 m step to fall clear)
   fall_min_cap_m: 8.0      # ... capped here
+  contact_reach_m: 240     # falls at rock contacts: the drop of this reach below a hard-to-weak contact, beyond the
+                           # grade further down, gathers at the contact
   rock_sed_m: 1.0          # the bed is rock where loose sediment is thinner than this
   smooth_m: 24             # bed noise shorter than this is smoothed out of the long profile before steps are found
 
@@ -53,21 +56,30 @@ floors:
   hard: [greywacke, gneiss, granite, basalt, north_gneiss, limestone, reef]
   floor_above_water_m: 0.8 # the floor stands this far above the ordinary water (bankfull: a flood covers it)
   floor_grade: 0.6         # across the floor the ground rises by this share of the bankfull depth from bank to wall foot
-  toe_m: 40                # the wall meets the floor over this distance (a concave foot, colluvium)
-  max_cut_m: 25            # the floor is never cut more than this into the 8 m ground
+  relief_m: {weak: 8.0, mid: 4.0, hard: 2.0}   # inside the floor's width, ground standing at most this over the floor is
+                           # planed to it (a river planes sideways only as high as its floods reach and its banks slump)
+  toe_rise_m: 6.0          # ... the next this-many metres blend into the valley wall; spurs above stay as they are
+  max_cut_m: 12            # never more than this in one place
   min_flow: 0.5            # life-size flow (m3/s) from which a river makes a floor at all
 
 lakes:
-  hold_level: true         # each 64 m lake (0.01 km2 and up) stands at its 64 m level
-  sill_rock_m: 4.0         # an outlet cut too deep is shut by a rock sill: at most this much rock is put back, as a lip
-  sill_len_m: 64           # over at most this length of the outlet (a lip, not a dam)
+  # Each 64 m lake (min_km2 and up) keeps its 64 m level and outline (within near_m: one 64 m cell). Ground under the
+  # level in the band out to band_m (shore or side valley worn lower at 8 m) is filled to flat_over_m over the level:
+  # lake-head flats. The outlet's lip is set at the level; where the 8 m outlet was cut deeper that is rock put back.
   min_km2: 0.01
+  near_m: 32
+  band_m: 256
+  flat_over_m: 0.4
+  own_min_km2: 0.05        # lakes the 8 m tile holds and the 64 m map does not: kept from this size (fan- or slide-dammed
+                           # lakes on valley floors: Quamichan and Somenos lakes by Duncan); smaller hollows are filled as fen
 
 tide:
   # From the chain's tide map (out/coast/tides_64.npz, `range_m`): spring range; mean sea level is the writer's y 62.
   file: coast/tides_64.npz
   hw_share: 0.5            # high water: the map's high_water_m (springs); without it, this share of the spring range
   marsh_band_m: [0.3, 0.05]   # salt marsh from (high water - first) to (high water + second)
+  mouth_reach_m: 400       # flats and marsh are marked only this close to a river's tidal reach (the open shore's
+                           # flats and marsh belong to the coast stage)
 
 estuary:
   # Width below high water W(x) = W0 exp(-x / Lb) from the mouth, narrowing over head_taper_km to the river at the
