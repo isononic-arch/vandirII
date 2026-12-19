@@ -372,6 +372,13 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
   tiles would go stale. Nick, 17:05 UTC: the volcano is old and quiet (no steam, no
   melt pits), "maybe a rainier exploded a decade or two ago situation": the blast is a thought, asked back, and
   prepared as a design only. Still Nick's to say: its name, who goes there.
+- FOUND by the cold island session, 17:03 UTC: with North's calibrated snow model (f9f7bea, checked against Jan
+  Mayen and Iceland's south coast) the island's snowline is about 1,220 m, not 614 m, and the cone tops out near
+  1,050 m. Design A then carries snow patches and 0.3 to 0.5 km2 of glacier, not the 15 km2 ice cap Nick said yes
+  to. The trial runs on as approved (the other lands' table does not depend on ice). Nick has been told and asked;
+  nothing is made colder, taller or bigger without his word. On paper only: a blast version with a small glacier
+  in a shaded crater. Island moved 1.2 km east and 3.0 km south (4 km from both frame edges); `cold_isle` is land
+  id 10, no other id changes.
 - The proposal as it stood before the yes (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
   carries copies of the North session's `sim/snow.py` and `sim/iceforms.py`, so merge North first; README and
   pictures in `studies/layout/cold_island/`; switch `CI_PROPOSAL` off; whole map SAME with it off). Recommended
