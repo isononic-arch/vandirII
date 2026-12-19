@@ -204,7 +204,8 @@ def run(tile, out=None, cfg=None, log=print):
         net = max(evap - cm["rain_lake"], 0.05)
         V = cm["inflow_m3"] + carry
         lv = level_for(h, basin, deep, V, net, dx, top)
-        playa = lv - h[deep] < c["playa_depth_m"]
+        a_mean = pool(h, basin, deep, lv).sum() * dx * dx / 1e6
+        playa = (lv - h[deep] < c["playa_depth_m"]) or a_mean < c["playa_area_share"] * cm["lake64_km2"]
         if playa:                                                    # an ephemeral lake: its hollow is a playa filled flat
             zf = h[deep] + c["playa_fill_share"] * (top - h[deep])   # ... with clay and salt, a gentle bowl at the edge
             fill = basin & (h < zf)
@@ -220,7 +221,11 @@ def run(tile, out=None, cfg=None, log=print):
         over = max(0.0, V - (lake.sum() * dx * dx) * net)
         carry = over                                                 # overflow passes to the next lake down
         # old shorelines: pluvial still-stands and the spill level
-        stands = sorted({min(level_for(h, basin, deep, V * f, net / 1.0, dx, top), top) for f in c["pluvial"]} | {top})
+        stands = {min(level_for(h, basin, deep, V * f, net, dx, top), top) for f in c["pluvial"]} | {top}
+        hi = max(stands)                                             # the lake fell from its highest stand in steps
+        n = int(c.get("fall_steps", 0))
+        stands |= {lv + (hi - lv) * (j + 1) / (n + 1) for j in range(n)}
+        stands = sorted(round(z, 2) for z in stands)
         hn = res["h"]
         zone = ndi.binary_dilation(basin, iterations=40) & ~lake
         for s_lv in stands:

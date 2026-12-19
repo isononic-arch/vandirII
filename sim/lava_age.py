@@ -103,14 +103,24 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
     vols = piles(box, "southwest", dx, h.shape, x0, z0)
     allages = [v["age"] for v in vols]
     young = min(allages) if allages else 0
+    from studies.relief.common import fbm
+    yy, xx = np.mgrid[:ny, :nx]
+    X = x0 + (xx + 0.5) * dx
+    Y = z0 + (yy + 0.5) * dx
     hs = ndi.gaussian_filter(h, 100.0 / dx)
+    hr = hs + c["wander_m"] * fbm(X, Y, 600.0, 120.0, 2.0, 4103)     # lava finds its own way: paths wander, not ruled lines
+    from studies.relief.common import pflood
+    edge_out = oc.copy()
+    edge_out[0], edge_out[-1], edge_out[:, 0], edge_out[:, -1] = True, True, True, True
+    hr = pflood(hr, edge_out, dx, 1e-3)                               # ... ponding in hollows and spilling on, never stopping in a pit
+    edge_n = c["pile_edge_m"] * (1 + fbm(X, Y, 1500.0, 150.0, 2.0, 4104))   # ragged pile edges: lobes, not a circle
     age = np.full(h.shape, np.nan, np.float32)
     fid = np.zeros(h.shape, np.int32)
     thick = np.zeros(h.shape, np.float32)
     forms = np.zeros(h.shape, np.float32)
     flows = []
     for v in vols:
-        built = (v["rise"] > 5) & land
+        built = (v["rise"] > 5 + edge_n) & land & ~water
         if built.sum() == 0:
             continue
         age[built & ~(age < v["age"] * 1e3)] = v["age"] * 1e3        # oldest surface of this pile (ka), youngest volcano wins
@@ -123,48 +133,65 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
         if p.sum() <= 0 or n == 0:
             continue
         starts = rng.choice(h.size, size=n, p=(p / p.sum()).ravel())
-        ages = np.exp(rng.uniform(np.log(a_lo), np.log(a_hi), n))
-        for s, a in zip(starts, ages):
-            flows.append(dict(vol=v["name"], r=int(s // nx), c=int(s % nx), age=float(a), seed=int(rng.integers(1 << 30)),
+        u = rng.uniform(0, 1, n) ** c["age_skew"]                   # skew < 1: fewer young flows
+        ages = np.exp(np.log(a_lo) + u * (np.log(a_hi) - np.log(a_lo)))
+        for s_, a in zip(starts, ages):
+            flows.append(dict(vol=v["name"], r=int(s_ // nx), c=int(s_ % nx), age=float(a), seed=int(rng.integers(1 << 30)),
                               L=float(rng.lognormal(np.log(c["length_km"][0] * 1000), c["length_km"][1])),
                               W=float(rng.lognormal(np.log(c["width_m"][0]), c["width_m"][1])),
                               T=float(rng.lognormal(np.log(c["thick_m"][0]), c["thick_m"][1]))))
     flows.sort(key=lambda f: -f["age"])                               # oldest first
     S = np.degrees(np.arctan(np.hypot(*np.gradient(hs, float(dx)))))
     tan_e = np.tan(np.radians(c["edge_deg"]))
-    yy, xx = np.mgrid[:ny, :nx]
+    tan_ref = np.tan(np.radians(c["spread_ref_deg"]))
     for k, f in enumerate(flows, 1):
-        path = trace(hs, f["r"], f["c"], int(f["L"] / dx), dx)
-        if len(path) < 5:
-            continue
-        # footprint: distance to the path, width growing downflow, lobate margin
-        pad = int(1.3 * f["W"] / dx) + 4
-        r0, r1 = max(path[:, 0].min() - pad, 0), min(path[:, 0].max() + pad, ny)
-        c0, c1 = max(path[:, 1].min() - pad, 0), min(path[:, 1].max() + pad, nx)
-        sub = np.ones((r1 - r0, c1 - c0), bool)
-        sub[path[:, 0] - r0, path[:, 1] - c0] = False
-        dist, (ir, ic) = ndi.distance_transform_edt(sub, return_indices=True)
-        dist *= dx
-        along = np.zeros(sub.shape)
-        along[path[:, 0] - r0, path[:, 1] - c0] = np.linspace(0, 1, len(path))
-        s_along = along[ir, ic]
         rng = np.random.default_rng(f["seed"])
-        ph = rng.uniform(0, 2 * np.pi, 3)
-        Y, X = yy[r0:r1, c0:c1] * dx / 1000.0, xx[r0:r1, c0:c1] * dx / 1000.0
-        wob = 1 + 0.35 * np.sin(X * 9.1 + Y * 4.3 + ph[0]) * np.sin(Y * 7.7 - X * 3.1 + ph[1]) + 0.15 * np.sin(X * 23 + Y * 19 + ph[2])
-        half = 0.5 * f["W"] * (0.45 + 0.75 * np.sqrt(s_along)) * wob
-        # rounded snout past the last point
-        inside = (dist < half) & land[r0:r1, c0:c1] & ~water[r0:r1, c0:c1]
+        main = trace(hr, f["r"], f["c"], int(f["L"] / dx), dx)
+        if len(main) < 5:
+            continue
+        parts = [(main, 1.0, 0.0)]
+        for _ in range(rng.poisson(c["lobes"])):                    # toe lobes and breakouts from the lower half
+            j = int(len(main) * rng.uniform(0.45, 0.95))
+            r_, c_ = main[j]
+            off = rng.normal(0, 1, 2) * f["W"] / dx * 0.6
+            r_, c_ = int(np.clip(r_ + off[0], 1, ny - 2)), int(np.clip(c_ + off[1], 1, nx - 2))
+            br = trace(hr, r_, c_,
+                       int(rng.uniform(0.15, 0.4) * f["L"] / dx), dx)
+            if len(br) >= 4:
+                parts.append((br, rng.uniform(0.4, 0.75), j / len(main)))
+        pad = int(1.6 * f["W"] / dx) + 6
+        allp = np.vstack([p_[0] for p_ in parts])
+        r0, r1 = max(allp[:, 0].min() - pad, 0), min(allp[:, 0].max() + pad, ny)
+        c0, c1 = max(allp[:, 1].min() - pad, 0), min(allp[:, 1].max() + pad, nx)
+        shape = np.zeros((r1 - r0, c1 - c0))
+        inside = np.zeros((r1 - r0, c1 - c0), bool)
+        T = f["T"]
+        wob = 1 + c["margin_share"] * fbm(X[r0:r1, c0:c1], Y[r0:r1, c0:c1], 600.0, 100.0, 2.6, 5000 + k % 4000)   # lobate margins
+        for path, wshare, s_start in parts:
+            sub = np.ones(shape.shape, bool)
+            sub[path[:, 0] - r0, path[:, 1] - c0] = False
+            dist, (ir, ic) = ndi.distance_transform_edt(sub, return_indices=True)
+            dist *= dx
+            along = np.zeros(sub.shape)
+            along[path[:, 0] - r0, path[:, 1] - c0] = np.linspace(0, 1, len(path))
+            s_along = along[ir, ic]
+            # flows spread where the ground flattens (Timanfaya's flows fan out on the plain)
+            sl = np.tan(np.radians(np.maximum(S[r0:r1, c0:c1][ir, ic], 0.5)))
+            spread = np.clip(np.sqrt(tan_ref / sl), 0.7, c["spread_max"])
+            half = 0.5 * f["W"] * wshare * (0.5 + 0.6 * np.sqrt(s_along)) * spread * wob
+            ins = (dist < half) & land[r0:r1, c0:c1] & ~water[r0:r1, c0:c1]
+            if ins.sum() < 6:
+                continue
+            edge = np.clip((half - dist) * tan_e / T, 0, 1)
+            top = T * wshare ** 0.5 * (3 * edge ** 2 - 2 * edge ** 3)
+            lev = (s_along < c["levee_share"]) & (wshare == 1.0)
+            cw = 0.12 * f["W"]
+            levee = np.where(lev & (dist < cw), -c["channel_m"] * T * (1 - dist / cw),
+                             np.where(lev & (dist < 2.2 * cw), c["levee_m"] * T * np.sin(np.pi * (dist - cw) / (1.2 * cw)), 0.0))
+            shape = np.where(ins, np.maximum(shape, top + levee * (edge > 0.5)), shape)
+            inside |= ins
         if inside.sum() < 10:
             continue
-        T = f["T"]
-        edge = np.clip((half - dist) * tan_e / T, 0, 1)
-        top = T * (3 * edge ** 2 - 2 * edge ** 3)
-        lev = s_along < c["levee_share"]
-        cw = 0.12 * f["W"]
-        levee = np.where(lev & (dist < cw), -0.3 * T * (1 - dist / cw),
-                         np.where(lev & (dist < 2.2 * cw), c["levee_m"] * T * np.sin(np.pi * (dist - cw) / (1.2 * cw)), 0.0))
-        shape = np.where(inside, top + levee * (edge > 0.5), 0.0)
         a = age[r0:r1, c0:c1]
         newer = inside & ~(a < f["age"])
         a[newer] = f["age"]
@@ -187,9 +214,6 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
             soft[m] = ndi.gaussian_filter(forms.astype(np.float64), 0.5 * (s_lo + s_hi))[m]
     fade = np.exp(-A / c["rough_tau_ka"] * rr)
     pah = (S < c["pahoehoe_slope_deg"])
-    from studies.relief.common import fbm
-    X = x0 + (xx + 0.5) * dx
-    Y = z0 + (yy + 0.5) * dx
     n_aa = fbm(X, Y, 64.0, 16.0, 1.6, 4101)
     n_tu = np.clip(fbm(X, Y, 80.0, 24.0, 2.0, 4102), 0, None) * 2.0
     rough = np.where(pah, c["tumuli_m"] * n_tu, c["rough_aa_m"] * n_aa) * fade * (fid > 0)

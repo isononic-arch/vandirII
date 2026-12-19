@@ -186,7 +186,8 @@ def prepare(tile_path, box_km, wdir: Path, fcfg, log=print):
     shape = (w[3] - w[2], w[1] - w[0])
     x0, z0 = float(t["x0"]) + w[0] * dx, float(t["z0"]) + w[2] * dx
     wdir.mkdir(parents=True, exist_ok=True)
-    keep = ("h", "ocean", "units", "sed", "q", "surf", "riv_class", "riv_lake", "lat", "land_id", "ice_max", "ice_till")
+    keep = ("h", "ocean", "units", "sed", "q", "surf", "riv_class", "riv_lake", "lat", "land_id", "ice_max", "ice_till",
+            "vol_age")                                                # vol_age: lava age by flow (sim/dryflank.py), when present
     a = {k: np.ascontiguousarray(t[k][sl]) for k in keep if k in t.files}
     a["recv"] = remap_recv(t["recv"][sl], t["h"].shape[1], w[2], w[0], shape).astype(np.int32)
     temp, rain, runoff, check = climate(a["h"], x0, z0, dx, l0, a["lat"], fcfg)
@@ -282,7 +283,7 @@ def run_crop(wdir: str, win, inner, out_path: str, fcfg_path: str = str(CONFIG))
     have = {p.stem for p in wdir.glob("*.npy")}
     x0, z0 = meta["x0"] + c0 * dx, meta["z0"] + r0 * dx
     f = {k: ld(k) for k in ("h", "ocean", "units", "rain", "temp", "runoff", "q", "sed", "surf", "riv_class", "riv_lake", "lat",
-                            "land_id", "ice_max", "ice_till") if k in have}
+                            "land_id", "ice_max", "ice_till", "vol_age") if k in have}
     f["lands"] = np.array(meta["lands"])
     f.update(dx=int(dx), x0=int(x0), z0=int(z0))
     t0 = time.time()

@@ -60,9 +60,12 @@ def incision(h, dx, width_m=120.0):
     return ndi.grey_closing(h, footprint=disc) - h
 
 
-def measures(h, sea, dx, mask=None, cut_m=2.0, a_min_km2=0.005):
-    """Numbers over land (and inside `mask` when given)."""
+def measures(h, sea, dx, mask=None, cut_m=2.0, a_min_km2=0.005, smooth_m=0.0):
+    """Numbers over land (and inside `mask` when given). smooth_m: Gaussian sigma applied first, so a sharp 8 m surface
+    is measured as a real model with a coarser native cell would see it (16 to 30 m native: sigma about 8 to 12 m)."""
     h = np.where(np.isfinite(h), h, 0.0).astype(np.float64)
+    if smooth_m > 0:
+        h = ndi.gaussian_filter(h, smooth_m / dx)
     land = ~sea
     m = land if mask is None else land & mask
     m = m & ndi.binary_erosion(np.ones_like(land), iterations=4, border_value=0)     # off the raster edge

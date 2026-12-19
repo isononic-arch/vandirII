@@ -1,0 +1,99 @@
+"""Pictures and numbers for South's 8 m tile (PROPOSAL): 64 m beside 8 m, the pinnacle karst, an oblique view, and ours
+beside the karst yardsticks (Gunung Mulu, Tsingy de Bemaraha, north Seram) at the same scale and colours.
+
+    python3 -m studies.southwest.south NAME     (reads out/region/L1_NAME.npz and out/southwest/NAME_karst.npz)
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+from studies.southwest import pictures as PI
+from studies.southwest.measure import measures
+from studies.southwest.places import BY_NAME
+from studies.southwest.real import load as load_real
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / "out" / "southwest"
+
+
+def crop(a, x0, z0, dx, cx, cy, km):
+    n = int(km * 1000 / dx)
+    r, c = int((cy * 1000 - z0) / dx) - n // 2, int((cx * 1000 - x0) / dx) - n // 2
+    return a[r:r + n, c:c + n]
+
+
+def main(name, pairs, oblique_box):
+    from studies.planet.oblique import oblique
+    t = np.load(ROOT / "out" / "region" / f"L1_{name}.npz")
+    k = np.load(OUT / f"{name}_karst.npz")
+    dx, x0, z0 = int(t["dx"]), int(t["x0"]), int(t["z0"])
+    oc = t["ocean"]
+    h8, h = t["h"].astype(np.float64), k["h"].astype(np.float64)
+    ny, nx = h.shape
+    ext = (x0 / 1000, (x0 + nx * dx) / 1000, (z0 + ny * dx) / 1000, z0 / 1000)
+    L0 = np.load(ROOT / "out" / "planet" / "L0_64.npz")
+    d0 = int(L0["dx"])
+    r0, c0 = (z0 - int(L0["z0"])) // d0, (x0 - int(L0["x0"])) // d0
+    h64 = L0["h"][r0:r0 + ny * dx // d0, c0:c0 + nx * dx // d0].astype(np.float64)
+    o64 = L0["ocean"][r0:r0 + ny * dx // d0, c0:c0 + nx * dx // d0]
+    top = float(np.percentile(h[~oc], 99.5))
+    fig, ax = plt.subplots(1, 3, figsize=(24, 8.6), dpi=70)
+    ax[0].imshow(PI.relief_plain(h64, d0, o64, top), extent=ext)
+    ax[0].set_title("64 m whole map")
+    ax[1].imshow(PI.relief_plain(h8, dx, oc, top), extent=ext)
+    ax[1].set_title("8 m regional pass, as merged (West's settings)")
+    ax[2].imshow(PI.relief_plain(h, dx, oc, top), extent=ext)
+    ax[2].contour(np.flipud(k["karst"] > 0.5), [0.5], colors="m", linewidths=0.6, extent=(ext[0], ext[1], ext[3], ext[2]))
+    ax[2].set_title("8 m + pinnacle karst (magenta: full strength) PROPOSAL")
+    fig.suptitle(f"PROPOSAL - South tile {name}: 64 m beside 8 m (same colours; km, x east, y south)")
+    fig.tight_layout()
+    p = PI.PIC / f"{name}_64v8.jpg"
+    fig.savefig(p, pil_kwargs=dict(quality=80))
+    plt.close(fig)
+    PI.shrink(p)
+    # oblique
+    bx0, bx1, by0, by1 = oblique_box
+    sl = (slice(int((by0 * 1000 - z0) / dx), int((by1 * 1000 - z0) / dx)), slice(int((bx0 * 1000 - x0) / dx), int((bx1 * 1000 - x0) / dx)))
+    img = PI.relief_plain(h[sl], dx, oc[sl], top)
+    im, _ = oblique(np.where(oc[sl], np.minimum(h[sl], -1), h[sl]), np.where(oc[sl], 0.0, h[sl]), img, dx, from_deg=200.0, pitch_deg=30.0)
+    PI.save(np.asarray(im)[..., :3] / 255.0, PI.PIC / f"{name}_oblique.jpg", f"PROPOSAL - South {name}: the limestone spine's pinnacle karst, from the south-south-west, true scale")
+    # ours beside real
+    n = len(pairs)
+    fig, ax = plt.subplots(2, n, figsize=(5.4 * n, 11), dpi=70)
+    rep = dict(ours={}, real={})
+    for j, (cx, cy, km, real, label) in enumerate(pairs):
+        a, o = crop(h, x0, z0, dx, cx, cy, km), crop(oc, x0, z0, dx, cx, cy, km)
+        hr, sr = load_real(real)
+        m = int(km * 1000 / 8)
+        rr, cc = (hr.shape[0] - m) // 2, (hr.shape[1] - m) // 2
+        hr, sr = hr[rr:rr + m, cc:cc + m], sr[rr:rr + m, cc:cc + m]
+        span = max(np.ptp(a[~o]), np.ptp(hr[~sr]))
+        ax[0, j].imshow(PI.relief_plain(a - a[~o].min(), dx, o, span))
+        ax[0, j].set_title(f"ours: {label}", fontsize=9)
+        ax[1, j].imshow(PI.relief_plain(hr - hr[~sr].min(), 8, sr, span))
+        ax[1, j].set_title(f"real: {real} ({BY_NAME[real]['note'][:55]}...)", fontsize=7)
+        for a_ in ax[:, j]:
+            a_.set_xticks([]); a_.set_yticks([])
+        rep["ours"][label] = dict(at_8m=measures(a, o, dx), as_40m=measures(a, o, dx, smooth_m=16.0))
+        rep["real"][real] = measures(hr, sr, 8.0)
+    fig.suptitle(f"PROPOSAL - ours (top) beside real karst (bottom), each {pairs[0][2]:g} km across at 8 m, same colour scale per pair")
+    fig.tight_layout()
+    p = PI.PIC / f"{name}_real.jpg"
+    fig.savefig(p, pil_kwargs=dict(quality=80))
+    plt.close(fig)
+    PI.shrink(p)
+    rep["karst"] = json.loads((OUT / f"{name}_karst.json").read_text())
+    (OUT / f"{name}_south_report.json").write_text(json.dumps(rep, indent=1, default=float))
+    print(json.dumps(rep, indent=1, default=float))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], [(-66, 104, 3, "mulu", "spine at (-66, 104)"), (-62, 100, 3, "bemaraha", "limestone at (-62, 100)"),
+                       (-68, 97, 3, "seram_north", "lowland karst at (-68, 97)")], (-70, -61, 97, 105))

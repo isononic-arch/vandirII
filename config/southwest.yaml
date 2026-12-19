@@ -14,7 +14,9 @@ saltlake:                  # sim/saltlake.py: closed lakes in dry country, from 
   dry_year: 0.3            # a dry year's inflow: the summer low
   pluvial: [3.0, 6.0]      # inflows of the ice-age wet spells (as a share of today's): each a still-stand with an old shoreline;
                            # the spill level of the 64 m lake (its outline) is the highest shoreline
+  fall_steps: 2            # still-stands as the lake fell from its highest stand to today's (Mono Lake's strandlines)
   playa_depth_m: 3.0       # a lake shallower than this at its mean level dries most years: a playa (Lake Lucero, Fuente de Piedra)
+  playa_area_share: 0.15   # ... or its mean area is under this share of the 64 m lake's
   playa_fill_share: 0.7    # ... and its hollow is filled flat with clay, silt and salt this share of the way to its spill
   flat_slope_deg: 1.5      # basin floor gentler than this and within flat_above_m of the flood level is salt flat
   flat_above_m: 1.0
@@ -37,6 +39,8 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
   # age; the youngest volcano on the land (the active one) runs on to historic flows (youngest_ka). Ages are drawn
   # uniformly in log-age between the two, so young flows are fewer but cover old ones.
   end_share: 0.15
+  age_skew: 0.6            # ages are log-uniform in u^age_skew: 0.6 makes about 18 % of the active field's flows historic, so the
+                           # fresh black lava covers about a quarter of the active field, as the 1730-1824 flows do on Lanzarote
   active_myr: 0.1          # volcanoes younger than this are the active field: their flows run on to youngest_ka
   youngest_ka: 0.3         # the last eruption on the active field (Timanfaya 1730-36, Teneguia 1971)
   flows_per_km2: 0.8       # flows started per km2 of volcano surface (each flow covers about 0.5 to 3 km2)
@@ -46,10 +50,17 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
   thick_m: [4.0, 0.4]      # flow thickness: a'a 3 to 8 m, blocky flows to 15 m
   pahoehoe_slope_deg: 5    # flows on gentler ground are pahoehoe (smooth, ropy, tumuli); steeper, a'a (rubbly)
   edge_deg: 35             # flow fronts and margins stand at this angle
+  wander_m: 6.0            # lava routes over the ground plus noise this tall (150 to 600 m), so paths bend and split as real ones do
+  pile_edge_m: 25          # a pile's outer edge is where its built height passes 5 m plus up to twice this (lobate, not a circle)
+  spread_ref_deg: 6        # flows widen where the ground is gentler than this (x sqrt(tan ref / tan slope), 0.7 to 2.5)
+  spread_max: 1.8
+  margin_share: 0.35       # flow margins wander by this share of the half-width (noise 100 to 600 m): lobes and embayments
+  lobes: 2.0               # mean number of toe lobes and breakouts per flow
   levee_share: 0.6         # levees along the first share of a flow's length ...
-  levee_m: 0.45            # ... rising this share of the thickness above the flow top, the channel sunk 0.3 of it
-  rough_aa_m: 0.9          # a'a surface roughness at 8 to 40 m (rubble ridges, pressure plates)
-  tumuli_m: 1.2            # pahoehoe tumuli and pressure ridges
+  levee_m: 0.25           # ... rising this share of the thickness above the flow top, ...
+  channel_m: 0.15          # ... the channel between them sunk this share of it
+  rough_aa_m: 0.4          # a'a surface roughness at 16 to 64 m (rubble ridges, pressure plates); the 1 m rubble is the 1 m level's
+  tumuli_m: 0.5            # pahoehoe tumuli and pressure ridges (at 1.2 m the 8 m ground read twice as cut as Kiholo and Timanfaya)
   rough_tau_ka: 15         # roughness fades with age: x exp(-age/tau x rain/0.3 m)
   soften_m_per_ka: 0.25    # flow forms rounded by creep: gaussian sigma (m) grows with sqrt(age ka) x this x 8
   # Gullying: the 8 m pass cuts every surface as if it were as old as the land. A flow younger than that has not been cut:
@@ -60,3 +71,39 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
   keep_area_km2: 8         # valleys draining more than this stay as cut (lava ponds in them, rivers return)
   coast_keep_m: 40         # the shore keeps its 8 m form within this distance
   classes_ka: [2, 20, 150, 1000]   # surface classes: fresh, lichen-grey, patchy soil, soiled, deeply weathered
+
+fans:                      # sim/fans.py: alluvial fans where dry ravines leave the steep ground (checklist 2.80)
+  min_area_km2: 0.3        # ravines draining at least this build a fan
+  steep_deg: 6             # the ravine reaches the apex down ground at least this steep (median over the last 300 m)
+  gentle_deg: 3.5          # ... and opens onto ground gentler than this (a basin floor, a coastal flat)
+  conf_area_km2: 2.0       # ... or a ravine draining at least this leaves its valley: cut more than confined_m (240 m wide
+  confined_m: 4.0          # ... closing) 300 m upstream, less than open_m at the apex (where Death Valley's canyons open)
+  open_m: 1.5
+  slope_a: 0.12            # fan gradient = slope_a x area_km2 ^ -slope_b (Bull 1962's form; 6.8 deg at 1 km2, 4.9 at 10, 3.5 at 100,
+  slope_b: 0.15            # ... spanning Death Valley's Panamint fans, 3.4 to 7.1 degrees, median 4.9, measured here at 16 m from 3DEP)
+  slope_min_deg: 2.0
+  area_a: 0.9              # fan area km2 = area_a x catchment km2 ^ area_b (Bull: 0.5 to 2 x A^0.9 in the Basin and Range)
+  area_b: 0.9
+  max_km2: 6.0
+  sector_deg: 70           # half-angle of the fan about the ravine's direction
+  thick_max_m: 25          # gravel at most this thick at the apex above the smoothed ground there
+  trench_m: 3.0            # fanhead trench: the active channel cut this deep near the apex, fading out mid-fan
+  channels: 7              # distributary channels across the fan, shallow (channel_m), position-keyed
+  channel_m: 0.8
+
+pinnacles:                 # sim/pinnacles.py: tropical pinnacle karst on South's limestone (checklist 2.41 by Nick's substitute)
+  rain_m: [0.6, 1.1]       # grows in from the first rain to full at the second (Bemaraha's tsingy is fully formed in 0.9 to 1 m of seasonal rain; Mulu 5 m)
+  temp_c: [18.0, 21.0]     # tropical only
+  slope_max_deg: 60        # on any slope up to this (Mulu's pinnacles stand on 40 to 50 degree mountainsides)
+  above_m: [60, 150]       # only on limestone this high above the lowest ground within base_km (or the sea): bare, drained rock;
+  base_km: 1.5             # ... low karst near the water table is soil-covered cockpit or swamp, not tsingy
+  depth_m: [8.0, 35.0]     # grike depth: least where the karst is young or dry, most where full (Mulu pinnacles to 45 m;
+                           # Bemaraha's Grand Tsingy to 70 m; Shilin 5 to 30 m)
+  spacing_m: [28, 60]      # two joint sets, spacing of each (Bemaraha's grikes 10 to 50 m apart; the 8 m grid shows 24 m and up)
+  set_angle_deg: 75        # angle between the joint sets
+  strike_deg: 35           # strike of the first set (a regional joint direction, PROPOSAL)
+  grike_m: 6               # grike half-width at the top (narrow slots at 8 m: one cell)
+  dolines_per_km2: 6       # closed hollows 40 to 150 m across (cockpits)
+  doline_m: [40, 150]
+  doline_depth_share: 0.25
+  edge_km: 0.08           # fade in from the edge of the limestone (the spine's limestone is in folded bands a few hundred m wide)
