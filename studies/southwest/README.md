@@ -135,6 +135,27 @@ South's plants (tile chain, shared settings): tropical rainforest 99 km2, cloud 
 community fits (hot, 0.95 m of rain, steep karst) and near-circular patches 3 to 4 km across (pine rockland about
 -66, 98; tropical seasonal forest about -62.5, 101).
 
+## Second round (after the lead's reviews, on the fourth cut of the 8 m pass)
+
+- Tile: `python3 -m sim.dryflank region sw_dryflank` (k_factor 30; the fourth cut's gentle-ground fade narrowed to
+  1.5-3 degrees, because the 5 to 8 degree shield flank is hillside, not lowland; consequent-ravine seeds cut into the
+  refine state). Then `python3 -m sim.dryflank out/region/L1_sw_dryflank.npz`, `python3 -m sim.springs ...`,
+  `python3 -m studies.southwest.report sw_dryflank`, `python3 -m studies.southwest.closeups sw_dryflank` (the 5 km set).
+- Seeds alone do not survive: in 0.25 m of rain the kernel rounds them off (0.65 -> 0.69 ravines per km). The ravines are
+  drawn after the pass on ground of 150 ka and older: streamlines down the 400 m-smoothed dip 650 m apart and a rill net
+  220 m apart, V-cut deepening with length drained and with sqrt(age / 800 ka) (`lava_age.ravines` in the config).
+- Ravines across the dip (3 km transects), ours as a 25 m model sees it: lichen 0.52 per km, patchy 0.75, soiled
+  1.02 (87 % of transects cross two or more, median 13 m, p90 42 m). Real dry flanks 1.0 to 1.25 per km, 95 to 100 %,
+  median 18 to 52 m (1 to 10 Ma, so 1.3 to 12 times older); Kohala at 300 ka 12 m.
+- Cones: 21 on two fissures (Wood 1980 shapes, 120 to 1,000 m wide, overlap at most a third, 40 % breached).
+- Flows: one body each (islands dropped); the active field's piles show only as flows; a'a and pahoehoe per flow
+  (a'a: rubble, channel and levees; pahoehoe: tumuli and lava-tube collapse pits); block-writer classes 1, 2 and 7.
+- Lake (fourth-cut ground): 2.75 km2 at 310.1 m, 33 m deep; salt crust only under 0.8 degrees; lunette south only;
+  benches on 1 to 18 degree shores with gaps. Fans: median 5.5 degrees (4.6 to 7.5).
+- South: spine against Mulu and the Tramuntana (dissection matches, median slope 6 to 10 degrees steep); pinnacle-field
+  class with spire height and spacing; `stamp_1m` and a 200 m picture at 1 m; plant proposals in
+  config/proposals/south_plants.yaml (off unless VANDIR_FINE_OVER names the file).
+
 ## Open flaws (honest)
 
 See the latest report to the lead in this README's history; kept current at the end of the session.
