@@ -486,6 +486,12 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
     sig = float(rg.get("nudge_sigma_m", 250.0))
     use_rim = bool(rg.get("open_rim", False))
     fine_on = bool(rl.get("enabled", False))
+    # ==== grid grain (PROPOSAL, sim/grain8.py, studies/grain/): nothing changes unless region.grain switches it on
+    from sim import grain8
+    W = grain8.wrap(W, cfg)                                      # the warp: the whole map read through a sideways shift
+    if grain8.creep_bits(cfg):                                   # isotropic creep in the kernel (rides with the boost
+        boost = {**boost, "grain": grain8.creep_bits(cfg)}       # ... settings into every Params of the pass)
+    # ==== end grid grain
 
     if resume == "auto":
         resume = latest_state(out_dir, name)

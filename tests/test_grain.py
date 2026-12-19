@@ -86,3 +86,53 @@ def test_iso_creep_changes_ground():
     b = _run(lem._lib(), h0, Params(kd=0.005, nl_creep=1.0, grain=1))
     assert not np.array_equal(a[0], b[0])
     assert np.abs(a[0] - b[0]).mean() < 0.5          # a small change in how creep acts, not a different landscape
+
+
+# ------------------------------------------------------------------------------------------------ the warp (sim/grain8.py)
+class _FakeWhole:
+    """A small whole map: an island with a lake, 64 m cells, cut as sim.region.Whole cuts."""
+
+    def __init__(self):
+        from sim.region import Whole
+        n = 200
+        self.dx, self.x0, self.z0 = 64, -6400, -6400
+        y, x = np.mgrid[0:n, 0:n]
+        r = np.hypot(x - n / 2, y - n / 2) * 64
+        h = 400 * np.cos(r / 4000) + 20 * np.sin(x / 7.0) * np.cos(y / 5.0) - 50
+        lake = np.hypot(x - 120, y - 100) * 64 < 400
+        self.l0 = dict(ocean=h < 0, riv_lake=lake, h=h.astype(np.float32), runoff=np.ones((n, n), np.float32),
+                       q=np.full((n, n), 1e5, np.float32))
+        self.ck = dict(h=h.astype(np.float32))
+        self.cut = lambda a, box, pad: Whole.cut(self, a, box, pad)
+
+    def natural_q(self):
+        return self.l0["q"]
+
+
+def test_warp_off_returns_whole():
+    from sim import grain8
+    w = object()
+    assert grain8.wrap(w, {"region": {}}) is w
+    assert grain8.wrap(w, {"region": {"grain": {"warp": {"enabled": False}, "corridor": {"enabled": False}}}}) is w
+    assert grain8.creep_bits({"region": {}}) == 0
+
+
+def test_warp_still_at_coast_and_agrees_across_boxes():
+    from sim.grain8 import WarpedWhole
+    from sim.tectonics import load_config
+    W = _FakeWhole()
+    c = dict(load_config()["region"]["grain"]["warp"], enabled=True, summit_min_m=1e9)
+    a, b = (-4096, 2048, -4096, 2048), (-3072, 4096, -3072, 3072)
+    u1, v1 = WarpedWhole(W, c).shift(a, 0)
+    u2, v2 = WarpedWhole(W, c).shift(b, 0)
+    sea = W.cut(W.l0["ocean"], a, 0)
+    assert np.all(u1[sea] == 0) and np.all(v1[sea] == 0)
+    assert np.abs(u1).max() > 5                                  # it does move inland ground
+    # the overlap, away from both boxes' edge bands (2 km), is the same field
+    o1 = (slice(48, 64), slice(48, 64))                          # box a cells over x -1024..0, y -1024..0
+    o2 = (slice(32, 48), slice(32, 48))                          # the same cells in box b
+    assert np.allclose(u1[o1], u2[o2]) and np.allclose(v1[o1], v2[o2])
+    # heights read through the warp keep the sea where it is
+    hw = WarpedWhole(W, c).cut(W.l0["h"], a, 0)
+    h = W.cut(W.l0["h"], a, 0)
+    assert np.array_equal(hw < 0, h < 0) or (np.sum((hw < 0) != (h < 0)) <= 2)

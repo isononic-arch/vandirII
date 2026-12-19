@@ -1,0 +1,158 @@
+"""Grid grain at 8 m (PROPOSAL, studies/grain/README.md): ways to keep the 8 m pass from copying the 64 m map's straight
+valleys. All off by default (region.grain in config/planet.yaml).
+
+The 64 m map routes water to one of eight neighbours, so its channels are chains of straight runs 1 to 4 km long at 45
+and 90 degrees. The 8 m pass is pinned to that ground and keeps the runs.
+
+1. The warp (`WarpedWhole`): everything the 8 m pass reads from the whole map (starting ground, pins, targets, slope
+   floors, lakes, rain) is read through a smooth sideways shift. The shift is a function of world position only, so
+   neighbouring boxes agree; it is some tens of metres over wavelengths of 0.4 to 3 km, and it fades to zero at the
+   coast (no shoreline moves), round the 64 m lakes (their outlines and levels stay), round the main summits, and in a
+   band inside the work box's edge (the 64 m inflow points and the edge pin stay where they are; the band lies in the
+   box's margin, outside every tile's own box, so tiles still agree where they overlap).
+   A value read at x comes from x + u(x): a feature of the whole map at s is drawn at about s - u(s).
+2. The corridor (`CorridorWhole`): along every 64 m channel the whole-map surfaces the 8 m pass reads are smoothed
+   across a band (a Gaussian of `sigma_m`, blended in over `half_m` either side of the channel), so the straight 64 m
+   trench becomes a broad trough and the pins no longer hold the river to the 64 m line: the 8 m river picks its own line
+   inside the trough. Fades out at the coast and round the 64 m lakes, as the warp does. Masks are read unchanged.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from scipy import ndimage as ndi
+
+
+def _smooth(t):
+    t = np.clip(t, 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+class WarpedWhole:
+    """A sim.region.Whole read through the warp. Everything not overridden is the wrapped object's."""
+
+    def __init__(self, whole, wcfg):
+        self._w = whole
+        self.c = dict(wcfg)
+        self._cache = {}
+
+    def __getattr__(self, k):
+        return getattr(self._w, k)
+
+    # -------------------------------------------------------------------------------------------- the shift field
+    def shift(self, box, pad):
+        """(u, v) in metres (east, south) on the 64 m cells of `box` with `pad` cells round it."""
+        key = (tuple(int(b) for b in box), int(pad))
+        if key in self._cache:
+            return self._cache[key]
+        from studies.relief.common import fbm, seed_of
+        W, c, d = self._w, self.c, self._w.dx
+        r0, c0 = (box[2] - W.z0) // d - pad, (box[0] - W.x0) // d - pad
+        r1, c1 = (box[3] - W.z0) // d + pad, (box[1] - W.x0) // d + pad
+        X = (W.x0 + (np.arange(c0, c1) + 0.5) * d)[None, :] * np.ones((r1 - r0, 1))
+        Y = (W.z0 + (np.arange(r0, r1) + 0.5) * d)[:, None] * np.ones((1, c1 - c0))
+        lo, hi = (float(v) * 1000.0 for v in c.get("wl_km", (0.4, 3.0)))
+        beta, amp = float(c.get("beta", 3.0)), float(c.get("amp_m", 60.0))
+        u = amp * fbm(X, Y, hi, lo, beta, seed_of("grain", "warp_u") & 0x7FFFFFFF)
+        v = amp * fbm(X, Y, hi, lo, beta, seed_of("grain", "warp_v") & 0x7FFFFFFF)
+        # the fades, on a window wide enough that every distance inside it is the whole map's own
+        E = int(np.ceil(max(float(c.get("coast_m", (0, 600))[1]), float(c.get("lake_m", (100, 600))[1]),
+                            float(c.get("summit_m", (200, 800))[1]) + float(c.get("summit_sep_m", 2000))) / d)) + 2
+        sea = W.cut(W.l0["ocean"], box, pad + E).astype(bool)
+        lake = W.cut(W.l0["riv_lake"], box, pad + E).astype(bool) & ~sea
+        h = W.cut(W.l0["h"], box, pad + E).astype(np.float64)
+        f = np.ones(sea.shape)
+        a, b = (float(t) for t in c.get("coast_m", (0, 600)))
+        f *= _smooth((ndi.distance_transform_edt(~sea) * d - a) / max(b - a, 1.0))
+        if lake.any():
+            a, b = (float(t) for t in c.get("lake_m", (100, 600)))
+            f *= _smooth((ndi.distance_transform_edt(~lake) * d - a) / max(b - a, 1.0))
+        k = int(float(c.get("summit_sep_m", 2000)) / d) | 1
+        top = (h >= ndi.maximum_filter(h, k)) & ~sea & (h > float(c.get("summit_min_m", 100)))
+        if top.any():
+            a, b = (float(t) for t in c.get("summit_m", (200, 800)))
+            f *= _smooth((ndi.distance_transform_edt(~top) * d - a) / max(b - a, 1.0))
+        f = f[E:-E, E:-E]
+        # the work box's edge band (inside the box: the margin), so inflows and the edge pin stay put
+        a, b = (float(t) * 1000.0 for t in c.get("edge_km", (0.5, 2.0)))
+        ex = np.minimum(X - box[0], box[1] - X)
+        ey = np.minimum(Y - box[2], box[3] - Y)
+        f *= _smooth((np.minimum(ex, ey) - a) / max(b - a, 1.0))
+        cap = float(c.get("max_m", 250.0))
+        out = (np.clip(u * f, -cap, cap), np.clip(v * f, -cap, cap))
+        self._cache[key] = out
+        return out
+
+    # -------------------------------------------------------------------------------------------- reading
+    def cut(self, a, box, pad):
+        """As Whole.cut, read through the shift: cubic for heights and rates, nearest cell for masks and labels."""
+        W, d = self._w, self._w.dx
+        u, v = self.shift(box, pad)
+        P = int(np.ceil(float(self.c.get("max_m", 250.0)) / d)) + 3
+        src = W.cut(a, box, pad + P)
+        ny, nx = u.shape
+        rr = np.arange(ny)[:, None] + P + v / d
+        cc = np.arange(nx)[None, :] + P + u / d
+        if src.dtype.kind in "fc":
+            out = ndi.map_coordinates(src.astype(np.float64), [rr, cc], order=3, mode="nearest")
+            return out.astype(src.dtype)
+        ri = np.clip(np.rint(rr).astype(int), 0, src.shape[0] - 1)
+        ci = np.clip(np.rint(cc).astype(int), 0, src.shape[1] - 1)
+        return src[ri, ci]
+
+    def fine(self, a, box, dx, order=3, pad=3):
+        from sim.region import up
+        f = self.dx // dx
+        return up(self.cut(a, box, pad), f, order)[pad * f: -pad * f, pad * f: -pad * f]
+
+
+class CorridorWhole(WarpedWhole):
+    """A sim.region.Whole whose float surfaces are smoothed across a corridor along each 64 m channel."""
+
+    def weight(self, box, pad):
+        key = ("corr", tuple(int(b) for b in box), int(pad))
+        if key in self._cache:
+            return self._cache[key]
+        W, c, d = self._w, self.c, self._w.dx
+        half = float(c.get("half_m", 150.0))
+        E = int(np.ceil(max(half, float(c.get("coast_m", (0, 600))[1]), float(c.get("lake_m", (100, 600))[1])) / d)) + 2
+        sea = W.cut(W.l0["ocean"], box, pad + E).astype(bool)
+        lake = W.cut(W.l0["riv_lake"], box, pad + E).astype(bool) & ~sea
+        run = np.maximum(W.cut(W.l0["runoff"], box, pad + E).astype(np.float64), 0.01)
+        area = W.cut(W.natural_q(), box, pad + E) / run / 1e6          # drainage area (km2) from the 64 m natural flow
+        ch = (area >= float(c.get("a_min_km2", 0.3))) & ~sea & ~lake
+        f = _smooth(1.0 - ndi.distance_transform_edt(~ch) * d / max(half, 1.0)) if ch.any() else np.zeros(sea.shape)
+        a, b = (float(t) for t in c.get("coast_m", (0, 600)))
+        f *= _smooth((ndi.distance_transform_edt(~sea) * d - a) / max(b - a, 1.0))
+        if lake.any():
+            a, b = (float(t) for t in c.get("lake_m", (100, 600)))
+            f *= _smooth((ndi.distance_transform_edt(~lake) * d - a) / max(b - a, 1.0))
+        out = (f[E:-E, E:-E], E)
+        self._cache[key] = out
+        return out
+
+    def cut(self, a, box, pad):
+        W, d = self._w, self._w.dx
+        src = W.cut(a, box, pad)
+        if src.dtype.kind not in "fc":
+            return src
+        f, _ = self.weight(box, pad)
+        P = int(np.ceil(3 * float(self.c.get("sigma_m", 60.0)) / d)) + 2
+        big = W.cut(a, box, pad + P).astype(np.float64)
+        sm = ndi.gaussian_filter(big, float(self.c.get("sigma_m", 60.0)) / d, mode="nearest")[P:-P, P:-P]
+        return (src * (1 - f) + sm * f).astype(src.dtype)
+
+
+def wrap(whole, cfg):
+    """The hook: `whole` itself unless region.grain.warp or region.grain.corridor is enabled."""
+    g = (cfg.get("region") or {}).get("grain") or {}
+    if (g.get("warp") or {}).get("enabled"):
+        whole = WarpedWhole(whole, g["warp"])
+    if (g.get("corridor") or {}).get("enabled"):
+        whole = CorridorWhole(whole, g["corridor"])
+    return whole
+
+
+def creep_bits(cfg):
+    """Kernel grain bits for the 8 m pass (sim/lem.c `grain`): region.grain.creep, 0 = off."""
+    return int(((cfg.get("region") or {}).get("grain") or {}).get("creep", 0))

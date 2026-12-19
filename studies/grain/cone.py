@@ -52,13 +52,18 @@ CASES = {
     "nine": dict(grain=2),
     "iso_nine": dict(grain=3),
     "linear_nine": dict(nl_creep=0.0, grain=2),
+    # a gentle cone (6 degrees), like East's dry hills: rivers rather than failure shape it
+    "gentle": dict(_H=300.0),
+    "gentle_iso": dict(_H=300.0, grain=1),
+    "gentle_iso_nine": dict(_H=300.0, grain=3),
+    "gentle_rivers_only": dict(_H=300.0, kd=0.0, _sc=10.0),
 }
 
 
-def cone():
+def cone(height=None):
     c = (np.arange(N) + 0.5) * DX - N * DX / 2
     r = np.hypot(c[None, :], c[:, None])
-    h0 = np.where(r < R, 5 + H * (1 - r / R), -20.0 - 0.01 * (r - R))
+    h0 = np.where(r < R, 5 + (height or H) * (1 - r / R), -20.0 - 0.01 * (r - R))
     return h0, r
 
 
@@ -68,11 +73,15 @@ def roughness(seed=1, amp=1.5):
 
 
 def run(case, extra=None):
-    ch = dict(CASES.get(case, {}), **(extra or {}))
-    kk, sc = ch.pop("_k", K0), ch.pop("_sc", SC)
+    """case[@seed]: the seed changes both the starting roughness and the kernel's draws."""
+    base, _, sd = case.partition("@")
+    seed = int(sd) if sd else 1
+    ch = dict(CASES.get(base, {}), **(extra or {}))
+    ch.setdefault("seed", 0 if seed == 1 else seed)
+    kk, sc, height = ch.pop("_k", K0), ch.pop("_sc", SC), ch.pop("_H", None)
     par = Params(**{**FULL, **ch})
-    h0, r = cone()
-    h = h0 + roughness() * (r < R - 50)
+    h0, r = cone(height)
+    h = h0 + roughness(seed) * (r < R - 50)
     sed = np.zeros(h.shape, np.float32)
     wave = np.zeros(h.shape, np.float32)
     U = np.zeros(h.shape, np.float32)

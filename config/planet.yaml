@@ -1931,6 +1931,28 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
     fail_deg: 56                  # walls freed of ice stand steeper on finer cells (52 at 64 m; the 8 m pass uses 1.5 x the tangent)
     drumlin_len_m: 450            # real drumlins: 250 to 1,000 m long, 100 to 300 m wide (Clew Bay, Boston Harbor)
     drumlin_width_m: 150
+  grain:                          # PROPOSAL (grid-grain study, studies/grain/README.md): all off
+    creep: 0                      # kernel grain bits (sim/lem.c): 1 = nonlinear creep reads the full slope (no axis bias)
+    warp:                         # the whole map read through a smooth sideways shift (sim/grain8.py), so 64 m straight valleys bend
+      enabled: false
+      amp_m: 60                   # ... spread of the shift (each of east and south), m
+      wl_km: [0.4, 3.0]           # ... over these wavelengths
+      beta: 4.0                   # ... spectral slope of the shift (4: its size grows with wavelength, so ground is stretched or
+                                  # ... squeezed by under 30 % on 98 % of it, and never folds)
+      max_m: 250                  # ... never more than this
+      coast_m: [0, 600]           # ... none at the 64 m coast, in full this far inland
+      lake_m: [100, 600]          # ... none within 100 m of a 64 m lake, in full 600 m away
+      summit_m: [200, 800]        # ... none within 200 m of a main summit (highest within summit_sep_m), in full by 800 m
+      summit_sep_m: 2000
+      summit_min_m: 100
+      edge_km: [0.5, 2.0]         # ... none in the outer 0.5 km of the work box (its margin), in full 2 km in
+    corridor:                     # the other candidate: the whole map's surfaces smoothed across a corridor along each 64 m
+      enabled: false              # ... channel (sim/grain8.py), so the 8 m river picks its own line in a broad trough
+      a_min_km2: 0.3              # ... channels draining this much (64 m natural flow over runoff)
+      half_m: 150                 # ... blended in over this far either side
+      sigma_m: 60                 # ... smoothing spread across the trough
+      coast_m: [0, 600]
+      lake_m: [100, 600]
   tiles:                          # x0, x1, y0, y1 in world km
     harbour: [-90, -68, -39, -17]       # New Vanton's harbour, its narrows and basin
     range_coast: [-82, -66, -21, -5]    # West's highest summit down to the north-west (windward) coast
