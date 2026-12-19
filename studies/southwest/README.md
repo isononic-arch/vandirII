@@ -103,6 +103,30 @@ they wander), widen where the ground flattens, end in lobes; a'a above 5 degrees
 field's flows start at a scoria cone (Wood 1980 proportions). Forms soften and roughness fades with age and rain; the 8
 m pass's gullies are kept in proportion 1 - exp(-age / tau), tau = 30 ka / rain (m).
 
+## Springs and oases (sim/springs.py, checklist 2.81)
+
+Rain soaks into lava younger than 150 ka (15 % of it), runs down under the lava and comes up where the lava meets
+tighter, older ground. On the tile (k_factor 30): 7.5 million m3 a year of recharge, 3.3 million coming up in springs,
+14 oases of 1.3 to 11 L/s, 0.3 to 2 ha of palms and wet ground each (Vega de Rio Palmas on Fuerteventura, the palm
+barrancos of Gran Canaria). The springs nearest the big lake add about 5 % to its inflow; the lake balance leaves
+them out. The interest plan's idea that the wet north-west's rain reaches the dry flank under the shield is not used:
+groundwater does not cross the summit divide, so only the dry side's own rain feeds these springs.
+
+## South (sim/pinnacles.py, checklist 2.41 by Nick's substitute)
+
+Two joint sets (strike 35 and 110 degrees, 28 to 60 m apart, wandering lines from stretched noise) widened into
+grikes; blocks sharpened toward their middle; dolines 40 to 150 m. Only on limestone in 0.6 to 1.1 m of rain or more,
+above 18 to 21 C, and 60 to 150 m or more above the lowest ground within 1.5 km (bare, drained rock: low karst near
+the water table is soil-covered cockpit or swamp). On the tile: 36 km2 of 122 km2 of limestone, grikes 11 m deep on
+average (Bemaraha's Petit Tsingy 10 to 30 m, Grand Tsingy to 70 m; Mulu's pinnacles to 45 m). Real elevation models of
+Mulu, Bemaraha and Seram (26 to 46 m native, partly radar canopy tops) cannot show pinnacles at all, so they are judged
+on published sizes; at 8 m the grikes are one cell wide, and the karst strength is the mask for 1 m stamps later.
+
+South's plants (tile chain, shared settings): tropical rainforest 99 km2, cloud forest 10, swamp forest 8, reed marsh
+1.4, mangrove 0.08. Two flaws of the shared plant model, the same with and without the karst: 1.5 km2 where no
+community fits (hot, 0.95 m of rain, steep karst) and near-circular patches 3 to 4 km across (pine rockland about
+-66, 98; tropical seasonal forest about -62.5, 101).
+
 ## Open flaws (honest)
 
 See the latest report to the lead in this README's history; kept current at the end of the session.

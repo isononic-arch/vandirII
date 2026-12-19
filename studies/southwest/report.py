@@ -90,6 +90,10 @@ def pictures(name, oblique_box=None, real_pairs=()):
     ny, nx = h.shape
     ext = (x0 / 1000, (x0 + nx * dx) / 1000, (z0 + ny * dx) / 1000, z0 / 1000)
     img = PI.paint(h, dx, lv["surface"], oc, lk["lake"], lk["salt_flat"], lk["mud_flat"], lk["gypsum"])
+    sp = OUT / f"{name}_springs.npz"
+    if sp.exists():                                                      # oases: palms and wet ground round the springs
+        oa = np.load(sp)["oasis"]
+        img[oa] = np.array([0.30, 0.52, 0.22])
     fan = fa["fan_m"] > 1.0
     img[fan] = img[fan] * 0.55 + np.array([0.80, 0.72, 0.58]) * 0.45 * (0.4 + 0.8 * PI.shade(h, dx)[fan][:, None])
     # 1. 64 m beside 8 m beside finished
@@ -119,7 +123,7 @@ def pictures(name, oblique_box=None, real_pairs=()):
     ax.contour(np.flipud(lk["shoreline"] > 0), [0.5], colors="#e0c56e", linewidths=0.5, extent=(ext[0], ext[1], ext[3], ext[2]))
     leg = [("fresh a'a <2 ka", PI.COL[1]), ("fresh pahoehoe", PI.COL[2]), ("lichen 2-20 ka", PI.COL[3]),
            ("patchy soil 20-150 ka", PI.COL[4]), ("soiled 150 ka-1 Ma", PI.COL[5]), ("weathered >1 Ma", PI.COL[6]),
-           ("scoria cone", PI.COL[7]),
+           ("scoria cone", PI.COL[7]), ("oasis (spring)", "#4d8538"),
            ("salt lake", PI.LAKE), ("salt flat", PI.SALT), ("mud flat", PI.MUD), ("gypsum lunette", PI.GYP),
            ("fan gravel", "#ccb894"), ("old shorelines", "#e0c56e")]
     for lab, c in leg:

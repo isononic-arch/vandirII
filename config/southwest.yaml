@@ -122,3 +122,12 @@ pinnacles:                 # sim/pinnacles.py: tropical pinnacle karst on South'
   doline_m: [40, 150]
   doline_depth_share: 0.25
   edge_km: 0.08           # fade in from the edge of the limestone (the spine's limestone is in folded bands a few hundred m wide)
+
+springs:                   # sim/springs.py: springs and oases where groundwater leaves the lava (checklist 2.81; PROPOSAL)
+  recharge_share: 0.15     # share of rain that soaks in on lava and ash (Canary Islands: about 10 to 40 %, least in dry country)
+  permeable_ka: 150        # lava younger than this is open rubble and jointed flows that carry water underground; older
+                           # ground (soiled, weathered, tuff, lake clays) is tight, and water meeting it comes up as springs
+  min_m3_yr: 40000         # a spring this strong (1.3 L/s) keeps an oasis green all year (Vega de Rio Palmas, the palm barrancos)
+  pool_m2_per_ls: 2000     # open water, wet ground and palms per L/s of flow (a palm oasis of 5 L/s covers about 1 ha)
+  cluster_m: 250           # springs closer than this are one oasis
+  min_height_m: 5          # springs at the shore seep into the sea: no oasis
