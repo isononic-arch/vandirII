@@ -380,6 +380,27 @@ def build_context(cfg, paths, log=print):
         if oxbow:                                        # kappa column: which side is the loop's inside (+1 or -1)
             Q[:, 9] = np.sign((ctr[0] - Q[:, 0]) * -Q[:, 7] + (ctr[1] - Q[:, 1]) * Q[:, 6])
         pts.append(Q)
+    # a river line's free end (one that meets no other line and not the sea) narrows to a point over a few widths,
+    # as a side channel silts shut or a headwater thins out, instead of ending in a round cap
+    if len(pts) > 1:
+        lid = np.concatenate([np.full(len(Q), i) for i, Q in enumerate(pts)])
+        allp = np.concatenate(pts)
+        kd = cKDTree(allp[:, :2])
+        for i, Q in enumerate(pts):
+            if Q[0, 8] > 0.5 or len(Q) < 4:
+                continue
+            s_ = np.r_[0, np.cumsum(np.hypot(np.diff(Q[:, 0]), np.diff(Q[:, 1])))]
+            for e, dist_e in ((0, s_), (len(Q) - 1, s_[-1] - s_)):
+                if Q[e, 10] > 0 or not (bx0 - m + 200 < Q[e, 0] < bx1 + m - 200 and bz0 - m + 200 < Q[e, 1] < bz1 + m - 200):
+                    continue                                     # the sea, or cut by the edge of the context
+                near = kd.query_ball_point(Q[e, :2], Q[e, 2] + wc["free_end_join_m"])
+                if any(lid[k] != i for k in near):
+                    continue
+                L = max(wc["free_end_taper_widths"] * 2 * Q[e, 2], wc["free_end_taper_m"])
+                tt = np.clip(dist_e / L, 0, 1)
+                f = 0.1 + 0.9 * tt * tt * (3 - 2 * tt)
+                Q[:, 2] = np.maximum(Q[:, 2] * f, np.minimum(Q[:, 2], 0.5))
+                Q[:, 3] = np.maximum(Q[:, 3] * np.sqrt(f), wc["min_depth_m"])
     V = np.concatenate(pts) if pts else np.zeros((0, NCOL))
     ox = V[:, 8] > 0.5
     if ox.any() and (~ox).any():                       # the old loop stands at or just under the live river beside it
@@ -529,12 +550,14 @@ def _creeks(ctx, cfg, V):
         P = np.c_[xc[c], zc[c], width[c] / 2, depth[c], lv[c]]
         tail = np.zeros((0, 5))
         if j >= 0 and cr[j]:                                         # a junction with a creek drawn before:
-            tail = np.c_[xc[j], zc[j], width[j] / 2, depth[j], lv[j]]   # end on its line as drawn (it wanders)
+            # end on its line as drawn (it wanders), at its own width: the receiving creek's width here would swell
+            # the tail into a round bulb where the two lines do not quite meet
+            tail = np.c_[xc[j], zc[j], P[-1, 2], P[-1, 3], lv[j]]
             if out:
                 D = np.concatenate(out)
                 k = int(np.argmin((D[:, 0] - xc[j]) ** 2 + (D[:, 1] - zc[j]) ** 2))
                 if (D[k, 0] - xc[j]) ** 2 + (D[k, 1] - zc[j]) ** 2 < 24 ** 2:
-                    tail = np.r_[tail, [[D[k, 0], D[k, 1], width[j] / 2, depth[j], min(lv[j], D[k, 4])]]]
+                    tail = np.r_[tail, [[D[k, 0], D[k, 1], P[-1, 2], P[-1, 3], min(lv[j], D[k, 4])]]]
         elif j >= 0 and oc[j]:
             tail = _sea_tail(j, P[-1], ctx, w, hr, oc, xc, zc)
         elif j >= 0 and ctx["lake"].ravel()[j]:
@@ -610,7 +633,7 @@ def _wander(P, n_own, w, area, h, ctx):
     # irregular bends: two octaves of random knots along the line, keyed on the head's position
     rng = np.random.default_rng(_seed(f"creek_{int(x0)}_{int(z0)}"))
     b = float(np.median(D[:, 2]))
-    amp = w["creek_wander"][0 if flat else 1] * max(2 * b, 2.0)
+    amp = max(w["creek_wander"][0 if flat else 1] * max(2 * b, 2.0), w["creek_wander_min_m"][0 if flat else 1])
     off = np.zeros(len(t))
     for lam, g in ((max(w["creek_wander_wl"] * 2 * b, 24.0), 1.0), (max(w["creek_wander_wl"] * b, 10.0), 0.45)):
         kn = np.arange(-1, t[-1] / lam + 3) * lam + rng.uniform(0, lam)
@@ -957,6 +980,8 @@ def ground(ctx, cfg, rx, rz):
         rise = np.where(ox_in, np.floor(oxe_f * wc["oxbow_ramp_rise_m"] / wc["oxbow_ramp_m"]),
                         np.ceil(oxe_f * wc["oxbow_scarp_grade"]))
         reach = np.where(ox_in, wc["oxbow_ramp_m"], wc["oxbow_ramp_rise_m"] / wc["oxbow_scarp_grade"] + 2)
+        # never under the bank of another stream (a creek beside the scar keeps its banks)
+        live_far &= ~((G["kind"].reshape(n, n) < 0.5) & (edge < wc["bank_m"] + 3))
         gr = ~chan & (oxe_f <= reach) & live_far
         top = np.where(gr, np.maximum(np.minimum(top, yox + rise.astype(np.int32)), yox), top)
         # the silted ends: the old channel filled to a block over the water, the ground round them graded the same way

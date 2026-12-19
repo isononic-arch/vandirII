@@ -117,6 +117,11 @@ water:
   creek_flat_slope: 0.02   # water falling less than this (m per m) along the whole creek counts as a flat-ground creek
   creek_smooth_cells: [5, 3]   # moving average over this many 8 m cells before rounding: [flat, slope]
   creek_wander: [0.9, 0.25]    # sideways wander, in creek widths: [flat, slope] (slope creeks stay in their valley)
+  creek_wander_min_m: [3.0, 2.0]  # but at least this many metres (flat, slope): an 8 m flow path straight down a
+                           # column of cells would otherwise stay ruler-straight for a thin creek
+  free_end_join_m: 10      # a river line's end with no other line within its half-width plus this is free:
+  free_end_taper_widths: 5 # it narrows to a point over this many widths,
+  free_end_taper_m: 30     # or this many metres if more
   creek_head_taper: 6      # a creek narrows to its head over this many widths (no blunt end),
   creek_head_taper_m: 20   # and at least this many metres
   creek_head_clear_m: 30  # a creek that would start this close to a river starts further off (no hooked stub)
