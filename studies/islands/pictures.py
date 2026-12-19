@@ -23,7 +23,7 @@ from sim import maps
 
 DEPTH = LinearSegmentedColormap.from_list("depth", [(0.0, "#d9fbf2"), (0.03, "#9fe8e0"), (0.12, "#45c4d0"), (0.3, "#1f8fbf"),
                                                      (0.6, "#155c96"), (1.0, "#0b2a55")])
-CODE_COL = {4: "#f4eee0", 5: "#e8d9b0", 12: "#e3dcc0", 7: "#c9a36a", 8: "#a98a5a", 9: None, 10: "#d8cf8a", 1: "#fff4c8", 2: "#8a8478", 3: "#5b6b2f"}
+CODE_COL = {4: "#f4eee0", 5: "#e8d9b0", 12: "#e3dcc0", 14: "#4f7a4a", 7: "#c9a36a", 8: "#a98a5a", 9: None, 10: "#d8cf8a", 1: "#fff4c8", 2: "#8a8478", 3: "#5b6b2f"}
 
 
 def load(path):
@@ -60,7 +60,7 @@ def render(h, sea, code, dx, depth_max=60.0):
         if k in (1, 2, 3):
             m &= ~sea
         rgb = np.array(matplotlib.colors.to_rgb(col))
-        a = 0.55 if k in (5, 7, 8) else (0.3 if k == 12 else 0.8)
+        a = 0.55 if k in (5, 7, 8) else (0.3 if k in (12, 14) else 0.8)
         img[m] = (1 - a) * img[m] + a * rgb
     return img
 
@@ -97,7 +97,7 @@ def cmd_map(argv):
             a.set_ylim(cy + span / 2, cy - span / 2)
             a.set_facecolor("#0b2a55")
     fig.suptitle(f"PROPOSAL - {title}. Sea: depth 0 to 60 m on one scale. Reef flat buff, patch reefs and front brown, "
-                 f"beaches cream, boulder shores grey, mangrove olive", fontsize=10)
+                 f"beaches cream, boulder shores grey, mangrove olive, seagrass dark green", fontsize=10)
     fig.tight_layout()
     fig.savefig(out, pil_kwargs=dict(quality=82, optimize=True))
     print(out)

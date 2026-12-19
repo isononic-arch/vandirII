@@ -1,6 +1,6 @@
 place,slope_med,slope_p90,top_m,valley_depth_m,valley_depth_p90_m,valley_spacing_m,gully_spacing_m,ridge_angle_deg,reef_flat_m,lagoon_m,pass_spacing_km,lagoon_depth_med_m,lagoon_depth_max_m
-ours_big_atoll,,,,,,,,,163.169,870.421,12.703,29.104,36.958
-ours_south_atoll,,,,,,,,,187.275,997.918,38.96,32.809,40.472
+ours_big_atoll,,,,,,,,,163.169,854.204,13.141,29.104,36.958
+ours_south_atoll,,,,,,,,,202.386,955.255,44.816,32.809,40.472
 moorea,20.208,39.971,1185.506,260.624,430.66,3848.184,563.924,31.46,283.069,404.534,4.49,,
 tahiti,24.553,48.364,1743.635,292.225,525.65,1211.332,370.724,21.796,208.0,392.0,3.18,,
 raiatea,14.669,31.813,981.025,201.764,332.228,2375.443,645.413,20.272,508.236,816.608,4.944,,

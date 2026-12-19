@@ -39,7 +39,7 @@ from scipy import ndimage as ndi
 ROOT = Path(__file__).resolve().parents[1]
 SHORE = {"none": 0, "coral_sand_beach": 1, "boulder_shore": 2, "mangrove_mud": 3, "reef_crest": 4, "reef_flat": 5,
          "lagoon_sand": 6, "patch_reef": 7, "reef_front": 8, "pass": 9, "motu_sand": 10, "fore_reef_sand": 11,
-         "shore_flat": 12, "blue_hole": 13}
+         "shore_flat": 12, "blue_hole": 13, "seagrass": 14}
 
 
 def load_cfg():
@@ -66,20 +66,30 @@ def noise(X, Y, wl, salt, octaves=2):
     return out / (NOISE_STD * np.sqrt(tot))
 
 
-def island_class(c, n_islands, lab, top, area_km2, X, Y):
-    """Age class per island: from config points (x, y km, class), else a high island is young, a low one is a remnant."""
+def island_class(c, n_islands, lab, top, area_km2, X, Y, lime_share=None):
+    """Age class per island: from config points (x, y km, class), else by shape and rock: a high island is young, a low
+    limestone island sits on a shallow carbonate bank, another low island is a remnant in a barrier lagoon, the rest motu."""
     cls = {}
+    if n_islands == 0:
+        return cls
+    idx = np.arange(1, n_islands + 1)
+    cxs = ndi.mean(X, lab, idx) / 1000
+    cys = ndi.mean(Y, lab, idx) / 1000
     pts = c.get("class_points", [])
-    for i in range(1, n_islands + 1):
-        m = lab == i
-        cx, cy = X[m].mean() / 1000, Y[m].mean() / 1000
+    for i in idx:
         best, bd = None, 3.0
         for px, py, k in pts:
-            d = np.hypot(px - cx, py - cy)
+            d = np.hypot(px - cxs[i - 1], py - cys[i - 1])
             if d < bd:
                 best, bd = k, d
         if best is None:
-            best = "young" if top[i - 1] > 150 else ("barrier" if area_km2[i - 1] > 0.5 and top[i - 1] > 20 else "motu")
+            t, a = top[i - 1], area_km2[i - 1]
+            if t > 150 and not (lime_share is not None and lime_share[i - 1] > 0.5 and t < c["bank_island_max_m"]):
+                best = "young"
+            elif a > 0.5 and t > 20:
+                best = "bank" if (lime_share is not None and lime_share[i - 1] > 0.5 and t < c["bank_island_max_m"]) else "barrier"
+            else:
+                best = "motu"
         cls[i] = best
     return cls
 
@@ -200,14 +210,16 @@ def build(d, c=None, log=print, h64=None):
     ilab, ni = ndi.label(land)
     itop = ndi.maximum(h0, ilab, np.arange(1, ni + 1)) if ni else np.zeros(0)
     iarea = ndi.sum(np.ones_like(h0), ilab, np.arange(1, ni + 1)) * dx * dx / 1e6 if ni else np.zeros(0)
-    cls = island_class(c, ni, ilab, itop, iarea, X, Y)
+    lime = np.isin(units, [names.index("limestone"), names.index("chalk"), reef_id]).astype(np.float32)
+    lime_share = ndi.mean(lime, ilab, np.arange(1, ni + 1)) if ni else np.zeros(0)
+    cls = island_class(c, ni, ilab, itop, iarea, X, Y, lime_share)
     big = {i for i in cls if cls[i] != "motu"}
     # each platform cell's island: the nearest non-motu island (motu sit on the reef, they do not set the lagoon)
     bigland = np.isin(ilab, list(big)) if big else np.zeros(h0.shape, bool)
     sb, (by, bx) = ndi.distance_transform_edt(~bigland, return_indices=True)
     sb = sb * dx
     owner = ilab[by, bx] if big else np.zeros(h0.shape, int)
-    depth_of = {"young": c["lagoon_depth_m"]["young"], "barrier": c["lagoon_depth_m"]["barrier"], "atoll": c["lagoon_depth_m"]["atoll"]}
+    depth_of = dict(c["lagoon_depth_m"])
     lag_d = np.vectorize(lambda k: depth_of.get(cls.get(int(k), "atoll"), depth_of["atoll"]))(owner) if big else np.full(h0.shape, depth_of["atoll"])
     lag_d = np.where(sb > 6000, depth_of["atoll"], lag_d)
     width_b = e + sb                                             # reef front to the island the lagoon belongs to
@@ -220,8 +232,12 @@ def build(d, c=None, log=print, h64=None):
     wf = np.minimum(wf, 0.5 * width_b + 20)
     # lagoon floor: deep only where wide, with sand waves and hollows
     full = smoothstep(width_b / c["lagoon_full_width_m"])
-    roll = c["lagoon_roll_m"] * noise(X, Y, 240.0, 12)
+    roll = c["lagoon_roll_m"] * noise(X, Y, 240.0, 12) * np.clip(lag_d / 20.0, 0.15, 1.0)   # gentle on shallow banks
     lag = -(lag_d * (0.12 + 0.88 * full)) + roll
+    # a carbonate bank keeps the regional pass's own floor where it is plausible (its channels, hollows and keys' shoals)
+    is_bank = lag_d <= depth_of["bank"]
+    keep_floor = is_bank & (h0 < -0.5) & (h0 > -c["bank_keep_m"])
+    lag = np.where(keep_floor, h0, lag)
     # the floor rises to the flat behind the reef and to the fringing flat along the shore
     sf = c["shore_flat_m"][0] + (c["shore_flat_m"][1] - c["shore_flat_m"][0]) * smoothstep(unit(noise(X, Y, 500.0, 13)))
     mouth = ndi.binary_dilation(land & (q > 0.5 * c["pass_river_m3_s"]), iterations=int(120 / dx))
@@ -420,16 +436,25 @@ def build(d, c=None, log=print, h64=None):
     gyh, gxh = np.gradient(h0, dx)
     slope = np.hypot(gxh, gyh)
     stream = ndi.binary_dilation(q > 0.05, iterations=int(300 / dx))
-    mang = shore & (expo < c["mangrove_max_exposure"] + 0.15) & (slope < c["mangrove_slope"]) & stream & (h0 < 3)
+    # mangrove: sheltered, warm, low and flat; on mud brought by a stream, or on the wide tidal flats of a low limestone
+    # shore with no stream at all (Andros' west side, the Florida Keys)
+    lowflat = ndi.binary_dilation(land & (h0 < c["mangrove_flat_m"]) & (slope < 0.5 * c["mangrove_slope"]), iterations=2)
+    sheltered = expo < c["mangrove_max_exposure"] + 0.15
+    mshore = land & ~motu & (ndi.distance_transform_edt(land) * dx <= c["mangrove_width_m"])
+    mang = mshore & sheltered & (slope < c["mangrove_slope"]) & (h0 < 3) & (stream | lowflat)
     rubble = shore & (expo > c["windward_rubble"]) & ~mang
     code[shore] = SHORE["coral_sand_beach"]
     code[rubble] = SHORE["boulder_shore"]
     code[mang] = SHORE["mangrove_mud"]
 
+    # seagrass on sheltered lagoon sand 1 to 12 m down (turtle grass of the Bahamas, Posidonia's tropical cousins)
+    grass = (code == SHORE["lagoon_sand"]) & (h < -1) & (h > -c["seagrass_max_m"]) & (expo < 0.45) & \
+            (noise(X, Y, 260.0, 41) > -0.4)
+    code[grass] = SHORE["seagrass"]
     units = units.copy()
     coral = np.isin(code, [SHORE["reef_crest"], SHORE["reef_flat"], SHORE["patch_reef"], SHORE["reef_front"], SHORE["shore_flat"]])
     units[coral] = reef_id
-    soft = np.isin(code, [SHORE["lagoon_sand"], SHORE["pass"], SHORE["fore_reef_sand"]]) | (P & ~coral)
+    soft = np.isin(code, [SHORE["lagoon_sand"], SHORE["pass"], SHORE["fore_reef_sand"], SHORE["seagrass"]]) | (P & ~coral)
     units[soft & (units == reef_id)] = names.index("sea_floor")       # lagoon sand, not the 64 m rule's reef blocks
     units[motu] = reef_id
     stats = dict(seconds=round(time.time() - t0, 1), platform_km2=round(float(P.sum() * dx * dx / 1e6), 2),

@@ -31,7 +31,11 @@ reef8:
   talus_m: 500                    # reef talus thins out over this distance beyond the terrace
   front_deg: 42                   # below the terrace the front falls at this angle (real 30 to 45, walls to 70)
   # the lagoon, by island age (sinking): depth where it is wide; narrow lagoons are shallow boat channels
-  lagoon_depth_m: {young: 9, barrier: 30, atoll: 34}   # atoll: Rangiroa at most 35 to 38 m
+  lagoon_depth_m: {young: 9, barrier: 30, atoll: 34, bank: 4}   # atoll: Rangiroa at most 35 to 38 m
+  bank_island_max_m: 120          # a limestone island lower than this sits on a shallow carbonate bank (Andros, the Great Bahama
+                                  # Bank's 2 to 10 m; Grand Cayman's North Sound 1 to 3 m): its lagoon is `bank` deep
+  bank_keep_m: 45                 # ... and keeps the regional pass's own floor where it is shallower than this (the 64 m design
+                                  # holds a 30 to 40 m lagoon behind the outer ring's barrier reef: kept)
   lagoon_full_width_m: 900        # a lagoon this wide (reef to shore) reaches its full depth; narrower ones scale down
   pool_max_m2: 80000             # a hollow inside the reef flat smaller than this is a moat or pool on the flat, not lagoon
   backreef_m: 160                 # sand apron behind the flat, sloping from the flat to the lagoon floor
@@ -42,7 +46,8 @@ reef8:
   patch_top_m: [-1.0, -4.0]       # their tops, shallowest .. deepest
   # blue holes: a drowned sinkhole of the ice-age low stand in a lagoon or on a bank (x, y world km, diameter m, depth m).
   # The Great Blue Hole of Lighthouse Reef is 318 m across and 124 m deep; the world floor allows 127 m (checklist A, 2.60)
-  blue_holes: []
+  blue_holes:
+    - [17.0, 75.0, 300, 110]      # PROPOSAL: on the outer ring's carbonate bank north-west of the low limestone island (checklist 2.60)
   # passes: opposite river mouths (fresh water and silt keep coral off), plus one in the lee of any long unbroken reef
   pass_river_m3_s: 0.15           # a stream with at least this mean flow opens a pass
   pass_width_m: [90, 260]         # small .. large river (Moorea's Avaroa about 200 m)
@@ -63,6 +68,9 @@ reef8:
   windward_rubble: 0.35           # windward exposure above which a shore is boulders and rubble, below it coral sand
   mangrove_max_exposure: 0.12     # mangrove on mud where the shore is this sheltered, warm, flat and near a stream
   mangrove_slope: 0.04
+  mangrove_flat_m: 1.5            # ... or on tidal flats lower than this with no stream (low limestone shores)
+  mangrove_width_m: 120           # ... in a fringe up to this wide
+  seagrass_max_m: 12              # seagrass on sheltered lagoon sand from 1 m down to this
   # island age classes: the nearest point within 3 km names each island's class (x, y world km). Others: a high island
   # (over 150 m) is young, a low one over 0.5 km2 a barrier-reef remnant, the rest motu. Lagoons far from any island are atolls
   class_points:
