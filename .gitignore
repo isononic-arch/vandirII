@@ -17,6 +17,7 @@ out/
 
 # Built from studies/harbour/erode.c
 *.so
+studies/relief/_pflood.so
 
 # Scratch outputs from worker runs
 out_new/

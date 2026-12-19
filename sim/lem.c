@@ -93,7 +93,14 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
          double m, double P0, double Ksed, double G, double Sdep, double kd, double kw, double Kref, double eps, double keep,
          double sratio, double klat, double alat, double kcoast, double berm, double dean, double closure, double csand, double b0, double seed,
          double bq0, double bpow, double bmax, double bload, double bcut, double bg0, double bg1,
+         double ach, double nlc,
          int gx0, int gy0, double pos_salt, int wsub){
+    // ach (m2, 0 = off): channel heads. Rivers cut only where the runoff-weighted drainage area reaches about ach; below it
+    //   the ground is hillslope, shaped by creep and slope failure alone (Montgomery and Dietrich 1988). The cut is scaled by
+    //   1 / (1 + (ach/A)^2), so it fades in over a factor of about three in area rather than switching on at one cell.
+    // nlc (0 = off): nonlinear soil creep (Roering, Kirchner and Dietrich 1999). Flux = kd S / (1 - (S/Sc)^2) with
+    //   Sc = nlc x the cell's failure slope: convex hilltops, and straight slopes that steepen towards the failure angle.
+    //   Run in as many sub-steps as stability needs. With nlc = 0 the creep is the linear diffusion it always was.
     // gx0, gy0: this raster's first column and row on the whole map's grid at this cell size. With gx0 >= 0 every random
     // draw is keyed on the cell's place on the whole map and on pos_salt (a step count from the caller), not on its index
     // in this raster or on the state of the land, so two overlapping crops draw the same numbers in their overlap
@@ -173,7 +180,9 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
         for(int k=0;k<N;k++){ int i=order[k]; ero[i]=0;
             if(recv[i]<0 || ocean[i]){ snew[i]=surf[i]; continue; }
             double qc=(bcut<1.0&&q[i]>qn[i])?qn[i]*pow(q[i]/qn[i],bcut):q[i];      // a big river runs on its own sand: only part of the boost cuts
-            double a=dt*pow(qc/P0,m)/dist[i], fr=K[i]*a, fs=KS(K[i])*a, sr=snew[recv[i]];
+            double a=dt*pow(qc/P0,m)/dist[i], sr=snew[recv[i]];
+            if(ach>0){ double A=qn[i]/P0, r=ach/(A>1.0?A:1.0); a/=1.0+r*r; }
+            double fr=K[i]*a, fs=KS(K[i])*a;
             double s=(surf[i]+fs*sr)/(1.0+fs), rock=h[i]-sed[i];
             if(s<rock){ s=(rock+fr*sr)/(1.0+fr); if(s>rock)s=rock; }
             snew[i]=s;
@@ -237,7 +246,8 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
         for(int c=0;c<N;c++){ if(msrc[c]<=0)continue; double kc=keep*kept[c]; if(kc>1)kc=1; double V=msrc[c]*dt*kc; int cur=c; double top=sea+0.3; unsigned rs=RI(c)*2654435761u+salt*40503u;
             for(int step=0; step<walk && V>0; step++){
                 // the tide keeps a strait open: sand never builds dry land where it would cut the water behind from the sea
-                double room=(top>sea && splits_water(h,cur,nx,sea)?sea-2.0:top)-h[cur]; if(room>0){ double lay=room<6.0?room:6.0; double f=lay*cell; if(f>V)f=V; h[cur]+=f/cell; sed[cur]+=(float)(f/cell); V-=f; }
+                int rim=(cur%nx==0||cur%nx==nx-1||cur/nx==0||cur/nx==ny-1);   // a mouth on the raster's rim has no ring of neighbours to check
+                double room=(top>sea && !rim && splits_water(h,cur,nx,sea)?sea-2.0:top)-h[cur]; if(room>0){ double lay=room<6.0?room:6.0; double f=lay*cell; if(f>V)f=V; h[cur]+=f/cell; sed[cur]+=(float)(f/cell); V-=f; }
                 if(V<=0)break;
                 int cx=cur%nx, cy=cur/nx, bn=-1; double bw=0;
                 for(int k=0;k<8;k++){ int x=cx+ox[k], y=cy+oy[k]; if(x<1||y<1||x>=nx-1||y>=ny-1)continue; int j=y*nx+x; if(h[j]>=top)continue;
@@ -286,9 +296,19 @@ void lem(double *h, float *sed, float *wave, const float *U, const float *K, con
                 if(ns>1 && h[i]<sea){ fell[i]=1; for(int k=0;k<4;k++) if(!ocean[nb[k]] && wave[nb[k]]<ex) wave[nb[k]]=(float)ex; } } }   // the rest of the attack passes to the ground behind
             if(ns>1) for(int i=0;i<N;i++) if(fell[i]) ocean[i]=1; } }
         // ---- soil creep
+        if(kd>0 && nlc>0){                                          // nonlinear creep, flux form, explicit sub-steps
+            double fmax=1.0/(1.0-0.95*0.95), D=kd*fmax*dt/cell; int ns=(int)ceil(D/0.2); if(ns<1)ns=1; double sdt=dt/ns;
+            for(int sub=0; sub<ns; sub++){ memcpy(tmp,h,N*sizeof(double)); memset(qs,0,N*sizeof(double));
+                for(int y=0;y<ny;y++) for(int x=0;x<nx;x++){ int i=y*nx+x;
+                    for(int k=0;k<2;k++){ if(k==0 ? x+1>=nx : y+1>=ny) continue; int j=k==0 ? i+1 : i+nx; if(ocean[i]&&ocean[j])continue;
+                        double hi=(ocean[i]&&tmp[i]<sea)?sea:tmp[i], hj=(ocean[j]&&tmp[j]<sea)?sea:tmp[j], S=(hi-hj)/dx;
+                        double sc=nlc*0.5*(Sc[i]+Sc[j]), r=fabs(S)/sc; if(r>0.95)r=0.95;
+                        double F=kd*S/(1.0-r*r)*sdt/dx;                    // m of height moved from i to j, per unit cell width
+                        qs[i]-=F; qs[j]+=F; } }
+                for(int y=1;y<ny-1;y++) for(int x=1;x<nx-1;x++){ int i=y*nx+x; if(!ocean[i]) h[i]=tmp[i]+qs[i]; } } }   // the rim stays, as in linear creep
         // (explicit, so split into sub-steps where kd dt / dx2 passes 0.2: fine cells, as at 8 m, would otherwise blow up;
         // at 64 m and coarser one sub-step is taken, exactly as before)
-        if(kd>0){ double c=kd*dt/cell; int ns=(int)ceil(c/0.2); if(ns<1)ns=1; c/=ns;
+        else if(kd>0){ double c=kd*dt/cell; int ns=(int)ceil(c/0.2); if(ns<1)ns=1; c/=ns;
             for(int sub=0; sub<ns; sub++){ memcpy(tmp,h,N*sizeof(double));
             for(int y=1;y<ny-1;y++) for(int x=1;x<nx-1;x++){ int i=y*nx+x; if(ocean[i])continue; double s=0;
                 int nb[4]={i-1,i+1,i-nx,i+nx}; for(int k=0;k<4;k++){ double v=tmp[nb[k]]; if(ocean[nb[k]]&&v<sea)v=sea; s+=v; }

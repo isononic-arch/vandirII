@@ -1,0 +1,76 @@
+# Settings for the fine-relief study (studies/relief/). PROPOSALS until Nick confirms; nothing in the 64 m run reads this file.
+# Where the fine relief of the 8 m pass comes from: process only (A), real-data detail (B), both (C), shaped noise (D).
+
+# The split between what the 64 m whole-map run decides and what the 8 m pass adds. Gaussian sigma in metres: with 120 m,
+# wavelengths over about 1 km pass almost whole (82%), 600 m at 58%, 300 m at 11%.
+split_sigma_m: 120
+# Regional downslope direction and slope, read from the surface smoothed at this sigma (m).
+aspect_sigma_m: 300
+# The long-wavelength nudge: during an 8 m erosion run the band above this sigma (m) is pulled back to the 64 m surface, so
+# the run adds fine relief without moving the whole map's hills and valleys (spectral nudging, as in climate downscaling).
+nudge_sigma_m: 250
+
+# Failure slope at 8 m, in degrees, per rock unit. The 64 m values (config/planet.yaml) and their place-to-place spread
+# (5th to 95th percentile 11 to 57 degrees on West) were tuned for 64 m cells and are not used at 8 m. Calibrated on the real
+# slope tails at 8 m (studies/relief/README.md): wet soil-mantled ranges reach a 95th percentile of 38 to 47 degrees (Oregon
+# Coast Range, King Range, Big Sur, Paparoa), glaciated gneiss 55 to 58 (Aurland, Doubtful Sound), dry shale hills 29 to 38
+# (Diablo Range, John Day, Temblor).
+sc8_deg:
+  default: 40
+  sea_floor: 30
+  gneiss: 46
+  granite: 46
+  north_gneiss: 58
+  greywacke: 39
+  sandstone: 40
+  shale: 34
+  limestone: 50
+  chalk: 40
+  clay: 26
+  basalt: 48
+  tuff: 40
+  young_beds: 33
+  fault_rock: 33
+  reef: 45
+  ash: 36
+# share by which the failure slope varies from cell to cell (position-keyed noise of 30 to 240 m)
+sc8_noise: 0.25
+
+# The kernel as an 8 m refinement (candidate A, and C after B). No uplift: the 64 m run already made the mountains.
+process:
+  years: 120000         # model years; with k_factor this stands for a longer real time (see README)
+  dt: 500
+  k_factor: 10.0        # erodibility at 8 m = the 64 m value times this, on hillsides and small valleys
+  k_fade_km2: [0.3, 3.0] # ... fading to the 64 m value between these 64 m drainage areas (trunk rivers were graded at 64 m)
+  a_ch_m2: 2000         # channel heads: rivers cut only where the runoff-weighted area passes about this many m2
+  kd: 0.01              # soil creep, m2/yr
+  nl_creep: 1.0         # critical slope of nonlinear creep = this times the failure slope
+  roughness_m: 1.0      # starting roughness for A (position-keyed noise of 8 to 64 m), so that drainage can organise
+  nudge_every: 10       # steps between long-wavelength nudges
+  a_lat_km2: 0.3        # rivers draining more than this undercut their banks and spread floodplains (the 64 m value)
+
+# Candidate B: real-data detail transfer
+transfer:
+  lattice_m: 1000       # patch centres on a world-keyed lattice this far apart (500 m read as hummocks by eye)
+  ramp_m: 300           # width of the blend between neighbouring patches
+  slot_m: 1000          # real windows are taken on a grid this far apart in each source
+  slope_classes: 2      # windows are pooled and split by regional slope; a node takes a window of its own class
+  amp_clip: [0.4, 2.5]  # limits on the pixel amplitude rescale
+  coast_taper_m: 60     # detail fades to nothing over this distance from the sea
+  unify_years: 20000    # the short unifying erosion pass, model years (same kernel settings as A): a sixth of A's run
+
+# Candidate D: shaped noise
+noise:
+  wl_max_m: 600
+  wl_min_m: 16
+  beta: 3.3             # spectral slope of real wet ranges at 8 m (studies/tools/README.md)
+  # standard deviation (m) = a + b x regional gradient, per kind of country: measured on the real sources' fine band
+  # (studies/relief/README.md, "How big the fine relief is")
+  amp: {west: [14.0, 15.0], north: [8.0, 27.0], east: [6.0, 30.0]}
+  ridged_share: 0.6     # share of ridged noise (sharp crests) against plain
+  stretch: 2.5          # noise is stretched this many times along the regional downslope direction
+  valley_km2: 0.5       # damped where the 64 m drainage area passes this (valley floors), fully at ten times it
+
+# The clean-up every candidate ends with
+lake_min_depth_m: 3.0
+lake_min_area_m2: 5000
