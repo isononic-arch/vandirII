@@ -54,6 +54,10 @@ PLACES = [
     # ---- South: pinnacle karst
     dict(name="mulu", kind="karst", lat=4.13, lon=114.90, size_km=10, age_ka=None, rain_m=5.0,
          note="Gunung Mulu and Gunung Api, Sarawak: limestone mountains with pinnacle fields under 5 m of rain"),
+    dict(name="puerto_rico_karst", kind="karst", lat=18.40, lon=-66.72, size_km=10, age_ka=None, rain_m=1.8,
+         note="Puerto Rico's northern karst belt near Arecibo: mogotes and cockpits, USGS elevation (about 10 m)"),
+    dict(name="tramuntana", kind="karst", lat=39.78, lon=2.78, size_km=10, age_ka=None, rain_m=1.0,
+         note="Mallorca's Serra de Tramuntana: a folded limestone spine to 1,445 m, cliffs and karst"),
     dict(name="bemaraha", kind="karst", lat=-18.70, lon=44.75, size_km=10, age_ka=None, rain_m=1.0,
          note="Tsingy de Bemaraha, Madagascar: a limestone plateau cut into knife pinnacles, seasonal rain"),
     dict(name="seram_north", kind="karst", lat=-2.95, lon=129.45, size_km=12, age_ka=None, rain_m=3.0,

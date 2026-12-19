@@ -31,7 +31,10 @@ saltlake:                  # sim/saltlake.py: closed lakes in dry country, from 
   bench_below_m: 2.0       # an old shoreline: the ground from this far below the level ...
   bench_above_m: 1.0       # ... to this far above it is planed to a bench (slope x bench_squash), ...
   bench_squash: 0.25
-  riser_m: 2.5             # ... and the cliff above it is this tall
+  riser_m: 2.5
+  bench_min_deg: 1.0       # strandlines are cut and kept only on shore slopes between these (Mono Lake's show on the
+  bench_max_deg: 18        # ... gentle fans and moraines, not on its cliffs or flat floor)
+  bench_gap: 0.9           # ... and broken where gullies and fans crossed them since (noise above this: a gap, about 20 %)             # ... and the cliff above it is this tall
   lunette:                 # the gypsum dune on the downwind shore (Lake Lucero and White Sands; the lunettes of Lake Mungo)
     deflate_m: 1.2         # gypsum and clay blown off the flats, metres over the flats' area, stored in the dune
     offset_m: 120          # crest distance from the flats' edge
@@ -67,11 +70,13 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
   pile_edge_m: 25          # a pile's outer edge is where its built height passes 5 m plus up to twice this (lobate, not a circle)
   spread_ref_deg: 6        # flows widen where the ground is gentler than this (x sqrt(tan ref / tan slope), 0.7 to 2.5)
   spread_max: 1.8
+  hole_fill_m2: 40000      # holes inside a flow smaller than this are filled (larger ones stay: kipukas of older ground)
   margin_share: 0.35       # flow margins wander by this share of the half-width (noise 100 to 600 m): lobes and embayments
   lobes: 2.0               # mean number of toe lobes and breakouts per flow
   cones:                   # scoria cones along the active field's fissures (Timanfaya: about 25 in one row; 50 to 200 m high)
-    per_fissure: [9, 14]   # cones on each fissure
-    second_fissure: 0.6    # chance of a second, parallel fissure 0.8 to 1.6 km off the first
+    piles: 2               # fissures only on the largest active piles (by built height), one fissure each, ...
+    per_fissure: [10, 15]  # ... with this many cones: 20 to 30 on the field (Timanfaya's row about 25)
+    second_fissure: 0.0    # chance of a second, parallel fissure 0.8 to 1.6 km off the first
     width_m: [320, 0.5]    # basal width: lognormal median and log-sd (many small, a few large)
     width_min_m: 120
     width_max_m: 1000      # 0.18 x 1,000 m = 180 m high, the tallest
@@ -96,7 +101,27 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
   base_sigma_m: 64         # the uncut surface under a young flow: the 8 m ground smoothed this much
   keep_area_km2: 50        # valleys draining more than this stay as cut; smaller ones fill with young lava (it runs down them)
   coast_keep_m: 40         # the shore keeps its 8 m form within this distance
-  classes_ka: [2, 20, 150, 1000]   # surface classes: fresh, lichen-grey, patchy soil, soiled, deeply weathered
+  classes_ka: [2, 20, 150, 1000]
+  ravines:                 # consequent ravines on old ground after the 8 m pass (sim/ravines.py carve), measured targets in the
+    enabled: true          # `ravines` block below: lines straight down the dip, spaced and deepened as on real old dry flanks
+    min_age_ka: 150
+    full_age_ka: 800
+    spacing_m: 650         # start spacing across the dip (Tenerife south 736, Adeje 638, La Gomera 692, Gran Canaria 700)
+    smooth_m: 400          # the lines follow the ground smoothed this much (the shield's dip), with noise so they wander
+    wander_m: 4.0
+    min_slope_deg: 2.0
+    depth_m: 22            # depth at full age where a line drains 1 km2, x area^area_exp (Tenerife south: median 18, Adeje 23)
+    area_exp: 0.4
+    depth_max_m: 90        # La Gomera's and Gran Canaria's deepest, 1 to 10 Ma, reach 160 to 175 m (p90); 800 ka, about half
+    wall_deg: 20           # V walls (barranco sides 20 to 35 degrees at 30 m)
+    round_m: 24            # floors and rims rounded over this
+    rills:                 # a finer net of gullies between the ravines (Kohala's dry flank at 300 ka: 300 m apart, 12 m deep)
+      spacing_m: 220
+      depth_m: 6
+      area_exp: 0.3
+      depth_max_m: 14
+      wall_deg: 18
+      round_m: 14   # surface classes: fresh, lichen-grey, patchy soil, soiled, deeply weathered
 
 fans:                      # sim/fans.py: alluvial fans where dry ravines leave the steep ground (checklist 2.80)
   min_area_km2: 0.3        # ravines draining at least this build a fan
@@ -132,6 +157,8 @@ pinnacles:                 # sim/pinnacles.py: tropical pinnacle karst on South'
   dolines_per_km2: 6       # closed hollows 40 to 150 m across (cockpits)
   doline_m: [40, 150]
   doline_depth_share: 0.25
+  field_min: 0.35         # karst strength above this is the pinnacle-field class handed to the block writer
+  fine_spacing_m: [6, 14]  # ... with spires this far apart at full strength, wider where weaker (Bemaraha's blades 5 to 15 m)
   edge_km: 0.08           # fade in from the edge of the limestone (the spine's limestone is in folded bands a few hundred m wide)
 
 springs:                   # sim/springs.py: springs and oases where groundwater leaves the lava (checklist 2.81; PROPOSAL)

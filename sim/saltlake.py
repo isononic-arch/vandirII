@@ -228,6 +228,13 @@ def run(tile, out=None, cfg=None, log=print):
         stands = sorted(round(z, 2) for z in stands)
         hn = res["h"]
         zone = ndi.binary_dilation(basin, iterations=40) & ~lake
+        # a strandline survives only where the ground holds it: not on cliffs (over bench_max_deg the waves cut no
+        # bench that lasts), not on the flat floor (nothing to cut), and broken where gullies and fans have since crossed it
+        Sz = np.degrees(np.arctan(np.hypot(*np.gradient(ndi.gaussian_filter(h, 2), float(dx)))))
+        from studies.relief.common import fbm
+        yy_, xx_ = np.mgrid[:h.shape[0], :h.shape[1]]
+        gaps = fbm(x0 + (xx_ + 0.5) * dx, z0 + (yy_ + 0.5) * dx, 800.0, 100.0, 2.0, 7301) > c["bench_gap"]
+        zone &= (Sz > c["bench_min_deg"]) & (Sz < c["bench_max_deg"]) & ~gaps
         for s_lv in stands:
             if s_lv - lv < 1.5:
                 continue

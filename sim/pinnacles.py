@@ -44,6 +44,31 @@ def joints(X, Y, strike_deg, spacing, salt):
     return np.abs(n) / g * (X[0, 1] - X[0, 0])
 
 
+def stamp_1m(x0, z0, size_m, depth_m, spacing_m, cfg, salt=11):
+    """A pinnacle field at 1 m (for the block writer and for pictures): the 8 m joint sets plus a finer set inside the
+    blocks (spacing_m), grikes 1 to 3 m wide cut depth_m deep, blades sharpened to knife edges along the fine joints,
+    small solution flutes on the spire flanks. Returns heights relative to the spire tops (0 at the highest)."""
+    from studies.relief.common import fbm
+    n = int(size_m)
+    yy, xx = np.mgrid[:n, :n].astype(np.float64)
+    X, Y = x0 + xx + 0.5, z0 + yy + 0.5
+    st = cfg["strike_deg"]
+    d1 = joints(X, Y, st, cfg["spacing_m"], 301)
+    d2 = joints(X, Y, st + cfg["set_angle_deg"], cfg["spacing_m"], 302)
+    d3 = joints(X, Y, st + 12, (spacing_m * 0.8, spacing_m * 1.2), 303 + salt)          # fine set, nearly along the first
+    d4 = joints(X, Y, st + cfg["set_angle_deg"] - 8, (spacing_m * 1.2, spacing_m * 2.0), 304 + salt)
+    big = np.minimum(d1, d2)
+    fine = np.minimum(d3, d4)
+    var = np.clip(0.55 + 0.3 * fbm(X, Y, 120.0, 10.0, 2.0, 305 + salt), 0.15, 1.0)    # blocks stand to different heights
+    top = depth_m * var
+    blade = np.clip(fine / (0.5 * spacing_m), 0, 1) ** 0.8                              # knife edges between fine joints
+    z = top * blade
+    z = np.where(big < np.clip(1.0 + 0.8 * var, 1.0, 2.5), -0.1 * depth_m, z)            # main grikes: deep slots
+    z = np.where(fine < 0.7, z - 0.6 * top, z)                                         # fine grikes
+    z += 0.35 * fbm(X, Y, 4.0, 1.0, 1.5, 306 + salt) * np.clip(z / depth_m, 0, 1)       # flutes and rough tops
+    return z - z.max()
+
+
 def run(tile, out=None, cfg=None, log=print):
     from sim.tectonics import load_config
     cfg = cfg or yaml.safe_load(CFG.read_text())
@@ -95,8 +120,15 @@ def run(tile, out=None, cfg=None, log=print):
     name = Path(tile).stem.replace("L1_", "")
     OUT.mkdir(parents=True, exist_ok=True)
     out = Path(out or OUT / f"{name}_karst.npz")
-    np.savez_compressed(out, dx=dx, x0=x0, z0=z0, h=hn.astype(np.float32), karst=k.astype(np.float32), grike_m=cut.astype(np.float32))
-    rep = dict(limestone_km2=round(float(lime.sum()) * dx * dx / 1e6, 1), pinnacle_km2=round(float((k > 0.5).sum()) * dx * dx / 1e6, 2),
+    # for the block writer: a pinnacle-field class with the spire height and the spacing the 1 m stamp should use
+    field = (k > c["field_min"]) & lime
+    spire_h = np.where(field, D, 0.0).astype(np.float32)               # m, top of spire above the grike floors
+    spacing = np.where(field, c["fine_spacing_m"][0] + (c["fine_spacing_m"][1] - c["fine_spacing_m"][0]) * (1 - k), 0.0).astype(np.float32)
+    np.savez_compressed(out, dx=dx, x0=x0, z0=z0, h=hn.astype(np.float32), karst=k.astype(np.float32), grike_m=cut.astype(np.float32),
+                        pinnacle_field=field, spire_h_m=spire_h, spire_spacing_m=spacing)
+    rep = dict(field_km2=round(float(field.sum()) * dx * dx / 1e6, 1),
+               spire_h_m=[round(float(np.percentile(spire_h[field], q)), 1) for q in (10, 50, 90)] if field.any() else [],
+               limestone_km2=round(float(lime.sum()) * dx * dx / 1e6, 1), pinnacle_km2=round(float((k > 0.5).sum()) * dx * dx / 1e6, 2),
                depth_mean_m=round(float(cut[k > 0.5].mean()), 1) if (k > 0.5).any() else 0, dolines=int(n))
     out.with_suffix(".json").write_text(json.dumps(rep, indent=1))
     log(json.dumps(rep))

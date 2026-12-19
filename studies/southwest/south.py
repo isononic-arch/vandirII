@@ -97,3 +97,36 @@ def main(name, pairs, oblique_box):
 if __name__ == "__main__":
     main(sys.argv[1], [(-66, 104, 3, "mulu", "spine at (-66, 104)"), (-62, 100, 3, "bemaraha", "limestone at (-62, 100)"),
                        (-68, 97, 3, "seram_north", "lowland karst at (-68, 97)")], (-70, -61, 97, 105))
+
+
+def stamp_picture(name="s_spine"):
+    """One 200 m square of the pinnacle field at 1 m (PROPOSAL): map and close oblique."""
+    import yaml
+    from sim.pinnacles import stamp_1m
+    from studies.planet.oblique import oblique
+    k = np.load(OUT / f"{name}_karst.npz")
+    cfg = yaml.safe_load((ROOT / "config" / "southwest.yaml").read_text())["pinnacles"]
+    dx, x0, z0 = int(k["dx"]), int(k["x0"]), int(k["z0"])
+    f = k["pinnacle_field"] & (k["karst"] > 0.8)
+    r, c = np.argwhere(f)[len(np.argwhere(f)) // 2]
+    X0, Z0 = x0 + c * dx, z0 + r * dx
+    D, sp = float(k["spire_h_m"][r, c]), float(k["spire_spacing_m"][r, c])
+    z = stamp_1m(X0, Z0, 200, D, sp, cfg)
+    base = float(k["h"][r, c])
+    img = np.clip(np.stack([0.78 + 0 * z, 0.76 + 0 * z, 0.70 + 0 * z], -1) * (0.3 + 0.9 * PI.shade(z, 1.0)[..., None]), 0, 1)
+    img[z < -0.85 * D] = img[z < -0.85 * D] * 0.45 + np.array([0.12, 0.25, 0.10]) * 0.55   # forest in the grike floors
+    fig, ax = plt.subplots(1, 2, figsize=(18, 8.5), dpi=80)
+    ax[0].imshow(img, extent=(0, 200, 200, 0))
+    ax[0].set_title(f"1 m map, 200 m square at x {X0 / 1000:.2f}, y {Z0 / 1000:.2f} km: spires {D:.0f} m, {sp:.0f} m apart")
+    im, _ = oblique(z + base, z + base, img, 1.0, from_deg=210.0, pitch_deg=32.0)
+    ax[1].imshow(np.asarray(im)[..., :3])
+    ax[1].set_title("the same square from the south-south-west, true scale")
+    for a in ax:
+        a.set_xticks([]); a.set_yticks([])
+    fig.suptitle("PROPOSAL - South: one 200 m square of the pinnacle field at 1 m (the block writer's stamp), Bemaraha and Mulu as the look")
+    fig.tight_layout()
+    p = PI.PIC / f"{name}_pinnacles_1m.jpg"
+    fig.savefig(p, pil_kwargs=dict(quality=82))
+    plt.close(fig)
+    PI.shrink(p)
+    print(p, D, sp)

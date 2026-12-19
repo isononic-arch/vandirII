@@ -48,6 +48,8 @@ def load_cfg(path: Path = CONFIG) -> dict:
     cfg = yaml.safe_load(Path(path).read_text())
     if os.environ.get("VANDIR_FINE_NO_TREE_TW"):                    # switch for comparisons: trees read the plain summer warmth
         cfg["veg"]["derived"].pop("tree_tw", None)
+    for extra in filter(None, os.environ.get("VANDIR_FINE_OVER", "").split(":")):   # switch, off unless set: proposal files
+        _merge(cfg, yaml.safe_load(Path(extra).read_text()))     # laid over this config (8 m tiles only), for side-by-side trials
     return cfg
 
 
@@ -132,7 +134,21 @@ def climate(h8, x0, z0, dx, l0, lat8, cfg):
             (1 - w) * (gx * np.sin(np.radians(245.0)) - gy * np.cos(np.radians(245.0)))
         rain = rain * np.exp(ro["gain"] * np.clip(lift, -ro["clip"], ro["clip"]))
         del hs, hb, gy, gx, lift
-    rain = conserve(rain, rain64[inner], c["conserve_iters"], mult=True)
+    target = rain64[inner]
+    rr = c.get("rain_relief") or {}
+    if rr.get("enabled"):                                             # PROPOSAL, off by default (config/proposals/south_plants.yaml):
+        # rain follows the ground within windows of rr["km"]: ridges and spurs wetter, valley floors and basins drier,
+        # each window's mean kept. The 64 m rain is smooth over several km, so without this a dry pocket in the lee of a
+        # range has a round outline that the plants trace (South's seasonal-forest disc near -62.5, 101).
+        hpos = np.maximum(h8, 0.0)
+        sig = rr["km"] * 1000.0 / dx / 2.0
+        rel = (hpos - ndi.gaussian_filter(hpos, sig)) / 100.0
+        fac = np.exp(rr["gain_per_100m"] * np.clip(rel, -rr["clip_100m"], rr["clip_100m"]))
+        fb = block_mean(fac)
+        fb = fb / ndi.gaussian_filter(fb, sig / F)                    # each window keeps its mean
+        rain = rain * fac
+        target = target * fb
+    rain = conserve(rain, target, c["conserve_iters"], mult=True)
     runoff64 = np.maximum(cut("runoff"), 1e-4)
     runoff = conserve(np.exp(up8(np.log(runoff64), pad, h8.shape, 3)), runoff64[inner], c["conserve_iters"], mult=True)
     check = {"temp_sea_level_c_max_abs": float(np.abs(block_mean(temp + lap * np.maximum(h8, 0)) - tsl[inner]).max()),

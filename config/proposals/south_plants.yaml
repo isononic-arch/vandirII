@@ -1,0 +1,46 @@
+# PROPOSAL (South-west/South side session, 19 December 2026), OFF unless switched on for a trial:
+#   VANDIR_FINE_OVER=config/proposals/south_plants.yaml python3 -m sim.tile_chain TILE.npz
+# Laid over config/fine.yaml on 8 m tiles only; the 64 m chain never reads it. Only communities of hot ground (coldest
+# month 16 C and above) change, so North, West, East and South-west's 8 m tiles are untouched (their coldest months
+# are under 13 C).
+veg:
+  communities:
+    # 1. A gap in the climate envelope: hot ground that is never short of water (alpha above 0.97) but gets 1.2 to 1.6 m
+    #    of rain fitted neither rainforest (pe from 1.6 m) nor seasonal forest (alpha up to 0.97): 1.5 km2 of South's
+    #    s_spine tile had no community. Real tropical moist forest grows there (Puerto Rico's lower Luquillo slopes at
+    #    1.5 m, Trinidad's semi-evergreen forest). Seasonal forest is opened upward to alpha 1.
+    tropical_seasonal_forest:
+      when: {tc: [16, 18, null, null], alpha: [0.64, 0.74, null, null]}
+    # 2. Tropical limestone forest: on wet-season limestone with thin soil and outcrop, a lower, semi-evergreen forest
+    #    with many endemics stands on the karst towers and pinnacles; it takes the pinnacle fields and steep limestone.
+    tropical_karst_forest:
+      label: Tropical limestone (karst) forest
+      when: {tc: [16, 18, null, null], rock_lime: [0.3, 0.6, null, null], alpha: [0.6, 0.72, null, null]}
+      boost: {thin: 0.6}
+      weight: 1.25
+      canopy: 0.75
+      height_m: 18
+      colour: "#4e7a46"
+      analogues: Puerto Rico's Rio Abajo karst forest, Jamaica's Cockpit Country, Mulu's limestone forest, Bemaraha's dry tsingy forest
+      species: [Bursera, Sideroxylon, Coccoloba, Pseudophoenix palm, figs rooted in the grikes, Pandanus on the ridges]
+# 3. Rain that follows the ground at km scale (sim/tile_chain.py `rain_relief`). Cause of South's round patches: the
+#    64 m rain field is smooth over several km, so the dry pocket in the lee of the spine (0.89 m at its centre near
+#    -62.5, 101) is a round bowl; the water deficit is zero above about 1.4 m of rain and positive below, so the seasonal
+#    forest fills a disc whose edge is one rain contour. Real lee-side rain follows ridges and valleys (Puerto Rico's
+#    Luquillo foothills, Hawaii's leeward valleys: 5 to 10 % more rain per 100 m of local height). With this, rain rises
+#    gain_per_100m per 100 m above the ground's mean within `km`, and each km window keeps its 64 m mean; 64 m pixels no
+#    longer keep their own totals exactly (the tile's climate check reports the spread).
+climate:
+  rain_relief:
+    enabled: true
+    km: 2.0
+    gain_per_100m: 0.08
+    clip_100m: 3.0
+# 4. Mangrove on sheltered warm shores. On South's swamp shore the soil stand-in put beach sand on 12.6 km2 of low shore
+#    (below 3 m, within 300 m of the sea) at wave exposure 0.24 to 0.40 and 24.6 C, mangrove mud on almost none: the
+#    stand-in let mangrove grow only where exposure is under about 0.2. Real Caribbean and Banda mangroves line every
+#    shore sheltered by reef or barrier where waves stay under about half a metre (Guadeloupe's Grand Cul-de-Sac Marin,
+#    Seram Bay). Here mangrove holds to exposure 0.45, fading out by 0.6; beaches keep the open, wave-beaten shores.
+soil:
+  coast:
+    mangrove: {expo: [0.6, 0.15]}

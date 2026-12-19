@@ -26,6 +26,65 @@ def base_age_ka(shape, dx, x0, z0, land="southwest"):
     return age
 
 
+def streamlines(hr, ok, out, spacing_m, dx, hs=None):
+    """Ravine lines: streamlines straight down the gradient of `hr` (bilinear, not the grid's eight directions), begun
+    spacing_m apart on `ok` ground, highest first, each ending where it joins one already drawn. Returns the line raster
+    (path id) and the length of line above each line cell (cells)."""
+    ny, nx = hr.shape
+    hs = hr if hs is None else hs
+    gyx = np.stack(np.gradient(hr, float(dx)))
+    sp = spacing_m / dx
+    starts = [(int(r), int(cc)) for r in np.arange(sp / 2, ny, sp * 0.87)
+              for cc in np.arange(sp / 2 + (sp / 2 if int(r / (sp * 0.87)) % 2 else 0), nx, sp) if ok[int(r), int(cc)]]
+    starts.sort(key=lambda p: -hs[p])
+    taken = np.zeros(hr.shape, bool)
+    paths = np.zeros(hr.shape, np.int32)
+    along = np.zeros(hr.shape, np.float32)
+    n_paths = 0
+    near = int(0.45 * sp)
+    for r, cc in starts:
+        if taken[r, cc]:
+            continue
+        path = []
+        fr, fc = float(r), float(cc)
+        joined = 0.0
+        for _ in range(4 * max(ny, nx)):
+            ir_, ic_ = int(round(fr)), int(round(fc))
+            if not (0 < ir_ < ny - 1 and 0 < ic_ < nx - 1) or out[ir_, ic_] or not ok[ir_, ic_]:
+                break
+            if not path or (ir_, ic_) != path[-1]:
+                if paths[ir_, ic_] and path:
+                    joined = along[ir_, ic_]
+                    break
+                path.append((ir_, ic_))
+            g = ndi.map_coordinates(gyx, [[0, 1], [fr, fr], [fc, fc]], order=1)
+            gn = np.hypot(g[0], g[1])
+            if gn < 1e-5:
+                break
+            fr -= 0.7 * g[0] / gn
+            fc -= 0.7 * g[1] / gn
+        if len(path) < 8:
+            continue
+        n_paths += 1
+        p = np.array(path)
+        paths[p[:, 0], p[:, 1]] = n_paths
+        along[p[:, 0], p[:, 1]] = np.maximum(along[p[:, 0], p[:, 1]], np.arange(1, len(p) + 1))
+        for (a_, b_) in path[::3]:
+            taken[max(a_ - near, 0):a_ + near + 1, max(b_ - near, 0):b_ + near + 1] = True
+    return paths, along, n_paths
+
+
+def carve(h, paths, along, ok, age_ka, dx, c):
+    """V-shaped ravines on the lines, deepening down the line (length drained) and with age, floors rounded."""
+    A_km2 = along * dx * c["spacing_m"] / 1e6
+    fage = np.sqrt(np.clip(np.where(np.isfinite(age_ka), age_ka, 0) / c["full_age_ka"], 0, 1))
+    D = np.where(paths > 0, np.minimum(c["depth_m"] * np.maximum(A_km2, 0.05) ** c.get("area_exp", 0.3), c["depth_max_m"]) * fage, 0.0)
+    D = ndi.grey_dilation(D, size=3)                                   # the line one or two cells wide
+    dist, (ir, ic) = ndi.distance_transform_edt(D <= 0, return_indices=True)
+    cut = np.clip(D[ir, ic] - dist * dx * np.tan(np.radians(c["wall_deg"])), 0, None) * ok
+    return ndi.gaussian_filter(cut, c.get("round_m", 12.0) / dx)
+
+
 def seed(h, sea_level, dx, x0, z0, c, log=print):
     """Cut ravine starts into h (in place). Returns the depth cut (m)."""
     from studies.relief.common import fbm, pflood

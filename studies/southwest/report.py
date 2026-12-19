@@ -21,7 +21,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 from studies.southwest import pictures as PI
-from studies.southwest.measure import measures, slope_deg
+from studies.southwest.measure import measures, ravines, slope_deg
 from studies.southwest.places import BY_NAME
 from studies.southwest.real import load as load_real
 
@@ -53,12 +53,15 @@ def main(name):
     rep = dict(tile=name, by_class={}, real={}, lakes=json.loads((OUT / f"{name}_lakes.json").read_text()),
                fans=json.loads((OUT / f"{name}_fans.json").read_text()), lava=json.loads((OUT / f"{name}_lava.json").read_text()))
     # numbers per age class, before (the regional pass alone) and after
-    for cname, ks in CLASSES.items():
-        m = np.isin(surf, ks) & ~ndi.binary_dilation(lk["basin"], iterations=10)
+    fid = lv["flow_id"]
+    margins = ndi.binary_dilation(ndi.maximum_filter(fid, 3) != ndi.minimum_filter(fid, 3), iterations=3)   # flow edges:
+    for cname, ks in CLASSES.items():                                  # steps between flows, not gullies (the lead's review)
+        m = np.isin(surf, ks) & ~ndi.binary_dilation(lk["basin"], iterations=10) & ~margins
         if m.sum() * dx * dx / 1e6 < 0.5:
             continue
         rep["by_class"][cname] = dict(before=measures(h0, oc, dx, m, smooth_m=SMOOTH), after=measures(h, oc, dx, m, smooth_m=SMOOTH),
-                                      after_raw8m=measures(h, oc, dx, m))
+                                      after_raw8m=measures(h, oc, dx, m),
+                                      ravines=ravines(h, oc, dx, np.isin(surf, ks), smooth_m=SMOOTH))
     rows = json.loads((OUT / "real_measures.json").read_text()) if (OUT / "real_measures.json").exists() else {}
     if not rows:
         for p in BY_NAME:

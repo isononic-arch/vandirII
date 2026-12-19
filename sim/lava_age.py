@@ -121,7 +121,8 @@ def fissure_cones(vols, h, hs, forms, age, fid, cone, dx, c, ok, x0, z0, log=pri
     ny, nx = h.shape
     n_total = 0
     gyx = np.gradient(hs, float(dx))
-    for v in [v for v in vols if v["age"] < c["active_myr"]]:
+    active = sorted([v for v in vols if v["age"] < c["active_myr"]], key=lambda v: -float(v["rise"].max()))[:cc.get("piles", 99)]
+    for v in active:
         rise = ndi.gaussian_filter(v["rise"], 4)
         pk = (rise == ndi.maximum_filter(rise, size=int(2500 / dx))) & (rise > 0.5 * rise.max())
         peaks = sorted(np.argwhere(pk).tolist(), key=lambda p: -rise[p[0], p[1]])[:2]
@@ -296,6 +297,16 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
             inside |= ins
         if inside.sum() < 10:
             continue
+        # one body per flow: islands thrown off by the lobed margin are dropped, small holes inside it filled
+        lab_, nl = ndi.label(inside)
+        if nl > 1:
+            on = np.unique(lab_[allp[:, 0] - r0, allp[:, 1] - c0])
+            inside = np.isin(lab_, on[on > 0])
+        holes = ndi.binary_fill_holes(inside) & ~inside
+        hl, nh = ndi.label(holes)
+        if nh:
+            small = np.bincount(hl.ravel())[1:] * dx * dx < c["hole_fill_m2"]
+            inside |= np.isin(hl, np.flatnonzero(small) + 1)
         a = age[r0:r1, c0:c1]
         newer = inside & ~(a < f["age"]) & ~cone[r0:r1, c0:c1]          # a flow runs round a cone, not over it
         a[newer] = f["age"]
@@ -337,6 +348,24 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
     d = np.where(keep | shore, 1.0, d)
     d = ndi.gaussian_filter(d, 2.0)
     hn = base + d * detail + np.where(keep | shore, 0.0, soft + rough)
+    # consequent ravines on old ground: the 8 m pass in 0.25 m of rain leaves them a few metres deep where real old dry
+    # flanks are cut 18 to 50 m (median) on lines 640 to 780 m apart; deepen the 8 m drainage lines to that, with age
+    cr = c.get("ravines") or {}
+    if cr.get("enabled"):
+        from sim.ravines import carve, streamlines
+        ok_old = vol & (A >= cr["min_age_ka"]) & ~keep & ~shore & ~oc
+        hroute = ndi.gaussian_filter(hn, cr["smooth_m"] / dx) + cr["wander_m"] * fbm(X, Y, 1500.0, 300.0, 2.0, 6102)
+        paths, along, npth = streamlines(hroute, ok_old & (S > cr["min_slope_deg"]), oc, cr["spacing_m"], dx)
+        vcut = carve(hn, paths, along, ok_old, np.where(vol, A, np.nan), dx, cr)
+        rl = cr.get("rills")
+        if rl:                                                        # the finer net between ravines (Kohala's 300 m gullies, rills)
+            p2, a2, n2 = streamlines(hroute + 1.5 * fbm(X, Y, 400.0, 80.0, 2.0, 6103), ok_old & (S > cr["min_slope_deg"]), oc,
+                                     rl["spacing_m"], dx)
+            vcut = np.maximum(vcut, carve(hn, p2, a2, ok_old, np.where(vol, A, np.nan), dx, {**cr, **rl}))
+            npth += n2
+        hn = hn - vcut
+        log(f"ravines: {npth} on {ok_old.sum() * dx * dx / 1e6:.0f} km2 of old ground, mean cut {vcut[ok_old].mean():.2f} m, "
+            f"max {vcut.max():.0f} m")
     hn = np.where(oc, h, hn)
 
     # ---- classes
