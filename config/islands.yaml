@@ -111,6 +111,7 @@ reef8:
   cliff_foot_slope: 0.12          # ... deepening outward this much per metre
   seagrass_max_m: 12              # seagrass on sheltered lagoon sand from 1 m down to this
   porous_rocks: [basalt, tuff, ash]   # ponds on these, higher than porous_dry_above_m, drain (no lake without a cause) ...
+  crater_keep_whole: true         # a lake touching a crater_lakes disc stays whole (sim/ponds.py, shared rule)
   porous_dry_above_m: 20
   crater_lakes: []                # ... except real crater lakes, listed here as [x, y] world km (none on the tiles so far)
   karst_dry_rain_m: 1.5           # on limestone under this much rain a year, closed hollows are dry dolines, not lakes

@@ -633,14 +633,10 @@ def main(argv):
     lime = ndi.maximum_filter(lime, size=9)                      # the hollow's floor may be fill over limestone
     dry = lime & (d["surf"] > h + 0.1) & ~sea & (d["rain"] < c["karst_dry_rain_m"])
     # young basalt and tuff are as porous: a pond on a volcanic island's ridge has no cause (Hawaii's and Tahiti's ridges hold
-    # none) unless it is a crater lake named in the config
-    porous = np.isin(units, [names.index(n) for n in c["porous_rocks"] if n in names])
-    porous = ndi.maximum_filter(porous, size=9)
-    keep_l = np.zeros(h.shape, bool)
-    X_, Y_ = np.meshgrid(float(d["x0"]) + (np.arange(h.shape[1]) + 0.5) * float(d["dx"]), float(d["z0"]) + (np.arange(h.shape[0]) + 0.5) * float(d["dx"]))
-    for kx, ky in c.get("crater_lakes", []):
-        keep_l |= np.hypot(X_ - kx * 1000, Y_ - ky * 1000) < 300
-    dry |= porous & (d["surf"] > h + 0.1) & ~sea & ~keep_l & (h > c["porous_dry_above_m"])
+    # none) unless it is a crater lake named in the config. One shared rule with the cold island session (sim/ponds.py)
+    from sim import ponds
+    dry_p, rep_p = ponds.dry_porous_ponds(d, c, names, sea=sea)
+    dry |= dry_p
     lab_k, nk = ndi.label((d["surf"] > h + 0.1) & ~sea)
     if nk:                                                       # whole lakes, not parts of them
         dry = np.concatenate([[False], ndi.maximum(dry, lab_k, np.arange(1, nk + 1)) > 0])[lab_k]
