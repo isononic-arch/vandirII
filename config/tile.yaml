@@ -1,0 +1,244 @@
+# The West test tile: 8 m regional pass to 1 m blocks (render/tile.py). Every value here is a PROPOSAL
+# (19 December 2026, for Nick's "Write test tile !"), not settled. Distances in metres (= blocks).
+
+# The box: 8 x 8 region files on the south shore of New Vanton's harbour (world km x -84.0 to -79.9, y -28.7 to -24.6).
+# Region coordinates (rx, rz) of the north-west region, and the size in regions.
+box:
+  rx0: -164
+  rz0: -56
+  regions: 8
+  ring_regions: 1          # one region of hand-over all round: the ground sinks to the generated sea floor
+  ring_band_m: 448         # over this distance from the box (the M1 hand-over band); the outer 64 blocks are generator floor
+  generator_floor_y: -50   # vandir_sea_relief's mean floor (measured y -54 to -45); the ring ends here
+  halo: 64                 # blocks computed round each region so neighbours agree at the seam
+
+# 8 m to 1 m
+detail:
+  wavelengths: [48, 24, 12, 6, 3]   # metres; nothing longer, so no landform is invented
+  gain: 0.8
+  # metres per unit (standard deviation) of detail, by ground kind
+  amp: {rock: 1.4, scree: 0.45, stony: 0.35, soil: 0.25, alluvium: 0.08, wet: 0.1, beach: 0.05, shingle: 0.12,
+        mud: 0.03, sea: 0.25}
+  shore_calm_m: 3.0        # detail fades within this height of the sea
+  channel_calm_m: 6.0      # and within this distance of a channel bank
+
+# Ground kinds: rock and scree first (soil map share, raised on steep ground), then the soil classes
+ground:
+  rock_slope_deg: 38       # above this (smooth 1 m slope) rock starts to show
+  rock_per_deg: 0.035      # added rock share per degree above it
+  bare_face_deg: 52        # final 1 m slope above this is always rock
+  scree_slope_deg: [28, 40]  # scree share rises between these, below rock faces
+  alluvium_slope_deg: 4    # deep loose sediment (sed > 2 m) on ground flatter than this is alluvium
+  tidal_flat_deg: 3        # flatter than this between the tides: mud flat (to y 63) and salt marsh (y 64)
+  shore_kinds_m: 150       # beach, shingle and mud kinds only this close to the sea; further inland they count as alluvium
+  # soil classes of sim/soil.py grouped into kinds
+  kinds:
+    rock: [bare_rock, blockfield, young_lava]
+    scree: [scree]
+    beach: [beach_sand, dune_sand, raised_beach]
+    shingle: [shingle]
+    mud: [tidal_mud, salt_marsh_mud, mangrove_mud, marine_clay]
+    alluvium: [alluvial_sand, alluvial_silt, alluvial_gravel, outwash, lake_clay]
+    wet: [fen_peat, blanket_peat]
+    stony: [thin_stony_soil, glacial_till]
+    soil: [residual_soil, loess, red_clay, terra_rossa, volcanic_ash, salt_crust]
+
+# Plant communities of sim/veg.py grouped into ground styles (no trees: forest floor only)
+veg_groups:
+  conifer: [temperate_rainforest, boreal_conifer, subalpine_conifer_oceanic, subalpine_conifer_continental,
+            beech_fir_montane, med_montane_conifer, canary_pine, pine_heath]
+  broadleaf: [atlantic_oakwood, atlantic_laurel_oak, beech_forest, oak_hornbeam, northern_hardwoods, douglas_fir_oak,
+              laurel_cloud_forest, colchic_forest, sub_med_oak, med_woodland, birch_forest_tundra, juniper_woodland]
+  riparian: [riparian_woodland, swamp_forest]
+  wet: [reed_marsh, raised_bog_fen, blanket_bog, salt_marsh]
+  open: [meadow_prairie, coastal_grassland, camas_prairie, alpine_meadow, cool_coast_steppe, forest_steppe,
+         oak_savanna, dehesa, shrub_steppe]
+  heath: [heath_moor, tree_heath, treeline_scrub, tundra_fjell, maquis_garrigue]
+  dune: [dune_beach]
+  snow: [snow_ice]
+  seagrass: [seagrass, kelp_forest]
+
+# Rivers and creeks
+water:
+  vector_kinds: [meandering, transitional, straight, braided, delta, oxbow, thread, tidal, creek]
+  min_depth_m: 0.8         # every channel holds at least one block of water
+  creek_min_km2: 0.25      # creeks with water from this catchment (from the 8 m flow); smaller hollows stay dry
+  creek_width: [2.2, 0.35, 1.5, 12.0]   # width = a * A_km2^b, clipped to [min, max]
+  creek_depth: [0.45, 0.25, 0.3]         # depth = c0 + c1 * A_km2^c2
+  bank_m: 2.0              # bank kept at least one block above the water, this far out from the channel edge
+  lip_blocks: 7            # flowing water spreads up to this far below each one-block step (vanilla's own reach)
+
+# Columns
+columns:
+  soil_max_m: 2.5          # topsoil (dirt) depth cap
+  regolith_max_m: 5.0      # weathered rock below it
+  sed_max_m: 20.0          # layered alluvium or marine sediment written down to this depth
+  dip_deg: 22              # bedding of the layered rocks (greywacke, shale): dips 22 degrees
+  dip_toward_deg: 35       # toward the north-east (compass degrees), as the Leech River and Nanaimo beds roughly do
+  fold_amp_m: 14           # gentle folds of the bedding
+  fold_wl_m: 420
+
+# Block palettes per rock unit (sim/tectonics unit names). beds: [block, weight, min m, max m]. massive units use
+# blotches (vert 0.35) instead of planes. scree and regolith: [block, weight].
+rock:
+  greywacke:   # turbidite sandstone with shale partings: Olympic core, Leech River, Pacific Rim
+    beds: [[stone, 4, 1, 4], [andesite, 3, 1, 3], [tuff, 2, 0.3, 1.2], [deepslate, 1, 0.2, 0.8]]
+    scree: [[gravel, 5], [andesite, 2], [stone, 2], [cobblestone, 1]]
+    regolith: [[coarse_dirt, 3], [gravel, 2]]
+  shale:       # mudstone and siltstone, the soft beds under the valley floors (Nanaimo Group, Haslam shale)
+    beds: [[tuff, 4, 0.5, 2], [deepslate, 3, 0.4, 1.5], [stone, 2, 0.3, 1]]
+    scree: [[gravel, 5], [tuff, 3], [cobbled_deepslate, 1]]
+    regolith: [[coarse_dirt, 2], [clay, 1], [dirt, 2]]
+  granite:     # grey granodiorite, as the Saanich and Coast Mountains bodies: Minecraft's pink "granite" only as dykes
+    massive: true
+    beds: [[andesite, 5, 3, 10], [stone, 4, 2, 6], [diorite, 2, 2, 8], [granite, 0.3, 0.5, 1.5]]
+    scree: [[gravel, 3], [diorite, 3], [andesite, 3], [cobblestone, 1]]
+    regolith: [[gravel, 3], [coarse_dirt, 2]]
+  gneiss:
+    beds: [[diorite, 3, 0.2, 1], [andesite, 3, 0.3, 1.2], [tuff, 2, 0.2, 0.8], [deepslate, 2, 0.2, 0.8]]
+    scree: [[gravel, 4], [diorite, 2], [andesite, 2], [cobblestone, 1]]
+    regolith: [[coarse_dirt, 3], [gravel, 2]]
+  north_gneiss:
+    beds: [[diorite, 3, 0.2, 1], [andesite, 3, 0.3, 1.2], [tuff, 2, 0.2, 0.8], [deepslate, 2, 0.2, 0.8]]
+    scree: [[gravel, 4], [diorite, 2], [andesite, 2]]
+    regolith: [[gravel, 3], [coarse_dirt, 2]]
+  sandstone:
+    beds: [[sandstone, 4, 1, 4], [smooth_sandstone, 1, 0.5, 2], [stone, 2, 0.3, 1.5], [tuff, 1, 0.2, 0.8]]
+    scree: [[sand, 3], [sandstone, 3], [gravel, 2]]
+    regolith: [[sand, 2], [coarse_dirt, 2]]
+  limestone:
+    beds: [[stone, 3, 1, 4], [calcite, 3, 1, 3], [diorite, 1, 0.5, 2], [tuff, 1, 0.2, 0.6]]
+    scree: [[gravel, 3], [calcite, 2], [stone, 2]]
+    regolith: [[coarse_dirt, 2], [clay, 1]]
+  chalk:
+    beds: [[calcite, 5, 1, 4], [diorite, 1, 0.3, 1]]
+    scree: [[calcite, 3], [gravel, 2]]
+    regolith: [[calcite, 1], [dirt, 2]]
+  clay:
+    beds: [[clay, 3, 0.5, 2], [mud, 1, 0.3, 1], [tuff, 2, 0.3, 1.5]]
+    scree: [[clay, 2], [gravel, 2]]
+    regolith: [[dirt, 2], [clay, 1]]
+  young_beds:
+    beds: [[sand, 3, 0.5, 2], [gravel, 2, 0.3, 1.5], [clay, 2, 0.3, 1.5], [dirt, 1, 0.3, 1]]
+    scree: [[gravel, 3], [sand, 2]]
+    regolith: [[dirt, 2], [sand, 1]]
+  fault_rock:  # crushed rock in the fault belt
+    massive: true
+    beds: [[tuff, 3, 1, 4], [deepslate, 2, 1, 3], [cobbled_deepslate, 1, 0.5, 2], [gravel, 1, 0.5, 2]]
+    scree: [[gravel, 5], [tuff, 2]]
+    regolith: [[gravel, 3], [coarse_dirt, 2]]
+  basalt:
+    beds: [[smooth_basalt, 3, 2, 8], [basalt, 1, 1, 4], [tuff, 1, 0.3, 1]]
+    scree: [[gravel, 3], [smooth_basalt, 2], [cobbled_deepslate, 1]]
+    regolith: [[coarse_dirt, 2], [gravel, 2]]
+  tuff:
+    beds: [[tuff, 4, 1, 4], [smooth_basalt, 1, 0.5, 2]]
+    scree: [[gravel, 3], [tuff, 3]]
+    regolith: [[coarse_dirt, 2], [gravel, 1]]
+  ash:
+    beds: [[tuff, 3, 0.3, 1], [gravel, 1, 0.2, 0.6]]
+    scree: [[gravel, 3], [tuff, 2]]
+    regolith: [[coarse_dirt, 2]]
+  reef:
+    massive: true
+    beds: [[calcite, 3, 1, 4], [diorite, 1, 1, 3]]
+    scree: [[sand, 3], [calcite, 2]]
+    regolith: [[sand, 2]]
+  sea_floor:   # unit under the sea floor: as greywacke, which surrounds the harbour
+    beds: [[stone, 4, 1, 4], [andesite, 3, 1, 3], [tuff, 2, 0.3, 1.2], [deepslate, 1, 0.2, 0.8]]
+    scree: [[gravel, 3], [stone, 1]]
+    regolith: [[gravel, 2], [sand, 2]]
+
+# Loose sediment, layered flat: [block, weight, min m, max m]
+alluvium: [[sand, 3, 0.3, 1.5], [gravel, 3, 0.3, 1.5], [dirt, 2, 0.3, 1.2], [clay, 1, 0.2, 0.8]]
+marine: [[sand, 3, 0.3, 1.5], [clay, 2, 0.3, 1.2], [gravel, 1, 0.2, 0.8], [mud, 1, 0.2, 0.8]]
+
+# Surfaces. top: [block, weight]; plants: [block, chance]; soil: the block under the top
+styles:
+  broadleaf:   # Atlantic oakwood floor (Killarney, Devon, the oak woods round Duncan and Cowichan): grass, moss, litter, ferns
+    top: [[grass_block, 45], [podzol, 12], [moss_block, 15], [coarse_dirt, 6], [rooted_dirt, 4]]
+    plants: [[leaf_litter, 0.22], [fern, 0.12], [large_fern, 0.03], [short_grass, 0.10], [bush, 0.03]]
+    soil: dirt
+  conifer:     # Douglas fir and cedar floor (Goldstream, Carmanah): needles, moss carpet, sword fern, salal
+    top: [[podzol, 45], [moss_block, 25], [grass_block, 20], [coarse_dirt, 10]]
+    plants: [[fern, 0.20], [large_fern, 0.05], [bush, 0.06], [short_grass, 0.04]]
+    soil: dirt
+  glade:       # gaps in the canopy: grass, a few flowers (camas, buttercup stand-ins)
+    top: [[grass_block, 92], [coarse_dirt, 4], [podzol, 4]]
+    plants: [[short_grass, 0.42], [tall_grass, 0.08], [fern, 0.05], [wildflowers, 0.02], [dandelion, 0.005], [blue_orchid, 0.003]]
+    soil: dirt
+  open:        # meadow and coastal grass (the Saanich and Gulf Island balds)
+    top: [[grass_block, 90], [coarse_dirt, 6], [moss_block, 4]]
+    plants: [[short_grass, 0.45], [tall_grass, 0.10], [wildflowers, 0.03], [bush, 0.01]]
+    soil: dirt
+  riparian:    # river banks and floodplain woods: alder and willow floor, moss, ferns, wet patches
+    top: [[grass_block, 50], [moss_block, 18], [mud, 8], [coarse_dirt, 8], [rooted_dirt, 8], [podzol, 8]]
+    plants: [[fern, 0.15], [short_grass, 0.20], [tall_grass, 0.05], [large_fern, 0.04], [bush, 0.04]]
+    soil: dirt
+  wet:         # fen and marsh
+    top: [[mud, 35], [moss_block, 30], [grass_block, 35]]
+    plants: [[short_grass, 0.25], [fern, 0.05]]
+    soil: mud
+  heath:
+    top: [[podzol, 35], [grass_block, 35], [coarse_dirt, 20], [moss_block, 10]]
+    plants: [[bush, 0.10], [fern, 0.10], [short_grass, 0.15]]
+    soil: dirt
+  stony:       # thin stony soil on rocky knolls: grass between stones
+    top: [[grass_block, 45], [coarse_dirt, 35], [rock, 20]]
+    plants: [[short_grass, 0.12], [fern, 0.05]]
+    soil: coarse_dirt
+  beach:       # sand beach; dune grass stand-in above the spring high-water line only
+    top: [[sand, 100]]
+    plants: []
+    soil: sand
+  backshore:
+    top: [[sand, 85], [gravel, 15]]
+    plants: [[short_dry_grass, 0.06], [tall_dry_grass, 0.02]]
+    soil: sand
+  shingle:
+    top: [[gravel, 80], [rock, 15], [cobblestone, 5]]
+    plants: []
+    soil: gravel
+  boulder:     # foot of cliffs: wave-washed rock and boulders
+    top: [[rock, 70], [cobblestone, 15], [gravel, 15]]
+    plants: []
+    soil: gravel
+  mud:
+    top: [[mud, 100]]
+    plants: []
+    soil: mud
+  snow:
+    top: [[snow_block, 100]]
+    plants: []
+    soil: dirt
+  scree:
+    top: [[scree, 100]]
+    plants: []
+    soil: scree
+  rock:
+    top: [[rock, 100]]
+    plants: [[moss_carpet, 0.04]]
+    soil: rock
+  river_bed:
+    top: [[gravel, 55], [sand, 30], [rock, 10], [clay, 5]]
+    plants: []
+    soil: gravel
+  creek_bed:
+    top: [[gravel, 50], [rock, 30], [cobblestone, 10], [sand, 10]]
+    plants: []
+    soil: gravel
+  lake_bed:
+    top: [[mud, 55], [clay, 20], [sand, 15], [gravel, 10]]
+    plants: []
+    soil: mud
+  sea_shallow:  # sea floor to 8 m deep
+    top: [[sand, 70], [gravel, 20], [mud, 10]]
+    plants: [[seagrass, 0.0]]          # set from the seagrass share of the plant map
+    soil: sand
+  sea_deep:     # the sheltered harbour floor
+    top: [[mud, 55], [sand, 25], [gravel, 12], [clay, 8]]
+    plants: []
+    soil: mud
+
+# Chunk biomes (vanilla, for grass and water colour until the colour datapack exists)
+biomes: {land: "minecraft:forest", sea: "minecraft:ocean"}
