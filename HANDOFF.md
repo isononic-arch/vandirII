@@ -376,6 +376,13 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
   tiles would go stale. Nick, 17:05 UTC: the volcano is old and quiet (no steam, no
   melt pits), "maybe a rainier exploded a decade or two ago situation": the blast is a thought, asked back, and
   prepared as a design only. Its working label `cold_isle` stays; no name is asked for.
+- TRAP FOUND by the cold island session, 17:19 UTC, confirmed by the lead in `sim/lem.c` lines 129 to 132: in
+  whole-map runs the kernel's random salt comes from a sum of ground heights over the whole raster. So ANY change
+  to the 64 m layout, anywhere, re-rolls every land's random river routing (with the island on, 4.3 million cells
+  outside its box differ, by up to 188 m), and every 8 m tile would go stale. The same holds for every item in
+  Nick's 64 m batch. Ordered: a salt replay (record the agreed run's per-call salts in
+  `studies/planet/agreed_salts.json`, feed them back through one optional kernel argument, off by default,
+  fingerprint SAME as proof). Until it is merged, no 64 m layout change can be applied without redoing all tiles.
 - FOUND by the cold island session, 17:03 UTC: with North's calibrated snow model (f9f7bea, checked against Jan
   Mayen and Iceland's south coast) the island's snowline is about 1,220 m, not 614 m, and the cone tops out near
   1,050 m. Design A then carries snow patches and 0.3 to 0.5 km2 of glacier, not the 15 km2 ice cap Nick said yes
