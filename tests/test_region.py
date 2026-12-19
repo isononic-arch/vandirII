@@ -600,3 +600,15 @@ def test_an_inflow_is_placed_down_its_own_64m_course_not_on_the_first_cells_low_
     P0 = np.zeros(h.shape, np.float32)
     region.place_inflow(P0, W.inflow(box), h, 8, f)
     assert tuple(np.argwhere(P0 > 0)[0]) == (5 * f + 2, 2)
+
+
+def test_summit_cap_everywhere_reaches_beside_the_dome():
+    """Iteration 1: with dome_m None the guard holds anywhere within a kilometre of a 64 m summit, so a spire beside
+    the summit's dome (lower ground at 64 m) is held to the summit's height x (1 + share) too."""
+    t = np.full((200, 200), 100.0)
+    t[90:110, 90:110] = 1000.0                                  # the 64 m summit
+    t[90:110, 110:130] = 800.0                                  # its shoulder: 200 m lower, off the dome
+    dome = region.summit_cap([t], 8.0, 0.008)
+    every = region.summit_cap([t], 8.0, 0.008, dome_m=None)
+    assert np.isinf(dome[100, 120]) and np.isclose(every[100, 120], 1008.0)
+    assert np.isclose(dome[100, 100], 1008.0) and np.isclose(every[100, 100], 1008.0)

@@ -297,7 +297,7 @@ def summit_cap(targets, dx, share=0.008, sep_m=2000.0, dome_m=60.0):
     b = 4 if t.shape[0] % 4 == 0 and t.shape[1] % 4 == 0 else 1
     tb = t.reshape(t.shape[0] // b, b, t.shape[1] // b, b).max(axis=(1, 3)) if b > 1 else t
     zmax = up(ndi.maximum_filter(tb, max(3, k // b | 1)), b, 0) if b > 1 else ndi.maximum_filter(t, k)
-    dome = (t > zmax - dome_m) & (zmax > 0)
+    dome = (zmax > 0) if dome_m is None else (t > zmax - dome_m) & (zmax > 0)     # dome_m None: everywhere
     return np.where(dome, zmax * (1 + share), np.inf).astype(np.float64)
 
 
@@ -777,6 +777,16 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
         ocean = sea_mask(h, ocean | (h < 0) & (W.fine(W.l0["ocean"].astype(np.float32), box, dx, 1) > 0.5))
         mark("final_steer", t2, mean_abs_m=round(float(np.abs(dh).mean()), 2), max_abs_m=round(float(np.abs(dh).max()), 1))
         del dh
+    if rg.get("summit_clip") and rg.get("summit_guard"):         # iteration 1 (PROPOSAL): no 8 m ground above (1 + guard) x the
+        t2 = time.time()                                         # ... highest 64 m ground within a kilometre, dome or not: on
+        tgt = W.fine(W.l0["h"], box, dx).astype(np.float64)      # ... west_1 a hard-bed spire 140 m off a summit, beside its
+        cap = summit_cap([tgt], dx, float(rg["summit_guard"]), dome_m=None)   # ... dome, was lifted 2.2 % above it
+        over = np.maximum(h - cap, 0.0)
+        h -= over
+        np.maximum(sed - over.astype(np.float32), 0.0, out=sed)
+        surf = np.where((over > 0) & ~ocean, h, surf)           # a spire's top holds no water
+        mark("summit_clip", t2, cells=int((over > 0).sum()), max_m=round(float(over.max()), 1))
+        del tgt, cap, over
     if rg.get("hold_flats_m"):                                   # PROPOSAL: low coastal flats keep their 64 m height
         t2 = time.time()
         tgt = W.fine(W.l0["h"], box, dx).astype(np.float64)
