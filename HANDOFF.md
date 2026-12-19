@@ -262,6 +262,28 @@ Side sessions' first tiles, reviewed by the lead by 13:35 UTC on 19 December (no
 - West's coast (50033af, third cut, not passed): open shores too ragged, sausage spits, 24 tombolos. Lead's ruling:
   the 8 m coast pass keeps its own wave-exposure scale (real Pacific 30 to 45 kW/m); `config/coast.yaml` untouched.
 
+Second round of reviews, 14:15 to 15:00 UTC on 19 December (none merged):
+- East (42e3975, then c0e076d with the fourth cut): skeleton 95.4 % (pass mark 95), ponds by water balance, crater
+  in range. Sent back: rough ground in rounded patches with sharp edges (key it to rock and slope), valleys dead
+  straight for 2 to 3 km at 45 and 90 degrees, real 10 m badlands finer than ours, sinkholes unchecked (1 m lidar
+  of the Edwards and Kaibab plateaus). Recipe C now exists (kernel network whole, real detail as hillside texture).
+  The 256 m ripple is 4.1 x background by its own corrected number; it has a local notch for it
+  (`sim/finetools.notch_ripple`, default off). All of East now costs 32 hours one at a time and waits for a lineup
+  on the fourth cut.
+- Islands (529875e, no fourth cut yet): first tiles for atolls, the outer ring, the middle island, New Vincentia,
+  and a switched-off bottle harbour (`sim/bottle8.py`). Sent back: the reef step drowns rim islands the 64 m map
+  has; rims are an even 600 to 800 m band (drive them by exposure); bathtub lagoon floors; evenly speckled patch
+  reefs; the middle island is a smooth dome beside Malta and Menorca. Found: summits of small steep islands rise 13
+  to 27 % at 8 m with West's settings (the summit clip in e8b9933 is aimed at it; untested there).
+- Rock fabric (c23a563, built on North's fjord tile): walls now read as rock (sharpness 0.16 to 0.85, real 0.66 to
+  0.93 on 1 m data; spectral slope -7.5 to -3.7, real -3.7 to -4.4). Its finding: Kartverket 1 m data averaged to
+  8 m is far sharper than the 10 m data North used as a yardstick. Sent back: gullies are an even comb of fall-line
+  slots (real walls: few couloirs, broad buttresses, oblique ramps), slots run over the lip onto gentle ground.
+  Asked for knock-and-lochan relief on gentle ice-scoured ground from the same blocks, handing basins to North's
+  lake code. On West it may act only on bare rock.
+- Lead's rulings to West's water, open to Nick: lake level wins over outline; 1 to 4 falls a tile where a river
+  crosses a hard bed; small hollows filled as fen; the estuary's size must be derived from our shelf and sediment.
+
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
