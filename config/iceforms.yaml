@@ -42,6 +42,7 @@ troughs:                          # U cross-sections in valleys the ice filled t
   floor_area_km2: [2, 150]        # ... over this range of drainage area
   cross_rise: 0.02                # ... rising this much towards the walls (fans and cones at the wall foot)
   fill_max_m: 60                  # never fill more than this
+  floor_trough_m: 150             # and only in a trough at least this far below the upland beside it (no fills along plateau streams)
   floor_max_deg: 6                # only on valley floors gentler than this (64 m ground over 100 m)
   # Rock steps on the walls were tried twice (contour-wise benches; patchy, wandering steps) and dropped: they drew stripes
   # and moved the steepest 48 m of wall only from 49 to 52 degrees (real 56 to 61). See studies/iceforms/README.md.
@@ -63,6 +64,8 @@ gullies:                          # gullies and ribs down steep walls, talus apr
     spacing_m: 200                # one seed per this grid (world-keyed, jittered); 150 drew a comb, 260 too few (sharpness 0.20) beside Naeroyfjord's walls
     depth_spread: [0.25, 1.4]     # each gully's depth x a world-keyed draw, squared: a few deep chutes, most shallow
     start_deg: 33                 # seeds on walls steeper than this start a gully
+    wall_reach_m: 300             # ... on walls at least wall_min_m tall within this window (not a short bank by a lake)
+    wall_min_m: 60
     stop_deg: 24                  # a gully ends where the ground eases below this
     smooth_m: 24                  # the fall line read on the ground smoothed over this
     step_m: 4
@@ -163,13 +166,23 @@ scour:                            # knock-and-lochan on gentle scoured hard rock
   enabled: true
   ice_min_m: 120                  # under at least this much ice
   slope_max_deg: [8, 16]          # knobs fade out between these slopes (64 m ground)
-  amp_m: 11                       # knob relief rms, m (measured on real plateaus: Hardangervidda 8.7, Eidfjord 10.6, Aurland 10.9;
+  amp_m: 20                       # knob relief rms, m (measured on real plateaus: Hardangervidda 8.7, Eidfjord 10.6, Aurland 10.9;
                                   # the 64 m ground already carries some, and real plateaus stay gentle: median slope 5.6 to 7.4 deg)
-  knob_m: [260, 750]              # knob sizes across and along the ice flow: rock basins and their lakes long along the flow
-  octaves: 1                      # one size of knob: a second, half as big, made the plateau as steep as a valley side
+  knob_m: [180, 450]              # knob sizes across and along the ice flow: rock basins and their lakes long along the flow
+  knob_gain: 0.3                  # the half-size knobs at this share (0.5 made 5 lakes per km2 against Hardangervidda's 3)
+  octaves: 2                      # knobs and half-size knobs (lead's review: the plateau was too smooth, knobs 6.7 m against 8.7)
   joint_m: 420                    # joint spacing of the two fracture sets
   joint_deg: [40, 125]            # bearings (east of the x axis) of the two joint sets: fixed across a region, as real gneiss joints are
   joint_amp: 0.08                 # share of the relief in joint-guided trenches
+  basins:                         # joint-guided rock basins (lead's review: Hardangervidda's and Assynt's lakes line up on the joints)
+    bearings_deg: [40, 125, 165]  # joint sets of North's gneiss (east of the x axis; fixed regionally, PROPOSAL)
+    spacing_m: 380                # basins along each set this far apart across it
+    threshold: 0.5                # share of the noise above which a basin lies (higher: narrower, fewer)
+    edge: 0.3                     # the side scarps: smaller is steeper (0.12 cut engineered-looking trenches)
+    length_m: 260                 # segments along the joint (500 drew long scratches)
+    gap: 0.35                      # higher: more gaps between segments
+    wander_m: 40
+    depth_m: 5
   joint_patch_m: 900              # joint trenches show in patches about this size
   flow_slope: 0.05                # knobs are stretched along the ice flow only where its surface slopes this much (not at divides)
   joint_sharp: 0.7                # trench profile: |sin|^this (lower is sharper; 0.35 cut V-notches)
@@ -206,7 +219,7 @@ deltas:                           # flats at fjord and lake heads (PROPOSAL, lea
   fill_max_m: 40
 
 water:
-  lake_min_m: 1.5                 # closed hollows this deep and
+  lake_min_m: 3.0                 # closed hollows this deep and
   shore_round_m: 64               # the ground near the 64 m lakes' old edges rounded over this (no 64 m staircase on any shore)
   shore_m: 1.2                    # ragged shores and islets: knobs this high near the waterline
   shore_reach_m: 80

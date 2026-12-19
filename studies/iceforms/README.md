@@ -15,6 +15,24 @@
 ice-carved ground and add ice forms on top. North is this world's western Norway and Fiordland kind of country: gneiss,
 fjords on the west, a high plateau. The ice covered 761 km2 of it at the glacial maximum (64 m ice record).
 
+## For a second user (the rock-fabric session)
+
+Each `out/iceforms/L1_<name>.npz` holds, on the 8 m grid of its box:
+- `pre_walls`: the ground after troughs, sills, cirque stamps and scour's inputs are known but **before** rock bands and
+  gullies. A wall-texture stage starts from it. The order in `sim.iceforms.apply` is troughs, pre_walls, bands, gullies,
+  fjords, cirques, scour, deposits, deltas, water.
+- `h`: the finished ground; `h64`: the 64 m start.
+- Masks and fields:
+  - `bare` (bare-rock share 0 to 1);
+  - `ice_till` (m of till), `ice_max` (m of ice at the maximum);
+  - `scour` (0 to 1, where knock-and-lochan was laid) and `scour_dz` (the knob relief laid there, m);
+  - `flow_x`, `flow_y` (unit vector of the ice flow, east and south). The stoss side of a knob is where `scour_dz`
+    rises along the flow, the lee where it falls.
+  - `gully`: negative where gullies were cut, positive on their debris cones, i.e. scree and talus.
+  - `bands` (m added by rock bands), `moraine`, `delta`, `kettle`, `cirque_floor`, `lake`, `lake64`, `ocean`, `units`.
+- The bands and gullies stay behind their switches (`bands.enabled`, `gullies.enabled`, `gullies.method`), so a
+  fabric can sit under them or replace them.
+
 ## Run it
 
 ```bash
