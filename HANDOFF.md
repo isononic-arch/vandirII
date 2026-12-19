@@ -321,8 +321,11 @@ Fourth round, 16:20 to 17:00 UTC on 19 December:
   (trunk 7.86 against 6.39 m3/s); the worker measures how much is moved divides and how much runoff.
 - No more finish-rule changes until all six West tiles are eroded (order: west_4, west_5, west_3, west_6), then
   the strip joins and the mosaic.
-- Block test tile for Nick cut from west_1 final: `out/testtile_v4/` (script kept in the lead's scratchpad; the
-  steps are tile_chain, `render.tile write`, `verify`, `pictures`, then the Paper check).
+- Block test tile for Nick cut from west_1 final and SENT at 17:22 UTC: `out/testtile_v4/` (zip 303 MiB, README
+  with six places; decoder 19,200 of 19,200 columns right; Paper 26.3-277: 381 of 381 block checks, no chunk
+  errors). In the box, land under 5 degrees went from 11 to 22 % and median slope from 27 to 18 degrees against
+  the morning tile; the knob is 468 m (64 m summit 470). The mca files are under `regions/region/`. Rebuild steps
+  are in its README.
 - East (dada941): recipe C (our network kept whole, real hillside texture under 250 m faded near channels, 52 s)
   is East's working recipe, 10 of 11 measures. Not passed by eye: patchwork, two straight slots, a yardstick range
   too wide to mean much. All of East waits for the grid-grain work below.
