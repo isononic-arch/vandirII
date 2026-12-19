@@ -294,7 +294,12 @@ picture only; nothing is written back.
   silted to its spill level (0.85 km2, 16 to 21 m of silt). Two tries at a rim breach (a notch cut over the lowest
   saddle) made machine-cut notches and spokes and were reverted. Options for the lead: move the crater a few hundred
   metres onto flatter ground; age the crater with the kernel itself for 100,000 years (the real process); or keep the
-  flat as a valley fill behind a dam (as behind the Grand Canyon's lava dams).
+  flat as a valley fill behind a dam (as behind the Grand Canyon's lava dams). A third try, to the lead's 18:05 spec (a
+  V notch 5 to 15 m deep on each blocked valley's overflow path, round the rim to ground that already drains, a small
+  fan past it, a few hectares of fill left), drained the largest flat from 84 ha to 19 to 26 ha but cut stair-stepped
+  trenches hugging the rim (`pictures/crater_notch_try.jpg`); not kept.
+- **Karst density is unverifiable:** our dolines are within the real range of detected densities, but real small
+  dolines are lost in the 25 m and 10 m data we compare with, so the density is not checked against the ground truth.
 
 ## Plan for all of East (measured)
 
