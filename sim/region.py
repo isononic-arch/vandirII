@@ -301,6 +301,24 @@ def summit_cap(targets, dx, share=0.008, sep_m=2000.0, dome_m=60.0):
     return np.where(dome, zmax * (1 + share), np.inf).astype(np.float64)
 
 
+def squash_to_cap(h, cap, band=10.0):
+    """How much to lower each cell so no ground stands above `cap`, keeping a peak a peak: on each patch that rises
+    above cap - band and somewhere above cap, heights over cap - band are squashed smoothly into the last `band`
+    metres (h' = base + band (1 - exp(-(h - base) / band)), base = cap - band), so the order of heights is kept and no
+    flat table is left. Elsewhere nothing moves."""
+    base = cap - band
+    near = h > base
+    if not near.any():
+        return np.zeros(h.shape)
+    lab, n = ndi.label(near)
+    hit = np.zeros(n + 1, bool)
+    hit[np.unique(lab[h > cap])] = True
+    hit[0] = False
+    m = hit[lab]
+    e = np.where(m, h - base, 0.0)
+    return np.where(m, e - band * (1.0 - np.exp(-e / band)), 0.0)
+
+
 class Whole:
     """The whole-map inputs: the checkpoint before the sea-level cycle and the finished 64 m file."""
 
@@ -781,7 +799,7 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
         t2 = time.time()                                         # ... highest 64 m ground within a kilometre, dome or not: on
         tgt = W.fine(W.l0["h"], box, dx).astype(np.float64)      # ... west_1 a hard-bed spire 140 m off a summit, beside its
         cap = summit_cap([tgt], dx, float(rg["summit_guard"]), dome_m=None)   # ... dome, was lifted 2.2 % above it
-        over = np.maximum(h - cap, 0.0)
+        over = squash_to_cap(h, cap, float(rg.get("summit_clip_band_m", 10.0)))
         h -= over
         np.maximum(sed - over.astype(np.float32), 0.0, out=sed)
         surf = np.where((over > 0) & ~ocean, h, surf)           # a spire's top holds no water
@@ -879,7 +897,7 @@ def keep_mask(W, box, dx, lake_level, shape):
     return keep | ndi.binary_dilation(l0lake > 0.5, iterations=max(1, int(64 / dx)))
 
 
-def clean_up(h, sed, ocean, keep, dx, depth_m=3.0, area_m2=5000.0, eps=1e-4, gentle=None, gentle_depth_m=0.0):
+def clean_up(h, sed, ocean, keep, dx, depth_m=3.0, area_m2=5000.0, eps=1e-4, gentle=None, gentle_depth_m=0.0, nocause_depth_m=0.0):
     """The last drainage clean-up (the fine-relief study's common.clean_drainage, with causes): closed hollows shallower
     than depth_m or smaller than area_m2 are filled by priority-flood with a rise of eps per metre, so every stream runs
     downhill to the sea, a lake or the box edge (Barnes and others 2014). Deeper, larger hollows and any hollow touching
@@ -898,7 +916,7 @@ def clean_up(h, sed, ocean, keep, dx, depth_m=3.0, area_m2=5000.0, eps=1e-4, gen
         dmax = ndi.maximum(dep, lab, idx)
         area = ndi.sum(np.ones(h.shape), lab, idx) * dx * dx
         kept = ndi.maximum(keep.astype(np.uint8), lab, idx) > 0
-        deep = dmax >= depth_m
+        deep = dmax >= max(depth_m, nocause_depth_m)      # iteration 1: on any ground a hollow with no cause holds water
         if gentle is not None and gentle_depth_m > depth_m:   # fourth cut: a hollow on ground the 64 m map holds gentle is a
             on_flat = ndi.mean(gentle.astype(np.float64), lab, idx) > 0.5     # fill or a floodplain, not a lake, unless deeper
             deep = np.where(on_flat, dmax >= gentle_depth_m, deep)          # than gentle_depth_m or it has a cause
@@ -989,7 +1007,8 @@ def clean_stage(h, sed, ocean, lake_level, W, box, dx, rg, stats, mark):
     if rg.get("clean_gentle_depth_m") and rl.get("gentle_deg"):
         gentle = gentle_weight(W, box, dx, rl) > 0.5
     _, _, nums = clean_up(h, sed, ocean, keep, dx, float(rg.get("clean_depth_m", 3.0)), float(rg.get("clean_area_m2", 5000.0)),
-                          gentle=gentle, gentle_depth_m=float(rg.get("clean_gentle_depth_m", 0.0)))
+                          gentle=gentle, gentle_depth_m=float(rg.get("clean_gentle_depth_m", 0.0)),
+                          nocause_depth_m=float(rg.get("clean_nocause_depth_m", 0.0)))
     mark("clean_up", t2, **nums)
     return h
 

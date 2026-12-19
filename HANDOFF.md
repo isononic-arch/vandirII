@@ -284,6 +284,56 @@ Second round of reviews, 14:15 to 15:00 UTC on 19 December (none merged):
 - Lead's rulings to West's water, open to Nick: lake level wins over outline; 1 to 4 falls a tile where a river
   crosses a hard bed; small hollows filled as fen; the estuary's size must be derived from our shelf and sediment.
 
+Third round, 15:00 to 16:05 UTC on 19 December (none merged):
+- West's coast (f148c66, third cut; now rebuilding on 4436efe): harbour safe (739 m, 16.69 km2), tombolos 24 to 0,
+  marsh by tide up valley floors, block writer reads 8 m shore classes. Sent back: ruler-straight marsh and flat
+  edges and one quarter-circle, shorelines too crinkled (roughness table owed), even-band spits. Two thirds of the
+  open coast is cliffed already in the 8 m ground: it checks the 64 m share first (layout or 8 m pass?). Guard:
+  islets the 64 m map has stay land.
+- South-west (5fcd91b): old flank fails (smooth plain with drawn ravines; right yardstick is a young dry shield
+  flank such as Kohala's west, 2.46 ravines per km at 12 m, and the relief should come from the lava flows first),
+  cone row fails (even pots on a straight line, no flows from them), fan not visible, lake benches over-drawn
+  (Mono Lake, Lake Abert on 1 m lidar). Accepted: its own `region_over` (k_factor 30, gentle fade [1.5, 3]).
+- South (b47be01, fourth cut): spine matches Mulu on dissection and steep tail, median slope 6 to 10 degrees steep
+  (64 m or 8 m? it checks). Pinnacle 1 m stamp: grikes must follow straight joint sets. Three plant proposals off
+  by default (`config/proposals/south_plants.yaml`); `coast_from_64` in `sim/tile_chain.py` stays off and is not
+  for West (West's shore classes come from the coast session's pass).
+- Rock fabric round two (1d22436): buttresses and oblique benches; still a rake on part of the wall, slots over
+  the lip, too busy at the finest scale (band-by-band power owed). It now also owns the plateau's knobby relief.
+- North (f9f7bea): ice forms pass (seam 99.98 % of 6.2 million cells within 1 m; lakes 7 %, 3.3 per km2; draft of
+  all North in 45 minutes). The lead merges it once it holds 4436efe and sends 30 km panels. Plateau ground
+  between lakes fails by eye and goes to the rock fabric session; both must use the map's joint set.
+- West's water (ea125ec): seam test, flows over 1 m3/s agree within 1 % across tiles; the water stage runs once on
+  joined tiles. Lead's ruling: never more than 2 m of fill to hold a lake level.
+- Trap seen four times today: a side session reports "waiting for your review" while the review sits unread in
+  its queue, even when sent with priority next. Answer such a report with one line naming the times of the unread
+  messages.
+
+Fourth round, 16:20 to 17:00 UTC on 19 December:
+- MERGED (0f9a3ec, 214 tests): the West worker's last finish rules. The summit clip now squashes a spire into the
+  last 10 m under its cap, so it stays a peak (`summit_clip_band_m`). Off gentle ground a hollow with no cause (no
+  64 m lake, not dug by ice) holds no water (`clean_nocause_depth_m`): west_1 had a 6 m pond under a crest, west_2
+  two ponds 16 and 19 m deep on hillsides. `studies/region/crest_lakes.py` lists lakes over 200 m with their cause.
+- west_1 is FINAL: `out/region/L1_west_1_v4.npz` (16:40 UTC). Do not overwrite it. Inside the block test box only
+  38 cells moved more than 1 m (the granite knob's top, 482.6 to 467.6 m against a 64 m summit of 470 m).
+- west_2 is eroded and checked: summits -0.1 to +0.8 %, inflow total 1.0 m3/s (no re-run needed), lake 34.0 m
+  against 34.0 m, long-wave difference 0.15 m, 89 min, 7.9 GB. Open: its flows run 1.11 to 1.31 of the 64 m map
+  (trunk 7.86 against 6.39 m3/s); the worker measures how much is moved divides and how much runoff.
+- No more finish-rule changes until all six West tiles are eroded (order: west_4, west_5, west_3, west_6), then
+  the strip joins and the mosaic.
+- Block test tile for Nick cut from west_1 final: `out/testtile_v4/` (script kept in the lead's scratchpad; the
+  steps are tile_chain, `render.tile write`, `verify`, `pictures`, then the Paper check).
+- East (dada941): recipe C (our network kept whole, real hillside texture under 250 m faded near channels, 52 s)
+  is East's working recipe, 10 of 11 measures. Not passed by eye: patchwork, two straight slots, a yardstick range
+  too wide to mean much. All of East waits for the grid-grain work below.
+- GRID GRAIN, a new side session (`session_01Ejhtby5AacWW68r22KpPPo`, branch `claude/m3-grid-grain`, brief
+  `studies/sessions/grid_grain.md`). Two things found by East: (A) the 8 m kernel favours the grid axes at 16 to
+  160 m (diagonal over axis power 0.29 to 0.55 on a round cone); (B) valleys run in straight 45 and 90 degree
+  lines 1 to 4 km long, inherited from the 64 m map's eight-way routing through the pins. The lead's reading is
+  that the diagonal grain East saw growing back at 256 to 640 m is B, not A. Fixes are 8 m only and off by
+  default; the 64 m cause goes to Nick's batch. West shows B less (the trunk curves, some tributaries run due
+  north-south): `out/review/west_grain/`.
+
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
@@ -308,12 +358,29 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
      North is as warm as Scotland, with late snow and one small summit glacier. His idea for ice today, "Make small
      island up northwest real distant that is cold maybe", is being prepared as a proposal on a region run (the
      far north-west corner is open sea 930 to 1,340 m deep at 60 to 63.6 N, about 7.5 C at sea level).
+- Nick, 19 December: "euro plant names kept"; and "We don't need names yet. And no human influence. Use your
+  placeholder names, you're deviating." So: West's prairies are open by nature alone (as built), no human effect
+  is modelled anywhere, and nobody asks Nick for names or lore until he raises them. Working labels stay.
 - Questions from the 8 m soil-and-plants work (defaults in use until Nick answers): were West's prairies and oak
   savannas kept open by people burning, as on the Willamette and Saanich (lore; default: natural openings only)?
   Should the plant communities' European names (beech forest, Celtic rainforest, laurel forest) be renamed or
   re-cast for this land (default: kept)? The 64 m summers are wetter than the real dry-summer coasts (summer rain
   share about 0.40 against 0.20 to 0.27 at Victoria and the Willamette): a 64 m climate question for the batch.
-- The cold island proposal is ready for Nick (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
+- NICK SAID YES on 19 December (about 16:20 UTC) to the cold island as design A inside the present frame
+  (`DECISIONS.md`). A side session (`session_01EjhtbuRtQoX7knjmQEXzDd`, branch `claude/cold-island-proposal`)
+  runs a whole-map TRIAL with the island on and measures what changes on every other land. Nothing is merged and
+  the agreed fingerprint stands until the lead has seen that table: if another land's ground changes, today's 8 m
+  tiles would go stale. Nick, 17:05 UTC: the volcano is old and quiet (no steam, no
+  melt pits), "maybe a rainier exploded a decade or two ago situation": the blast is a thought, asked back, and
+  prepared as a design only. Its working label `cold_isle` stays; no name is asked for.
+- FOUND by the cold island session, 17:03 UTC: with North's calibrated snow model (f9f7bea, checked against Jan
+  Mayen and Iceland's south coast) the island's snowline is about 1,220 m, not 614 m, and the cone tops out near
+  1,050 m. Design A then carries snow patches and 0.3 to 0.5 km2 of glacier, not the 15 km2 ice cap Nick said yes
+  to. The trial runs on as approved (the other lands' table does not depend on ice). Nick, about 17:07 UTC: "Yes that's fine" to less ice
+  (`DECISIONS.md`); nothing is made colder, taller or bigger. On paper only: a blast version with a small glacier
+  in a shaded crater. Island moved 1.2 km east and 3.0 km south (4 km from both frame edges); `cold_isle` is land
+  id 10, no other id changes.
+- The proposal as it stood before the yes (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
   carries copies of the North session's `sim/snow.py` and `sim/iceforms.py`, so merge North first; README and
   pictures in `studies/layout/cold_island/`; switch `CI_PROPOSAL` off; whole map SAME with it off). Recommended
   variant A: an ice-capped volcano, 52 km2, summit 1,212 m, 15.4 km2 of ice with 0.6 km of ice front at the sea,
