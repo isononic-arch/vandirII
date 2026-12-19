@@ -1,0 +1,174 @@
+# West's water on 8 m tiles (sim/water8.py): rivers from the 8 m flow, valley floors by rock, lakes held to the 64 m
+# lakes with real sills, falls and rapids at rock steps, tidal mouths and the dry-side estuary.
+# Every number here is a PROPOSAL (19 December 2026) until Nick confirms it. Nothing here is read at 64 m.
+# Lengths are metres (or km where named), never cells. Flows are m3/s.
+
+flow:
+  # The 8 m pass routes runoff from the climate block WITHOUT the climate proposal Nick switched on (sim/region.py,
+  # Whole.runoff); the 64 m map routes it WITH. Re-route the 8 m ground here with the runoff the 64 m map used, until
+  # the region driver is fixed (studies/water/flowcheck.py measures the difference).
+  reroute: false           # off: the fourth cut routes with the climate proposal and places inflow itself (9e1bb18, 43e4b45);
+                           # on for tiles made before it
+  inflow_in_cells: 4       # water from 64 m rivers entering the tile is put on the 8 m valley line this many 64 m cells
+                           # inside the edge (the 8 m pass's own placement can drain the wrong way)
+  # the life-size ladder of run.river_boost is read from config/planet.yaml, so widths match the 64 m map's rule
+
+channel:
+  min_km2: 0.25            # a channel with water from this catchment (8 m flow); smaller hollows stay dry (as render/tile.py)
+  # Hydraulic geometry on the life-size flow (the ladder): the map's own rule for rivers (rivers.width_coef 7,
+  # rivers.depth_coef 0.5, exponent 0.4: bankfull). Checked against gauged rivers in studies/water/README.md.
+  width_coef: 7.0          # bankfull width m = 7 Q^0.5
+  width_exp: 0.5
+  depth_coef: 0.5          # bankfull depth m = 0.5 Q^0.4
+  depth_exp: 0.4
+  water_share: 0.6         # the ordinary water stands at this share of bankfull depth (as sim/rivers.py)
+  min_width_m: 1.5         # a brook is never narrower than this
+  min_depth_m: 0.8         # every channel holds at least one block of water (render/tile.py water.min_depth_m)
+  smooth_passes: 3         # Chaikin passes rounding the 8 m zigzag of creek centrelines
+  round_widths: 1.5        # centrelines are rounded over this many widths (8 m flow paths zigzag; real rivers bend)
+  bends:                   # bends where the floor has room (Leopold and Wolman 1960: wavelength 10 to 14 widths)
+    enabled: true
+    min_width_m: 6         # rivers from this wide
+    wl_widths: 11
+    amp_widths: 2.0        # amplitude at most this many widths: sinuosity about 1.3 where the floor has room (measured over
+                           # 20 widths: lower Cowichan median 1.17, p90 1.47; Nanaimo 1.16, 1.29; Siuslaw 1.05, 1.20; Chemainus 1.06, 1.33)
+    room_share: 0.6        # ... and at most this share of the room to the valley wall
+    wall_m: 3.0            # the wall: ground standing this far over the river's water
+    oxbow_min_width_m: 15  # abandoned loops (oxbow lakes) beside rivers from this wide
+    oxbow_every: 3         # ... at every this-many-th full bend
+
+profile:
+  # The water surface along each channel never rises downstream. Where the bed steps down over rock the water steps too.
+  step_window_m: 16        # a step's steepness is measured over this run of channel (two 8 m cells)
+  reach_m: 320             # ... against the reach's own slope over this run either side
+  rapid_slope: 0.06        # rapids: bed steeper than this over rock (step-pool and boulder reaches start near 3 to 6 %:
+                           # Montgomery and Buffington 1997)
+  fall_slope: 0.35         # falls: a run steeper than this (19 degrees) over rock
+  fall_contrast: 3.0       # ... and this many times steeper than the reach around it (a knickpoint, not a steep creek)
+  fall_min_m: 2.0          # ... dropping at least this
+  fall_min_w: 0.5          # ... and at least this share of the river's width (a 20 m river needs a 10 m step to fall clear)
+  fall_min_cap_m: 8.0      # ... capped here
+  contact_reach_m: 240     # falls at rock contacts: the drop of this reach below a hard-to-weak contact, beyond the
+                           # grade further down, gathers at the contact
+  ledges: true             # falls where a river crosses a hard bed of the fourth cut's strata standing proud of its profile
+  ledge_grade_m: 400       # ... the graded profile: the bed's lower envelope smoothed over this
+  ledge_proud_m: 3.0       # ... a hard bed standing more than this over it (the lead's ruling)
+  ledge_min_width_m: 4.0   # ... on rivers from this wide
+  ledge_min_drop_m: 3.0    # ... dropping at least this (Englishman River Falls about 12 m, Little Qualicum 10, Elk 25)
+  rock_sed_m: 1.0          # the bed is rock where loose sediment is thinner than this
+  smooth_m: 24             # bed noise shorter than this is smoothed out of the long profile before steps are found
+
+floors:
+  # Valley floors by rock. A river in weak rock (shale, clay, young beds, fault rock) swings from wall to wall and planes
+  # a flat floor many channels wide; in hard rock it keeps a narrow one. Floor width (ground within 2 m of the water,
+  # measured the same way on real valleys at 8 m, studies/water/yardsticks.json) over the bankfull width:
+  #   weak, never glaciated: the Arun on Weald Clay 26 (476 m floor for a 19 m river)
+  #   mid and hard, never or barely glaciated: Siuslaw (Tyee sandstone) 2.1, Umpqua 1.7, Cowichan 1.2, Nehalem 1.1,
+  #   Campbell (basalt) 1.1, Nanaimo 0.9
+  #   (glaciated greywacke, not West's case: Ystwyth 4.2, Ettrick 6.1)
+  # Floor width = coef x bankfull width, at most max_m.
+  enabled: true
+  floor_coef: {weak: 20.0, mid: 2.0, hard: 1.3}
+  floor_max_m: {weak: 900, mid: 300, hard: 120}
+  weak: [shale, clay, young_beds, fault_rock, chalk, ash, tuff, sea_floor]
+  hard: [greywacke, gneiss, granite, basalt, north_gneiss, limestone, reef]
+  floor_above_water_m: 0.8 # the floor stands this far above the ordinary water (bankfull: a flood covers it)
+  floor_grade: 0.6         # across the floor the ground rises by this share of the bankfull depth from bank to wall foot
+  relief_m: {weak: 8.0, mid: 4.0, hard: 2.0}   # inside the floor's width, ground standing at most this over the floor is
+                           # planed to it (a river planes sideways only as high as its floods reach and its banks slump)
+  toe_rise_m: 6.0          # ... the next this-many metres blend into the valley wall; spurs above stay as they are
+  max_cut_m: 12            # never more than this in one place
+  min_flow: 0.5            # life-size flow (m3/s) from which a river makes a floor at all
+  belt:                    # rivers from min_width_m wide sweep a meander belt (the lead's review: on open flats sinuosity
+    min_width_m: 15        # 1.3 to 1.8, measured on the lower Cowichan, Nanaimo and Siuslaw)
+    widths: 8              # ... a floor at least this many widths wide
+    max_m: 400
+    levee_m: 0.7           # natural levees this high at the bank
+    levee_widths: 1.5      # ... fading over this many widths
+
+lakes:
+  # The lead's ruling (19 December): the 64 m LEVEL wins; the outline is what the 8 m ground gives at that level, within
+  # a third of the 64 m area. A rock lip of at most lip_max_m on the outlet; no other fill; lakes joined at one level
+  # are one lake.
+  min_km2: 0.01
+  near_m: 32
+  search_m: 1500           # the lake is looked for this far round its 64 m outline
+  lip_max_m: 2.0
+  max_area_ratio: 3.0      # water spreading over this many times the 64 m area has run away: the lip did not hold it
+  own_min_km2: 0.05        # lakes the 8 m tile holds and the 64 m map does not: kept from this size (fan- or slide-dammed
+                           # lakes on valley floors: Quamichan and Somenos lakes by Duncan); smaller hollows are filled as fen
+
+tide:
+  # From the chain's tide map (out/coast/tides_64.npz, `range_m`): spring range; mean sea level is the writer's y 62.
+  file: coast/tides_64.npz
+  hw_share: 0.5            # high water: the map's high_water_m (springs); without it, this share of the spring range
+  marsh_band_m: [0.3, 0.05]   # salt marsh from (high water - first) to (high water + second)
+  channel_lb_km: 2.5       # tidal channels widen seaward over this length (Salmon River and Nestucca: Lb 2 to 3 km)
+  channel_max_factor: 6.0  # ... to at most this many times the river's width
+  speck_m2: 1000           # land specks smaller than this and lower than speck_m, wholly in the sea, become sea
+  speck_m: 1.5
+  mouth_reach_m: 400       # flats and marsh are marked only this close to a river's tidal reach (the open shore's
+                           # flats and marsh belong to the coast stage)
+
+estuary:
+  method: drowned          # drowned: the valley the 8 m pass's last low stand cut, flooded and filled (sim/water8.py
+                           # drowned_valley; the lead's review of 19 December); funnel: the earlier shaped funnel
+  reach_km: 9              # the drowned valley is looked for this far from the mouth
+  net_min_m3s: 0.02        # channels (life-size flow) whose low-stand cut lowers the floor
+  thalweg_m: 48            # the old valley's floor is the lowest low-stand ground within this of today's channel
+  floor_band_m: 8          # ... the floor band: ground standing more than this over the river today keeps its height
+  old_side_m: 6            # the old valley is uncovered up to this over high water: its own side slopes are the banks, and
+                           # only the step left above it (today's valley floor as a terrace) stands as a low bluff
+  floor_reach_m: 400       # ... and nothing further than this from a channel is lowered
+  prism_share: 0.75        # tidal prism per m2 of estuary landward = spring range x this (the flats hold water half the time)
+  jarrett: 6.6e-5          # channel cross-section m2 per m3 of spring prism (Jarrett 1976, inlets without jetties)
+  channel_wd: 60           # width over depth of the low-water channel
+  marsh_edge_m: 24         # salt marsh fringe at the high-water line
+  yield_t_km2_yr: 32       # sediment yield of the river's natural catchment (a dry lowland below a range; Oregon coast
+                           # rivers give 100 to 300, East Anglia 10 to 20): a PROPOSAL to be checked
+  highstand_years: 7000    # since the sea came back to near today's level
+  bulk_t_m3: 1.6           # dry bulk density of estuary mud and sand
+  trap: 0.5                # share of the yield the estuary keeps
+  catchment_km2: null      # null: the river's catchment at the mouth from the tile (natural flow over runoff)
+  marsh_reach_share: 0.5   # the surplus turns flats to marsh only in this landward share of the drowned reach (towards
+                           # the mouth waves and tidal currents keep flats open); the rest goes out to sea
+  front_noise_m: 120       # the marsh front wanders by about this (a bay-head marsh is ragged, not a line)
+  bluff_m: 3.0             # where tidal water meets a slope, a bluff this high at most
+  # Width below high water W(x) = W0 exp(-x / Lb) from the mouth, narrowing over head_taper_km to the river at the
+  # drowned reach's head. Yardsticks (studies/water/yardsticks.json, measured the same way at 8 m): small estuaries on
+  # dry mesotidal coasts are weakly convergent drowned valleys, not big funnels: the Deben (spring tide 3.4 m, river
+  # about 1 m3/s) is 500 to 1,000 m wide for 15 km behind a mouth pinched to about 200 m by shingle, Lb 13 km; the Orwell
+  # (3.6 m) 400 to 1,100 m for 19 km, Lb 26 km; the Blackwater (4.8 m) 1.5 to 4 km, Lb 18 km. Our dry-side mouth has a
+  # 2.3 m tide (sim/tides.py): a smaller prism, so widths about 0.7 of the Deben's (the channel's cross-section follows
+  # the tidal prism, O'Brien 1931). The pinched mouth (spit or shingle bar) is the coast stage's work.
+  # Length follows the land: the drowned reach runs up the valley until its floor stands max_lower_m over high water.
+  enabled: true
+  mouths: []               # world km [x, y] near each river mouth to shape (set per tile run: --mouth x,y)
+  search_m: 600            # the river is the largest flow reaching the sea within this of the point
+  mouth_width_m: 600       # W0
+  converge_km: 13          # Lb (the Deben's)
+  head_taper_km: 1.0       # the head narrows to the river over this
+  max_length_km: 16        # never longer than the Deben
+  end_share: 3.0           # the drowned reach ends where it is no more than this many times the river's width
+  low_channel_share: 0.2   # the low-water channel takes this share of the half width
+  flat_exp: 0.6            # the flats rise from the channel's edge to the marsh as (share)^this: under 1, they climb
+                           # quickly out of the water and stay broad and gently sloping (at mid-tide the Deben is a 100
+                           # to 200 m channel between broad flats and marsh)
+  channel_depth_m: 2.5     # ... cut this far under mean sea level on its axis (the Deben holds 2 to 4 m at low water)
+  bend_channel_widths: 10  # the low-water channel bends at about this many of its widths (Leopold and Wolman: 10 to 14)
+  bend_amp: 0.35           # ... swinging this share of the half width either side of the axis
+  channel_width_var: 0.35  # its width varies by this share (pools in the bends, shallows on the crossings)
+  edge_noise: 0.08         # the marsh edge and high-water line wander by this share of the half width
+  edge_noise_m: 64         # ... over about this length
+  marsh_from: 0.8          # salt marsh from this share of the half width out to the high-water line
+  marsh_below_hw_m: 0.4    # marsh stands from this far under high water up to it
+  axis_smooth_m: 120       # the estuary's axis: the river's 8 m path rounded over this
+  side_deg: 8              # the drowned valley's sides rise at this slope from the high-water line (the Deben's valley
+                           # sides at Waldringfield and Ramsholt: about 5 to 10 degrees)
+  side_reach_m: 400        # ... worked out to this far beyond the high-water line
+  side_cap_m: 6            # ... cutting spurs further out by at most this, so they keep their shape
+  side_decay_m: 150        # ... the cut allowed falls from max_lower_m at the high-water line to side_cap_m over this
+  arm_min_share: 0.004     # side creeks: tributaries joining the drowned reach with at least this share of its flow
+  arms_max: 6              # ... at most this many
+  max_lower_m: 22          # the valley floor is drowned and filled where it stands at most this over high water: the
+                           # Deben's buried low-stand channel lies 15 to 20 m under today's flats

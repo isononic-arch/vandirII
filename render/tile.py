@@ -16,7 +16,7 @@ Settings: config/tile.yaml. Every draw is keyed on world position, so a neighbou
    and plant group; low plants. No trees.
 4. Edges: a ring one region wide round the box in which the ground sinks smoothly to the generated sea floor (y -50).
 
-    python3 -m render.tile write OUT_DIR [--tile L1.npz] [--fine FINE.npz] [--workers 2] [--only rx,rz;...]
+    python3 -m render.tile write OUT_DIR [--tile L1.npz] [--fine FINE.npz] [--water WATER.npz] [--workers 2] [--only rx,rz;...]
     python3 -m render.tile pictures OUT_DIR PICTURE_DIR SMALL_DIR
     python3 -m render.tile verify OUT_DIR [OUT.json]
 """
@@ -314,6 +314,9 @@ def build_context(cfg, paths, log=print):
     V = V[~(oc[ri, ci] & (V[:, 4] < 0.3))]
     ctx["rivers"] = V.astype(np.float32)
     ctx["creeks"] = _creeks(ctx, cfg, V).astype(np.float32)
+    if paths.get("water"):                                       # PROPOSAL: the 8 m water stage (sim/water8.py) replaces both
+        from sim.water8 import writer_context
+        writer_context(ctx, paths["water"], sl, log)
     log(f"context: rivers {len(V)} points, creeks {len(ctx['creeks'])} points, {time.time() - t0:.0f} s")
     _surface_inputs(ctx, cfg, paths, log)
     for k in ("q", "runoff", "surf", "recv"):
@@ -975,7 +978,7 @@ def main():
     sp = ap.add_subparsers(dest="cmd", required=True)
     w = sp.add_parser("write")
     w.add_argument("out_dir")
-    for k in ("tile", "soil", "veg", "coast", "fine"):
+    for k in ("tile", "soil", "veg", "coast", "fine", "water"):
         w.add_argument(f"--{k}", default=None)
     w.add_argument("--workers", type=int, default=2)
     w.add_argument("--only", default="")
@@ -992,7 +995,7 @@ def main():
     cfg = load_cfg()
     if a.cmd == "write":
         paths = dict(INPUTS)
-        for k in ("tile", "soil", "veg", "coast", "fine"):
+        for k in ("tile", "soil", "veg", "coast", "fine", "water"):
             if getattr(a, k):
                 paths[k] = Path(getattr(a, k))
         only = [tuple(int(v) for v in r.split(",")) for r in a.only.split(";")] if a.only else None
