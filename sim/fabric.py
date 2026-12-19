@@ -275,6 +275,32 @@ def scour_relief(X, Y, vx, vy, joint_az, c, salt):
     return hgt * np.clip(prof, 0, 1) ** (rnd / 3.0)               # geometric mean of the three profiles, then roundness
 
 
+# ---------------------------------------------------------------- low rock ribs (for the scoured-ground session)
+
+def ribs(X, Y, grain_az_deg=None, strength=1.0, cfg=None):
+    """Low rock ribs on ice-scoured gentle rock: crests along the grain (the rock's foliation or main joint set),
+    discontinuous, pinching out and wandering, scaled by `strength` (0..1: full on sound rock, none in weak zones).
+    X, Y are world metres (any shape); grain_az_deg the crests' compass direction (scalar or array; default the map's
+    first joint set). Returns metres to add, mean about zero, with no exposure applied. Keyed only on world position.
+
+    Measured (studies.fabric.measure.rib_crests, crests 0.5 m or more proud): at 8 m, Lewis 112 m apart and 1.7 m high,
+    Parry Sound 120 m and 1.8 m, Hardangervidda's edge 112 m and 1.3 m (median); at 2 m the same ground shows ribs
+    66 to 76 m apart and 1.0 to 1.2 m high. The grain is mild (crest counts 1.3 to 1.4 times higher across it)."""
+    c = (cfg or load_cfg())["ribs"]
+    if grain_az_deg is None:
+        from sim.tectonics import load_config
+        grain_az_deg = load_config()["rock"]["joints"]["azimuths_deg"][0]
+    salt = salt_of(c.get("salt", "ribs"))
+    a = np.deg2rad(grain_az_deg)
+    along = X * np.sin(a) - Y * np.cos(a)
+    across = X * np.cos(a) + Y * np.sin(a)
+    v = warped_noise(across, along / c["stretch"], 2.0 * c["spacing_m"], salt, 2)
+    ridge = np.clip(1 - np.abs(v) / c["ridge_width"], 0, 1) ** c["sharp"]                # crests where v crosses zero
+    pinch = smooth01((warped_noise(X, Y, c["pinch_m"], salt + np.uint64(5), 2) + c["pinch_bias"]) / 0.6)
+    r = c["height_m"] * ridge * pinch * np.clip(strength, 0, 1)
+    return r - c["height_m"] * c["mean_share"] * np.clip(strength, 0, 1)
+
+
 # ---------------------------------------------------------------- the block search
 
 class Family:
