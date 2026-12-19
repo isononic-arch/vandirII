@@ -126,12 +126,21 @@
      48.0
     ],
     "land_km2": 18.2
+   },
+   "sw_islet1": {
+    "box": [
+     -46.0,
+     -40.0,
+     1.0,
+     6.0
+    ],
+    "land_km2": 1.8
    }
   },
-  "n": 14,
+  "n": 15,
   "land_km2": 1238.8,
-  "land_outside_km2": 1.79,
-  "hours_one_core": 19.8
+  "land_outside_km2": 0.0,
+  "hours_one_core": 21.2
  },
  "south": {
   "tiles": {

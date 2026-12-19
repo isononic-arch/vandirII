@@ -41,9 +41,15 @@ def main(name, l1=None):
     su = m.get("summits", [])
     rep["summits"] = dict(n=len(su), diff_pct=[s["diff_pct"] for s in su], faults=sum(abs(s["diff_pct"]) > 2 for s in su))
     rv = [r for r in m.get("rivers", []) if r.get("l0_m3s", 0) >= 0.5]
-    ratios = [round(r["l1_m3s"] / r["l0_same_window_m3s"], 2) for r in rv if r.get("l0_same_window_m3s")]
-    rep["rivers"] = dict(n=len(ratios), ratio=ratios, faults=sum(not 0.8 <= x <= 1.25 for x in ratios),
-                         detail=[dict(x=r["x_km"], y=r["y_km"], l0=r["l0_m3s"], l1=r["l1_m3s"]) for r in rv])
+    dry = [r for r in m.get("rivers", []) if r.get("l0_km2", 0) >= 5 and r.get("l1_km2")]     # dry land: by drainage area
+    rep["river_areas"] = dict(n=len(dry), ratio=[round(r["l1_km2"] / r["l0_km2"], 3) for r in dry],
+                              faults=sum(not 0.9 <= r["l1_km2"] / r["l0_km2"] <= 1.1 for r in dry),
+                              offset_m=[r.get("l1_offset_m") for r in dry])
+    ratios = [round(r["l1_m3s"] / r["l0_m3s"], 2) for r in rv]      # the lead's measure since d1d168a/733049c: 64 m flow at
+    rep["rivers"] = dict(n=len(ratios), ratio=ratios, faults=sum(not 0.8 <= x <= 1.25 for x in ratios),   # its own cell,
+                         detail=[dict(x=r["x_km"], y=r["y_km"], l0=r["l0_m3s"], l1=r["l1_m3s"], l0_km2=r.get("l0_km2"),  # 8 m river
+                                      l1_km2=r.get("l1_km2"), beyond_km2=r.get("l0_km2_beyond_box"), offset_m=r.get("l1_offset_m"))
+                                 for r in rv])                         # matched by drainage area
     try:
         inf = json.loads(out[out.index("{"):]) if "{" in out else {}
     except json.JSONDecodeError:
@@ -52,12 +58,12 @@ def main(name, l1=None):
     rep["land_km2"] = m.get("land_km2")
     rep["lakes_km2"] = m.get("lake_km2")
     rep["coast_offset_m"] = m.get("coast_offset_m")
-    for k in ("slope", "long_wave", "lakes", "gentle"):
+    for k in ("slope", "long_wave_mean_abs_m", "lakes", "gentle"):
         if k in c:
             rep[k] = c[k]
     p = OUT / f"{name}_checks.json"
     p.write_text(json.dumps(rep, indent=1, default=float))
-    print(json.dumps({k: rep[k] for k in ("summits", "rivers") if k in rep}, default=float))
+    print(json.dumps({k: rep[k] for k in ("summits", "rivers", "river_areas", "long_wave_mean_abs_m") if k in rep}, default=float))
     return rep
 
 

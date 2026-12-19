@@ -56,6 +56,18 @@ def main():
         for v in b.values():
             x_0, x_1, y_0, y_1 = v["box"]
             covered[int((y_0 * 1000 - z0) / dx):int((y_1 * 1000 - z0) / dx), int((x_0 * 1000 - x0) / dx):int((x_1 * 1000 - x0) / dx)] = True
+        from scipy import ndimage as ndi
+        lab, nl = ndi.label(ndi.binary_dilation(m & ~covered, iterations=8))   # land left outside (islets): a small box each,
+        for i in range(1, nl + 1):                                     # 1.5 km round it, on whole km (round 6: no land
+            rr, cc = np.nonzero((lab == i) & m & ~covered)              # without an 8 m version)
+            if rr.size == 0:
+                continue
+            bx = [np.floor((x0 + cc.min() * dx) / 1000 - 1.5), np.ceil((x0 + (cc.max() + 1) * dx) / 1000 + 1.5),
+                  np.floor((z0 + rr.min() * dx) / 1000 - 1.5), np.ceil((z0 + (rr.max() + 1) * dx) / 1000 + 1.5)]
+            c0_, c1_ = int((bx[0] * 1000 - x0) / dx), int((bx[1] * 1000 - x0) / dx)
+            r0_, r1_ = int((bx[2] * 1000 - z0) / dx), int((bx[3] * 1000 - z0) / dx)
+            b[f"{tag}_islet{i}"] = dict(box=[float(v) for v in bx], land_km2=round(float(m[r0_:r1_, c0_:c1_].sum()) * dx * dx / 1e6, 1))
+            covered[r0_:r1_, c0_:c1_] = True
         rep[nm] = dict(tiles=b, n=len(b), land_km2=round(float(m.sum()) * dx * dx / 1e6, 1),
                        land_outside_km2=round(float((m & ~covered).sum()) * dx * dx / 1e6, 2),
                        hours_one_core=round(len(b) * TILE_MIN / 60, 1))

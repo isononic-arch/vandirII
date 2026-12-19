@@ -268,6 +268,13 @@ community fits (hot, 0.95 m of rain, steep karst) and near-circular patches 3 to
   to 31 m: gullies 164 m apart (Haleakala 152), median 3.8 m (3.7), p90 12.0 m (12.6), 4.5 per km (4.9); relief
   across the grain 2.4 m (2.7). 5 min for the tile. Spatter cones and ramparts keep off lake and playa edges too; the
   pinnacle stamp splits blocks too broad for their joints with a finer set (no lone pyramid).
+- Lobes ON for South-west's old shield ground (lead, 20:18 and 20:33; PROPOSAL, 8 m only), with the lead's two trims:
+  lobes 700 m long (were 1,200) and the gully head depth 4.0 m (was 4.5). Blurred to 31 m: grain along / across 92 /
+  48 m, ratio 1.92 (Haleakala 1.6, Kohala 1.9); relief across the grain 2.4 m (2.7, 3.1); gullies 164 m apart (152,
+  148), median 3.7 m (3.7, 3.5), p90 11.9 m (12.6, 16.5), 4.5 per km (4.9, 4.9). With one path per gully there are no
+  braids with lobes on or off.
+- Layout: 15 South-west tiles (14 of 16 km plus a 6 by 5 km box for the islet at x -44.4 to -42.2, y 2.9 to 4.3, so no
+  land is left without an 8 m version) and 12 South tiles (studies/southwest/layout.py, layout.json, layout_sw_s.jpg).
 - ON BY DEFAULT, outside this study: `sim/tile_chain.py` computes the cold current's reach (`pre_cold`, read by
   sim/veg.py's fog) once over the whole work area instead of per crop, so the fog belt has no seams between crops.
   It changes the 8 m plant maps of any tile near a cold current: on the 64 m map the field is non-zero only on

@@ -202,11 +202,13 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
       round_m: 14   # surface classes: fresh, lichen-grey, patchy soil, soiled, deeply weathered
 
 lobes:                     # sim/lobes.py (PROPOSAL, OFF by default; the lead's method of 19 Dec 19:12): the old flank's top few
-  enabled: false           # metres as lava lobes side by side, steered by the ones before; then sim/gullies.py cuts the lows.
+  enabled: true            # metres as lava lobes side by side, steered by the ones before; then sim/gullies.py cuts the lows.
+                           # ON for South-west's old shield ground since the lead's review of 19 Dec 20:18 (PROPOSAL, 8 m only)
   min_age_ka: 150          # on old shield ground only (a young field keeps its own flows)
   width_m: [70, 0.5, 30, 150]    # lobe width: lognormal median, log-sd, min, max (the lead: 30 to 150 m)
   thick_m: [3.5, 0.35, 2, 6]     # thickness (2 to 6 m)
-  length_m: [1200, 0.5]    # length until the volume runs out
+  length_m: [700, 0.5]     # length until the volume runs out (round 6: 1,200 -> 700, the grain was 2.4 times longer than wide
+                           # against Haleakala's 1.6 and Kohala's 1.9)
   coverage: 2.0            # lobes enough to cover the old ground this many times over
   start_bias: 1.0          # starts weighted to high ground (rift and upper flank)
   route_smooth_m: 16
@@ -221,7 +223,7 @@ lobes:                     # sim/lobes.py (PROPOSAL, OFF by default; the lead's 
 gullies:                   # sim/gullies.py, round 5: the gully grain by drainage on the lava ground (heads to the sea, none
   enabled: true            # ending mid-slope). Targets on 1 km transects (terrarium 31 to 56 m): Haleakala 152 m apart, median
   head_km2: 0.007          # 3.7 m, p90 12.6, 4.9 per km; Kohala 148 m, 3.5, 16.5, 4.9; Mauna Kea 224 m, 3.4, 9.7, 2.7.
-  depth_m: 4.5             # depth at the head ...    Ours on 150 ka-1 Ma ground (blurred to 31 m): 188 m, 2.8 m, 15.5, 3.6 per km
+  depth_m: 4.0             # depth at the head (round 6: 4.5 -> 4.0 with lobes on: median 3.7 m, p90 11.9, 164 m apart, 4.5 per km)
   area_exp: 0.12           # ... x (area / head)^area_exp ...
   depth_max_m: 12.0
   tau_ka: 150              # ... x (1 - exp(-age / tau)): young lava soaks up the rain, old lava carries runoff
