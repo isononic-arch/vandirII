@@ -55,3 +55,22 @@ def test_ribs_keyed_on_world_position_and_fade_with_strength():
     assert np.allclose(a[:, 40:], b)                          # tiles agree
     assert 0.2 < a.std() < 3.0 and abs(a.mean()) < 1.0
     assert np.abs(fabric.ribs(x, y, 28.0, 0.0)).max() == 0.0  # none in weak zones
+
+
+def test_canyons_dry_profile_grades_from_exit():
+    """The dry inland profile: a limestone valley draining off a non-limestone trunk is lowered from the trunk's
+    ground upward, never below it, and nothing outside limestone moves."""
+    from sim import canyons
+    c = canyons.merged(fabric.load_cfg()["canyons"], "dry_inland")
+    assert c["base"] == "exit" and c["backfill"]["enabled"] is False and c["graded"]["ks"] == 40.0
+    n, dx = 160, 8.0
+    y, x = np.mgrid[0:n, 0:n] * dx
+    h = 100.0 + 0.05 * x + 6.0 * np.abs(y - n * dx / 2) / 10.0      # a valley running to the left edge, rising east
+    units = np.full((n, n), 6, np.uint8)                              # limestone
+    units[:, :20] = 5                                                 # shale where the valley leaves the limestone
+    d = dict(h=h.astype(np.float32), dx=np.array(8), x0=np.array(0), z0=np.array(0), units=units,
+             ocean=np.zeros((n, n), bool))
+    out, f, st = canyons.apply(d, c)
+    assert np.all(out <= d["h"] + 1e-4)
+    assert np.allclose(out[:, :10], d["h"][:, :10])
+    assert out.min() >= d["h"][:, 20:].min() - 60.0

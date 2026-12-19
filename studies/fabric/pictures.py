@@ -210,7 +210,9 @@ def iso_panel(out, specs, km=2.0, angle=0, exag=1.0, title=""):
             cx, cy = (float(v) for v in at.split(","))
             sl = crop(d, cx, cy, km)
             lk = _lake(d)
-            for key, t in (("h_before_fabric", "ours before"), ("h", "ours with fabric")):
+            pair = (("h_before_canyons", "ours before"), ("h", "ours with canyons")) if "h_before_canyons" in d else \
+                (("h_before_fabric", "ours before"), ("h", "ours with fabric"))
+            for key, t in pair:
                 h = d[key][sl].astype(float)
                 sea = d["ocean"][sl]
                 wet = sea | (lk[sl] if lk is not None else False)

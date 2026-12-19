@@ -15,6 +15,7 @@ cause is their history, and this step follows it in nature's order:
 3. Walls. The rock fabric's cliff bands (sim/fabric.py, walls only) on the canyon sides, the limestone's beds as steps.
 
     python3 -m sim.canyons TILE.npz [OUT.npz]       # an 8 m tile (sim/region.py layout) -> out/fabric/<tile>_canyons.npz
+    python3 -m sim.canyons TILE.npz --profile dry_inland   # dry inland gorges: graded from where each leaves the limestone
 
 Settings: `canyons:` in config/fabric.yaml. Off by default; nothing here touches the 64 m map.
 """
@@ -90,19 +91,60 @@ def graded(h, lime, sea0, dx, X, Y, c, log=print):
     sea = z < low
     salt = fabric.salt_of("canyons")
     wander = g["wander_m"] * fabric.warped_noise(X, Y, g["wander_wl_m"], salt, 2)
-    recv, A, zf, dist = route(z + wander * lime, sea, dx)
+    zroute = z + wander * lime
+    if g.get("corridor_m"):
+        # incised meanders: within a corridor either side of the old valley line the floor is levelled to the line's
+        # height and a meander-scale wander steers the flow, so the new course winds inside its valley
+        _, A0, zf0, _ = route(z, sea, dx)
+        line = lime & ~sea & (A0 >= g["a_start_m2"])
+        if line.any():
+            dv, (iy, ix) = ndi.distance_transform_edt(~line, return_indices=True)
+            cw = g["corridor_wander_m"] * fabric.warped_noise(X, Y, g["corridor_wl_m"], salt + 7, 2)
+            inside = lime & (dv * dx < g["corridor_m"])
+            zroute = np.where(inside, np.minimum(zf0[iy, ix], z) + cw, zroute)
+    recv, A, zf, dist = route(zroute, sea, dx)
     order = np.argsort(zf, axis=None, kind="stable")              # downstream first
     ch = (lime & ~sea & (A >= g["a_start_m2"])).ravel()
     zfl = np.full(z.size, np.inf)
     zr = z.ravel()
     dr = dist.ravel()
     Ar = A.ravel()
+    chi = np.zeros(z.size)
+    net = np.full(z.size, -1, np.int64)
+    nbase = np.zeros(z.size)
     for i in order:                                            # the floor rises from the base along the tree
         r = recv[i]
         if not ch[i]:
             continue
-        base = zfl[r] if (r >= 0 and np.isfinite(zfl[r])) else low
+        if r >= 0 and np.isfinite(zfl[r]):
+            base = zfl[r]
+        elif c.get("base") == "exit":
+            base = min(zf.ravel()[r], zr[r]) if r >= 0 else zr[i]   # where it leaves the limestone (or the tile): kept
+        else:
+            base = low
         zfl[i] = base + g["ks"] * Ar[i] ** (-g["theta"]) * max(dr[i], dx)
+        if g.get("fit"):
+            st = r >= 0 and np.isfinite(zfl[r])
+            chi[i] = (chi[r] if st else 0.0) + Ar[i] ** (-g["theta"]) * max(dr[i], dx)
+            net[i] = net[r] if st else i
+            if not st:
+                nbase[i] = base
+    if g.get("fit"):
+        # each network's steepness fitted so its steady-state (concave) profile meets the ground at its channel heads
+        # (the chi method of river-profile studies): the cut tapers to nothing at the heads and at the exit
+        on = np.isfinite(zfl)
+        donors = np.zeros(z.size, np.int64)
+        np.add.at(donors, recv[on & (recv >= 0)], 1)
+        heads = on & (donors == 0)
+        ksn = {}
+        for n_ in np.unique(net[heads]):
+            hh = heads & (net == n_)
+            ksn[n_] = float(np.median((zr[hh] - nbase[n_]) / np.maximum(chi[hh], 1e-9)))
+        for n_, k in ksn.items():
+            m = on & (net == n_)
+            zfl[m] = nbase[n_] + max(k, 0.0) * chi[m]
+        taper = np.clip(np.log10(np.maximum(Ar, 1.0) / g["a_start_m2"]) / g.get("taper_decades", 1.0), 0, 1)
+        zfl = np.where(on, zr - np.clip(zr - zfl, 0, None) * taper, zfl)
     zfl = zfl.reshape(z.shape)
     chm = ch.reshape(z.shape) & (zfl < z)
     z = np.where(chm, zfl, z)
@@ -133,20 +175,23 @@ def backfill(h0, z, lime, ch, dx, c, sea0):
     return out, fill
 
 
-def apply(d, c=None, log=print):
+def apply(d, c=None, log=print, names=None):
     c = c or fabric.load_cfg()["canyons"]
     t0 = time.time()
     h = d["h"].astype(np.float64)
     dx = float(d["dx"])
     ny, nx = h.shape
     X, Y = np.meshgrid(float(d["x0"]) + (np.arange(nx) + 0.5) * dx, float(d["z0"]) + (np.arange(ny) + 0.5) * dx)
-    names = list(yaml.safe_load(open(ROOT / "config" / "planet.yaml"))["rock"]["units"])
+    names = names or list(yaml.safe_load(open(ROOT / "config" / "planet.yaml"))["rock"]["units"])
     lime = np.isin(d["units"], [names.index(n) for n in c["rocks"] if n in names])
     lime = ndi.binary_closing(ndi.maximum_filter(lime, 5), iterations=2)
     sea0 = d["ocean"].astype(bool)
     lime = lime & (h > c["low_sea_m"])
     z, ch = (graded if c.get("mode") == "graded" else cut)(h, lime, sea0, dx, X, Y, c, log)
-    out, fill = backfill(h, z, lime, ch, dx, c, sea0)
+    if c["backfill"].get("enabled", True):
+        out, fill = backfill(h, z, lime, ch, dx, c, sea0)
+    else:
+        out, fill = z, np.zeros(h.shape, bool)
     # nothing above the ground before; today's land that was not limestone untouched
     out = np.where(lime, np.minimum(out, h), h)
     stats = dict(seconds=round(time.time() - t0, 1), lime_km2=round(float((lime & ~sea0).sum() * dx * dx / 1e6), 2),
@@ -154,17 +199,41 @@ def apply(d, c=None, log=print):
     return out.astype(np.float32), dict(cut=(h - z).astype(np.float32), fill=fill), stats
 
 
-def run_file(src, dst=None, log=print):
+def on_tile(h, sed, ocean, w, W, box, dx, icerec, stats=None, log=print, profile="dry_inland"):
+    """The hook form a region pass calls (the East session's finish block: after the crater, before karst): the
+    tile's ground and cover in, the canyon cut out. Loose cover goes first where the ground is cut, then bedrock."""
+    from sim.transfer import unit_names
+    c = merged(fabric.load_cfg()["canyons"], profile)
+    d = dict(h=h, dx=np.array(dx), x0=np.array(float(box[0])), z0=np.array(float(box[2])),
+             units=w.rock(h - sed), ocean=np.asarray(ocean, bool))
+    out, f, st = apply(d, c, log, names=unit_names(W.l0, w))
+    cut = np.clip(h - out, 0, None)
+    sed = np.clip(sed - cut, 0, None).astype(sed.dtype)
+    if stats is not None:
+        stats["canyons"] = st
+    log(f"  canyons ({profile}): {json.dumps(st)}")
+    return out.astype(np.float64), sed, {**icerec, "canyon_cut": f["cut"]}
+
+
+def merged(c, profile=None):
+    """The canyons settings with a named profile laid over them (nested dicts merged key by key)."""
+    def lay(a, b):
+        return {k: lay(a[k], v) if isinstance(v, dict) and isinstance(a.get(k), dict) else v for k, v in {**a, **b}.items()}
+    c = {k: v for k, v in c.items() if k != "profiles"} if not profile else lay(c, c["profiles"][profile])
+    return c
+
+
+def run_file(src, dst=None, log=print, profile=None):
     d = dict(np.load(src))
-    c = fabric.load_cfg()
-    out, f, stats = apply(d, c["canyons"], log)
+    c = merged(fabric.load_cfg()["canyons"], profile)
+    out, f, stats = apply(d, c, log)
     d["h_before_canyons"] = d["h"]
     d["h"] = out
     d["ocean"] = d["ocean"] | (out <= 0) & (d["h_before_canyons"] <= 0.5) | ((out <= -0.5) & ~d["ocean"])
     if "surf" in d:
         d["surf"] = np.maximum(d["surf"], out).astype(np.float32)
     d["canyon_cut"] = f["cut"]
-    dst = Path(dst) if dst else fabric.OUT / (Path(src).stem + "_canyons.npz")
+    dst = Path(dst) if dst else fabric.OUT / (Path(src).stem + "_canyons" + (f"_{profile}" if profile else "") + ".npz")
     dst.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(dst, **d)
     dst.with_suffix(".json").write_text(json.dumps(stats, indent=1))
@@ -173,4 +242,10 @@ def run_file(src, dst=None, log=print):
 
 
 if __name__ == "__main__":
-    run_file(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    a = sys.argv[1:]
+    prof = None
+    if "--profile" in a:
+        i = a.index("--profile")
+        prof = a[i + 1]
+        del a[i: i + 2]
+    run_file(a[0], a[1] if len(a) > 1 else None, profile=prof)

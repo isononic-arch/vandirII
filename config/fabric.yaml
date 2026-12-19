@@ -215,3 +215,18 @@ canyons:                        # limestone canyons cut at a low sea and backfil
     cala_depth_m: 15            # floors cut this far below today's sea within cala_len_m of the shore stay drowned (calas)
     cala_len_m: 500
     cala_fill_m: 6              # with this much sand in them
+  profiles:                     # named overrides of the settings above, for `python3 -m sim.canyons TILE --profile NAME`
+    dry_inland:                 # dry inland limestone gorges (Sierra de Guara, Gador, Espuna): no sea in the story; each
+                                # ... channel is graded from where it leaves the limestone (the trunk valley it joins)
+      base: exit                # exit: the receiver's ground where the channel leaves limestone; lowsea: low_sea_m
+      low_sea_m: -1000          # no lowstand shelf on an inland tile
+      wall_deg: 60              # Guara and Espuna walls: slope p90 33 to 41 at 8 m, slot floors one or two cells wide
+      graded:
+        floor_m: [8, 30]        # real floor width median 8 m, p75 8 to 24 m
+        fit: true               # try 2: each network's steepness fitted to meet the ground at its heads (chi method)
+        taper_decades: 1.0      # ... and the cut grows from nothing at the channel start to full at 10 x that area
+        corridor_m: 150         # try 2: incised meanders, the course free to wind this far either side of the old line
+        corridor_wander_m: 40   # ... steered by a wander this tall (never added to the ground)
+        corridor_wl_m: 500      # ... at this wavelength: real incised meanders in Guara and Espuna, 400 to 800 m
+      backfill:
+        enabled: false          # no sea rise to drown the floors; dry floods keep them as bare gravel

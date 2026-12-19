@@ -271,6 +271,40 @@ mouth and cove measures do not apply):
 Dry gorges are twice as steep, twice to three times as deep and far narrower in the floor than the wet coastal
 barrancs of Menorca and Mallorca: slot floors one or two cells wide, winding about as much (1.25 to 1.33).
 
+### East's dry limestone gorge: two tries, STOPPED (PROPOSAL)
+
+The lead's task of 19 December (20:45): try the canyon step where catchments are big enough, East first. On the 64 m
+map, East has exactly one limestone valley the size of the real dry gorges: 3 km of channel at x 27.8 to 30.0,
+y 7.6 to 9.7 km, draining 9 to 16 km2, 75 % limestone, dry (rain 0.32), 137 m of relief within 1 km. East confirmed
+it as their only one. Elsewhere in East, channels that drain 9 km2 or more cross limestone for only 23 km in total,
+mostly with under 30 % limestone upstream. Tile: box 24,32,4,12, built with East's `sim.east8` at their commit 16def3f
+(code identical to 34b92a9). The step runs inside East's finish block, after the crater and before karst, as East asked.
+It is `sim.canyons.on_tile`, profile `dry_inland`: no sea in the story, and each channel is graded from where it
+leaves the limestone. Cost: 14 to 18 s for the step on 8 x 8 km; the whole tile builds in about 20 minutes.
+
+Measured along the cut gorge (the cells within 100 m of a cut of 5 m or more), against the three dry gorge landscapes:
+
+| | gorge depth m | floor m (median, p75) | sinuosity | 5 km window: slope p90, plateau median |
+|---|---|---|---|---|
+| real (Guara, Gádor, Espuña) | 110 to 155 | 8, 8 to 24 | 1.25 to 1.33 | 32 to 41, 18 to 25 |
+| ours before | 74 | 8, 16 | 1.10 | 22.1, 12.9 |
+| try 1: fixed steady grade (1.3 % at 10 km2) from the exit | 163 (max cut 242) | 8, 40 | 1.10 | 30.9, 12.9 |
+| try 2: steepness fitted to meet the ground at the heads (chi method), course free to wind 150 m either side | 136 (max cut 116) | 8, 32 | 1.15 | 23.8, 12.9 |
+
+1. Try 1. A fixed steady-state grade lies far below a valley that falls 9 % on the 64 m map. The result is
+   flat-bottomed trenches up to 240 m deep that end in blunt walls at every channel head.
+2. Try 2. The depth and floor come right along the gorge (`pictures/east_gorge_iso_vs_real.jpg`, beside Guara,
+   Espuña and Gádor at one scale), but it reads wrong:
+   - It is one sheer slot with walls at the 60° cap, and its course jogs at grid angles.
+   - The main stem still ends in a deep, blunt head.
+   - It is cut into a smooth hillside. Real dry gorge country is dissected everywhere around its gorges (window slope
+     p90 32 to 41 against 24, plateau 18 to 25 against 13), so the gorge alone does not make the landscape.
+
+Why, as far as measured: the gap that makes the picture look wrong is in the ground between the gorges. That ground
+belongs to East's texture step and to the 64 m relief, not to a canyon step. Also, East has only this one valley of
+gorge size, so the step would show in one place. The code stays, off by default (`region.east_canyons` exists only in
+my trial worktree, not in any committed builder), as the record.
+
 ## Do tiles agree?
 
 `python3 -m studies.fabric.seam TILE.npz OVERLAP_KM MARGIN_KM` runs the fabric on two overlapping windows of one tile
