@@ -46,6 +46,13 @@ PLACES = [
          note="Mallorca's south-east coast near Cala d'Or and Santanyi: calas at the mouths of torrents, IGN 5 m"),
     dict(name="malta_wied", src="tz", lat=35.835, lon=14.445, km=8, rock="limestone", kind="limestone canyons",
          note="Malta's south-east: wieds (Wied iz-Zurrieq, Wied Babu) through Upper Coralline and Globigerina limestone; terrarium only (coarse)"),
+    # dry limestone gorges and ramblas
+    dict(name="guara", src="ign", lat=42.275, lon=-0.075, km=8, rock="limestone", kind="limestone canyons",
+         note="Sierra de Guara, Huesca: the Mascun and Formiga canyons in Eocene limestone, IGN 5 m"),
+    dict(name="gador", src="ign", lat=36.885, lon=-2.640, km=8, rock="limestone", kind="limestone canyons",
+         note="Sierra de Gador's southern flank, Almeria: dry barrancos in Triassic limestone and dolomite, IGN 5 m"),
+    dict(name="espuna", src="ign", lat=37.885, lon=-1.540, km=8, rock="limestone", kind="limestone canyons",
+         note="Sierra Espuna's southern ramblas and gorges, Murcia: limestone and dolomite, IGN 5 m"),
     # New Zealand fjords (LINZ 8 m via terrarium)
     dict(name="milford", src="tz", lat=-44.615, lon=167.880, km=4, rock="granite", kind="fjord wall",
          note="Milford Sound under Mitre Peak: diorite and gneiss"),

@@ -257,6 +257,20 @@ land, domed, with its own largest catchments at 2.7 and 2.2 km2: its drainage ca
 the 8 m step does. Long barrancs need a bigger, tilted platform: a 64 m design question (the island's size and shape,
 `middle_south` in `config/planet.yaml`) for Nick's batch, not an 8 m one. The code stays, switched off, as the record.
 
+### Dry limestone gorges inland (yardsticks for the East trial)
+
+Three dry, inland limestone gorge landscapes from Spain's IGN 5 m model, read at 8 m (8 km squares, no sea, so the
+mouth and cove measures do not apply):
+
+| place | slope p90 | plateau median | gorge depth m | floor width m (median, p75) | sinuosity |
+|---|---|---|---|---|---|
+| Sierra de Guara canyons (Huesca) | 41.1 | 24.9 | 155 | 8, 24 | 1.25 |
+| Sierra de Gádor ramblas (Almería) | 32.0 | 17.9 | 115 | 8, 8 | 1.33 |
+| Sierra Espuña (Murcia) | 33.4 | 22.3 | 110 | 8, 16 | 1.26 |
+
+Dry gorges are twice as steep, twice to three times as deep and far narrower in the floor than the wet coastal
+barrancs of Menorca and Mallorca: slot floors one or two cells wide, winding about as much (1.25 to 1.33).
+
 ## Do tiles agree?
 
 `python3 -m studies.fabric.seam TILE.npz OVERLAP_KM MARGIN_KM` runs the fabric on two overlapping windows of one tile
