@@ -377,7 +377,8 @@ composed outputs keep the agreed values). One line per stage:
 | Ice today | one 0.29 km2 glacier, 1.34 km2 of lasting snow | 0.5 km2 and 0.5 km2 | |
 
 - **Lakes, fixed** (the lead, 19 December). Young volcanic rock is porous. `tile8.py` (`drain_ponds`, config
-  `ponds` in `config/cold_island.yaml`) applies the islands session's rule as accepted for the ring and New Vincentia:
+  `ponds` in `config/cold_island.yaml`) calls the shared rule in `sim/ponds.py` (agreed with the islands session;
+  same cell for cell as their inline rule, `tests/test_ponds.py`; same 7 lakes here as before). It applies the islands session's rule as accepted for the ring and New Vincentia:
   ponds on basalt, tuff or ash higher than 20 m drain unless they are named crater lakes. Added for this island:
   - pools under 2,000 m2 drain at any height (shore rock pools);
   - at most two coastal lagoons of 0.02 km2 or more stay;
