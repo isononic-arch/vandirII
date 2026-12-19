@@ -1,0 +1,110 @@
+"""Pictures of the 8 m coast pass (PROPOSAL). Every picture carries the word PROPOSAL.
+
+    python3 -m studies.coast8.pictures TILE_coast.npz OUTDIR [x0,x1,y0,y1 ...]   # world km windows; default: whole tile
+
+Writes for each window: the shore classes over the ground (after), the ground before and after side by side, and the
+wave exposure. JPG under 400 KB.
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.colors import LightSource, ListedColormap
+
+from sim import coast as CO
+
+
+def shade(h, dx):
+    ls = LightSource(azdeg=315, altdeg=40)
+    return ls.hillshade(np.asarray(h, np.float64), vert_exag=2.0, dx=dx, dy=dx)
+
+
+def land_rgb(h, ocean, dx):
+    hs = shade(h, dx)
+    land = plt.get_cmap("gist_earth")(np.clip(0.35 + np.asarray(h) / 900.0, 0.35, 1.0))[..., :3]
+    sea = plt.get_cmap("Blues_r")(np.clip(0.2 + (-np.asarray(h)) / 60.0, 0, 0.75))[..., :3]
+    rgb = np.where(ocean[..., None], sea, land * (0.45 + 0.55 * hs[..., None]))
+    return rgb
+
+
+def window(d, box_km):
+    dx = float(d["dx"])
+    x0, z0 = float(d["x0"]), float(d["z0"])
+    ny, nx = d["h"].shape
+    if box_km is None:
+        return slice(0, ny), slice(0, nx), (x0 / 1000, (x0 + nx * dx) / 1000, (z0 + ny * dx) / 1000, z0 / 1000)
+    a, b, c, e = box_km
+    cs = slice(max(int((a * 1000 - x0) / dx), 0), min(int((b * 1000 - x0) / dx), nx))
+    rs = slice(max(int((c * 1000 - z0) / dx), 0), min(int((e * 1000 - z0) / dx), ny))
+    return rs, cs, (a, b, e, c)
+
+
+def save(fig, path):
+    fig.savefig(path, dpi=110, pil_kwargs=dict(quality=82, optimize=True))
+    plt.close(fig)
+    if path.stat().st_size > 400_000:
+        from PIL import Image
+        im = Image.open(path)
+        q = 70
+        while path.stat().st_size > 400_000 and q > 30:
+            im.save(path, quality=q, optimize=True)
+            q -= 8
+
+
+def make(path, outdir, boxes):
+    d = np.load(path, allow_pickle=True)
+    outdir = Path(outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    dx = float(d["dx"])
+    names = list(CO.CLASSES)
+    cmap = ListedColormap([CO.COLOURS[n] for n in names])
+    for bi, box in enumerate(boxes or [None]):
+        rs, cs, ext = window(d, box)
+        h1, o1 = d["h"][rs, cs], d["ocean"][rs, cs]
+        h0, o0 = d["h_before_coast"][rs, cs], d["ocean_before_coast"][rs, cs]
+        tag = "tile" if box is None else f"{box[0]:g}_{box[2]:g}"
+        # before and after
+        fig, ax = plt.subplots(1, 2, figsize=(15, 7.6))
+        for a, hh, oo, t in ((ax[0], h0, o0, "8 m ground before the coast pass"), (ax[1], h1, o1, "after (PROPOSAL)")):
+            a.imshow(land_rgb(hh, oo, dx), extent=ext, interpolation="nearest")
+            a.set_title(t)
+            a.set_xlabel("km east")
+        ax[0].set_ylabel("km south")
+        fig.suptitle(f"PROPOSAL: West's coast at 8 m, before and after ({Path(path).name})")
+        fig.tight_layout()
+        save(fig, outdir / f"before_after_{tag}.jpg")
+        # classes
+        cls = d["coast_class"][rs, cs].astype(float)
+        cls[cls == 255] = np.nan
+        fig, ax = plt.subplots(figsize=(11, 10))
+        ax.imshow(land_rgb(h1, o1, dx) * 0.85 + 0.15, extent=ext, interpolation="nearest")
+        ax.imshow(np.ma.masked_invalid(cls), cmap=cmap, vmin=-0.5, vmax=len(names) - 0.5, extent=ext, interpolation="nearest")
+        present = sorted(set(int(v) for v in np.unique(cls[np.isfinite(cls)])))
+        hand = [plt.Rectangle((0, 0), 1, 1, color=CO.COLOURS[names[i]]) for i in present]
+        ax.legend(hand, [CO.LABELS[names[i]] for i in present], loc="lower left", fontsize=8, framealpha=0.85)
+        ax.set_title("PROPOSAL: shore class at 8 m (the block writer's input)")
+        save(fig, outdir / f"classes_{tag}.jpg")
+        # exposure
+        if "wave_power_kw" in d.files:
+            P = d["wave_power_kw"][rs, cs].astype(np.float32)
+            near = np.isfinite(cls)
+            fig, ax = plt.subplots(figsize=(11, 10))
+            ax.imshow(land_rgb(h1, o1, dx) * 0.6 + 0.4, extent=ext, interpolation="nearest")
+            im = ax.imshow(np.ma.masked_where(~near, np.log10(np.maximum(P, 0.01))), cmap="magma", vmin=-1, vmax=2,
+                           extent=ext, interpolation="nearest")
+            cb = plt.colorbar(im, ax=ax, shrink=0.7)
+            cb.set_label("mean wave power, log10 kW per m of crest (Oregon's open coast about 1.5)")
+            ax.set_title("PROPOSAL: wave exposure at the shore, from fetch over the whole map's sea and the 8 m shoreline")
+            save(fig, outdir / f"exposure_{tag}.jpg")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    boxes = [tuple(float(v) for v in s.split(",")) for s in a[2:]]
+    make(a[0], a[1], boxes)

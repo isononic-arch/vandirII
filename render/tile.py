@@ -267,6 +267,10 @@ def build_context(cfg, paths, log=print):
     for k in ("h", "sed", "q", "runoff", "surf"):
         ctx[k] = T[k][sl].astype(np.float32)
     ctx["ocean"] = T["ocean"][sl]
+    if "coast_class" in T.files:                        # a tile from the 8 m coast pass (sim/coast_fine.py)
+        ctx["coast8"] = dict(cls=T["coast_class"][sl], names=[str(n) for n in T["coast_class_names"]],
+                             beach_w=T["coast_beach_width_m"][sl].astype(np.float32),
+                             tide=float(np.nanmax(T["coast_tide_range"][sl].astype(np.float32))))
     ctx["units"] = T["units"][sl]
     ctx["lake"] = T["riv_lake"][sl]
     ctx["rivcls"] = T["riv_class"][sl]
@@ -478,6 +482,16 @@ def _surface_inputs(ctx, cfg, paths, log):
     bw = C["beach_width_m"][r0:r1, c0:c1].astype(np.float32)
     ctx["beach_w"] = _resample64(np.nan_to_num(bw), sub, x0, z0, ny, nx)
     ctx["tide_range"] = float(np.nanmax(C["tide_range_spring"][r0:r1, c0:c1]))
+    c8 = ctx.pop("coast8", None)
+    if c8 is not None:                                  # the 8 m coast pass's own classes win over the 64 m ones
+        cls8 = c8["cls"]
+        if (cls8 != 255).any():
+            _, (ir, ic) = ndi.distance_transform_edt(cls8 == 255, return_indices=True)
+            cls8 = cls8[ir, ic]
+        ctx["coast"], ctx["coast_names"] = cls8.astype(np.uint8), c8["names"]
+        ctx["beach_w"] = c8["beach_w"]
+        ctx["tide_range"] = c8["tide"]
+        ctx["surface_source"] += "; coast classes from the 8 m coast pass"
     log(f"surface inputs: {ctx['surface_source']}")
 
 

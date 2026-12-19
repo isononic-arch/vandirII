@@ -1,0 +1,88 @@
+# The coast at 8 m (sim/coast_fine.py). PROPOSAL, 19 December 2026 (iteration 3 of ITERATION_PLAN.md).
+# Acts only on 8 m tiles; the 64 m whole map and its coast (config/coast.yaml) are not read differently.
+# Heights are metres above mean sea level, lengths metres. R is the spring tidal range at the shore (from the tide
+# solve, out/coast/coast_64.npz). Real yardsticks behind each number are in studies/coast8/README.md; "(memory)"
+# marks figures from the build session's own knowledge, not measured here.
+
+waves:
+  cell_m: 32                 # rays are cast on this grid: the whole map's sea at 64 m with the tile's own sea laid in
+  normal_smooth_m: 250       # the shore's direction is read over this distance (the 64 m pass uses 600 m)
+  # the wind, swell, growth and drift formulas and their settings are config/coast.yaml `waves`, unchanged
+
+tide:
+  mhw_share: 0.38            # mean high water above mean sea level, as a share of the spring range (M2 = 0.75 of M2+S2 at s2_ratio 0.33)
+  mhws_share: 0.5            # mean high water springs: half the spring range
+
+classes:
+  smooth_m: 60               # the coast type shares are smoothed along the shore over this distance before the dominant one is picked
+
+cliff:
+  reach_m: 64                # the cliff top is the highest ground within this distance of the shore
+  face_deg: {hard: 70, soft: 45}   # face angle (Oregon basalt and the Olympic sea stacks near vertical; Kalaloch's till bluffs 32 to 40 on 8 m lidar)
+  min_top_m: 6               # lower shores are not cliffed
+  min_share: 0.35            # cliff share (hard + soft) at which the face is built
+  valley_ratio: 0.35         # ground lower than this share of the cliff top is a valley mouth: left open
+  stream_q_m3s: 0.05         # and so is any cell carrying this much water
+
+platform:
+  width_m: {hard: [20, 140], soft: [60, 260]}   # sheltered to exposed (Sunamura; Cape Perpetua's basalt benches 100 to 400 m)
+  max_fill_m: 6              # deeper water at the cliff foot: a plunging cliff, no platform
+  outer_drop: 0.08           # gradient of the step from the platform's edge down to the old floor
+
+stacks:
+  min_share: 0.25            # stacks share (jointed hard cliff under big storm waves) at which stacks may stand
+  per_km: 6                  # stacks per km of such shore at full share (the Olympic coast's Point of Arches: many)
+  radius_m: [5, 14]
+  height_share: [0.35, 0.9]  # of the cliff top behind
+
+beach:
+  min_share: 0.3             # sand + shingle share at which a beach is built
+  face_slope: {sand_exposed: 0.025, sand_sheltered: 0.07, shingle: 0.12}   # tan(beta): dissipative Oregon beaches 1:40 to 1:50; Chesil 1:8 (memory)
+  berm_runup: 0.55           # berm crest above spring high water, as a share of the mean wave height (plus the floor below)
+  berm_min_m: 0.6
+  storm_ridge_m: 0.8         # a storm ridge this much above the berm at the back of the dry beach, on exposed shores
+  dry_width_m: [10, 70]      # dry beach behind the berm crest, sheltered to exposed
+  dean_a: {sand: 0.10, shingle: 0.25}   # Dean profile depth = A x^(2/3) (A in m^1/3: fine sand 0.08 to 0.12, gravel 0.2 to 0.3)
+  closure_hs: 6.0            # closure depth about this many mean wave heights (Hallermeier, simplified)
+  max_cut_m: 4               # ground higher than the profile by more than this is the toe of a bluff: kept
+  max_fill_m: 3
+
+flats:
+  min_range_m: 1.5           # the 64 m recipe's tidal-flat range floor
+  slope: [0.0007, 0.004]     # flat gradient: macrotidal Wash and Fundy arms near 1:1000; small bays steeper (memory)
+  convex: 0.7                # z = MLW share ... shape exponent of the flat profile (tide-dominated flats are convex up)
+  max_fill_m: 4              # flats fill shallow water only; deeper water stays (channels)
+  max_width_m: 3000
+  scour_speed_ms: 1.0        # no mud where the spring current is this fast
+  marsh_tol_m: 1.0           # land up to spring high water plus this, near a flat shore, becomes salt marsh
+  marsh_reach_m: 600
+  creek_area_km2: 0.01       # tidal creeks start at this catchment on the flat and marsh
+  creek_depth: [0.8, 0.35]   # depth m = a * (area km2 / 0.01)^b, capped at the low-water level
+  creek_noise_m: 0.25        # world-keyed roughness on the flat before routing, so creeks wander
+
+spits:
+  min_drift_m3yr: 4000       # net longshore drift to feed a spit (Dungeness gets about 10^4 to 10^5 m3/yr; memory)
+  probe_m: 240               # the shore 'falls away' if the ground this far down-drift is water further than ...
+  away_m: 120                # ... this from land
+  age_yr: 6000               # years of drift since the sea came near its present level
+  trap: 0.5                  # share of the drift the spit keeps
+  width_m: [50, 140]         # crest width, young tip to old root
+  max_depth_m: 12            # a spit stops where the water ahead is deeper
+  max_area_km2: 2.0          # Nick's limit for new land
+  max_len_m: 5000
+  spacing_m: 2000           # one spit per this length of shore: the strongest site wins
+  scour_speed_ms: 0.8       # no spit grows into water with a spring current this fast
+  inlet_m: 200               # a spit stops this short of other land: the tide keeps an inlet open
+  recurve_share: 0.2         # the last share of its length hooks landward
+  recurve_deg: 70
+
+tombolo:
+  island_km2: [0.002, 2.0]
+  max_gap_m: 1500
+  ratio: 1.0                 # gap / island width below this: tombolo; below salient_ratio: a salient only (Sunamura and Mizuno 1987, memory)
+  salient_ratio: 2.0
+  max_depth_m: 8
+  width_m: 60
+
+out:
+  dir: coast8
