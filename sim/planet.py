@@ -195,7 +195,8 @@ def run(levels=None, log=print, box=None, tag=None, checkpoint=None):
         t0 = time.time()
         p, t, _ = climate(h, dx, w.lat, regions=w.land_id, pad_km=pad, origin=(w.x0, w.z0), **ccfg)
         if (cfg.get("climate_proposal") or {}).get("enabled") and cfg["climate_proposal"].get("ice_keeps_old_temperature", True):
-            t = surface_temperature(h, dx, w.lat)                # the ice ages keep the air they were tuned on (studies/climate/README.md)
+            t = surface_temperature(h, dx, w.lat, cold_seas=ccfg.get("cold_seas"), origin=(w.x0, w.z0))   # the ice ages keep the air they
+                                                                # were tuned on (studies/climate/README.md); a cold sea (PROPOSAL) still counts
         g = ice.carve_planet(dict(h=h, sed=sed, rain=p, temp=t, lat=w.lat, units=w.rock(h - sed), dx=dx, x0=w.x0, z0=w.z0), cfg)
         changed = carved = g["h"] != h.astype(np.float32)
         # Skerries and moraine are not beach sand, so the shoreline step leaves alone what the ice covered. (The ice step

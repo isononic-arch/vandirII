@@ -1793,6 +1793,7 @@ run:
     outer_ring: [-38, 46, 28, 108]     # the outer ring's east and south (PROPOSAL)
     ring_west: [-102, -74, 52, 82]     # the outer ring west of South (PROPOSAL)
     middle_isles: [-38, -8, -2, 52]     # the middle island of the inner sea (PROPOSAL; the northern one was removed on 18 December)
+    cold_island: [-121, -100, -96, -72]  # the cold north-west island (PROPOSAL, studies/layout/cold_island; switch CI_PROPOSAL, off)
   base_level_m: -30               # the long-term average sea level the rivers cut down to; today's sea drowns their lower valleys
   kept_long: 0.06                 # share of river sand kept at the mouth during the long run (provinces scale it by kept_share)
   levels:                         # cell size in m, years per step, steps
