@@ -69,11 +69,22 @@ def karst(h, sed, ocean, w, W, box, dx, icerec, stats=None, log=print):
     runoff = co.fine(W.l0["runoff"].astype(np.float64), 1) * w.runoff_share
     area64 = np.clip(co.fine(W.l0["q"].astype(np.float64), 1), 0, None) / np.maximum(runoff, 0.05) / 1e6
     lime8_now = (np.isin(w.rock(h - sed), lime_ids) & east).astype(np.float64)
+    # no karst on the crater: its walls and floor are fresh breccia and its ejecta blanket is young rubble (Meteor
+    # Crater sits on Kaibab limestone, yet neither it nor its apron holds a doline)
+    young = np.zeros(h.shape, bool)
+    if "east_crater" in icerec:
+        young |= np.asarray(icerec["east_crater"], bool)
+    if "east_ejecta" in icerec:
+        young |= np.asarray(icerec["east_ejecta"], np.float64) > 0.5
+    if young.any():
+        young = ndi.binary_dilation(young, iterations=int(round(40.0 / dx)))
+        lime8_now = np.where(young, 0.0, lime8_now)
     dens = ks.doline_density(np.minimum(lime64, ndi.gaussian_filter(lime8_now, 16.0 / dx)), slope, rain, area64)   # 8 m rock too
+    dens = np.where(young, 0.0, dens)
     xs, zs, dd, dep = ks.place_dolines(dens, float(box[0]), float(box[2]), dx)
     h, sed, dol = ks.carve_bowls(h, sed, float(box[0]), float(box[2]), dx, xs, zs, dd, dep)
     # streams sinking at the limestone contact, read on the 8 m rock and the 8 m drainage
-    lime8 = (np.isin(w.rock(h - sed), lime_ids) & east).astype(np.float64)
+    lime8 = (np.isin(w.rock(h - sed), lime_ids) & east & ~young).astype(np.float64)
     A, recv = tr.drainage_area(h, ocean, dx, _origin(w, W, dx))
     h, sed, ponor, dry = ks.sinking_streams(h, sed, lime8, (A, recv), runoff, dx)
     pol, found = ks.poljes(h, lime8, ocean, dx)
