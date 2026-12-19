@@ -96,6 +96,8 @@ bearings. Real ground: diagonal over axis 0.79 to 1.25, straight 0.0 to 1.4 %.
 | East iso + warp 100 m, 0.4-4 km | 6.07 | 7.70 | 6.10 | 3.13 | 4.7 % | 0 | -0.6 % | 9.2 / 16.1 |
 | **East iso + warp 60 m, 0.35-3 km, beta 3** | 5.84 | 6.74 | 4.26 | 1.77 | **2.7 %** | 0 | -0.6 % | 9.3 / 16.3 |
 | East iso + corridor | 3.32 | 3.53 | 1.84 | 3.14 | 13.0 % | 0 | -0.6 % | 8.6 / 13.8 |
+| East iso + warp 60 m (0.4-3 km) + corridor | 6.62 | 5.90 | 2.28 | 1.83 | 9.5 % | 0 | -0.6 % | 8.7 / 14.1 |
+| **East iso + warp 0.35-3 km + jiggle** | 4.60 | 5.36 | 4.20 | 1.80 | **0.9 %** (control 0.8 %) | 0 | -0.6 % | 9.3 / 17.0 |
 | West base (options off) | 0.75 | 0.71 | 0.73 | 1.04 | 3.0 % | | +0.7, +0.7 % | 19.8 / 42.4 |
 | West re-roll (base, failure noise 0.15 -> 0.1501) | 0.74 | 0.73 | 0.74 | 1.07 | 3.3 % | +0.09 % | +0.6, +0.7 % | 19.8 / 42.4 |
 | **West iso creep** | 1.05 | 0.84 | 0.92 | 0.90 | 3.0 % | +0.16 % | +0.8, +0.7 % | 18.9 / 41.2 |
@@ -118,7 +120,11 @@ What the numbers say:
   - The warp bends the long runs. The warp with more short waves (0.35 to 3 km, beta 3) cuts straight valleys from
     17.4 % to 2.7 % and the 256 to 640 m band from 3.45 to 1.77.
   - The corridor softens the creases, so the short bands fall, but it bends little and flattens slopes.
-- **Not fixed: East's short bands (40 to 160 m) stay at 4 to 7.** Their power is a sharp X in the spectrum: long,
+- **The jiggle** (`region.grain.jiggle`) is a world-keyed shift of the ground itself at the first refinement step (32 m
+  cells): 20 m spread over 0.15 to 0.6 km, with the warp's fades. Without it, the 8 m kernel cuts perfectly straight
+  one-cell slots, 0.5 to 1 km long, exactly along the 64 m map's small diagonal channels. With the warp it brings
+  straight valleys on grid bearings to 0.9 %, inside the real 0 to 1.4 %.
+- **Not fixed: East's short bands (40 to 160 m) stay at 4 to 7** (4.6 / 5.4 with the jiggle). Their power is a sharp X in the spectrum: long,
   straight, sharp diagonal creases, crests and planar diagonal facets carried from the 64 m map (and its 256 m ripple).
   A shift on 64 m cells cannot bend them below about 300 m. The spectral ratio on one 6 km box also swings from run to
   run (the 100 m warp read 6.1 / 7.7 where the 60 m warp read 4.9 / 5.7), because a handful of big creases dominate it.
@@ -136,3 +142,8 @@ power at 160 to 640 m. The 8 m pass is pinned to that ground. A fix at 64 m woul
 - multiple-flow routing at 64 m for the valley-forming flows.
 
 Either changes the whole map and goes in Nick's batch. Nothing here is applied.
+
+## Whole map with this code
+
+`VANDIR_TAG=_graincode python3 -m sim.planet full`, then `python3 -m studies.planet.fingerprint
+out/planet/L0_64_graincode.npz`: **SAME as the agreed map** (19 December, 20:00 UTC).
