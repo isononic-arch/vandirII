@@ -129,7 +129,7 @@ class Source:
     def __init__(self, name, h=None, sea=None, dx=8.0):
         tc = CFG["transfer"]
         self.name = name
-        cache = CACHE / f"{name}.npz"
+        cache = CACHE / f"{name}_s{int(tc['split_sigma_m'])}.npz"      # the band depends on the split
         if h is None and cache.exists():
             d = np.load(cache)
             for k in ("fine", "theta", "slope", "rms", "centres"):

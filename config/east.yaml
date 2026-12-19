@@ -37,7 +37,10 @@ transfer:
     default: east_dry
     limestone: east_lime
     chalk: east_lime
-  split_sigma_m: 120          # the band under about 600 m is taken from the real places (relief.yaml split_sigma_m)
+  split_sigma_m: 55           # only the band under about 250 m is taken from the real places: gullies and hillside texture. At
+                              # 120 m (the fine-relief study's split, bands to 600 m) it erased the 64 m map's own side valleys
+                              # and laid unaligned real ones in their place: 82 % of 64 m channels stayed valley bottoms at 8 m
+                              # against 96 to 99.8 % in real places; 60 m gave 94.9 %, 50 m 95.7 % (studies/east/skeleton.py)
   aspect_sigma_m: 300         # regional downslope, from the 64 m ground smoothed at this sigma
   lattice_m: 1000             # patch centres on a world lattice this far apart
   ramp_m: 300                 # blend between neighbouring patches
@@ -46,8 +49,9 @@ transfer:
   amp_clip: [0.4, 2.5]        # limits of the amplitude rescale
   coast_taper_m: 60           # detail fades to nothing over this distance from the sea
   turn_jitter_deg: 25         # position-keyed turn added to the downslope match, so lattice rows do not all face one way
-  valley_km2: 2.0             # detail damped on 64 m valley floors from this drainage area (km2) ...
-  valley_keep: 0.5            # ... to this share at ten times it (wider damping left featureless smooth patches, tile 1)
+  valley_km2: 0.25            # detail damped on 64 m valley floors from this drainage area (km2) ...
+  valley_keep: 0.28           # ... to this share at ten times it, so the 64 m valleys stay valleys (with the 120 m split this
+                              # left featureless patches; with the shorter band it does not)
   unify_years: 20000          # the short unifying erosion pass (same kernel settings as the fine-relief study's A)
   unify_margin_km: 1.5        # the pass runs on the tile plus this, not on the whole 4 km margin (time, memory)
   lake_min_depth_m: 1.0e+9    # the clean-up after the pass fills every closed hollow: in 0.3 m of rain a hollow on shale fills
@@ -87,6 +91,12 @@ karst:
   blind_depth_m: 6.0          # the closed hollow at the swallow hole
   dry_valley_km2: 0.2         # valleys on limestone draining more than this, with no surface stream, are marked dry valleys
   polje_min_km2: 1.0          # a flat closed basin on limestone at least this large becomes a polje (none is forced)
+
+# ---------------------------------------------------------------- closed hollows in dry country (east8.dry_lakes)
+dry_lakes:
+  seep_m: 0.5                 # m/yr lost through the floor of a pond off limestone (clay floors leak less; gravel more)
+  min_pond_m2: 10000          # a hollow whose water balance cannot keep a hectare of standing water is a dry pan (clay or
+                              # salt floor, wet for days after storms), not a pond: the lead's review of tile 1
 
 # ---------------------------------------------------------------- the crater (Nick: "B for crater", 19 December)
 crater:

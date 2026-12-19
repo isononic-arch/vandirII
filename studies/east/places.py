@@ -23,10 +23,20 @@ PLACES = [
          note="Murcia badlands at Gebas, Spain: Miocene marl badlands below the Sierra Espuna, 0.3 m of rain"),
     dict(name="negev", kind="east_dry", role="yard", lat=30.86, lon=34.82,
          note="Negev highlands round Nahal Zin, Israel: chalk, marl and limestone, 0.09 m of rain"),
-    dict(name="diablo", kind="east_dry", role="yard", lat=37.10, lon=-121.30,
+    dict(name="diablo", kind="east_dry", role="yard", fine=True, lat=37.10, lon=-121.30,
          note="Diablo Range east of San Jose, California: sandstone and shale hills to 1,000 m, 0.4 to 0.6 m of rain"),
-    dict(name="john_day", kind="east_dry", role="yard", lat=44.62, lon=-120.05,
+    dict(name="john_day", kind="east_dry", role="yard", fine=True, lat=44.62, lon=-120.05,
          note="John Day country, eastern Oregon: soft tuff, mudstone and basalt-capped hills, 0.3 m of rain"),
+    # ---- dry soft-rock hills: yardsticks with 10 m data (USGS 3DEP), for the fine measures (the lead's review, 19 December:
+    # the Spanish and Negev data, 25 to 30 m, judge long waves only). Each is far from every source
+    dict(name="badlands_sd", kind="east_dry", role="yard", fine=True, lat=43.86, lon=-102.25,
+         note="Badlands of South Dakota by the Wall: soft mudstone and ash badlands, 0.4 m of rain"),
+    dict(name="painted_desert", kind="east_dry", role="yard", fine=True, lat=35.08, lon=-109.78,
+         note="Painted Desert, Arizona: Chinle mudstone badlands, 0.25 m of rain"),
+    dict(name="mecca_hills", kind="east_dry", role="yard", fine=True, lat=33.62, lon=-115.98,
+         note="Mecca Hills, California: folded sandstone and mudstone cut by dry washes, 0.08 m of rain"),
+    dict(name="book_cliffs", kind="east_dry", role="yard", fine=True, lat=39.10, lon=-110.40,
+         note="Mancos Shale badlands under the Book Cliffs near Woodside, Utah, 90 km from Caineville: 0.2 m of rain"),
     # ---- dry soft-rock hills: sources
     dict(name="temblor", kind="east_dry", role="src", lat=35.32, lon=-119.78,
          note="Temblor Range, California: folded shale and sandstone, 0.2 to 0.3 m of rain, gullied hills to 1,200 m"),

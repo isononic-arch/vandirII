@@ -94,3 +94,14 @@ def test_east_settings_load_as_numbers():
             assert not re.fullmatch(r"[-+]?[0-9.]+(e[-+]?[0-9]+)?", v), f"{path} = {v!r} loads as text"
 
     walk(tr.CFG)
+
+
+def test_strahler_orders_a_simple_tree():
+    """Two first-order streams join into a second-order one; a third first-order stream joining it keeps it second."""
+    from studies.east.skeleton import strahler
+    # cells 0,1 -> 2 ; 2 -> 4 ; 3 -> 4 ; 4 -> 5 (outlet)
+    rec = np.array([2, 2, 4, 4, 5, -1]).reshape(1, 6)
+    area = np.array([1, 1, 3, 1, 5, 6], float).reshape(1, 6)
+    order, counts, _ = strahler(rec, area, np.ones((1, 6), bool))
+    assert list(order.ravel()) == [1, 1, 2, 1, 2, 2]
+    assert counts[1] == 3 and counts[2] == 1

@@ -68,7 +68,8 @@ def karst(h, sed, ocean, w, W, box, dx, icerec, stats=None, log=print):
     rain = co.fine("rain", 1)
     runoff = co.fine(W.l0["runoff"].astype(np.float64), 1) * w.runoff_share
     area64 = np.clip(co.fine(W.l0["q"].astype(np.float64), 1), 0, None) / np.maximum(runoff, 0.05) / 1e6
-    dens = ks.doline_density(lime64, slope, rain, area64)
+    lime8_now = (np.isin(w.rock(h - sed), lime_ids) & east).astype(np.float64)
+    dens = ks.doline_density(np.minimum(lime64, ndi.gaussian_filter(lime8_now, 16.0 / dx)), slope, rain, area64)   # 8 m rock too
     xs, zs, dd, dep = ks.place_dolines(dens, float(box[0]), float(box[2]), dx)
     h, sed, dol = ks.carve_bowls(h, sed, float(box[0]), float(box[2]), dx, xs, zs, dd, dep)
     # streams sinking at the limestone contact, read on the 8 m rock and the 8 m drainage
@@ -125,6 +126,9 @@ def dry_lakes(h, surf, q, ocean, w, W, box, dx, icerec, stats=None, log=print):
     surf = np.array(surf, np.float64)
     kept_km2 = dried_km2 = lowered = 0.0
     crater_mask = icerec.get("east_crater")
+    dl = CFG["dry_lakes"]
+    survivors = []
+    pan = np.zeros(h.shape, bool)
     pond = np.zeros(h.shape, bool)
     c = CFG["crater"]
     for i, sl in enumerate(ndi.find_objects(lab), start=1):
@@ -140,8 +144,15 @@ def dry_lakes(h, surf, q, ocean, w, W, box, dx, icerec, stats=None, log=print):
         else:
             inflow = float(q[sl][m].max())                         # m3/yr reaching the hollow (its outlet cell carries it all)
             evap = float(c["evap_m"]) * (0.6 + 0.4 * float(temp[sl][m].mean()) / 15.0)
-            loss = max(evap - float(rain[sl][m].mean()), 0.05)
+            loss = max(evap - float(rain[sl][m].mean()) + float(dl["seep_m"]), 0.05)
             allowed = inflow / loss
+            if allowed < float(dl["min_pond_m2"]):                 # too little water for a lasting pond: a dry pan
+                allowed = 0.0
+            else:
+                survivors.append(dict(x_km=round((box[0] + (sl[1].start + sl[1].stop) / 2 * dx) / 1000, 2),
+                                      y_km=round((box[2] + (sl[0].start + sl[0].stop) / 2 * dx) / 1000, 2),
+                                      inflow_ls=round(inflow / 3.156e4, 2), loss_m=round(loss, 2),
+                                      pond_ha=round(min(allowed, area) / 1e4, 2), hollow_ha=round(area / 1e4, 2)))
         if allowed >= area:
             kept_km2 += area / 1e6
             continue
@@ -150,6 +161,9 @@ def dry_lakes(h, surf, q, ocean, w, W, box, dx, icerec, stats=None, log=print):
         if k <= 0:
             new = hh
             dried_km2 += area / 1e6
+            pm = np.zeros(m.shape, bool)
+            pm[m] = True
+            pan[sl] |= pm
         else:
             level = order[min(k, len(order) - 1)]
             new = np.where(hh < level, level, hh)
@@ -162,9 +176,10 @@ def dry_lakes(h, surf, q, ocean, w, W, box, dx, icerec, stats=None, log=print):
         blk[m] = np.minimum(ss, new)
         surf[sl] = blk
     _rec(stats, "dry_lakes", seconds=round(time.time() - t0, 1), kept_km2=round(kept_km2, 3), dried_km2=round(dried_km2, 3),
-         lowered_km2=round(lowered, 3), crater_pond_km2=round(float(pond.sum()) * dx * dx / 1e6, 4))
+         lowered_km2=round(lowered, 3), crater_pond_km2=round(float(pond.sum()) * dx * dx / 1e6, 4), ponds=survivors,
+         pans_km2=round(float(pan.sum()) * dx * dx / 1e6, 3))
     log(f"  dry lakes: kept {kept_km2:.2f} km2, dried {dried_km2:.2f}, lowered {lowered:.2f}; crater pond {pond.sum() * dx * dx / 1e4:.1f} ha")
-    return surf, {**icerec, "east_pond": pond}
+    return surf, {**icerec, "east_pond": pond, "east_pan": pan}
 
 
 if __name__ == "__main__":
