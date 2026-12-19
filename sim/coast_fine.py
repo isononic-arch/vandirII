@@ -57,7 +57,16 @@ CLASSES = CO.CLASSES
 
 
 def load_cfg(path: Path = CONFIG) -> dict:
-    return yaml.safe_load(Path(path).read_text())
+    """config/coast_fine.yaml, with overrides from VANDIR_COAST_SET="a.b=v;c.d=w" (values read as YAML)."""
+    cfg = yaml.safe_load(Path(path).read_text())
+    for item in filter(None, os.environ.get("VANDIR_COAST_SET", "").split(";")):
+        key, val = item.split("=", 1)
+        node = cfg
+        *parts, last = key.strip().split(".")
+        for part in parts:
+            node = node[part]
+        node[last] = yaml.safe_load(val)
+    return cfg
 
 
 def peak_mb():
@@ -288,6 +297,11 @@ def build(T, W, Td, R, cfg, ccfg, log=print):
     h, ocean, cut_info = retreat(h, ocean, W, Td, R, cfg, ccfg, dx, log)
     h, ocean, sm_info = smooth_shore(h, ocean, W, Td, R, q, Td["current_spring"], cfg, ccfg, dx, log,
                                      ocean64=np.asarray(T["ocean64"], bool))   # cleans the cut edges too
+    xi0 = (float(T["x0"]) / dx + np.arange(h.shape[1])).astype(np.int32)[None, :] + np.zeros((h.shape[0], 1), np.int32)
+    zi0 = (float(T["z0"]) / dx + np.arange(h.shape[0])).astype(np.int32)[:, None] + np.zeros((1, h.shape[1]), np.int32)
+    h, ocean, rd_info = round_straight(h, ocean, W, Td, cfg, ccfg, xi0, zi0, dx, log)
+    sm_info.update(rd_info)
+    del xi0, zi0
     cut_info.update(isl_info, **sm_info)
     land = ~ocean
     ny, nx = h.shape
@@ -715,6 +729,45 @@ def smooth_shore(h, ocean, W, Td, R, q, cur, cfg, ccfg, dx, log=print, ocean64=N
                 smooth_fill_km2=round(float((fill & ~oc2).sum() * dx * dx / 1e6), 3))
     log(f"  shore smoothed by exposure: cut {info['smooth_cut_km2']} km2, filled {info['smooth_fill_km2']} km2")
     return h2, oc2, info
+
+
+def round_straight(h, ocean, W, Td, cfg, ccfg, xi, zi, dx, log=print):
+    """PROPOSAL, off by default (`rounding.enabled`): sheltered shores that run dead straight for hundreds of metres
+    (edges the 64 m map drew along its grid: the knob on the harbour's south shore, the south end of the north-west
+    island) are given the small coves and points of a drowned coast. The signed distance to the waterline is moved by
+    a smooth world-keyed wave of `amplitude_m` and `wavelength_m`, weighted by how straight the shore is there (shore
+    cells within `window_m` against the count a straight line would have) and by shelter. Ground that becomes sea is
+    lowered to a shallow floor; ground that becomes land is raised to just above high water (a low point or a filled
+    cove head)."""
+    c = ccfg["rounding"]
+    if not c.get("enabled", False):
+        return h, ocean, dict(rounding="off")
+    land = ~ocean
+    expo = ramp(np.log(np.maximum(W["power_kw"], 0.01)), np.log(cfg["coast"]["exposed_power_kw"][0]),
+                np.log(cfg["coast"]["exposed_power_kw"][1]))
+    st4 = ndi.generate_binary_structure(2, 1)
+    shore = land & ndi.binary_dilation(ocean, structure=st4)
+    k = 2 * int(c["window_m"] / dx) + 1
+    count = ndi.uniform_filter(shore.astype(np.float32), k) * k * k
+    straight_line = 2 * c["window_m"] / dx                               # shore cells a straight line leaves in the window
+    ratio = count / straight_line
+    w = ramp(c["straight_ratio"][1] - ratio, 0.0, c["straight_ratio"][1] - c["straight_ratio"][0])
+    w = ndi.gaussian_filter(np.where(shore, w, 0).astype(np.float32), c["window_m"] / dx / 3)
+    w = np.clip(w / max(float(w.max()), 1e-6) * 2.0, 0, 1) * (1 - ramp(expo, c["exposure"][0], c["exposure"][1]))
+    phi = (ndi.distance_transform_edt(land) - ndi.distance_transform_edt(ocean)).astype(np.float32) * dx
+    wave = vnoise(xi, zi, c["wavelength_m"] / dx / 2, 91) + 0.5 * vnoise(xi, zi, c["wavelength_m"] / dx / 5, 92)
+    phi2 = phi + c["amplitude_m"] * w * wave
+    to_sea = land & (phi2 < 0) & (phi < c["amplitude_m"] * 1.5)
+    to_land = ocean & (phi2 > 0) & (phi > -c["amplitude_m"] * 1.5)
+    Rng = Td["range_spring"]
+    h2 = h.copy()
+    h2[to_sea] = np.minimum(h[to_sea], -(0.3 + 0.03 * np.abs(phi2[to_sea])))
+    h2[to_land] = np.maximum(h[to_land], 0.5 * Rng[to_land] + 0.3 + 0.02 * phi2[to_land])
+    oc2 = (ocean & ~to_land) | to_sea
+    info = dict(rounding_to_sea_km2=round(float(to_sea.sum() * dx * dx / 1e6), 3),
+                rounding_to_land_km2=round(float(to_land.sum() * dx * dx / 1e6), 3))
+    log(f"  straight sheltered shores rounded: {info}")
+    return h2.astype(np.float32), oc2, info
 
 
 def drown_islets(h, ocean, ocean64, R, W, cfg, ccfg, dx, log=print):

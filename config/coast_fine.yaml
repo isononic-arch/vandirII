@@ -30,6 +30,14 @@ smooth:
   scour_speed_ms: 0.8        # and so does water with a fast tide
   fill_height_share: 0.4     # a filled inlet becomes beach or flat this share of the spring range above mean sea level (under spring high water)
 
+rounding:                    # PROPOSAL, off: straight sheltered shores (the 64 m map's grid-drawn edges) get coves and points
+  enabled: false             # try it with VANDIR_COAST_SET="rounding.enabled=true"
+  window_m: 250              # straightness is judged over this radius
+  straight_ratio: [1.1, 1.35]  # shore-cell count against a straight line's: straight below the first, rough above the second
+  amplitude_m: 60            # the waterline moves up to this far in and out
+  exposure: [0.5, 0.9]       # fading out on shores this exposed (open shores are straightened by the waves instead)
+  wavelength_m: 450          # coves and points about this far apart (drowned valley coasts: Maine, Brittany, about 0.2 to 1 km)
+
 islets:
   keep_km2: 0.05             # islets this big are kept
   map64_reach_cells: 8       # and any islet within this of land on the 64 m map
