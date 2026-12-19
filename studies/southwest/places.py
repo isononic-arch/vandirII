@@ -31,6 +31,12 @@ PLACES = [
          note="Reunion's dry west above Saint-Gilles: planezes of old lava cut by ravines, the lee of the trades"),
     dict(name="fernandina", kind="lava", lat=-0.37, lon=-91.55, size_km=10, age_ka=1, rain_m=0.3,
          note="Fernandina in the Galapagos: a young shield of fresh flows with almost no soil"),
+    dict(name="gomera_south", kind="ravines", lat=28.06, lon=-17.25, size_km=12, age_ka=5000, rain_m=0.2,
+         note="La Gomera's dry south above Playa Santiago: an old shield cut by parallel barrancos, 0.15 to 0.3 m of rain"),
+    dict(name="grancanaria_south", kind="ravines", lat=27.83, lon=-15.62, size_km=12, age_ka=10000, rain_m=0.15,
+         note="Gran Canaria's dry south above Arguineguin: Miocene shield flank ruled by deep parallel barrancos"),
+    dict(name="tenerife_adeje", kind="ravines", lat=28.15, lon=-16.72, size_km=12, age_ka=2000, rain_m=0.2,
+         note="Tenerife's south-west flank above Adeje: the Roque del Conde shield cut by barrancos"),
     # ---- fans at a range foot
     dict(name="death_valley", kind="fan", lat=36.22, lon=-116.86, size_km=16, age_ka=None, rain_m=0.05,
          note="Death Valley's west side: Hanaupah and the Badwater fans under the Panamint and Black Mountains"),

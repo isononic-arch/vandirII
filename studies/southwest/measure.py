@@ -89,3 +89,47 @@ def fan_profile(h, apex_rc, toe_rc, dx):
     (r0, c0), (r1, c1) = apex_rc, toe_rc
     L = np.hypot(r1 - r0, c1 - c0) * dx
     return float(np.degrees(np.arctan((h[r0, c0] - h[r1, c1]) / L)))
+
+
+def ravines(h, sea, dx, mask=None, n=400, length_m=3000.0, min_depth_m=5.0, min_slope_deg=3.0, seed=0, smooth_m=0.0):
+    """Consequent ravines measured across the dip: transects length_m long, perpendicular to the slope of the ground
+    smoothed over 400 m, on land steeper than min_slope_deg. Along each, valleys are local lows standing at least
+    min_depth_m below the higher ground on BOTH sides within half a spacing. Returns median spacing (m), median and 90th
+    percentile depth (m), and the share of transects that cross at least two ravines."""
+    from scipy.signal import find_peaks
+    h = np.where(np.isfinite(h), h, 0.0).astype(np.float64)
+    if smooth_m > 0:
+        h = ndi.gaussian_filter(h, smooth_m / dx)
+    big = ndi.gaussian_filter(h, 400.0 / dx)
+    gy, gx = np.gradient(big, dx)
+    S = np.degrees(np.arctan(np.hypot(gx, gy)))
+    land = ~sea & ndi.binary_erosion(~sea, iterations=int(length_m / dx / 2) + 2)
+    ok = land & (S > min_slope_deg)
+    if mask is not None:
+        ok &= mask
+    idx = np.flatnonzero(ok.ravel())
+    if idx.size < 50:
+        return {}
+    rng = np.random.default_rng(seed)
+    idx = rng.choice(idx, min(n, idx.size), replace=False)
+    ny, nx = h.shape
+    t = np.arange(-length_m / 2, length_m / 2, dx / 2)
+    spac, dep, multi = [], [], 0
+    for i in idx:
+        r, c = divmod(i, nx)
+        g = np.hypot(gx[r, c], gy[r, c])
+        ux, uy = -gy[r, c] / g, gx[r, c] / g                            # along the contour
+        rr, cc = r + t * uy / dx, c + t * ux / dx
+        if rr.min() < 0 or cc.min() < 0 or rr.max() > ny - 1 or cc.max() > nx - 1:
+            continue
+        prof = ndi.map_coordinates(h, [rr, cc], order=1) - ndi.map_coordinates(big, [rr, cc], order=1)
+        lows, pr = find_peaks(-prof, prominence=min_depth_m)
+        if len(lows) >= 2:
+            multi += 1
+            spac.extend(np.diff(t[lows]).tolist())
+        dep.extend(pr["prominences"].tolist())
+    if not dep:
+        return dict(spacing_m=None, depth_m=0.0, depth_p90_m=0.0, multi_share=0.0)
+    return dict(spacing_m=round(float(np.median(spac)), 0) if spac else None, depth_m=round(float(np.median(dep)), 1),
+                depth_p90_m=round(float(np.percentile(dep, 90)), 1), per_km=round(len(dep) / (len(idx) * length_m / 1000), 2),
+                multi_share=round(multi / len(idx), 2))

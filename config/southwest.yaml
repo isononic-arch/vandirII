@@ -47,6 +47,7 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
   # age; the youngest volcano on the land (the active one) runs on to historic flows (youngest_ka). Ages are drawn
   # uniformly in log-age between the two, so young flows are fewer but cover old ones.
   end_share: 0.15
+  active_flow_boost: 1.5   # the active field's piles show only as flows, so they get more of them (they cover most of the field)
   age_skew: 0.6            # ages are log-uniform in u^age_skew: 0.6 makes about 18 % of the active field's flows historic, so the
                            # fresh black lava covers about a quarter of the active field, as the 1730-1824 flows do on Lanzarote
   active_myr: 0.1          # volcanoes younger than this are the active field: their flows run on to youngest_ka
@@ -56,7 +57,11 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
   length_km: [3.0, 0.6]    # flow length: lognormal median km and log-sd (Timanfaya 2 to 8 km; Mauna Loa's up to 50)
   width_m: [350, 0.5]      # flow width: lognormal median m and log-sd
   thick_m: [3.0, 0.35]     # flow thickness: a'a 2 to 8 m (Timanfaya 2 to 10 m), median 3 m
-  pahoehoe_slope_deg: 5    # flows on gentler ground are pahoehoe (smooth, ropy, tumuli); steeper, a'a (rubbly)
+  pahoehoe_slope_deg: 5    # a flow whose path runs gentler than this (median) is pahoehoe (smooth, ropy, tumuli, tube pits);
+                           # steeper, a'a (rubbly, a channel between levees). The block writer gets two classes (surface 1 and 2)
+  pit_every_m: [120, 400]  # lava-tube collapse pits down a pahoehoe flow's axis, this far apart
+  pit_radius_m: [10, 30]
+  pit_depth_m: 5.0
   edge_deg: 25             # flow fronts and margins at 8 m (the 1 m level steepens them to the real 30 to 40 degrees)
   wander_m: 6.0            # lava routes over the ground plus noise this tall (150 to 600 m), so paths bend and split as real ones do
   pile_edge_m: 25          # a pile's outer edge is where its built height passes 5 m plus up to twice this (lobate, not a circle)
@@ -64,9 +69,15 @@ lava_age:                  # sim/lava_age.py: the age of the lava surface flow b
   spread_max: 1.8
   margin_share: 0.35       # flow margins wander by this share of the half-width (noise 100 to 600 m): lobes and embayments
   lobes: 2.0               # mean number of toe lobes and breakouts per flow
-  cone_share: 0.07         # share of the active field's flows that start at a scoria cone (Timanfaya: about 25 cones, 1730-36)
-  cone_width_m: [450, 0.35]   # cone basal width, lognormal median and log-sd (Timanfaya's 200 to 900 m; Wood 1980 median ~900)
-  cone_row: 1.2            # mean number of extra, smaller cones along the same fissure (Timanfaya's rows, Montanas del Fuego)
+  cones:                   # scoria cones along the active field's fissures (Timanfaya: about 25 in one row; 50 to 200 m high)
+    per_fissure: [9, 14]   # cones on each fissure
+    second_fissure: 0.6    # chance of a second, parallel fissure 0.8 to 1.6 km off the first
+    width_m: [320, 0.5]    # basal width: lognormal median and log-sd (many small, a few large)
+    width_min_m: 120
+    width_max_m: 1000      # 0.18 x 1,000 m = 180 m high, the tallest
+    gap: [0.67, 1.5]       # centre spacing as a share of the mean of two neighbours' widths: overlap at most a third
+    breached: 0.4          # share breached on the downslope side
+    oldest_ka: 20          # cone ages, log-uniform from youngest_ka to this
   cone_h_ratio: 0.18       # height / basal width of a fresh cone (Wood 1980)
   cone_crater: 0.4         # crater width / basal width
   cone_crater_depth: 0.35  # crater depth as a share of cone height
@@ -131,3 +142,24 @@ springs:                   # sim/springs.py: springs and oases where groundwater
   pool_m2_per_ls: 2000     # open water, wet ground and palms per L/s of flow (a palm oasis of 5 L/s covers about 1 ha)
   cluster_m: 250           # springs closer than this are one oasis
   min_height_m: 5          # springs at the shore seep into the sea: no oasis
+
+ravines:                   # sim/ravines.py: consequent ravines seeded on old ground before the 8 m relief stage (PROPOSAL)
+  # Measured here across the dip (studies/southwest/measure.py ravines, 3 km transects, valleys at least 5 m deep):
+  # Tenerife's dry south 736 m apart, median 18 m deep (90th percentile 50); Tenerife above Adeje 638 m, 23 (95);
+  # La Gomera's south 692 m, 52 (175); Gran Canaria's south 700 m, 38 (163) - shields 1 to 10 Ma in 0.15 to 0.3 m of rain;
+  # Kohala's dry west (300 ka, wet uplands) 300 m, 12 (30). The 8 m pass alone gave our 150 ka-1 Ma ground 0.65 ravines
+  # per km at 13 m (real 1.0 to 1.25 per km), on only 57 % of transects (real 95 to 100 %).
+  min_age_ka: 150          # only ground at least this old (by the map's volcano ages) is seeded; younger lava covers ravines
+  spacing_m: 650           # start spacing across the dip at full age; paths that close in on each other merge
+  full_age_ka: 800         # ground this old gets full depth; younger ground depth x sqrt(age / full)
+  depth_m: 10.0            # seed depth at full age where the ravine drains 1 km2, x (area / 1 km2)^0.3, at most depth_max_m
+  depth_max_m: 25.0
+  wall_deg: 28             # seed cross-section: a V with walls at this angle (the kernel then shapes it)
+  smooth_m: 400            # paths follow the ground smoothed this much: straight down the shield's dip
+  min_slope_deg: 2.5       # no seeds on the basin floors and flats
+  wander_m: 4.0            # paths wander as real ravines do (noise on the routing surface, 300 to 1,500 m)
+region_over:               # South-west's overrides of the `region` block in config/planet.yaml for its own tiles
+  relief:
+    k_factor: 30           # semi-arid erosion (Langbein and Schumm), see region_set above
+    gentle_deg: [1.5, 3.0] # the fourth cut fades fine incision on 64 m ground of 4 to 9 degrees (West's lowlands); the
+                           # shield's flank is 5 to 8 degrees and is hillside, so only basin floors and flats count as gentle here

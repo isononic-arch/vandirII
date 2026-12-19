@@ -49,16 +49,38 @@ def run(tile, log=print):
     return out
 
 
-def region(name):
-    """The regional pass with South-west's own settings laid over the shared ones (sim/region.py itself unchanged)."""
-    import os
-    import subprocess
+def region(name, log=print):
+    """The regional pass with South-west's own settings (`region_over` in config/southwest.yaml) laid over the shared
+    ones, and consequent ravines seeded on old ground between refinement and relief (sim/ravines.py), through the pass's
+    own saved state. sim/region.py itself is unchanged."""
     import yaml
-    cfg = yaml.safe_load((OUT.parent.parent / "config" / "southwest.yaml").read_text())
-    box = ",".join(str(v) for v in cfg["tiles"][name])
-    env = dict(os.environ)
-    env["VANDIR_SET"] = ",".join(filter(None, [env.get("VANDIR_SET", ""), cfg.get("region_set", "")]))
-    return subprocess.run([sys.executable, "-m", "sim.region", "west", box, name], env=env, check=True)
+    from sim import ravines
+    from sim import region as R
+    from sim.tectonics import load_config
+    sw = yaml.safe_load((OUT.parent.parent / "config" / "southwest.yaml").read_text())
+    cfg = load_config()
+
+    def lay(base, over):
+        for k, v in over.items():
+            if isinstance(v, dict):
+                lay(base.setdefault(k, {}), v)
+            else:
+                base[k] = v
+    lay(cfg["region"], sw.get("region_over", {}))
+    box = tuple(float(v) for v in sw["tiles"][name])
+    R.run(name, box, cfg, stop="refine", log=log)
+    st_path = R.state_path(None, name, "refine")
+    st = dict(np.load(st_path))
+    dx = int(st["dx"])
+    from sim.grid import Grid
+    g = Grid.load()
+    x0, z0 = g.x0 + int(st["origin"][1]) * dx, g.z0 + int(st["origin"][0]) * dx
+    if sw.get("ravines"):
+        h = st["h"].astype(np.float64)
+        ravines.seed(h, float(cfg["run"]["base_level_m"]), dx, x0, z0, sw["ravines"], log=log)
+        st["h"] = h
+        np.savez_compressed(st_path, **st)
+    return R.run(name, box, cfg, resume="refine", log=log)
 
 
 if __name__ == "__main__":
