@@ -212,6 +212,8 @@ def overview(path, out, step=2):
             img[m] = img[m] * (1 - al) + np.array(col) * al
         panels.append((t + ": glacier white, perennial snow pale, late snow grey-blue", img))
     fig, ax = plt.subplots(2, 2, figsize=(20, 20), dpi=100)
+    for a in ax.ravel()[len(panels):]:
+        a.axis("off")
     for a, (t, img) in zip(ax.ravel(), panels):
         a.imshow(img, interpolation="lanczos", extent=(float(d["x0"]) / 1e3, float(d["x0"]) / 1e3 + img.shape[1] * dx / 1e3,
                                                          float(d["z0"]) / 1e3 + img.shape[0] * dx / 1e3, float(d["z0"]) / 1e3))

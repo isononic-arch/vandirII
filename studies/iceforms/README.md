@@ -1,8 +1,37 @@
 # North's ice forms at 8 m, and today's snow and ice (M3 iteration 6)
 
+> **State on 19 December, evening (after the lead's two reviews).** Rebuilt on the agreed map (fingerprint SAME). Since
+> the sections below were written: walls get gullies traced down the true fall line with debris cones, and rock bands
+> (`gullies.method: trace`, `bands:`); a short run of our own kernel on walls was built and lost (sharpness 0.10 against
+> the rule's 0.22 and the real 0.22 to 0.37, by `sim.iceforms.sharpness`); deltas are sized by the sediment from the
+> catchment below the last lake; cirques never face more than 100 degrees from north-east; shores are rounded off the 64 m
+> staircases; lakes are long along the ice flow with ragged shores; the 64 m map's streaks were tried twice (a narrow
+> notch, directional damping) and parked (both off). Nick ruled "keep Scotland": snow on the present climate only, no
+> icefield; the 3 to 4 C cooler what-ifs below are history. Draft of all North (12 tiles, 43 min, 6.2 GB):
+> `pictures/north_all_draft.jpg`; 1,148 km2, 73 km2 of lakes (64 m: 48), 54 cirques, 25 km2 of moraine, bare rock 10.4 %,
+> one glacieret of 0.4 km2 and 1 km2 of snow lying into August. A draft until the lead passes it.
+
 **Everything here is a PROPOSAL until Nick confirms it.** Nick's ruling (19 December 2026): on North keep the 64 m
 ice-carved ground and add ice forms on top. North is this world's western Norway and Fiordland kind of country: gneiss,
 fjords on the west, a high plateau. The ice covered 761 km2 of it at the glacial maximum (64 m ice record).
+
+## For a second user (the rock-fabric session)
+
+Each `out/iceforms/L1_<name>.npz` holds, on the 8 m grid of its box:
+- `pre_walls`: the ground after troughs, sills, cirque stamps and scour's inputs are known but **before** rock bands and
+  gullies. A wall-texture stage starts from it. The order in `sim.iceforms.apply` is troughs, pre_walls, bands, gullies,
+  fjords, cirques, scour, deposits, deltas, water.
+- `h`: the finished ground; `h64`: the 64 m start.
+- Masks and fields:
+  - `bare` (bare-rock share 0 to 1);
+  - `ice_till` (m of till), `ice_max` (m of ice at the maximum);
+  - `scour` (0 to 1, where knock-and-lochan was laid) and `scour_dz` (the knob relief laid there, m);
+  - `flow_x`, `flow_y` (unit vector of the ice flow, east and south). The stoss side of a knob is where `scour_dz`
+    rises along the flow, the lee where it falls.
+  - `gully`: negative where gullies were cut, positive on their debris cones, i.e. scree and talus.
+  - `bands` (m added by rock bands), `moraine`, `delta`, `kettle`, `cirque_floor`, `lake`, `lake64`, `ocean`, `units`.
+- The bands and gullies stay behind their switches (`bands.enabled`, `gullies.enabled`, `gullies.method`), so a
+  fabric can sit under them or replace them.
 
 ## Run it
 

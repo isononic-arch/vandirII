@@ -333,6 +333,7 @@ def troughs(t, h, sed, area, c, rep):
     rep["trough_remap_mean_m"] = round(float(out[np.abs(out) > 2].mean()), 1) if (np.abs(out) > 2).any() else 0.0
     chan = (A >= c["area_min_km2"]) & (t["ice_max"] >= c["ice_min_m"]) & ~sea
     chan &= slope_deg(ndi.gaussian_filter(t["h64"], 100 / dx), dx) < c["floor_max_deg"]     # valley floors, not streams down slopes
+    chan &= t["upland"] - h > c["floor_trough_m"]               # in a real trough, not a stream on the open plateau
     add = np.zeros(h.shape)
     if chan.any():
         d, (ir, ic) = ndi.distance_transform_edt(~chan, return_indices=True)
@@ -431,7 +432,9 @@ def traced_gullies(t, h, sed, c, rep):
     ok = (sx > 2) & (sy > 2) & (sx < nx - 3) & (sy < ny - 3)
     sx, sy = sx[ok], sy[ok]
     s0 = ndi.map_coordinates(sl, [sy, sx], order=1)
-    keep = s0 >= c["start_deg"]
+    rel = ndi.maximum_filter(hs, int(c["wall_reach_m"] / dx) | 1) - ndi.minimum_filter(hs, int(c["wall_reach_m"] / dx) | 1)
+    r0 = ndi.map_coordinates(rel, [sy, sx], order=1)
+    keep = (s0 >= c["start_deg"]) & (r0 >= c["wall_min_m"])            # a wall, not a short bank by a lake
     sx, sy = sx[keep], sy[keep]
     vary = _hash(GX.astype(np.int64), GY.astype(np.int64), seed + 107)[ok][keep]
     vary = c["depth_spread"][0] + (c["depth_spread"][1] - c["depth_spread"][0]) * vary ** 2   # a few deep, most shallow
@@ -927,15 +930,31 @@ def scour(t, h, sed, c, rep):
             continue
         a_ = Xm * np.cos(th) + Ym * np.sin(th)
         c_ = -Xm * np.sin(th) + Ym * np.cos(th)
-        base = noise(c_ / k_across * 300.0, a_ / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"])
+        base = noise(c_ / k_across * 300.0, a_ / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"], gain=c.get("knob_gain", 0.5))
         a2 = a_ + c["lee_shear"] * k_along * 0.25 * base          # roches moutonnees: the shape sheared down-ice
-        km += wk * noise(c_ / k_across * 300.0, a2 / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"])
+        km += wk * noise(c_ / k_across * 300.0, a2 / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"], gain=c.get("knob_gain", 0.5))
     # near ice divides the flow direction swings round a point and the frames would fan out into a pinwheel: there the
     # knobs are plain (unstretched), fading to stretched where the ice surface slopes at least `flow_slope`
     gx_, gy_ = np.gradient(t["ice_surf_s"], dx)
     al = smooth01(np.hypot(gx_, gy_)[m] / c["flow_slope"])
-    iso = noise(Xm, Ym, 0.5 * (k_across + k_along), seed + 50, octaves=c["octaves"])
+    iso = noise(Xm, Ym, 0.5 * (k_across + k_along), seed + 50, octaves=c["octaves"], gain=c.get("knob_gain", 0.5))
     knob[m] = al * km + (1 - al) * iso
+    # joint-guided rock basins: straight-sided, flat-floored hollows along the rock's joint sets (fixed bearings per rock
+    # unit, as real joint systems are regional), broken into segments along their length, with small scarps at their sides
+    jb = np.zeros(h.shape)
+    if c.get("basins", {}).get("depth_m", 0) > 0:
+        bc = c["basins"]
+        bear = bc["bearings_deg"]
+        for k_, b_deg in enumerate(bear):
+            th_ = np.radians(b_deg)
+            a_ = Xm * np.cos(th_) + Ym * np.sin(th_)              # along the joint
+            c_ = -Xm * np.sin(th_) + Ym * np.cos(th_)             # across it
+            c_ = c_ + bc["wander_m"] * noise(Xm, Ym, 900.0, seed + 61 + k_)
+            n_ = noise(c_ / bc["spacing_m"] * 300.0, np.zeros_like(c_), 300.0, seed + 63 + k_)
+            v = smooth01((n_ - bc["threshold"]) / bc["edge"])           # 1 inside a basin, steep sides
+            seg = smooth01((noise(c_ / bc["spacing_m"] * 300.0, a_ / bc["length_m"] * 300.0, 300.0, seed + 65 + k_) - bc["gap"]) / 0.15)
+            jb[m] = np.maximum(jb[m], v * seg)
+        jb *= bc["depth_m"]
     # two regional joint sets at fixed bearings, wandering a little
     J = c["joint_m"]
     th1, th2 = np.radians(c["joint_deg"][0]), np.radians(c["joint_deg"][1])
@@ -948,7 +967,7 @@ def scour(t, h, sed, c, rep):
     knob = np.where(m, knob / KNOB_SD, 0.0)
     f = (1 - c["joint_amp"]) * knob + c["joint_amp"] * joints
     f = f / np.hypot(1 - c["joint_amp"], c["joint_amp"])
-    dz = c["amp_m"] * f * w
+    dz = (c["amp_m"] * f - jb) * w
     rep["scour_km2"] = round(float((w > 0.5).sum() * dx * dx / 1e6), 2)
     return h + dz, np.where(w > 0.3, np.minimum(sed, 0.5), sed), dz, w
 
@@ -1086,6 +1105,9 @@ def apply(t, h, sed, cfg, mark=lambda *a, **k: None):
         t0 = time.time()
         h, sed, keep["trough_fill"] = troughs(t, h, sed, area, cfg["troughs"], rep)
         mark("troughs", t0, remap_km2=rep["trough_remap_km2"])
+    keep["pre_walls"] = h.copy()          # the ground before bands and gullies: what a wall-texture stage starts from
+    fx_, fy_ = ice_flow(t)
+    keep["flow_x"], keep["flow_y"] = fx_.astype(np.float32), fy_.astype(np.float32)
     if cfg.get("bands", {}).get("enabled", False):
         t0 = time.time()
         h, keep["bands"] = rock_bands(t, h, cfg["bands"], rep)
@@ -1127,6 +1149,7 @@ def apply(t, h, sed, cfg, mark=lambda *a, **k: None):
         t0 = time.time()
         h, sed, sdz, sw = scour(t, h, sed, cfg["scour"], rep)
         keep["scour"] = sw
+        keep["scour_dz"] = sdz
         mark("scour", t0, km2=rep["scour_km2"])
     if cfg["deposits"]["enabled"]:
         t0 = time.time()
