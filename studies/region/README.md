@@ -37,11 +37,106 @@ The L1 file has the same keys as `L0_64.npz` with `dx = 8`, plus the ice-age rec
    and the pin as uplift moving from the checkpoint to the finished 64 m ground in step with the cycle's years.
 4. Ice ages on a `ice_dx` grid reaching `ice_context_km` beyond the box (the surroundings are the finished 64 m ground),
    their change laid on the 8 m ground, 8 m detail planed off under thick ice.
-5. Pin the long wavelengths to the finished 64 m ground (`final_steer`), sort the shore sand, rivers' beds, reefs.
+5. Pin the long wavelengths to the finished 64 m ground (`final_steer`, capped on summit domes), bring sunken coastal flats
+   back to their 64 m height (`hold_flats_m`), sort the shore sand, hold the 64 m lakes (`hold_lakes`), the last
+   drainage clean-up (`clean_up`), rivers' beds, reefs. With `--stop ice` the run stops before the river step, for `join`.
 6. Climate: rain from the whole-map run; temperature from the 8 m ground.
 
 The erosion engine is called only in `erode()`. Every random draw of the kernel is keyed on world position
-(`sim/lem.c`, `origin`), so overlapping boxes agree in their overlap away from their edges.
+(`sim/lem.c`, `origin`). Without the fine relief, overlapping boxes agreed in their overlap away from their edges (99 %
+of land within 1 m). With it they do not: the fast fine valley network is sensitive to where the box ends, and two
+tiles agree on only 75 % of land within 1 m even 4 to 6 km inside both (third cut, below). Tiles must be blended
+(`join`), not cut at their inner boxes.
+
+## Third cut (19 December, PROPOSAL): fine relief from process, the pin as slow uplift
+
+Settings: `region.relief`, `pin_as_uplift`, `pin_memory`, `pin_years`, `nudge_sigma_m`, `summit_guard`, `open_rim`,
+`clean_up` in `config/planet.yaml`; the 8 m failure angles per rock are `sc8_deg` in `config/relief.yaml` (the fine-relief
+study's). Nothing in the shared code changed (`sim/lem.c`, `sim/lem.py`, `sim/planet.py`, `sim/rivers.py`, `sim/ice.py`
+are as merged), so the 64 m whole map cannot change.
+
+What changed, in the driver only:
+
+- **Fine relief from process** (the study's candidate A, Nick's "Our engine") after the 64 -> 8 m refinement: 120,000
+  model years at dt 500 and the long-term sea level; erodibility x10 on hillsides and small valleys, faded to x1 between
+  0.3 and 3 km2 of 64 m drainage area; channel heads at 2,000 m2; nonlinear creep; bank erosion from 0.3 km2; the 8 m
+  failure angles per rock with their position-keyed spread. The same settings stay on through the sea-level cycle.
+- **Two changes from the study, both measured:**
+  - Creep 0.005 m2/yr, not 0.01. Hilltop curvature goes as minus the erosion rate over the creep rate, so faster creep
+    rounds hilltops less. On the 8 km trial window: 0.03 gave median slope 14.0 degrees and hilltop curvature -0.0028;
+    0.01 gave 18.8 and -0.0053; 0.005 gave 23.6 and -0.0096. Real creep in the Oregon Coast Range is about 0.003 to
+    0.005 m2/yr (from memory: Roering and others 1999).
+  - A floor under the 8 m failure angles: never gentler than 1.1 x the 64 m ground's own slope at the spot. West's range
+    above 1,000 m stands at a median 44.5 degrees on the 64 m map, and 41 % of it is steeper than the per-rock 8 m angles
+    (34 to 46 degrees). Without the floor the 8 m pass chopped those faces down and took the summit with them (the pin's
+    gap after one cycle: 250 m at the top).
+- **The pin as slow uplift with memory.** Every pin (refinement, relief, sea-level cycle) is an uplift or sinking field
+  that closes the long-wavelength gap (a 250 m Gaussian; about 1.3 km and longer) over the next chunk of steps, plus a
+  running estimate of the erosion it has to keep up with (a proportional-integral nudge). In the sea-level cycle the
+  target moves from the checkpoint to the finished 64 m ground in step with the cycle's years and is recomputed every
+  5,000 years. A plain relaxation always lags by one chunk's erosion (7.8 m mean on the trial box; with memory 0.2 m).
+- **Summit guard.** Under a pin that keeps the mean over about a kilometre, valleys cut into a narrow hill make the pin
+  lift the whole patch, and its top rose 5 % above the 64 m summit. On the dome round each 64 m summit (ground within
+  60 m of the highest point within 2 km) the pin may lift the ground to at most 1.008 x the summit. Real 8 m summits
+  stand 0 to 2 % above the same ground averaged to 64 m (measured on Paparoa, Oregon Coast Range, Big Sur).
+- **Open rim** in the relief stage and the sea-level cycle: the two outer cells take the change of the cell inside them.
+- **Last clean-up** (the study's `clean_drainage`, with causes): hollows under 3 m deep or 5,000 m2 filled by
+  priority-flood with 0.1 mm per m, every stream then runs downhill; deeper, larger hollows and hollows touching a 64 m
+  lake or an ice lake stay. It replaces the graded fill (kept in the code, off).
+- **Part states**: the run saves its state after each stage and every 60 relief steps or about 50,000 model years of the
+  cycle; `--resume auto` starts again from the newest. A run resumed from a part state gives the same ground, bit for
+  bit, as one run straight through (checked on the trial box).
+- **Join** (`python3 -m sim.region join`): tiles run with `--stop ice`, feathered over their overlaps, then the clean-up,
+  routing, the river step, reefs and climate on the joined raster, so river channels are cut once.
+- **Wave attack at the plain rate.** The x10 speed-up stands for valley-forming time, not wave time; within 64 m of
+  the sea while waves act the erodibility is the plain one (with x10 the harbour's cycle ran 33 s a step, cliffs retreated
+  ten times too fast).
+- **64 m lakes held** (`hold_lakes`): each lake of 0.01 km2 and up keeps its 64 m outline and level; its floor is
+  brought down to the 64 m floor, breaches in the rim closed, one outlet; a sill is raised 3 m at most, a lake whose 8 m
+  outlet is cut deeper stands lower (reported as `held_lower_km2`). No speed-up within 300 m of a 64 m lake
+  (`relief.lake_guard_m`).
+- **Low coastal flats held** (`hold_flats_m`): where the 64 m ground is land under 10 m and gentler than 1 %, or sunk
+  less than 5 m under the sea at 8 m, the shortfall (averaged over 100 m, so creeks keep their depth) is filled with
+  sediment, at most 10 m (bay-head flats build to about high tide: the Waimea flats at Nelson, the Firth of Thames).
+
+### Measured (third cut)
+
+Range coast (tile B, window -82,-66,-21,-5, 16 x 16 km), against real 8 m ground cut to the same size:
+
+| | median slope | p90 | drainage density km/km2 | hilltop curvature | spectral slope | river concavity |
+|---|---|---|---|---|---|---|
+| 64 m, interpolated | 14.9 | 34.6 | 4.78 | -0.0049 | 3.80 | 0.49 |
+| second cut | 17.6 | 39.9 | 6.03 | -0.0088 | 3.51 | 0.29 |
+| **third cut** | **25.0** | **44.2** | **5.23** | **-0.0176** | **3.24** | **0.45** |
+| Paparoa | 20.7 | 38.6 | 6.20 | -0.0189 | 3.35 | 0.52 |
+| Oregon Coast Range | 23.2 | 36.0 | 5.64 | -0.0155 | 3.25 | 0.25 |
+| Big Sur | 27.2 | 39.8 | 7.00 | -0.0222 | 3.42 | 0.34 |
+
+Slope, hilltop curvature and concavity now sit inside the real range. Still off: p90 slope 44 against 36 to 40
+(too many faces at the failure angle), drainage density 5.2 against 5.6 to 7.0 (valleys a little too far apart),
+spectral slope 3.24 just under 3.25. By eye the 4 km view is busier than Oregon's or Paparoa's long branching valleys,
+and at 1 km the failure faces are planar with straight edges.
+
+Seam (tiles A and B unblended, 56 km2 overlap): 75 % of land within 1 m (second cut 99.1 %), and still only 73 to 79 %
+4 to 6 km inside both tiles; mean difference about 1 m, p99 8 to 12 m. The fine valley network depends on where the box
+ends, all through the tile. The inner box alone is not enough; tiles must be blended over their overlap (`join`).
+
+Cost: B (16 x 16 km inner, 4 km margin, 9.1 M cells) 46 min, 4.6 GB peak; harbour (22 x 22 km inner, 13.8 M cells)
+about 100 min, 7.0 to 7.1 GB peak (refine 4 min, relief 47 min, sea cycle 48 min, finish 6 min).
+
+Harbour tile (`L1_harbour_v3_g.npz`, inner box -86,-72,-35,-21): narrows 739 m (64 m: 776; wanted 700 to 780); water
+in the basin box 16.69 km2 (64 m 16.51; wanted 16.4 to 16.8); no strait, lowest pass 298 m (64 m 299); summits +0.3 to
++1.0 % of 64 m; median slope 28.9 degrees (64 m 14.4); the trunk river south of the harbour runs on its 64 m line in
+one thread from y -24.5 to -26.75 km (median offset 68 m, full flow), but its confluence with the western tributary
+moved 300 to 700 m north-west, so the check point at (-82.14, -24.23) reads 1.5 of 30.6 m3/s; other trunk flows +16 to
++25 % (the second cut was +21 to +24 %). Coast offset median 58 m, p90 341 m (second cut 48 / 226). Lakes: the 0.68 km2
+lake east of the harbour keeps 97 % of its outline but stands 5 m under its 64 m level (its 8 m outlet is cut 8 m deep;
+sill raise capped at 3 m); the guard on the speed-up near lakes did not change that. Creeks on flats: median sinuosity
+1.20, 7 % straight (64 m interpolated 1.07, 10 %).
+
+Still wrong, for the next cut: low gentle ground is dissected like hillsides (the 64 m raised bog near -85,-23: median
+slope 3.1 degrees at 64 m, 13.3 at 8 m; the speed-up should fade on gentle 64 m ground too); lake outlets incise; seam
+needs blending; river flows 20 % high against 64 m on both tiles (not new).
 
 ## Second cut (19 December, PROPOSAL): fixes to the first cut's flaws
 
