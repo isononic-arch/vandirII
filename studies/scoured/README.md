@@ -54,3 +54,61 @@ Two fresh approaches, compared on the same North tile:
 Both act only where the ice was at least 80 m thick, the ground gentler than 11 to 15 degrees and the till thinner
 than 1 to 3 m, away from the sea and the 64 m lakes; the change keeps nothing longer than 600 m and leaves summits
 alone. Lakes come from North's own water step, which runs right after.
+
+Two further choices came from the first tile. North's own scour (`sim.iceforms.scour`, noise knobs 180 by 450 m at
+15 m) digs smooth oval lakes that short knobs cannot break up, so with this step on it keeps 7 m
+(`iceforms_scour_amp_m`, applied through the hook only). Trough floors are left alone: no change on ground more than
+100 to 150 m below North's upland level beside it (`where.trough_m`).
+
+## First tile: North's plateau (x -68.4 to -62.4, y -64 to -58)
+
+```bash
+python3 -c "from sim import iceforms as I; c=I.load_cfg(); c['scoured']['enabled']=True; I.run('sc_p_process', (-68.4,-62.4,-64,-58), c)"
+python3 -m studies.scoured.measure tile out/iceforms/L1_sc_p_process.npz -66.9,-63.9,-62.5,-59.5
+python3 -m studies.scoured.check moves out/iceforms/L1_sc_p_process.npz
+python3 -m studies.scoured.check seam out/iceforms/L1_sc_p_process.npz out/iceforms/L1_sc_q_process.npz   # second tile: -66.4,-60.4,-64,-58
+python3 -m studies.scoured.pictures panel OUT.jpg -65.4,-61.0 3 BASE.npz:"ours before" PROC.npz:process TEX.npz:texture
+```
+
+Measured on the 3 km square round (-65.4, -61.0), 1,100 m up, ice flow towards 121 degrees:
+
+| | Knob relief m | Tops per km2 | Lakes per km2 | Lake share | Lakes per km2, all gentle | Shore ratio | Knob long/short | Knob width m |
+|---|---|---|---|---|---|---|---|---|
+| ours before (ice forms only) | 2.57 | 4.7 | 3.1 | 2.8 % | 3.2 | **1.16** | 2.20 | **182** |
+| ours after, process | 1.97 | 3.9 | 4.9 | 3.1 % | 4.9 | 1.30 | 2.02 | 143 |
+| ours after, texture | 2.09 | 6.8 | 3.4 | 1.5 % | 5.6 | 1.28 | 2.12 | 131 |
+| real range (five places) | 1.5 to 3.0 | 1.9 to 16.4 | 1.6 to 3.7 | 1.1 to 6.2 % | 2.3 to 6.3 | 1.25 to 1.52 | 1.94 to 2.68 | 113 to 143 |
+
+Before the step, two measures sit outside every real place: lake shores are smooth ovals (1.16) and knobs are too
+wide (182 m). After it, both methods put every measure inside the real range.
+
+What it moves (`check moves`, the step's own change): summits 0.0 m, trough floors 0.0 m (and 0.0 m on the fjord-side
+box x -63 to -57, y -69 to -63), walls over 28 degrees 0.03 m at the 99th percentile, no new sea; on the ground it
+works, 1st to 99th percentile -13.4 to +5.7 m (process) and -5.7 to +7.8 m (texture); mean change over 600 m at most
+2.5 m (process) and 0.35 m (texture).
+
+Seam: two tiles overlapping by 4 km (24 km2): identical, largest difference 0.0 m, lakes identical, both methods.
+
+Cost: the step takes 36 s (process) or 3 s (texture) on the haloed 13 km raster; the whole ice-forms run of the 6 km
+tile 109 to 122 s, peak 2.5 GB. A 16 km tile should take about three times as long (not yet measured).
+
+Pictures (`pictures/`): `plateau_3km_vs_real.jpg` and `plateau_1500m_vs_real.jpg` (ours before and after beside the
+five real places, same scale, light and colours), `plateau_tile_64m_8m.jpg` (the 64 m map and the whole tile),
+`plateau_oblique.jpg` (2 km, ours before and after and Lewis, true height).
+
+Default: `process` (causes first, and at 1.5 km it reads most like Lewis and the Sudbury box). `texture` is kept
+beside it. Both are off unless `scoured.enabled` is set in `config/iceforms.yaml`.
+
+### What a geologist would not believe yet
+
+- Too little water. Ours holds 3 to 6 % lake on gentle ground; south-east Lewis has 23 % and Parry Sound 16 %, in
+  big lochs with many arms and islands. Our lakes are still scattered single basins of similar size.
+- The knobs are evenly spread at one scale everywhere, like orange peel. Real ground mixes smooth whalebacks with
+  rough patches and bare ribs along the rock's grain (fault lines south of Sudbury, the lineations on the Vidda). Ours
+  has no lines at all, on purpose after the three joint-plane failures.
+- The 64 m map's diagonal streaks (north-east to south-west) still show through on the upper left of the 3 km square.
+- Process: one lake is a ring round a knob (a moat) on the 1.5 km square; real moats are rare.
+- Texture: a few combed streaks carried in from the Vidda and Sudbury sources.
+- Thin curved grooves in North's ice forms (before the step) survive in both.
+- Our knobs line up with the ice flow (bearing 123 against flow 121); on Lewis the knobs lie about 55 degrees off
+  the flow, along the gneiss's grain. Which is right for North is a rock question.

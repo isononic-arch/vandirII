@@ -50,7 +50,7 @@ texture:
   band_m: 150                     # the band taken from each place: ground minus its Gaussian of sigma band_m/2
   cell_m: 1200                    # lattice cell: each lattice point draws one place, offset, turn and mirror
   turn_jitter_deg: 20             # extra turn either way
-  amp_m: 2.0                      # rms of the laid band (unit spread x this)
+  amp_m: 3.0                      # rms of the laid band (unit spread x this; 5 doubled the lakes)
   lake_bowl_m: 6                  # real lakes are flat water in lidar: a bowl this deep at most ...
   lake_floor_slope: 0.06          # ... deepening this much per metre from the shore ...
   lake_step_m: 1.0                # ... plus this step at the shore
