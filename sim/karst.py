@@ -99,7 +99,15 @@ def carve_bowls(h, sed, x0, z0, dx, xs, zs, diam, depth):
         cut = dep * np.minimum(bowl / 0.9, 1.0)
         soil = np.where(bowl > 0.9, dep * (bowl - 0.9) / 0.1 * 0.15, 0.0)
         blk = (slice(r0, r1), slice(c0, c1))
-        h[blk] -= cut
+        # cut below the lowest point of the doline's own rim, so it is a closed hollow on a slope too (a bowl merely
+        # subtracted from a hillside is a scoop open downhill: only 24 % were closed); on a slope it is deeper upslope
+        ring = (q > 0.85) & (q < 1.15)
+        rim = float(np.min(h[blk][ring])) if ring.any() else float(np.min(h[blk]))
+        target = rim - cut
+        inside = q < 1.0
+        new = np.where(inside, np.minimum(h[blk], target), h[blk])
+        cut = h[blk] - new
+        h[blk] = new
         sed[blk] = np.maximum(sed[blk] - cut.astype(np.float32), 0) + soil.astype(np.float32)
         mask[blk] |= q < 1
     return h, sed, mask
