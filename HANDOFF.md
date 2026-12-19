@@ -136,6 +136,8 @@ Still running when this was written (check before starting any of them again):
 | West's climate detail, soil, plants and farmland on 8 m tiles (iteration 4), started 19 December | worker clone `/tmp/work_chain8` | local `m3/chain8` |
 | North at 8 m: ice forms, today's snow and ice (iteration 6), started 19 December | cloud session `session_01EjhtbwYAEusEzzfe1TJJWb` | `claude/m3-north` |
 | East at 8 m: real-detail collage for dry country, desert floods in our engine, karst, the crater (iteration 7), started 19 December | cloud session `session_01EjhtbwcLFwtJ3Mv63yc1XD` | `claude/m3-east` |
+| A small cold island in the far north-west, as a proposal on a region run (switch off; nothing on the whole map), started 19 December | cloud session `session_01EjhtbuRtQoX7knjmQEXzDd` | `claude/cold-island-proposal` |
+| One West test tile as blocks (about 4 x 4 km near New Vanton, from the 8 m tile; no trees yet), started 19 December; hand-over in `out/testtile/` | worker clone `/tmp/work_tile` | local `m3/testtile` |
 
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
 
