@@ -152,15 +152,72 @@ def sc_floor(W, box, dx, factor):
     return (out * factor).astype(np.float32)
 
 
-def sc8_field(w):
+def sc8_field(w, noise=None):
     """Failure slope (tan) at 8 m: an angle per rock unit (relief.yaml sc8_deg) and a position-keyed multiplier (1 +
     sc8_noise x noise of 30 to 240 m) so failed faces are not planed into flat facets. Returns (table per unit, multiplier);
-    the slope of a cell is table[unit] x multiplier. Same numbers as the fine-relief study's common.slope_limit_8m."""
+    the slope of a cell is table[unit] x multiplier. Same numbers as the fine-relief study's common.slope_limit_8m;
+    `noise` (fourth cut) overrides sc8_noise."""
     from studies.relief.common import fbm, seed_of
     rcfg = relief_cfg()
     tab = np.tan(np.radians(np.array([rcfg["sc8_deg"].get(n, rcfg["sc8_deg"]["default"]) for n in w.unit_names], float)))
-    mul = 1 + rcfg["sc8_noise"] * fbm(w.X * 1000.0, w.Y * 1000.0, 240.0, 30.0, 3.0, seed_of("relief", "sc8") & 0x7FFFFFFF)
+    amp = float(rcfg["sc8_noise"] if noise is None else noise)
+    mul = 1 + amp * fbm(w.X * 1000.0, w.Y * 1000.0, 240.0, 30.0, 3.0, seed_of("relief", "sc8") & 0x7FFFFFFF)
     return tab, mul.astype(np.float32)
+
+
+# ------------------------------------------------------------------------------------------------ fourth cut (PROPOSAL)
+def slope64(W, box, dx):
+    """Slope (tan) of the finished 64 m ground read on to the box at dx, averaged over one 64 m cell: what the 64 m map
+    says the ground is like at the spot (gentle flat, rolling ground, hillside)."""
+    gy, gx = np.gradient(W.fine(W.l0["h"], box, dx).astype(np.float64), float(dx))
+    return ndi.uniform_filter(np.hypot(gx, gy), max(1, W.dx // dx)).astype(np.float32)
+
+
+def gentle_weight(W, box, dx, rl):
+    """1 on ground the 64 m map holds gentle (under gentle_deg[0]), 0 on hillsides (over gentle_deg[1]), a smoothstep
+    between. Real lowlands of this kind (Saanich, the Willamette floor, the Skagit flats, Lynden, the Canterbury plain's
+    edge) have 80 to 99 % of their 8 m ground under 5 degrees (studies/region/lowland.py): they are built by deposition, so
+    the speed-up that stands for a million years of valley cutting must not act there."""
+    lo, hi = rl.get("gentle_deg", (4.0, 9.0))
+    s = np.degrees(np.arctan(slope64(W, box, dx)))
+    t = np.clip((hi - s) / (hi - lo), 0, 1)
+    return (t * t * (3 - 2 * t)).astype(np.float32)
+
+
+def channel_head_k(q, s64, rl, a_ch, p0=1.5):
+    """Channel heads that move with slope (Montgomery and Dietrich 1988: the area a channel needs falls as the slope
+    squared, A_c tan^2 = const; on Oregon's steep soil-mantled slopes a few thousand m2, on lowland ground tens to hundreds
+    of thousands). The kernel takes one channel-head area (a_ch, set for steep ground); this returns the erodibility
+    multiplier that turns its head rule 1 / (1 + (a_ch/A)^2) into 1 / (1 + (A_c/A)^2) with A_c = a_ch (tan ref / tan s)^2,
+    capped. A is the runoff-weighted area of the last routing (q / p0, as the kernel counts it)."""
+    cfg = rl.get("ach_by_slope") or {}
+    ref = np.tan(np.radians(float(cfg.get("ref_deg", 25.0))))
+    amax = float(cfg.get("max_m2", 5e5))
+    ac = np.minimum(a_ch * (ref / np.maximum(s64, np.tan(np.radians(1.0)))) ** 2, amax)
+    ac = np.maximum(ac, a_ch)
+    A = np.maximum(q / p0, 1.0)
+    return ((1 + (a_ch / A) ** 2) / (1 + (ac / A) ** 2)).astype(np.float32)
+
+
+def strata_band(w, h, rl):
+    """Hard and soft beds in the 8 m failure slope (PROPOSAL, fourth cut): a face does not fail at one angle but in steps,
+    hard beds standing as cliff bands over gentler soft beds (the Olympic and Paparoa greywackes, the jointed granite of
+    the Gulf Islands' knobs). Beds follow the rock's own structure surface (height plus the design's dip wander), with a
+    position-keyed bed thickness. Returns the multiplier of the failure slope (tan): `soft` on soft beds, `hard` on the
+    `share_hard` of the thickness that is hard."""
+    from studies.relief.common import fbm, seed_of
+    st = rl.get("strata") or {}
+    if not st:
+        return None
+    p0, p1 = st.get("period_m", (25.0, 60.0))
+    if not hasattr(w, "_bed_p"):
+        u = fbm(w.X * 1000.0, w.Y * 1000.0, 2000.0, 250.0, 3.0, seed_of("relief", "bed_period") & 0x7FFFFFFF)
+        w._bed_p = (p0 + (p1 - p0) * np.clip(0.5 + 0.35 * u, 0, 1)).astype(np.float32)
+        w._bed_off = (float(st.get("wander_m", 30.0)) * w.dip_wander
+                      + 6.0 * fbm(w.X * 1000.0, w.Y * 1000.0, 400.0, 50.0, 3.0, seed_of("relief", "bed_wave") & 0x7FFFFFFF)).astype(np.float32)
+    s = (h + w._bed_off) / w._bed_p
+    hard = (s - np.floor(s)) < float(st.get("share_hard", 0.25))
+    return np.where(hard, float(st.get("hard", 1.6)), float(st.get("soft", 0.8))).astype(np.float32)
 
 
 def k_fade(W, box, dx, P, rl):
@@ -170,6 +227,8 @@ def k_fade(W, box, dx, P, rl):
     lo, hi = rl.get("k_fade_km2", (0.3, 3.0))
     a64 = np.clip(W.fine(W.natural_q(), box, dx, 1), 0, None) / np.maximum(P, 0.05) / 1e6
     fade = np.clip(np.log10(hi / np.maximum(a64, 1e-6)) / np.log10(hi / lo), 0, 1)
+    if rl.get("gentle_deg"):                            # fourth cut: no speed-up on ground the 64 m map holds gentle
+        fade = fade * (1 - gentle_weight(W, box, dx, rl))
     guard = float(rl.get("lake_guard_m", 0.0))
     if guard > 0:                                       # a lake's floor and outlet keep the plain rate: its sill is rock,
         lk = W.fine(W.l0["riv_lake"].astype(np.float32), box, dx, 1) > 0.5        # not a hillside gully
@@ -177,15 +236,22 @@ def k_fade(W, box, dx, P, rl):
     return (1 + (float(rl["k_factor"]) - 1) * fade).astype(np.float32)
 
 
-def strength8(w, h, sed, kfac, sc):
+def strength8(w, h, sed, kfac, sc, rl=None, khead=None):
     """Erodibility (x the fade factor) and the 8 m failure slopes (never gentler than the floor sc[2], if given), for the
-    fine-relief stage and the sea-level cycle."""
+    fine-relief stage and the sea-level cycle. Fourth cut: hard and soft beds step both the slope and its floor
+    (`rl.strata`), and `khead` (channel heads that move with slope) multiplies the erodibility."""
     units = w.rock(h - sed)
     K, _ = w.erodibility(units)
     Sc = sc[0][units] * sc[1]
+    band = strata_band(w, h - sed, rl) if rl else None
+    if band is not None:
+        Sc = Sc * band
     if len(sc) > 2 and sc[2] is not None:
-        np.maximum(Sc, sc[2], out=Sc)
-    return (K * kfac).astype(np.float32), Sc.astype(np.float32)
+        np.maximum(Sc, sc[2] if band is None else sc[2] * band, out=Sc)
+    K = K * kfac
+    if khead is not None:
+        K = K * khead
+    return K.astype(np.float32), Sc.astype(np.float32)
 
 
 class Pin:
@@ -417,7 +483,11 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
             w = World(dx, grid, cfg, work_km)
             assert h.shape == w.X.shape, (h.shape, w.X.shape)
             w.U = w.U * float(rg.get("uplift_share", 1.0))
-            h += 1.5 * w.noise("refine", 4 * dx / 1000.0, 2) * (h > base)   # as sim/planet.py does at every refinement
+            rough = 1.5 * w.noise("refine", 4 * dx / 1000.0, 2) * (h > base)   # as sim/planet.py does at every refinement
+            if rl.get("gentle_deg"):                             # fourth cut: gentle 64 m ground keeps only a little of it
+                rough = rough * (1 - (1 - float(rl.get("gentle_rough_share", 0.15))) * gentle_weight(W, box, dx, rl))
+            h += rough
+            del rough
             target = W.fine(W.ck["h"], box, dx).astype(np.float64)
             kept = kept_share(w)
             par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), seed=seed, kd=kd, **{**boost, "boost_load": 0.0})
@@ -468,10 +538,15 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
 
     # --------------------------------------------------------------- fine relief from process (third cut, PROPOSAL)
     kfac = sc = None
+    q_last = None                                                # the last routing's flow, for channel heads by slope
+    khead = lambda q: None
     if fine_on:
         P0 = W.fine(W.runoff(base), box, dx, 1).astype(np.float32) * w.runoff_share
         kfac = k_fade(W, box, dx, P0, rl)
-        sc = sc8_field(w) + (sc_floor(W, box, dx, float(rl.get("sc_floor_factor", 1.1))) if rl.get("sc_floor_factor") else None,)
+        sc = sc8_field(w, rl.get("sc_noise")) + (sc_floor(W, box, dx, float(rl.get("sc_floor_factor", 1.1))) if rl.get("sc_floor_factor") else None,)
+        s64 = slope64(W, box, dx) if rl.get("ach_by_slope") else None
+        a_ch0 = float(rl.get("a_ch_m2", 2000.0))
+        khead = lambda q: channel_head_k(q, s64, rl, a_ch0) if (s64 is not None and q is not None) else None
         fpar = dict(kd=float(rl.get("kd", 0.01)), a_ch=float(rl.get("a_ch_m2", 2000.0)), nl_creep=float(rl.get("nl_creep", 1.0)),
                     a_lat=float(rl.get("a_lat_km2", Params().a_lat)))
     if resume == "refine" or part_of == "relief":
@@ -488,7 +563,11 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
             expo = np.zeros(h.shape, np.float32)
             if float(rl.get("roughness_m", 0.0)) > 0 and part_of != "relief":            # starting roughness of 8 to 64 m, so drainage can organise
                 from studies.relief.common import fbm, seed_of
-                h += float(rl["roughness_m"]) * fbm(w.X * 1000.0, w.Y * 1000.0, 64.0, 8.0, 2.5, seed_of("relief", "rough") & 0x7FFFFFFF) * (h > base)
+                rr = float(rl["roughness_m"]) * fbm(w.X * 1000.0, w.Y * 1000.0, 64.0, 8.0, 2.5, seed_of("relief", "rough") & 0x7FFFFFFF) * (h > base)
+                if rl.get("gentle_deg"):
+                    rr = rr * (1 - (1 - float(rl.get("gentle_rough_share", 0.15))) * gentle_weight(W, box, dx, rl))
+                h += rr
+                del rr
             rdt = float(rl.get("dt", 500.0))
             nsteps = int(round(float(rl["years"]) / rdt))
             every = int(rl.get("nudge_every", 10))
@@ -501,9 +580,10 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
                 if s > 0 and s % save_every == 0 and s != (part_step if part_of == "relief" else 0):
                     save_state("part", h=h, sed=sed, wave=wave, rim_ref=rim_ref, part_of="relief", step=s, pin_ui=pin.ui, pin_last=pin._last, P=P)
                 n = min(every, nsteps - s)
-                K, Sc = strength8(w, h, sed, kfac, sc)
+                K, Sc = strength8(w, h, sed, kfac, sc, rl, khead(q_last))
                 U = w.U + pin(h, target, n * rdt, cap)
                 q, surf, ocean, recv = erode(h, sed, wave, U, K, P, Sc, expo, dx, n, rdt, base, par, kept, origin, salt)
+                q_last = q
                 salt += n
                 if use_rim:
                     open_rim(h, rim_ref)
@@ -574,7 +654,7 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
                            **(dict(pin_ui=pin.ui, pin_last=pin._last) if (uplift_pin and pin.ui is not None) else {}),
                            **(dict(fetch=fetch) if fetch is not None else {}))
             if fine_on and rl.get("in_sea_cycle", True):
-                K, Sc = strength8(w, h, sed, kfac, sc)
+                K, Sc = strength8(w, h, sed, kfac, sc, rl, khead(q_last))
                 if waves:                                        # the speed-up stands for valley-forming time, not for wave
                     near = ndi.binary_dilation(h < float(sea), iterations=int(round(64.0 / dx)))   # time: the kernel's waves
                     K = np.where(near, K / kfac, K).astype(np.float32)   # read K, so cliffs keep the 64 m rate
@@ -594,6 +674,7 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
                 fr = years_done / years_all
                 U = w.U + pin(h, ck8 + fr * (l08 - ck8), n * dt8, cap)
             q, surf, ocean, recv = erode(h, sed, wave, U, K, P, Sc, expo, dx, n, dt8, float(sea), par, kept_s, origin, salt)
+            q_last = q
             salt += n
             if use_rim:
                 open_rim(h, rim_ref)
@@ -1105,7 +1186,118 @@ def feather_weight(shape, x0, z0, dx, inner_m, feather_m):
     return (t * t * (3 - 2 * t)).astype(np.float32)
 
 
-def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box_km=None):
+def tile_depth(shape, x0, z0, dx, inner_m):
+    """Metres inside a tile's inner box (negative outside it), per cell of a raster with first cell at x0, z0."""
+    ny, nx = shape
+    xc = x0 + (np.arange(nx) + 0.5) * dx
+    zc = z0 + (np.arange(ny) + 0.5) * dx
+    dxin = np.minimum(xc - inner_m[0], inner_m[1] - xc)
+    dzin = np.minimum(zc - inner_m[2], inner_m[3] - zc)
+    return np.minimum(dzin[:, None], dxin[None, :]).astype(np.float32)
+
+
+def catchment_units(W, box, a_trunk_km2=2.0):
+    """PROPOSAL (fourth cut). The 64 m map's small catchments over box (metres, on 64 m lines): every land cell is labelled
+    with the trunk-river cell (64 m drainage area of a_trunk_km2 and up), sea cell or box-edge cell its water first reaches,
+    and with the bank it enters from, so a unit never spans a trunk river. Trunk cells label themselves (-1 = trunk).
+    Returns (labels at 64 m, trunk mask), on the box's 64 m cells."""
+    d = W.dx
+    r0, c0 = (box[2] - W.z0) // d, (box[0] - W.x0) // d
+    r1, c1 = (box[3] - W.z0) // d, (box[1] - W.x0) // d
+    recv = W.l0["recv"]
+    nyw, nxw = recv.shape
+    P = np.maximum(W.runoff(0.0), 0.05)
+    a = (np.clip(W.natural_q(), 0, None) / P / 1e6)[r0:r1, c0:c1]
+    sea = W.l0["ocean"][r0:r1, c0:c1]
+    rc = recv[r0:r1, c0:c1]
+    ny, nx = a.shape
+    rr, cc = np.divmod(np.where(rc >= 0, rc, 0), nxw)
+    rr, cc = rr - r0, cc - c0
+    inside = (rc >= 0) & (rr >= 0) & (rr < ny) & (cc >= 0) & (cc < nx)
+    nxt = np.where(inside, rr * nx + cc, -1).ravel()
+    trunk = (a >= a_trunk_km2) & ~sea
+    stop = (trunk | sea).ravel() | (nxt < 0)
+    lab = np.full(ny * nx, -1, np.int64)
+    idx = np.arange(ny * nx)
+    lab[stop] = idx[stop]
+    prev = idx.copy()
+    cur = np.where(stop, idx, nxt)
+    for _ in range(ny * nx):                                  # walk every cell downstream until it reaches a stop cell
+        at = stop[np.maximum(cur, 0)] | (cur < 0)
+        if at.all():
+            break
+        prev = np.where(at, prev, cur)
+        cur = np.where(at, cur, nxt[np.maximum(cur, 0)])
+    # the label: the outlet cell, and for trunk outlets the cell the water came from (its bank)
+    out = np.where(cur < 0, idx, cur)
+    bank = np.where(stop, idx, prev)
+    side = np.zeros(ny * nx, np.int64)
+    tcells = trunk.ravel()[np.maximum(out, 0)] & ~stop
+    if tcells.any():                                          # left or right of the trunk's own direction
+        o = out[tcells]
+        b = bank[tcells]
+        tn = nxt[o]
+        ok = tn >= 0
+        orr, occ = np.divmod(o, nx)
+        trr, tcc = np.divmod(np.where(ok, tn, o), nx)
+        brr, bcc = np.divmod(b, nx)
+        cr = (tcc - occ) * (brr - orr) - (trr - orr) * (bcc - occ)
+        side[tcells] = np.where(cr > 0, 1, 2)
+    lab = np.where(stop, -1, out * 3 + side)
+    lab = np.where(sea.ravel() & stop, -2, lab)
+    return lab.reshape(ny, nx), trunk
+
+
+def cut_weights(W, box, dx, tiles_inner, tiles_ext, rg, log=print):
+    """PROPOSAL (fourth cut): the join's weights so that every small catchment comes whole from one tile. The seam is
+    cut along the 64 m map's drainage divides and trunk rivers (where both tiles are pinned to the 64 m ground and agree):
+    each small catchment of the 64 m map (catchment_units) goes to the tile it sits deeper inside, on average; trunk
+    rivers and sea cells go cell by cell to the deeper tile. The line is rounded over `join_round_m` and feathered over
+    `join_feather_m` only. Returns one weight raster per tile (summing to 1 where any tile has ground) and the owner map
+    (tile index, -1 where none)."""
+    d = W.dx
+    f = d // dx
+    unit, _ = catchment_units(W, box, float(rg.get("join_trunk_km2", 2.0)))
+    ny64, nx64 = unit.shape
+    lim = -float(rg.get("join_margin_use_m", 1500.0))        # a tile's ground is used up to this far into its margin
+    deps, oks = [], []
+    for inner, ext in zip(tiles_inner, tiles_ext):
+        dep = tile_depth((ny64, nx64), box[0], box[2], d, inner)
+        ok = (dep > lim) & (tile_depth((ny64, nx64), box[0], box[2], d, ext) > 0)
+        deps.append(np.where(ok, dep, -1e9))
+        oks.append(ok)
+    deps, oks = np.stack(deps), np.stack(oks)
+    owner = np.where(oks.any(0), np.argmax(deps, 0), -1)
+    lab = unit.ravel()
+    sel = lab >= 0
+    if sel.any():
+        u, inv = np.unique(lab[sel], return_inverse=True)
+        n = u.size
+        best = np.full(n, -1e18)
+        pick = np.full(n, -1)
+        for i in range(len(tiles_inner)):
+            dep_i = deps[i].ravel()[sel]
+            cov = np.bincount(inv, oks[i].ravel()[sel], n) / np.bincount(inv, None, n)
+            mean = np.bincount(inv, np.where(dep_i > -1e8, dep_i, 0.0), n) / np.bincount(inv, None, n)
+            better = (cov > 0.999) & (mean > best)
+            best = np.where(better, mean, best)
+            pick = np.where(better, i, pick)
+        o = owner.ravel().copy()
+        o[np.flatnonzero(sel)] = np.where(pick[inv] >= 0, pick[inv], o[sel])
+        owner = o.reshape(ny64, nx64)
+    nt = len(tiles_inner)
+    own8 = up(owner.astype(np.float32), f, 0).astype(np.int16)
+    sr = float(rg.get("join_round_m", 48.0)) / dx           # round the 64 m staircase
+    sf = float(rg.get("join_feather_m", 40.0)) / 2.5 / dx    # feather only across the cut
+    oh = [ndi.gaussian_filter((own8 == i).astype(np.float32), sr) for i in range(nt)]
+    own8 = np.where(own8 >= 0, np.argmax(np.stack(oh), 0), -1).astype(np.int16)
+    del oh
+    ws = [ndi.gaussian_filter((own8 == i).astype(np.float32), sf) for i in range(nt)]
+    tot = np.maximum(sum(ws), 1e-6)
+    return [w_ / tot * (own8 >= 0) for w_ in ws], own8
+
+
+def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box_km=None, mode="feather"):
     """Join tiles run with `--stop ice` (everything but the river step, reefs and climate) into one raster, feathering
     the ground across their overlaps, then finish the joined raster as one: the drainage clean-up, routing, the river
     step, reefs and climate. Process-made relief differs by metres between two tiles even kilometres inside their edges
@@ -1141,14 +1333,22 @@ def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box
     wbest = np.zeros(shape, np.float32)
     acc = {k: np.zeros(shape) for k in ("h", "sed", "ice_max", "ice_till")}
     disc = {k: np.zeros(shape, bool) for k in ("ocean", "ice_limit", "ice_fjord")}
-    for d, b in tiles:
+    cutw = owner = None
+    if mode == "cut":                                            # PROPOSAL (fourth cut): whole catchments from one tile
+        ext = [(int(d["x0"]), int(d["x0"]) + d["h"].shape[1] * dx, int(d["z0"]), int(d["z0"]) + d["h"].shape[0] * dx) for d, _ in tiles]
+        cutw, owner = cut_weights(W, box, dx, [b for _, b in tiles], ext, rg, log)
+        stats["stages"]["cut_weights"] = dict(seconds=round(time.time() - t0, 1), peak_mb=round(peak_mb()))
+    for ti, (d, b) in enumerate(tiles):
         ny, nx = d["h"].shape
         r0, c0 = (int(d["z0"]) - Z0) // dx, (int(d["x0"]) - X0) // dx
         a0, a1, b0, b1 = max(r0, 0), min(r0 + ny, shape[0]), max(c0, 0), min(c0 + nx, shape[1])
         if a1 <= a0 or b1 <= b0:
             continue
         sl, tl = (slice(a0, a1), slice(b0, b1)), (slice(a0 - r0, a1 - r0), slice(b0 - c0, b1 - c0))
-        wt = feather_weight((ny, nx), int(d["x0"]), int(d["z0"]), dx, b, feather_km * 1000.0)[tl]
+        if cutw is not None:
+            wt = cutw[ti][sl]
+        else:
+            wt = feather_weight((ny, nx), int(d["x0"]), int(d["z0"]), dx, b, feather_km * 1000.0)[tl]
         wsum[sl] += wt
         for k in acc:
             if k in d.files:
@@ -1170,6 +1370,9 @@ def join(names, out_name, feather_km=3.0, cfg=None, out_dir=None, log=print, box
     ocean = sea_mask(h, disc["ocean"] & (h < 0))
     icerec = dict(ice_max=(acc["ice_max"] / wsum).astype(np.float32), ice_till=(acc["ice_till"] / wsum).astype(np.float32),
                   ice_limit=disc["ice_limit"], ice_fjord=disc["ice_fjord"] & (h < 0))
+    if owner is not None:
+        icerec["join_owner"] = owner
+    del cutw
     del acc, disc, wbest, bg
     stats["stages"]["blend"] = dict(seconds=round(time.time() - t0, 1), peak_mb=round(peak_mb()), cells=int(h.size))
     log(f"[blend] {time.time() - t0:.0f} s, {h.size} cells, peak {peak_mb():.0f} MB")
@@ -1233,7 +1436,11 @@ if __name__ == "__main__":
             i = args.index("--box")
             bk = tuple(float(v) for v in args[i + 1].split(","))
             del args[i: i + 2]
-        print(join(args[2:], args[1], fk, box_km=bk))
+        md = "feather"
+        if "--cut" in args:                                       # fourth cut: whole catchments from one tile
+            md = "cut"
+            args.remove("--cut")
+        print(join(args[2:], args[1], fk, box_km=bk, mode=md))
         sys.exit(0)
     if not args or args[0] != "west":
         sys.exit(__doc__)

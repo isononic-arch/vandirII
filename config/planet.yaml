@@ -1878,9 +1878,25 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
     nl_creep: 1.0                 # ... critical slope = this x the 8 m failure slope (sc8_deg in config/relief.yaml)
     a_lat_km2: 0.3                # bank erosion and floodplains from this drainage area up
     in_sea_cycle: true            # keep the 8 m failure angles, channel heads, nonlinear creep and faded k in the sea-level cycle
-    sc_floor_factor: 1.1          # the 8 m failure slope is never gentler than 1.1 x the 64 m ground's own slope there (West's range
+    sc_floor_factor: 1.15         # the 8 m failure slope is never gentler than 1.15 x the 64 m ground's own slope there (fourth cut: was 1.1; x the bed factor, 0.96 on average) (West's range
                                   # stands at a median 44.5 degrees above 1,000 m at 64 m; the per-rock angles alone chopped it down)
     lake_guard_m: 300             # no speed-up on and within this of the 64 m lakes: a lake's sill is rock, not a hillside gully
+    # Fourth cut of 20 December (PROPOSAL, studies/region/README.md "Fourth cut"):
+    gentle_deg: [4, 9]            # ground the finished 64 m map holds under 4 degrees (over one 64 m cell) gets no speed-up and
+                                  # ... only gentle_rough_share of the refinement and starting roughness, fading back by 9 degrees
+                                  # (real lowlands: 80 to 99 % of 8 m ground under 5 degrees, studies/region/lowland.py)
+    gentle_rough_share: 0.15
+    ach_by_slope:                 # channel heads move with slope (Montgomery and Dietrich 1988, A tan^2 = const): a_ch_m2 at
+      ref_deg: 25                 # ... this 64 m slope, larger on gentler ground,
+      max_m2: 500000              # ... at most this (lowland channel heads: 0.1 to 1 km2)
+    sc_noise: 0.15                # spread of the 8 m failure slope from place to place (the study's 0.25 put whole faces at 52 degrees)
+    strata:                       # hard and soft beds step the failure slope: cliff bands over gentler soft beds, not whole faces
+      share_hard: 0.25            # ... share of the thickness that is hard
+      hard: 1.55                  # ... failure slope (tan) x this on hard beds (granite 46 -> 58 degrees)
+      soft: 0.85                  # ... and x this on soft beds (granite 46 -> 41, greywacke 39 -> 35); a face of many beds
+                                  # ... stands at about 0.96 x the rock's angle on average
+      period_m: [50, 150]         # ... bed thickness (hard plus soft), varying from place to place
+      wander_m: 30                # ... beds follow the design's dip wander
   pin_as_uplift: true             # the long-wavelength pin applied as slow uplift or sinking over each chunk of steps, not at once
   pin_memory: 0.5                 # ... with memory: the uplift also keeps up with the erosion it met in earlier chunks (0 = plain relaxation)
   pin_years: 5000                 # ... recomputed this often in the sea-level cycle (the relief stage: every relief.nudge_every steps)
@@ -1892,7 +1908,8 @@ region:                           # the regional pass at 8 m (sim/region.py; PRO
   clean_area_m2: 5000             # ... cause (64 m lakes, ice) stay
   hold_lakes: true                # PROPOSAL (third cut): the 64 m lakes (0.01 km2 and up) keep their outline and level at 8 m:
                                   # ... floor down to the 64 m floor, breaches in the rim closed 0.3 m above the level, one outlet
-  hold_lakes_max_m: 3.0           # ... a sill is raised by at most this; a lake whose 8 m outlet is cut deeper stands lower
+  hold_lakes_max_m: 10.0          # ... a sill is raised by at most this; a lake whose 8 m outlet is cut deeper stands lower (fourth cut, PROPOSAL:
+                                  # ... was 3; the 0.68 km2 lake east of the harbour stood 5 m low behind an outlet cut 8 m deep)
   hold_flats_m: 10.0              # PROPOSAL (third cut): low coastal flats (64 m ground under this height, gentler than
   hold_flats_slope: 0.01          # ... this) keep their 64 m height: the shortfall, averaged over 100 m, is filled with sediment
   ice_overrides:                  # ice-step sizes set for 64 m cells, re-set for the 32 m ice grid
