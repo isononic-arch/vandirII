@@ -264,3 +264,15 @@ Now `coast8_masks` also gives `flat` and `marsh`: mud only on the pass's flats, 
 rule setting the edge where both are within reach. Mouth after: mud 0.14 km² (95% on flats), marsh 0.19 km² (97% on
 marsh): marsh on the upper plain, bare mud on the seaward lobes, as at Nisqually and Skokomish.
 Picture: `pictures/mouth_mud_marsh_writer.jpg`.
+
+### Marsh texture at the harbour mouth against Nisqually and Skokomish (`marsh_real.py`, `marsh_ours.py`)
+
+| | marsh km² | channels + ponds share | creek length km/km² | pans per km² (cover) |
+|---|---|---|---|---|
+| Nisqually (2 m lidar) | 4.39 | 0.065 | 11.3 | 121 (1.1%) |
+| Skokomish (2 m lidar) | 2.81 | 0.032 | 6.3 | 87 (0.6%) |
+| ours, written blocks (1 m) | 0.20 | 0.065 | 15.2 | 196 (0.8%) |
+
+By number our marsh is not too solid; the pond-riddled look of the real isometric views comes partly from painting an
+8 m height window (each low cell shows as water). Rough yardstick only: lidar water is flattened and part of the
+Nisqually ground lies behind old dikes. No change made.
