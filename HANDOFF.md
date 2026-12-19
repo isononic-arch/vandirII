@@ -154,6 +154,9 @@ The worker clones in `/tmp` die with the container. The cloud sessions push to t
 
 ## Owed work
 
+The order of work, what runs without asking and what waits for Nick are in `ITERATION_PLAN.md` (a draft until Nick
+has reviewed it).
+
 1. The rest of the regional pass: ice forms, rivers (braids, deltas, tidal mouths), coasts, rock detail, snow today;
    then vegetation and soil on 8 m tiles; then New Vanton's harbour at 20 m.
 2. East's puy cones are missing. (Done on 18 December: South-west's young lava is labelled as lava, 16 km2 of its
