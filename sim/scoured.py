@@ -232,10 +232,46 @@ def erode(h, w, S, fx, fy, dx, c, log=print, norms=(1.0, 1.0), sound=None, weak=
     return z - h
 
 
+def ribs(X, Y, fx, fy, sound, weak, w, dx, c, cs, salt):
+    """Low rock ribs along the grain: steps `height_m` high, `spacing_m` apart (wandering), the steep face turned
+    down-ice (plucked), in patches; full on sound rock, `rough_share` on the rest, none in the weak zones. Keyed to world
+    position (the across-grain coordinate), so tiles agree. Lewis, Parry Sound and Sudbury on 2 m lidar: steps of
+    1.2 to 1.5 m, 30 to 48 m apart (studies/scoured/bands.py ledges)."""
+    t = grain_share(X, cs)
+    out = np.zeros(X.shape)
+    sp = float(c["spacing_m"])
+    for k, b in enumerate(cs["grain"]["bearings_deg"]):
+        wt = (1 - t) if k == 0 else t
+        if not np.any(wt > 0):
+            continue
+        ac = np.radians(b + 90.0)                                   # across the grain (compass)
+        ux, uy = np.sin(ac), -np.cos(ac)
+        q = X * ux + Y * uy + c["wander_m"] * fbm(X, Y, 4 * sp * 4, sp * 2, 0.5, salt + 21 + k)
+        f = (q / sp) % 1.0
+        # the ramp rises along +q and drops at the wrap: the drop faces +q; turn it to face down-ice
+        down = smooth01((fx * ux + fy * uy) * 2 + 0.5)
+        r = down * f + (1 - down) * (1 - f) - 0.5
+        out += wt * r
+    out = ndi.gaussian_filter(out, 0.6)                             # a step one cell wide, not a pixel cliff
+    patch = smooth01((fbm(X, Y, 600.0, 150.0, 0.6, salt + 25) - c["patch_threshold"]) / 0.5)
+    amp = c["height_m"] * patch * (sound + (1 - sound) * c["rough_share"]) * (1 - weak) * w
+    return out * amp
+
+
 def process(h, w, X, Y, fx, fy, dx, c, salt, log=print):
     S, sound, weak = strength(X, Y, c["strength"], salt)
+    zf = c["strength"].get("zones", {}).get("flat_deg")
+    if zf:                                                          # weak zones only on gentle ground (lochs on the flat)
+        sl = slope_deg(ndi.gaussian_filter(h, 250 / dx), dx)
+        weak = weak * smooth01((zf[1] - sl) / (zf[1] - zf[0]))
     dz = erode(h, w, S, fx, fy, dx, c["erosion"], log, norms=_norms(c["strength"], c["erosion"], salt), sound=sound, weak=weak)
-    return dz, dict(S=S.astype(np.float32), scoured_sound=sound.astype(np.float32), scoured_weak=weak.astype(np.float32))
+    f = dict(S=S.astype(np.float32), scoured_sound=sound.astype(np.float32), scoured_weak=weak.astype(np.float32))
+    rc = c.get("ribs") or {}
+    if rc.get("height_m", 0) > 0:
+        r = ribs(X, Y, fx, fy, sound, weak, w, dx, rc, c["strength"], salt)
+        dz = dz + r
+        f["scoured_ribs"] = r.astype(np.float32)
+    return dz, f
 
 
 # ---------------------------------------------------------------- method 2: real short-wave texture
@@ -365,6 +401,9 @@ def apply(h, sed, ocean, lake64, ice_max, fx, fy, X, Y, dx, cfg=None, log=print,
     dz *= ~ocean
     land = h > 0.5
     dz = np.where(land, np.maximum(dz, 0.5 - h), dz)        # no new sea: land is never taken below half a metre
+    pm = c["where"].get("peat_fill_m2", 0)
+    if pm > 0:                                       # the smallest closed hollows hold peat, not water (blanket bog)
+        dz = dz + peat_fill(h + dz, ocean, w, dx, pm)
     h2 = h + dz
     sed2 = np.where(w > 0.5, np.minimum(sed, c["where"]["till_after_m"]), sed)
     fields["scoured_dz"] = dz.astype(np.float32)
@@ -373,6 +412,27 @@ def apply(h, sed, ocean, lake64, ice_max, fx, fy, X, Y, dx, cfg=None, log=print,
                  dz_p1=round(float(np.percentile(dz, 1)), 1), dz_p99=round(float(np.percentile(dz, 99)), 1))
     log(f"scoured ({c['method']}): {stats}")
     return h2, sed2, fields, stats
+
+
+def peat_fill(h, ocean, w, dx, max_m2):
+    """Fill closed hollows smaller than max_m2 (where the step acts) to their spill level: they hold peat, as most small
+    hollows on Lewis's moor do, and only the larger ones are left to North's lake step. Returns the added thickness."""
+    from skimage.morphology import reconstruction
+    out = ocean.copy()
+    out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
+    z = np.where(ocean, np.minimum(h, 0), h)
+    seed = np.where(out, z, z.max() + 1)
+    zf = reconstruction(seed, z, method="erosion")
+    dep = zf - z
+    lab, n = ndi.label(dep > 0.01, np.ones((3, 3)))
+    if not n:
+        return np.zeros(h.shape)
+    idx = np.arange(1, n + 1)
+    area = ndi.sum(np.ones(h.shape), lab, idx) * dx * dx
+    wm = ndi.mean(w, lab, idx)
+    small = idx[(area < max_m2) & (wm > 0.5)]
+    m = np.isin(lab, small)
+    return np.where(m, dep, 0.0)
 
 
 def adjust_iceforms(icecfg, cfg=None):

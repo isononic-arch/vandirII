@@ -23,6 +23,7 @@ where:                            # where it acts (weights fade smoothly between
   edge_smooth_m: 40
   till_after_m: 0.5               # where it acts fully, loose cover is thinned to this (scoured rock is bare or nearly)
   groove_smooth_m: 24            # North's thin curved grooves are smoothed over this where the step acts
+  peat_fill_m2: 8000              # closed hollows smaller than this hold peat, not water (0 = off; North's own limit is 2,000 m2)
   long_m: 600                     # the change keeps no part longer than this (the 64 m ground's shape stays)
   summit_window_m: 1000           # summits: highest ground within this window ...
   summit_reach_m: 150             # ... are left alone, the change fading in over this distance
@@ -49,10 +50,17 @@ process:
       strength: 1.5               # sound rock is this strong ...
       rough_share: 0.5            # ... and keeps this share of the small patches
     zones:                        # broad weak zones (crushed or deeply weathered rock) the ice digs into loch basins
-      m: [300, 1200]
+      flat_deg: [3, 5]            # only on ground gentler than this over 250 m (lochs where the ice slowed on the flat)
+      m: [150, 500]               # several per km2 (300 to 1,200 m put all the water in one cluster)
       stretch: 1.6
       threshold: 0.6              # field below minus this is weak (about a quarter of the ground) ...
       edge: 0.6
+  ribs:                           # low rock ribs along the grain, steep face down-ice (PROPOSAL trial, lead's review 19:32)
+    height_m: 1.2                 # step height; 0 = off. Lewis, Parry Sound, Sudbury on 2 m lidar: 1.2 to 1.5 m, 30 to 48 m apart
+    spacing_m: 40
+    wander_m: 12
+    patch_threshold: -0.3         # ribs show in patches (higher: fewer)
+    rough_share: 0.5              # on rough rock at this share of the whalebacks' height; none in weak zones
   erosion:                        # a short run of ice erosion (Boulton 1979; Sugden 1978; rates in m per thousand years)
     years: 20000                  # the length of erosion that made the relief (several glaciations' worth, compressed)
     steps: 200

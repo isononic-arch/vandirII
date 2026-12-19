@@ -232,3 +232,43 @@ in that band. So no rib layer is added at 8 m: the finer ribs belong to the 1 m 
 Pictures: `iso_1500m_x1.jpg`, `iso_1500m_x3.jpg`, `iso_500m_x1.jpg`, `iso_500m_x3.jpg` (before, scour 7 m, scour 11 m,
 Lewis; true height and x3). At 500 m the square round (-65.4, -61.0) reads as one
 smooth dome beside Lewis's ledged slope. It is the 64 m ground's own dome there: with no extra polish on sound rock the numbers barely move (knob relief 2.27 against 2.25 m).
+
+## Fifth round: the lead's review of 19:32 (ribs on the whalebacks, water spread, lochans about 3 per km2)
+
+**Ribs measured first** (`studies.scoured.bands ledges`, 2 m lidar, across each place's own grain): Lewis 32 m apart,
+1.18 m high; south-east Lewis 48 m, 1.33 m; Parry Sound 33 m, 1.27 m; Sudbury 30 m, 1.52 m. The same ground averaged to
+8 m: 60, 72, 60 and 48 m apart.
+
+What changed (all PROPOSAL, `config/scoured.yaml`):
+- **Ribs** (`process.ribs`, `sim.scoured.ribs`): low steps along the grain, 1.2 m high, 40 m apart (wandering 12 m),
+  the steep face turned down-ice, in patches; full on the sound whalebacks, half on rough rock, none in the weak zones.
+  Keyed to world position. On an 8 m grid a 40 m rib is five cells: it shows as a faint step.
+- **Water spread**: weak zones are now 150 to 500 m (several per km2, not one cluster) and only on ground gentler than
+  3 to 5 degrees over 250 m.
+- **Lochans**: closed hollows smaller than 0.8 ha where the step acts are filled to their spill level as peat
+  (`where.peat_fill_m2`), so only larger hollows reach North's lake step. Most small hollows on Lewis's moor are peat.
+
+On the 16 km tile (x -75 to -59, y -74 to -58), the 3 km square round (-65.4, -61.0):
+
+| | Knob relief m | Tops/km2 | Lakes/km2 (plateau, gentle) | Lake share gentle | Shore | Knob width m | Knob spacing m | Bearing, strength | Ledges at 8 m |
+|---|---|---|---|---|---|---|---|---|---|
+| before | 2.56 | 4.5 | 3.9 (gentle) | 8.7 % | 1.18 | 159 | 511 | 122, 0.62 | 168 m, 1.17 m |
+| round 3 | 2.25 | 5.4 | 3.1, 5.6 | 8.0 % | 1.29 | 118 | 364 | 107, 0.70 | 60 to 68 m, 1.56 m |
+| round 5 | 2.10 | 5.3 | 3.7, 5.1 | 9.9 % | 1.30 | 117 | 368 | 101, 0.69 | 80 m, 1.39 m |
+| real | 1.5 to 3.0 | 1.9 to 16.4 | 1.6 to 3.7, 2.3 to 6.3 | 1.9 to 23 % | 1.25 to 1.52 | 113 to 143 | 260 to 376 | 0.5 to 0.8 | 48 to 72 m, 1.0 to 1.7 m |
+
+Relief by band (2 km square): 16-32 m 0.10, 32-64 m 0.29, 64-128 m 0.75, 128-256 m 1.41 m (Lewis at 8 m 0.20, 0.48,
+1.04, 2.01; south-east Lewis 0.15, 0.33, 0.71, 1.31).
+
+Checks on the 16 km tile: summits 0.0 m, trough floors 0.01 m at most, walls 0.07 m at the 99th percentile, no new sea
+from the step; diagonal streaks 0.85 (before 0.84). Cost: the step 213 to 216 s, the whole run 419 to 446 s, peak
+6.2 GB. Seam (two tiles, 8 km overlap): the step's own change, ribs and peat included, is identical (largest
+difference 0.000001 m); the 0.05 % difference after it is North's water step (sent to North with positions).
+
+Shore array: the lake mask is `lake` and the water level `surf` in the tile file (`out/iceforms/L1_<name>.npz`); the
+block writer should draw the shore where `surf` meets `h` at 1 m, not along `lake`'s 8 m cells.
+
+By eye (`iso_1500m_x3.jpg`, `iso_500m_x3.jpg`, beside Lewis and Parry Sound): water now lies across the square, not
+in one cluster; but our ground still reads smoother than Lewis and Parry Sound in the isometric views. The 1.2 m ribs
+barely show at 8 m. The 30 to 50 m ribs and their sharp steps belong to the 1 m stage. One thin crescent-shaped lake
+round a knob shows near (-66.3, -60.7).
