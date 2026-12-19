@@ -21,7 +21,7 @@ own settings in config/water8.yaml, and its result is a separate file the block 
 6. Tides. The reach of each river below high water is tidal: its water stands at mean sea level (y 62 in the game)
    and ground between low and high water is flat or marsh. The dry-side estuary is shaped as a funnel (estuary.*).
 
-    python3 -m sim.water8 TILE.npz [OUT.npz] [--box x0,x1,y0,y1]    # world km; default: the whole tile
+    python3 -m sim.water8 TILE.npz [OUT.npz] [--mouth x,y ...]    # world km: river mouths to shape as funnel estuaries
 
 Output (out/water/<tile>_water.npz): h (the ground after floors and sills), wl (water surface, NaN where dry), bed,
 kind (0 dry, 1 river, 2 lake, 3 sea, 4 tidal, 5 rapid, 6 fall, 7 marsh, 8 flat), Q (life-size m3/s), Qn (natural),
@@ -274,27 +274,43 @@ def smooth_line(P, passes):
     return P
 
 
-def profile_levels(zb, s, D, rock, pc):
-    """Water level along a chain (upstream first) from the bed zb at distances s: bed smoothed over smooth_m, the water
-    D above it, never rising downstream. Steps over rock: rapid where the smoothed bed's fall over step_window_m is
-    steeper than rapid_slope, fall where it drops at least fall_min_m at fall_slope or steeper. Returns level, kind."""
+def profile_levels(zb, s, D, W, rock, pc):
+    """Water level along a chain (upstream first) from the bed zb at distances s: bed smoothed over smooth_m, the water D
+    above it, never rising downstream. Then the steps, on rock only:
+    - a fall where the bed drops at least fall_min_m (and at least fall_min_w times the river's width, capped) over a
+      run steeper than fall_slope and fall_contrast times the reach's own slope (reach_m): the whole drop is put at the
+      run's upstream end, the lip, and the water below runs in the gorge the fall has cut back through (Elk Falls,
+      Englishman River Falls: a lip, a plunge pool, a slot canyon below);
+    - rapids (broken water over boulders and ledges) where the bed is steeper than rapid_slope and the water is not
+      already falling.
+    Returns level, kind."""
     n = len(zb)
     kind = np.full(n, KIND["river"], np.int8)
-    if n == 0:
-        return zb, kind
-    ds = float(np.median(np.diff(s))) if n > 1 else 8.0
-    w = max(int(pc["smooth_m"] / max(ds, 1)), 1)
+    if n < 3:
+        return np.minimum.accumulate(zb + D), kind
+    ds = float(np.median(np.diff(s))) or 8.0
+    w = max(int(pc["smooth_m"] / ds), 1)
     zs = np.minimum.accumulate(ndi.uniform_filter1d(zb, w, mode="nearest"))   # graded bed, never rising downstream
-    lev = zs + D
-    lev = np.minimum.accumulate(lev)
-    k = max(int(pc["step_window_m"] / max(ds, 1)), 2)
-    if n > k:
-        drop = np.r_[lev[:-k] - lev[k:], np.zeros(k)]
-        slope = drop / (k * ds)
-        rapid = (slope > pc["rapid_slope"]) & rock
-        fall = (slope > pc["fall_slope"]) & (drop >= pc["fall_min_m"]) & rock
-        kind[rapid] = KIND["rapid"]
-        kind[fall] = KIND["fall"]
+    lev = np.minimum.accumulate(zs + D)
+    k = max(int(pc["step_window_m"] / ds), 1)
+    kr = max(int(pc["reach_m"] / ds), k + 1)
+    loc = np.r_[(lev[:-k] - lev[k:]) / (k * ds), np.zeros(k)]                  # slope over the next step window
+    zpad = np.r_[np.full(kr, lev[0]), lev, np.full(kr, lev[-1])]
+    reach = (zpad[:-2 * kr] - zpad[2 * kr:])[: n] / (2 * kr * ds)              # slope over the reach around each point
+    steep = rock & (loc > pc["fall_slope"]) & (loc > pc["fall_contrast"] * np.maximum(reach, 1e-4))
+    lab, nl = ndi.label(steep)
+    for i in range(1, nl + 1):
+        j = np.flatnonzero(lab == i)
+        a, b = int(j[0]), min(int(j[-1]) + k, n - 1)
+        drop = float(lev[a] - lev[b])
+        need = max(pc["fall_min_m"], min(pc["fall_min_w"] * float(W[a]), pc["fall_min_cap_m"]))
+        if drop < need:
+            continue
+        lev[a + 1: b + 1] = np.minimum(lev[a + 1: b + 1], lev[b])               # the whole drop at the lip
+        kind[a] = KIND["fall"]
+        kind[a + 1: b + 1] = KIND["river"]
+    rap = rock & (loc > pc["rapid_slope"]) & (kind == KIND["river"])
+    kind[rap] = KIND["rapid"]
     return lev, kind
 
 
@@ -325,7 +341,7 @@ def build_channels(T, h, Q, A, W, D, lake, lake_level, sea, cfg, tide_hw, log=pr
         zb = hf[cells].astype(np.float64)
         rr, cc = np.divmod(cells, nx)
         s = np.r_[0, np.cumsum(np.hypot(np.diff(rr), np.diff(cc)) * dx)]
-        lev, kind = profile_levels(zb, s, Df[cells], rock[cells], pc)
+        lev, kind = profile_levels(zb, s, Df[cells], Wf[cells], rock[cells], pc)
         # never below what it runs into
         if into >= 0 and seaf[into]:
             floor_l = 0.0
@@ -456,10 +472,95 @@ def intertidal(h, sea, hw, cfg, wl, kind):
     return kind
 
 
+# ------------------------------------------------------------------------------------------------ estuary
+def main_stem(Q, recv, start, nx, q_min=0.0):
+    """Cells from `start` up the river, always to the donor carrying the most water."""
+    r = recv.ravel()
+    Qf = Q.ravel()
+    idx = np.flatnonzero(r >= 0)
+    don = np.full(r.size, -1, np.int64)
+    o = idx[np.argsort(Qf[idx])]
+    don[r[o]] = o                                                # the largest donor wins (written last)
+    path = [int(start)]
+    while don[path[-1]] >= 0 and Qf[don[path[-1]]] > q_min and len(path) < 100000:
+        path.append(int(don[path[-1]]))
+    return np.array(path)
+
+
+def estuary(T, h, Q, W, sea, hw, cfg, log=print):
+    """A funnel at each named river mouth (estuary.mouths, world km). The lower valley, cut when the sea stood low and
+    drowned when it rose, is filled by tidal mud to the flats' level: below high water the width follows
+    W(x) = W0 exp(-x / Lb) from the mouth until it is no wider than end_share times the river's channel. Across
+    it: a low-water channel (low_channel_share of the width) cut below mean sea level, mud flats rising to high water,
+    salt marsh in the top band at the margins. Ground is only lowered, by at most max_lower_m, and the valley wall
+    meets the marsh over toe_m. Returns h and a report."""
+    ec = cfg["estuary"]
+    if not ec.get("enabled", True) or not ec.get("mouths"):
+        return h, []
+    dx = float(T["dx"])
+    ny, nx = h.shape
+    x0, z0 = float(T["x0"]), float(T["z0"])
+    rep = []
+    h = h.copy()
+    for mx, my in ec["mouths"]:
+        r0, c0 = int((my * 1000 - z0) // dx), int((mx * 1000 - x0) // dx)
+        if not (0 <= r0 < ny and 0 <= c0 < nx):
+            continue
+        k = int(ec.get("search_m", 600) // dx)
+        win = np.s_[max(r0 - k, 0): r0 + k + 1, max(c0 - k, 0): c0 + k + 1]
+        cand = np.where(~sea[win] & ndi.binary_dilation(sea[win], iterations=2), Q[win], 0)
+        if cand.max() <= 0:
+            continue
+        rr, cc = np.unravel_index(int(np.argmax(cand)), cand.shape)
+        start = (rr + win[0].start) * nx + (cc + win[1].start)
+        path = main_stem(Q, T["recv"], start, nx, q_min=0.2 * float(Q.ravel()[start]))
+        pr, pc = np.divmod(path, nx)
+        sd = np.r_[0, np.cumsum(np.hypot(np.diff(pr), np.diff(pc)) * dx)]
+        Wr = float(W.ravel()[start])
+        Wx = ec["mouth_width_m"] * np.exp(-sd / (ec["converge_km"] * 1000))
+        keep = Wx > ec["end_share"] * Wr
+        if not keep.any():
+            continue
+        L = float(sd[keep][-1])
+        n = int(keep.sum())
+        axis = np.zeros(h.shape, bool)
+        axis[pr[:n], pc[:n]] = True
+        dist, (ir, ic) = ndi.distance_transform_edt(~axis, return_indices=True)
+        dist *= dx
+        pos = np.full(h.size, -1, np.int64)
+        pos[path[:n]] = np.arange(n)
+        j = pos[(ir * nx + ic).ravel()].reshape(h.shape)
+        B = np.where(j >= 0, Wx[np.clip(j, 0, n - 1)] / 2.0, 0.0)
+        hwl = hw
+        u = np.where(B > 0, dist / np.maximum(B, 1.0), np.inf)        # 0 on the axis, 1 at the high-water line
+        ch = ec["low_channel_share"]
+        depth = ec["channel_depth_m"]
+        # a low-water channel, flats rising to high water, marsh at the top
+        z = np.where(u <= ch, -depth * (1 - (u / ch) ** 2) - 0.3,
+            np.where(u <= ec["marsh_from"], -0.3 + (hwl - ec["marsh_below_hw_m"] + 0.3) * ((u - ch) / (ec["marsh_from"] - ch)) ** 1.5,
+                     hwl - ec["marsh_below_hw_m"] + (ec["marsh_below_hw_m"] + 0.05) * (u - ec["marsh_from"]) / (1 - ec["marsh_from"])))
+        toe = ec["toe_m"]
+        beyond = np.clip((dist - B) / toe, 0, None)
+        z = np.where(u <= 1, z, hwl + 0.05 + beyond ** 2 * toe * 0.4)
+        inside = (j >= 0) & (dist <= B + 3 * toe)
+        new = np.where(inside, np.minimum(h, np.maximum(z, h - ec["max_lower_m"])), h)
+        lowered = h - new
+        h = new
+        rep.append(dict(mouth_x_km=round((x0 + (c0 + 0.5) * dx) / 1000, 2), mouth_y_km=round((z0 + (r0 + 0.5) * dx) / 1000, 2),
+                        river_width_m=round(Wr, 1), river_Q_m3s=round(float(Q.ravel()[start]), 2), tidal_length_km=round(L / 1000, 2),
+                        width_at_mouth_m=round(float(Wx[0]), 0), lowered_km2=round(float((lowered > 0.3).sum()) * dx * dx / 1e6, 2),
+                        lowered_max_m=round(float(lowered.max()), 1), lowered_mean_m=round(float(lowered[lowered > 0.3].mean()) if (lowered > 0.3).any() else 0, 1),
+                        high_water_m=round(float(np.median(hw[pr[:n], pc[:n]])), 2)))
+    log(f"estuary: {rep}")
+    return h, rep
+
+
 # ------------------------------------------------------------------------------------------------ run
-def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None):
+def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=None):
     t0 = time.time()
     cfg = cfg or load_cfg()
+    if mouths:
+        cfg["estuary"]["mouths"] = mouths
     from sim.tectonics import load_config
     pcfg = load_config()
     l0_dir = Path(l0_dir or OUT / "planet")
@@ -480,8 +581,14 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None):
     t = time.time()
     h, lake, lake_level, lrep = lakes(T, l0, cfg, h, log)
     mark("lakes", t, lakes=lrep)
-    t = time.time()
     hw = tide_hw(T, cfg, l0)
+    t = time.time()
+    h_e, erep = estuary(T, h, Q, W, sea, hw, cfg, log)
+    est_cut = (h - h_e).astype(np.float32)
+    h = h_e
+    sea = ndi.binary_propagation(sea, mask=sea | (h < 0))          # the drowned funnel's channel joins the sea
+    mark("estuary", t, estuaries=erep)
+    t = time.time()
     level, kind, vecs = build_channels(T, h, Q, A, W, D, lake, lake_level, sea, cfg, hw, log)
     mark("channels", t)
     unit_names = list(pcfg["rock"]["units"])
@@ -489,6 +596,7 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None):
     chan = np.isfinite(level)
     h2, cut = floors(T, h, level, Q, W, Db, chan, lake, sea, T["units"], unit_names, cfg, log)
     mark("floors", t, km2=round(float((cut > 0.5).sum()) * 64 / 1e6, 2))
+    cut = (cut + est_cut).astype(np.float32)
     # the bed under the channel cells, the water surface
     bed = np.where(chan, np.minimum(h2, level - D), h2)
     wl = np.where(chan, level, np.nan)
@@ -513,14 +621,18 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    box = None
+    box, mouths = None, []
+    while "--mouth" in a:
+        i = a.index("--mouth")
+        mouths.append([float(v) for v in a[i + 1].split(",")])
+        del a[i:i + 2]
     if "--box" in a:
         i = a.index("--box")
         box = tuple(float(v) for v in a[i + 1].split(","))
         del a[i:i + 2]
     if not a:
         sys.exit(__doc__)
-    run(a[0], a[1] if len(a) > 1 else None, box)
+    run(a[0], a[1] if len(a) > 1 else None, box, mouths=mouths)
 
 
 def writer_context(ctx, water_path, sl, log=print):

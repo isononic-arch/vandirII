@@ -53,6 +53,9 @@ PLACES = [
     # hard folded greywacke uplands: V-shaped valleys
     dict(name="ettrick", lat=55.44, lon=-3.05, width_km=12, height_km=12, cell_m=8,
          note="Ettrick and Yarrow valleys, Southern Uplands: Silurian greywacke and shale, V valleys with narrow floors"),
+    # weak rock, never glaciated: a flat clay vale
+    dict(name="arun", lat=50.95, lon=-0.52, width_km=12, height_km=12, cell_m=8,
+         note="Arun valley at Pulborough, Sussex: Weald Clay and Gault, never glaciated, wide flat floor; mean flow about 7 m3/s"),
     dict(name="ystwyth", lat=52.35, lon=-3.85, width_km=12, height_km=12, cell_m=8,
          note="Ystwyth valley, Cambrian Mountains: Silurian greywacke and mudstone, V valley with a narrow floor"),
 ]

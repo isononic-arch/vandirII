@@ -24,28 +24,37 @@ channel:
   smooth_passes: 3         # Chaikin passes rounding the 8 m zigzag of creek centrelines
 
 profile:
-  # The water surface along each channel never rises downstream. Where the bed steps down over rock the water steps too:
-  step_window_m: 48        # a step is measured over this run of channel
-  rapid_slope: 0.04        # bed slope over the window above this on rock: a rapid (a riffle of broken water)
-  fall_slope: 0.25         # ... above this: a fall (water leaves the bed). Real: falls stand where a hard bed caps a
-  fall_min_m: 2.0          # soft one or at a fault; at least this high to count
+  # The water surface along each channel never rises downstream. Where the bed steps down over rock the water steps too.
+  step_window_m: 16        # a step's steepness is measured over this run of channel (two 8 m cells)
+  reach_m: 320             # ... against the reach's own slope over this run either side
+  rapid_slope: 0.06        # rapids: bed steeper than this over rock (step-pool and boulder reaches start near 3 to 6 %:
+                           # Montgomery and Buffington 1997)
+  fall_slope: 0.35         # falls: a run steeper than this (19 degrees) over rock
+  fall_contrast: 3.0       # ... and this many times steeper than the reach around it (a knickpoint, not a steep creek)
+  fall_min_m: 2.0          # ... dropping at least this
+  fall_min_w: 0.5          # ... and at least this share of the river's width (a 20 m river needs a 10 m step to fall clear)
+  fall_min_cap_m: 8.0      # ... capped here
   rock_sed_m: 1.0          # the bed is rock where loose sediment is thinner than this
-  smooth_m: 40             # bed noise shorter than this is smoothed out of the long profile before steps are found
+  smooth_m: 24             # bed noise shorter than this is smoothed out of the long profile before steps are found
 
 floors:
   # Valley floors by rock. A river in weak rock (shale, clay, young beds, fault rock) swings from wall to wall and planes
-  # a flat floor many channels wide; in hard rock (greywacke, sandstone, gneiss, granite, basalt) it cuts down and keeps
-  # a narrow floor. Floor width = coef x bankfull width, at most max_m, read from real valleys (studies/water/README.md).
+  # a flat floor many channels wide; in hard rock it keeps a narrow one. Floor width (ground within 2 m of the water,
+  # measured the same way on real valleys at 8 m, studies/water/yardsticks.json) over the bankfull width:
+  #   weak, never glaciated: the Arun on Weald Clay 26 (476 m floor for a 19 m river)
+  #   mid and hard, never or barely glaciated: Siuslaw (Tyee sandstone) 2.1, Umpqua 1.7, Cowichan 1.2, Nehalem 1.1,
+  #   Campbell (basalt) 1.1, Nanaimo 0.9
+  #   (glaciated greywacke, not West's case: Ystwyth 4.2, Ettrick 6.1)
+  # Floor width = coef x bankfull width, at most max_m.
   enabled: true
-  floor_coef: {weak: 12.0, mid: 5.0, hard: 2.5}
-  floor_max_m: {weak: 900, mid: 400, hard: 160}
+  floor_coef: {weak: 20.0, mid: 2.0, hard: 1.3}
+  floor_max_m: {weak: 900, mid: 300, hard: 120}
   weak: [shale, clay, young_beds, fault_rock, chalk, ash, tuff, sea_floor]
-  hard: [greywacke, sandstone, gneiss, granite, basalt, north_gneiss, limestone, reef]
+  hard: [greywacke, gneiss, granite, basalt, north_gneiss, limestone, reef]
   floor_above_water_m: 0.8 # the floor stands this far above the ordinary water (bankfull: a flood covers it)
-  floor_grade: 0.6         # the floor's own fall follows the river's water surface; across it, it rises gently by this
-                           # share of the bankfull depth from the bank to the wall foot
+  floor_grade: 0.6         # across the floor the ground rises by this share of the bankfull depth from bank to wall foot
   toe_m: 40                # the wall meets the floor over this distance (a concave foot, colluvium)
-  max_cut_m: 25            # the floor is never cut more than this into the 8 m ground (a valley that wide is a different story)
+  max_cut_m: 25            # the floor is never cut more than this into the 8 m ground
   min_flow: 0.5            # life-size flow (m3/s) from which a river makes a floor at all
 
 lakes:
@@ -61,10 +70,22 @@ tide:
   marsh_band_m: [0.3, 0.05]   # salt marsh from (high water - first) to (high water + second)
 
 estuary:
-  # A funnel: width below high water W(x) = W0 exp(-x / Lb) from the mouth, until it narrows to the river's own width.
-  # W0 and Lb are read from real small mesotidal estuaries (Deben, Orwell, Blackwater, Odiel): studies/water/README.md
+  # A funnel: width below high water W(x) = W0 exp(-x / Lb) from the mouth, until it is no wider than end_share x the
+  # river. Yardsticks (studies/water/yardsticks.json, measured the same way): the Deben (tide 3.4 m, river about
+  # 1 m3/s) is 200 to 500 m at its spit-narrowed mouth, 500 to 1,000 m wide inside and 16 km long; the Orwell (3.6 m)
+  # 300 to 1,100 m and 19 km; the Blackwater (4.8 m) 1.5 to 4 km and 18 km. Our dry-side mouth has a 2.3 m tide
+  # (sim/tides.py), so a smaller prism: widths about 0.7 of the Deben's (cross-section scales with the prism, O'Brien
+  # 1931). Length follows the land.
   enabled: true
-  mouth_width_m: 450       # width below high water at the mouth
-  converge_km: 3.5         # convergence length Lb
-  low_channel_share: 0.25  # the low-water channel takes this share of the width (the rest is flats and marsh)
-  max_lower_m: 6.0         # no ground is lowered more than this to make the funnel
+  mouths: []               # world km [x, y] near each river mouth to shape (set per tile run: --mouth x,y)
+  search_m: 600            # the river is the largest flow reaching the sea within this of the point
+  mouth_width_m: 600       # W0, width below high water at the mouth
+  converge_km: 2.6         # Lb
+  end_share: 3.0           # the funnel ends where it is this many times the river's width
+  low_channel_share: 0.22  # the low-water channel takes this share of the half width
+  channel_depth_m: 2.5     # ... and is cut this far under mean sea level on its axis (the Deben's channel at
+                           # Woodbridge holds 2 to 4 m at low water)
+  marsh_from: 0.8          # salt marsh from this share of the half width out to the high-water line
+  marsh_below_hw_m: 0.4    # marsh stands from this far under high water up to it
+  toe_m: 40                # the valley wall meets the marsh over this distance
+  max_lower_m: 22          # no ground is lowered more than this (the drowned valley's fill surface)

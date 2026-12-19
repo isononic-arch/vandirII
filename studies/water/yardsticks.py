@@ -29,6 +29,7 @@ RIVERS = {
     "umpqua": dict(q=210.0, rock="Tyee sandstone; drowned lower valley", kind="mid"),
     "nisqually": dict(q=40.0, rock="glacial drift lowland, delta", kind="weak"),
     "ettrick": dict(q=12.0, rock="Silurian greywacke and shale (Southern Uplands)", kind="hard"),
+    "arun": dict(q=7.0, rock="Weald Clay and Gault, never glaciated", kind="weak"),
     "ystwyth": dict(q=6.0, rock="Silurian greywacke and mudstone (Cambrian Mountains)", kind="hard"),
 }
 # estuaries: high water above mean sea level (m, spring), a cell up the estuary (row, col), river flow (m3/s)
