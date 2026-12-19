@@ -128,7 +128,7 @@ def mosaic():
 
 def snow():
     from sim import snow as SN
-    for cool, tag in ((0.0, ""), (4.0, "_cool4")):
+    for cool, tag in ((0.0, ""),):                     # present climate only (Nick, 19 December: "keep Scotland")
         _, rep = SN.run(OUT / "L1_north.npz", cool_c=cool, tag=tag)
 
 

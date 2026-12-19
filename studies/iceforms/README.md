@@ -1,5 +1,16 @@
 # North's ice forms at 8 m, and today's snow and ice (M3 iteration 6)
 
+> **State on 19 December, evening (after the lead's two reviews).** Rebuilt on the agreed map (fingerprint SAME). Since
+> the sections below were written: walls get gullies traced down the true fall line with debris cones, and rock bands
+> (`gullies.method: trace`, `bands:`); a short run of our own kernel on walls was built and lost (sharpness 0.10 against
+> the rule's 0.22 and the real 0.22 to 0.37, by `sim.iceforms.sharpness`); deltas are sized by the sediment from the
+> catchment below the last lake; cirques never face more than 100 degrees from north-east; shores are rounded off the 64 m
+> staircases; lakes are long along the ice flow with ragged shores; the 64 m map's streaks were tried twice (a narrow
+> notch, directional damping) and parked (both off). Nick ruled "keep Scotland": snow on the present climate only, no
+> icefield; the 3 to 4 C cooler what-ifs below are history. Draft of all North (12 tiles, 43 min, 6.2 GB):
+> `pictures/north_all_draft.jpg`; 1,148 km2, 73 km2 of lakes (64 m: 48), 54 cirques, 25 km2 of moraine, bare rock 10.4 %,
+> one glacieret of 0.4 km2 and 1 km2 of snow lying into August. A draft until the lead passes it.
+
 **Everything here is a PROPOSAL until Nick confirms it.** Nick's ruling (19 December 2026): on North keep the 64 m
 ice-carved ground and add ice forms on top. North is this world's western Norway and Fiordland kind of country: gneiss,
 fjords on the west, a high plateau. The ice covered 761 km2 of it at the glacial maximum (64 m ice record).
