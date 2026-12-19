@@ -23,6 +23,7 @@ The L1 file has the same keys as `L0_64.npz` with `dx = 8`, plus the ice-age rec
 | `python3 -m studies.region.measure L0 L1 x0,x1,y0,y1 [OUT.json]` | coast offset, summits, trunk flow, land and lakes against 64 m; realism numbers against real 8 m tiles |
 | `python3 -m studies.region.real` | real 8 m tiles: Paparoa, Oregon Coast Range, Big Sur, Vancouver Island (Clayoquot) |
 | `python3 -m studies.region.same A.npz B.npz` | array-by-array identity of two run files |
+| `python3 -m studies.region.shore L1 x0,x1,y0,y1 [OUT.json]` | shore-platform widths by wave power, closed hollows, low-stand furrows on drowned floors |
 
 ## Order of work, each at 8 m
 
@@ -39,7 +40,59 @@ The L1 file has the same keys as `L0_64.npz` with `dx = 8`, plus the ice-age rec
 The erosion engine is called only in `erode()`. Every random draw of the kernel is keyed on world position
 (`sim/lem.c`, `origin`), so overlapping boxes agree in their overlap away from their edges.
 
-## Flaws found at 8 m, for the next workers
+## Second cut (19 December, PROPOSAL): fixes to the first cut's flaws
+
+Measured on a 16 x 12 km box over the harbour's east side (`-86,-70,-32,-20`, the narrows, the flat east of the
+harbour and the river flats south of it), new whole map (climate fixes on), before = the first-cut code, after = this.
+
+| Flaw | Cause found | Change | Before | After |
+|---|---|---|---|---|
+| Fake shallow lakes on filled basins | At 64 m the high stand of the sea-level cycle builds 20 to 30 m of river fill on these flats (replayed: the flat east of the harbour rises from 1.5 to 23 m, the river flats from -3 to 15 m). The 8 m cycle stores almost none of it (8 m floodplains and lake fills were laid 8 times narrower, the delta walker had 1/64 of the room), so the final pin adds the missing 28 m as a smooth lift that does not keep the floor's fall to its outlet | Kernel: floodplain and lake-fill width in metres, delta reach as an area (64 m unchanged). Driver: hollows with no cause (not dug by ice, not a lake on the 64 m map) are filled to their outlet at 0.5 m/km, with 0.4 m bars and swales so creeks wander; 64 m lakes keep their outline | river-step lakes 4.8 km2 (64 m: 1.0); closed hollows over 1 m deep 4.3 km2 | lakes 1.4 km2; hollows 1.4 km2 |
+| Wave-cut apron | Wave attack used the sea share round a shore (`exposure`), which is high inside a harbour; fetch was ignored. Fallen cliff cells also capped retreat at one cell a step | Wave attack x fetch-limited wave power (power ~ fetch^1.3, 16 directions, wind-weighted; a 3 km harbour gets about 2 % of an open coast). Kernel `wave_sub`: retreat may pass up to 16 cells a step, the rest of the attack carried to the ground behind | narrows headlands: median slope 100 to 400 m from the shore 6 to 7 degrees (64 m: 13 to 15) | 15 degrees; narrows 664 m -> 776 m (64 m: 776) |
+| Straight furrows on drowned floors | Low-stand rivers cross drained, filled basin floors along the flood fill's straight paths | Mud drape: channels narrower than 64 m on sea floor deeper than 2 m are filled by up to 6 m when the sea returns | mean furrow depth 0.17 m, 5.8 % of floor over 0.5 m | 0.05 m, 1.6 % |
+| Floodplains 8 times too narrow | Width counted in cells | Width 64 x (1 + sqrt(A km2)/3) m, at most 704 m, at any cell size | (see lakes) | |
+| Ice step sizes for 64 m | | `region.ice_overrides`: walls fail at 56 degrees on the 32 m ice grid, drumlins 450 x 150 m | | |
+
+The kernel's wider fills alone barely changed the pin's work (mean lift 31.8 m before, 30.5 m after on the box), so
+the graded fill repairs what the pin leaves; it does not remove the pin's part of the cause. The fine-relief study
+(branch `claude/fine-relief-study`) found that the same correction applied as a slow uplift field over the steps,
+not at once, keeps valley floors graded; that is the cause-level cure, for after that branch is merged. The edge band
+(`edge_km`) lies in the 4 km margin, outside the tile. `up()` uses `grid_mode=True`, which registers fine cells on
+their coarse cells exactly (`test_refining_puts_fine_cells_inside_their_coarse_cell`); no 0.3 % stretch here.
+
+Slopes (not changed here): median 15.2 degrees on the box (64 m: 12.7), 17.6 on tile B (64 m: 14.9) against 20.7 to
+30.2 on the real tiles, while the steep tail matches (90th percentile 39 to 40 against 36 to 46). Creep (kd 0.002 m2/yr
+takes about 5 million years to round a 100 m hollow) and the slope limit (30 degrees and up, far above the median) do
+not control it: the 8 m pass adds only 2 to 3 degrees to the interpolated 64 m ground because nothing at 8 m makes
+short valleys fast enough. The fine-relief study's cure (8 m failure angles per rock, channel heads near 2,000 m2,
+nonlinear creep, faster erosion of small catchments) needs its kernel parameters; left for that merge.
+
+Costs: the sea-level cycle took 1,370 s against 730 s on the box (wider fills, longer delta walks, wave sub-passes;
+measured while other jobs shared the 4 cores). Peak memory unchanged (3.8 GB on the box).
+
+Remaining: creeks under 10 m wide that cross a filled flat along a 64 m course that was straight stay straight;
+small lakes the 64 m map holds keep a 64 m-sized outline.
+
+Whole tiles with the fixes (new whole map), measured:
+
+| | Tile A `harbour` (22 km) | Tile B `range_coast` (16 km) |
+|---|---|---|
+| Time, peak memory | 2,543 s, 6.6 GB (sea cycle 2,071 s) | 1,324 s, 4.3 GB (sea cycle 1,045 s) |
+| Lakes (river step), 64 m / 8 m | 1.16 / 1.43 km2 (first cut, old map: 0.5 / 7.4) | 0.13 / 0.02 km2 |
+| Narrows, basin water | 771 m, 16.43 km2 (64 m: 776 m, 16.51 km2) | |
+| Coast offset from 64 m, median / p90 | 48 / 226 m | 68 / 411 m |
+| Median slope, 64 m / 8 m | 14.4 / 17.2 degrees | 14.9 / 17.6 degrees |
+| Summits against 64 m | -0.5 to +0.7 % | -0.3 to +0.7 % |
+
+Seam A-B (`out/region/seam_A_B_v2.jpg`): 99.1 % of land within 1 m, 90th percentile 0.07 m, 99th 0.87 m.
+Pictures: `out/region/A_harbour_64_vs_8_v2.jpg`, `out/region/A_harbour_oblique_v2.jpg`.
+
+Not yet right: the trunk river on the flats south of the harbour runs up to a few hundred metres from its 64 m course
+in two threads, so the flow measured on the 64 m line drops (30.6 m3/s at 64 m, 9.3 within 250 m at 8 m). Open-coast
+platforms: the kernel cuts them 2 m under the sea, so `shore.py`, which measures the low band on land, sees only
+24 m (median) on tile A's open west shore; the drowned platform is not yet measured.
+
+## Flaws found at 8 m, for the next workers (first cut, 18 December; items fixed above are kept for the record)
 
 See the report of 18 December in the M3 hand-back; the list is kept here so it travels with the code.
 
