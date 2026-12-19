@@ -116,3 +116,23 @@ def test_climate_module_unchanged():
     lat = np.linspace(50, 45, 64, dtype=np.float32)[:, None] * np.ones((1, 64), np.float32)
     p, t, r = climate(h, 1000.0, lat, coarse=1000)
     assert p.shape == h.shape and np.isfinite(p).all()
+
+
+def _climate_score(cfg, name, **drv):
+    c = cfg["communities"][name]
+    s = float(c.get("weight", 1.0))
+    for k, r in c["when"].items():
+        s *= float(veg.trap(np.float32(drv[k]), r))
+    return s
+
+
+def test_cool_mild_winter_dry_ground_is_steppe_not_douglas_fir(cfg):
+    """PROPOSAL (18 December): ground like Comodoro Rivadavia (warmest month about 19 C, coldest about 6 C, about
+    0.25 m of rain) is steppe; rain-shadow Douglas fir and oak needs about 0.4 m (Sequim, Victoria, the San Juans)."""
+    patagonia = dict(tw=17.0, tc=7.0, alpha=0.40, sshare=0.40, lat=47.0)
+    sequim = dict(tw=18.5, tc=4.5, alpha=0.65, sshare=0.38, lat=48.0)
+    assert _climate_score(cfg, "douglas_fir_oak", **patagonia) < 0.05
+    steppe = max(_climate_score(cfg, n, **patagonia) for n in ("cool_coast_steppe", "shrub_steppe"))
+    assert steppe > 0.8
+    assert _climate_score(cfg, "douglas_fir_oak", **sequim) > 0.8
+    assert _climate_score(cfg, "cool_coast_steppe", **sequim) < 0.2

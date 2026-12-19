@@ -274,6 +274,8 @@ def derived(v, cfg):
     v["tidal"] = (cf.smooth(v["h"], 5.0, 1.5) * cf.smooth(v["dist_sea"], 900, 0) * (1 - v["ocean"]) * cf.smooth(v["slope"], 3, 0.5)).astype(np.float32)
     v["coastsand"] = (cf.smooth(v["dist_sea"], 500, 0) * cf.smooth(v["h"], 25, 3) * np.maximum(v["loose"], v["rock_sand"]) * (1 - v["ocean"])).astype(np.float32)
     v["steep"] = cf.smooth(v["slope"], 30, 42)
+    ts = c.get("thin_soil_m", [0.6, 0.15])
+    v["thin"] = cf.smooth(v["soil"], ts[0], ts[1]).astype(np.float32) if "soil" in v else np.zeros_like(v["steep"])
     # blanket bog: peat over whole hillsides where it is cool, very wet and oceanic (Flow Country, Connemara)
     v["blanket"] = (cf.smooth(v["tw"], 16, 13) * cf.smooth(v["pe"], 1.2, 1.9) * cf.smooth(v["slope"], 16, 7)
                     * cf.smooth(v["cont"], 0.6, 0.35) * cf.smooth(v["tc"], -5, -2)).astype(np.float32)
@@ -462,6 +464,9 @@ def soil_drivers(v, flat, soil, cfg):
     names = [str(s) for s in soil["class_names"]]
     sh = np.asarray(soil["shares"]).reshape(len(names), -1)[:, flat]
     v["soil"] = g("soil_m")
+    bare = sum(sh[names.index(k)].astype(np.float32) for k in w.get("bare_materials", []) if k in names) / 250.0
+    if np.ndim(bare):                                                # depth over the part of the pixel that is not bare rock or scree
+        v["soil"] = np.minimum(v["soil"] / np.maximum(1 - bare, 0.2), 2.5).astype(np.float32)
     sand, silt, clay, stony = g("sand"), g("silt"), g("clay"), g("stony") / 100.0
     a = w["awc"]
     v["awc"] = ((a["base_mm"] + a["per_silt"] * silt + a["per_clay"] * clay) * (1 - a["stones_cut"] * stony)).astype(np.float32)

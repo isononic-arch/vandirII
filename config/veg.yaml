@@ -90,6 +90,9 @@ tiles:                    # the stage works through the grid in windows of this 
 
 derived:
   wet_twi: [9.5, 12.5]
+  thin_soil_m: [0.6, 0.15]   # driver `thin`: 0 on soil this deep or deeper, 1 on soil this thin or thinner (of the ground that is not bare rock).
+                             # Thin stony soil favours heath, Scots pine and juniper (Cairngorm pinewood on granite, Norway's lichen pine heath,
+                             # the Causses' juniper, garrigue), it does not remove plants (PROPOSAL)
 
 noise:
   scale_m: 2500           # patchiness: groves and openings at 0.5 to 2.5 km
@@ -128,7 +131,9 @@ wired:
   yellow_dune_m: 300         # dune sand within this distance of the sea is open dune; further in it is old dune that carries heath and pine
   spray_cliff: 0.5           # salt spray reaches further on cliffed coasts (thrown up the cliff): reach x (1 + this x cliff share)
   storm_wave_m: [1.5, 5.5]   # yearly storm wave height at the shore: sheltered below the first (sea lochs, fjord heads), fully exposed above the second (open Atlantic shores 8 to 10 m; memory)
-  rock_bed: [cliff_hard, platform, boulder, rock_shore, skerry, fjord]   # coast types with a rocky sea bed in front (kelp); the rest are soft (seagrass)
+  rock_bed: [cliff_hard, platform, boulder, rock_shore, skerry, fjord]
+  bare_materials: [bare_rock, scree, blockfield, young_lava]   # soil depth for plants is read over the rest of the pixel: a cell 40% outcrop
+                             # and 60% thin soil grows on that thin soil, not on a pixel mean dragged down by the rock (PROPOSAL)   # coast types with a rocky sea bed in front (kelp); the rest are soft (seagrass)
 
 # Plant communities given straight by the soil stage's materials (they are areas, not scores). Each lists the soil
 # materials that make it; `factor` scales one material by a driver; `land_only` keeps it off the foreshore; `replace`
@@ -206,7 +211,7 @@ communities:
   treeline_scrub:
     label: Treeline scrub and krummholz
     when: {tw: [8.8, 9.9, 10.9, 12.2], alpha: [0.4, 0.55, null, null]}
-    boost: {expo: 1.0}
+    boost: {expo: 1.0, thin: 0.4}
     weight: 1.0
     canopy: 0.3
     height_m: 1.5
@@ -236,7 +241,7 @@ communities:
   pine_heath:
     label: Open Scots pine on poor rock and sand
     when: {tw: [11.5, 13, 18, 20], tc: [null, null, 2, 5], alpha: [0.45, 0.6, null, null]}
-    boost: {rock_acid: 0.6, rock_sand: 1.2, steep: 0.6}
+    boost: {rock_acid: 0.6, rock_sand: 1.2, steep: 0.6, thin: 0.8}
     weight: 0.55
     canopy: 0.45
     height_m: 16
@@ -332,7 +337,7 @@ communities:
     species: [sugar maple, red maple, yellow birch, American beech, eastern hemlock, paper birch]
   douglas_fir_oak:
     label: Rain-shadow Douglas fir, pine and oak woodland
-    when: {tw: [15.5, 17.5, 22, 24], tc: [-1, 1.5, null, null], alpha: [0.42, 0.55, 0.78, 0.9], sshare: [0.3, 0.35, 0.44, 0.5], lat: [40, 43, null, null]}
+    when: {tw: [15.5, 17.5, 22, 24], tc: [-1, 1.5, null, null], alpha: [0.48, 0.58, 0.78, 0.9], sshare: [0.3, 0.35, 0.44, 0.5], lat: [40, 43, null, null]}   # dry edge was alpha 0.42 (about 0.34 m of rain); now about 0.40 m, as at Sequim and the San Juans (0.4 to 0.7 m)
     weight: 1.0
     canopy: 0.55
     height_m: 30
@@ -344,7 +349,7 @@ communities:
   juniper_woodland:
     label: Open juniper and holm oak woodland of dry uplands
     when: {alpha: [0.3, 0.4, 0.55, 0.65], tc: [-3, -1, 5, 8], tw: [17, 19, null, null], sshare: [null, null, 0.42, 0.5]}
-    boost: {rock_lime: 0.6, sun: -0.3}
+    boost: {rock_lime: 0.6, sun: -0.3, thin: 0.6}
     weight: 0.8
     canopy: 0.2
     height_m: 7
@@ -380,6 +385,20 @@ communities:
     colour: "#c9bb87"
     analogues: the Columbia Basin, Castile's paramos, Monegros
     species: {temperate: [big sagebrush, bluebunch wheatgrass, feather grass, needle-and-thread grass], dry: [big sagebrush, bluebunch wheatgrass, feather grass, white wormwood (Artemisia herba-alba)], warm: [Teide broom (Spartocytisus), codeso (Adenocarpus), white wormwood, esparto], cold: [big sagebrush, feather grass, sheep's fescue]}
+  cool_coast_steppe:
+    label: Cool coast steppe and tussock grassland (PROPOSAL, 18 December)
+    # Fills the gap on cool-summer, mild-winter dry ground: every other steppe stops at a 4 to 8 C coldest month and
+    # rain-shadow Douglas fir needs about 0.4 m of rain. Comodoro Rivadavia: warmest month about 19 C, coldest about 6 C,
+    # about 0.23 m of rain (memory); Central Otago's lowlands: about 0.35 m, tussock and matagouri (memory).
+    # Not on summer-dry ground: there maquis and garrigue hold (California's coastal sage, Madeira's south side).
+    when: {alpha: [0.2, 0.28, 0.5, 0.58], tw: [null, null, 19, 21], tc: [2.5, 4.5, 11, 13], sshare: [0.25, 0.32, null, null]}
+    boost: {expo: 0.5}
+    weight: 1.0
+    canopy: 0.03
+    height_m: 0.6
+    colour: "#bdb27c"
+    analogues: Patagonia's coastal steppe at Comodoro Rivadavia and Puerto Deseado, Central Otago's tussock lowlands
+    species: [coiron tussock grasses (Festuca, Stipa), mata negra (Junellia), quilembai (Chuquiraga), silver tussock (Poa cita), matagouri, sheep's fescue]
   semi_desert_scrub:
     label: Semi-desert scrub
     when: {alpha: [null, null, 0.28, 0.36], tc: [null, null, 14, 16.5]}
@@ -421,7 +440,7 @@ communities:
   maquis_garrigue:
     label: Maquis and garrigue scrub
     when: {sshare: [null, null, 0.24, 0.32], tc: [2.5, 5, 15, 17], alpha: [0.28, 0.38, 0.6, 0.7]}
-    boost: {sun: 0.5}
+    boost: {sun: 0.5, thin: 0.5}
     weight: 1.0
     canopy: 0.25
     height_m: 3
@@ -624,7 +643,7 @@ communities:
   heath_moor:
     label: Heather moor and coastal heath
     when: {tw: [10, 11.5, 16, 18], mi: [1.0, 1.4, null, null], tc: [-7, -4, null, null]}
-    boost: {expo: 1.2, rock_acid: 0.5}
+    boost: {expo: 1.2, rock_acid: 0.5, thin: 0.6}
     weight: 0.45
     canopy: 0.04
     height_m: 0.6

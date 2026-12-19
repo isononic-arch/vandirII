@@ -62,9 +62,9 @@ def test_hollows_are_deeper_than_ridges(cfg):
 def test_ice_scoured_hard_rock_is_bare(cfg):
     h = plane(0.05)
     warm = soil.build(world(h, units="north_gneiss", temp=4.0, ice=0.0), cfg)
-    iced = soil.build(world(h, units="north_gneiss", temp=4.0, ice=1.0), cfg)
+    iced = soil.build(world(h, units="north_gneiss", temp=4.0, ice=400.0), cfg)        # ice_max is a thickness in m
     inner = (slice(20, -20), slice(20, -20))
-    assert share(iced, "bare_rock")[inner].mean() > 0.35
+    assert share(iced, "bare_rock")[inner].mean() > 0.1                  # knobs between peaty hollows, not a rock desert
     assert iced["soil_m"][inner].mean() < warm["soil_m"][inner].mean()
     assert share(warm, "bare_rock")[inner].mean() < share(iced, "bare_rock")[inner].mean()
 
@@ -107,3 +107,37 @@ def test_point_report(tmp_path, cfg):
     r = soil.point(3.0, 3.0, p)
     assert set(r) >= {"surface_mix", "soil_depth_m", "texture_pct", "drainage", "capability"}
     assert abs(sum(r["surface_mix"].values()) - 1) < 0.1
+
+
+# ---------------------------------------------------------------- bare rock (PROPOSAL fixes, 18 December)
+def slope_plane(deg):
+    return plane(np.tan(np.radians(deg)))
+
+
+def test_a_steep_pixel_is_part_wall_not_all_cliff(cfg):
+    """A 64 m pixel at 30 degrees holds gentler ledges and gullies: about a third bare, not all of it."""
+    inner = (slice(20, -20), slice(20, -20))
+    bare = {d: (share(o := soil.build(world(slope_plane(d), rain=1.5, temp=6.0), cfg), "bare_rock")
+                + share(o, "scree"))[inner].mean() for d in (15, 30, 45)}
+    assert bare[15] < 0.08
+    assert 0.15 < bare[30] < 0.6
+    assert bare[30] < bare[45] < 0.95
+
+
+def test_scouring_needs_thick_ice(cfg):
+    """Thin ice at the margin scrapes little; thick ice leaves knobs and slabs, still mostly covered between them."""
+    h = plane(0.05)
+    inner = (slice(20, -20), slice(20, -20))
+    thin = share(soil.build(world(h, units="north_gneiss", temp=4.0, ice=20.0), cfg), "bare_rock")[inner].mean()
+    thick = share(soil.build(world(h, units="north_gneiss", temp=4.0, ice=400.0), cfg), "bare_rock")[inner].mean()
+    assert thick > thin + 0.05
+    assert thick < 0.3
+
+
+def test_dry_limestone_on_a_gentle_slope_is_stony_not_bare(cfg):
+    """Murcia's dry limestone hills: thin stony soil and garrigue with rock showing, not 90% bare on 9 degrees."""
+    out = soil.build(world(slope_plane(9), units="limestone", rain=0.32, temp=14.0, lat=36.0), cfg)
+    inner = (slice(20, -20), slice(20, -20))
+    bare = share(out, "bare_rock")[inner].mean()
+    assert bare < 0.35
+    assert share(out, "thin_stony_soil")[inner].mean() + share(out, "terra_rossa")[inner].mean() > bare

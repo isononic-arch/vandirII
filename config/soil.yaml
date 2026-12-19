@@ -72,7 +72,7 @@ weathering:                     # soil production, the "soil production function
   soil_max_m: 2.5
   saprolite_m: 3.0              # weathered rock under the soil at 10 C, 1 m rain, average rock, stable ground; x10 in wet tropics
   postglacial_myr: 0.0115       # time since the ice left: in-situ soil is only this old where ice scoured
-  bare_scale_m: 0.15            # share of bare rock = exp(-soil / 0.15 m): a pixel with 0.3 m mean soil shows 14% rock
+  bare_scale_m: 0.10            # share of bare rock from thin soil = exp(-soil / 0.10 m), capped by slope (bare: gentle_cap). Was 0.15: young post-glacial soils of 0.2 to 0.3 m (podzols on gneiss) cover most ground between outcrops
 
 erosion:                        # how fast the ground is lowered, which strips soil
   base_m_myr: 5                 # flat country
@@ -81,11 +81,23 @@ erosion:                        # how fast the ground is lowered, which strips s
   slope_crit: 1.0               # soil creep runs away near this gradient (45 degrees; Roering et al. 1999 found 1.25, memory)
   semiarid_peak: [0.3, 0.15, 1.5]   # erosion x (1 + 1.5 exp(-((rain - 0.3) / 0.15)^2)): 2.5 times faster near 0.3 m of rain, where cover is sparse (Langbein and Schumm 1958, memory)
   convex_gain: 1.0              # erosion x exp(1.0 x convexity), convexity = -curvature x scale
-  rock_slope: [0.6, 1.0]        # gradient where soil starts to fail and where none stays (31 to 45 degrees)
+  rock_slope: [0.6, 1.0]        # (no longer used to zero soil; the bare wall share is `bare` below)
+
+bare:                            # bare rock inside a pixel (PROPOSAL, sub-pixel slope model; see sim.soil.bare_share)
+  gain: 1.15                     # slopes inside a 64 m pixel centre on 1.15 x its mean slope (8 m ground is steeper than 64 m)
+  sd_frac: 0.35                  # ... spread 0.35 x mean + 4 degrees
+  sd_min_deg: 4.0
+  crit_deg: [42, 48]             # soil cannot stay above about 42 degrees on hard rock (granite, gneiss, basalt), 48 on soft (shale, clay), at 8 m; real talus and soil-mantled slopes reach 35 to 40 (memory)
+  gentle_cap: 0.3                # bare rock from thin soil is at most this share of a gentle pixel (karst grikes, garrigue: soil holds in cracks)
+  steep_cap: 0.5                 # ... rising to this on steep ground
+  cap_deg: [12, 30]
+  tropic_crit_deg: 6             # in the wet tropics soil and forest hold about 6 degrees steeper (Dominica's and El Yunque's 40 degree slopes are forest with landslide scars; memory)
 
 ice:                             # ice-age cover: replaced by `ice_max` when the ice step saves it
   estimate: {north: all, west_north_of_deg: 46.5, east_above_m: 900}
-  scour_bare: 0.45               # share of bare rock left on ice-scoured hard rock where nothing lies on it (NW Scotland's gneiss, the Canadian Shield: 30 to 50% outcrop, memory)
+  scour_bare: 0.18               # share of bare rock left on ice-scoured hard rock where nothing lies on it. Was 0.45; the ground between knobs in NW Scotland's cnoc and lochan and western Norway carries thin peat and heath. Vestland as a whole is about 15% bare rock, gravel and blockfield, Norway 8.6% (SSB land cover 2025/26)
+  scour_thick_m: [60, 200]       # ice thickness (m, the ice-age record ice_max) where scouring starts and where it is full: thin ice at the margin and on cold plateaus scrapes little
+  record_till_m: [0.3, 1.2]      # till the ice-age record (ice_till) left: full till cover from this thickness
   till_m: 4.0                    # till on gentle low ground; patchy and thin on hard uplands (Norway, NW Scotland: under 1 m; Scottish and Irish lowlands 5 to 30 m, memory)
   marine_limit_m: 60             # highest post-glacial shoreline inside the ice, falling to 0 at the ice edge (Oslofjord 220 m, Maine 70 to 130 m, Scotland 10 to 40 m, memory)
   outwash_reach_m: 8000          # outwash fans out this far beyond the ice (e-folding)
@@ -140,6 +152,7 @@ cold:
   frost_temp_c: [9.0, 5.0]
   scree_slope: [0.35, 0.85]       # talus lies at 19 to 40 degrees below walls; real talus 30 to 37 degrees (memory)
   wall_slope: [0.70, 0.30]
+  scree_share: [0.45, 0.10]       # most a pixel below a wall is talus, and on the wall itself (was 0.7 and 0.2: North came out 10% scree on top of its rock; talus cones are tens to a few hundred metres across, a part of a 64 m pixel)
 
 tropics:
   red_clay: {temp_c: [18.0, 4.0], rain_m: [1.2, 0.6]}
