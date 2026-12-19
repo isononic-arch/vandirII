@@ -139,3 +139,20 @@ def test_dolines_and_crater_are_hollows_with_a_cause():
     m[3:5, 3:5] = True
     ll = east8.causes(h, {"east_doline": m}, None)
     assert np.isfinite(ll[m]).all() and np.array_equal(ll[m], h[m]) and np.isnan(ll[~m]).all()
+
+
+def test_doline_closed_on_gentle_slope_and_skipped_on_steep():
+    from sim.karst import carve_bowls
+    from sim.finetools import fill
+    yy, xx = np.mgrid[:100, :100]
+    out = np.zeros((100, 100), bool)
+    out[0] = out[-1] = True
+    out[:, 0] = out[:, -1] = True
+    gentle = 100 + 0.03 * xx * 8.0
+    h, _, m = carve_bowls(gentle, np.zeros(gentle.shape, np.float32), 0.0, 0.0, 8.0, [400.0], [400.0], [160.0], [8.0])
+    assert m.any() and (fill(h, out) - h)[50, 50] > 2.0          # a closed hollow, not a scoop open downhill
+    gy, gx = np.gradient(h, 8.0)
+    assert np.degrees(np.arctan(np.hypot(gx, gy))).max() < 30.0   # no cliff ring on the uphill wall
+    steep = 100 + 0.15 * xx * 8.0
+    _, _, m2 = carve_bowls(steep, np.zeros(steep.shape, np.float32), 0.0, 0.0, 8.0, [400.0], [400.0], [160.0], [8.0])
+    assert not m2.any()

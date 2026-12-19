@@ -116,6 +116,8 @@ karst:
   rain_full_m: 0.9            # ... full density at this rain; East's dry limestone (0.33 m) gets about a seventh, about 2 per km2
   rain_none_m: 0.15
   slope_max_deg: 12           # dolines on ground gentler than this (fading from 8)
+  tilt_max_deg: 6            # PROPOSAL: no doline where its own rim tilts more than this across it (a closed bowl on a
+                              #   steeper slope needs a cliff on its uphill wall)
   diam_m: [40, 250]           # log-uniform diameters (Causses 20 to 300 m; Murge 30 to 250 m)
   depth_ratio: [0.03, 0.08]   # depth / diameter, from 1 m lidar averaged to 8 m: Kaibab Plateau median 0.062, the Gypsum Plain
                               # 0.024 (studies/east/lidar.py); relict, soil-floored, shallow bowls

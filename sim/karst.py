@@ -83,6 +83,7 @@ def carve_bowls(h, sed, x0, z0, dx, xs, zs, diam, depth):
     sed = np.array(sed, np.float32)
     mask = np.zeros(h.shape, bool)
     ny, nx = h.shape
+    tilt_max = np.tan(np.radians(float(ECFG["karst"].get("tilt_max_deg", 6.0))))
     for x, z, d, dep in zip(xs, zs, diam, depth):
         R = d / 2
         c0, c1 = int((x - R - x0) / dx) - 1, int((x + R - x0) / dx) + 2
@@ -102,10 +103,16 @@ def carve_bowls(h, sed, x0, z0, dx, xs, zs, diam, depth):
         # cut below the lowest point of the doline's own rim, so it is a closed hollow on a slope too (a bowl merely
         # subtracted from a hillside is a scoop open downhill: only 24 % were closed); on a slope it is deeper upslope
         ring = (q > 0.85) & (q < 1.15)
+        if ring.any() and (float(np.max(h[blk][ring])) - float(np.min(h[blk][ring]))) / (2.0 * R) > tilt_max:
+            continue                                   # dolines are rare on slopes: a closed bowl there needs a cliff wall
         rim = float(np.min(h[blk][ring])) if ring.any() else float(np.min(h[blk]))
         target = rim - cut
         inside = q < 1.0
-        new = np.where(inside, np.minimum(h[blk], target), h[blk])
+        # the bowl's upslope wall rises smoothly to the hillside over the outer half of the radius (taking the rim level
+        # right to the edge left a sharp circular step on the uphill side, a ring in the hillshade)
+        u = np.clip((q - 0.45) / 0.55, 0, 1)
+        lift = u * u * (3 - 2 * u)
+        new = np.where(inside, np.minimum(h[blk], target + lift * np.maximum(h[blk] - target, 0)), h[blk])
         cut = h[blk] - new
         h[blk] = new
         sed[blk] = np.maximum(sed[blk] - cut.astype(np.float32), 0) + soil.astype(np.float32)
