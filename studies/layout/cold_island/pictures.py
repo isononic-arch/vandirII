@@ -27,7 +27,9 @@ from studies.planet import oblique as OB
 HERE = Path(__file__).resolve().parent
 PICS = HERE / "pictures"
 BOX = (-121.0, -104.0, -96.0, -76.0)                 # the island and its sea, world km (x0, x1, y0, y1)
-TONGUE = [{"path_km": [[-128, -104], [-116.5, -90.5], [-118.5, -78]], "core_km": 6, "fade_km": 18, "cool_c": 3.5}]
+from studies.layout.cold_island.build import MOVE   # noqa: E402  (the island's place: every position follows the builder)
+TONGUE = [{"path_km": [[x + MOVE[0], y + MOVE[1]] for x, y in [[-128, -104], [-116.5, -90.5], [-118.5, -78]]],
+           "core_km": 6, "fade_km": 18, "cool_c": 3.5}]
 ICE = np.array([0.80, 0.90, 0.98])
 FIRN = np.array([0.97, 0.98, 1.0])
 LATE = np.array([0.86, 0.87, 0.88])
@@ -44,6 +46,14 @@ def load(runs: Path, tag: str):
     d = np.load(runs / f"L0_64_cold_island_{tag}.npz")
     s = np.load(runs / f"L0_64_cold_island_{tag}_snow.npz")
     rep = json.loads((runs / f"L0_64_cold_island_{tag}_snow.json").read_text())
+    return d, s, rep
+
+
+def load_file(path: Path):
+    """A run file and its sim/snow.py result beside it (<stem>_snow.npz, .json)."""
+    d = np.load(path)
+    s = np.load(path.with_name(path.stem + "_snow.npz"))
+    rep = json.loads(path.with_name(path.stem + "_snow.json").read_text())
     return d, s, rep
 
 
@@ -80,7 +90,7 @@ def units_list():
     return list(yaml.safe_load(open("config/planet.yaml"))["rock"]["units"])
 
 
-def fig_where(runs: Path, base: Path):
+def fig_where(runs: Path, base: Path, title=None):
     b = np.load(base)
     dx, x0, z0 = float(b["dx"]), float(b["x0"]), float(b["z0"])
     f = 4
@@ -113,9 +123,20 @@ def fig_where(runs: Path, base: Path):
     cs = ax.contour(xx, yy, cool, levels=[0.5, 1.5, 2.5, 3.4], colors=["#2a6fb0"], linewidths=[0.8, 0.8, 0.8, 1.4], linestyles="--")
     ax.clabel(cs, fmt=lambda v: f"-{v:.1f} C", fontsize=8)
     ax.set_xlim(-122, -20); ax.set_ylim(-30, -97)
-    ax.plot([-111.1, -91.2], [-89.0, -81.4], color="k", lw=1)
-    ax.text(-101, -87.6, "21 km on the map\n(about 90 km real)", fontsize=9, rotation=-20, ha="center")
-    for x, y, t in ((-104.5, -93.5, "cold island\n(PROPOSAL)"), (-62, -62, "North"), (-62, -32, "West"), (-108.5, -38.5, "New\nVincentia")):
+    # the shortest sea gap from the island to North, measured
+    from scipy.spatial import cKDTree
+    names = [str(n) for n in b["lands"]]
+    lid = b["land_id"][::f, ::f]
+    yk_ = (z0 + dx * f * (np.arange(h.shape[0]) + 0.5)) / 1000; xk_ = (x0 + dx * f * (np.arange(h.shape[1]) + 0.5)) / 1000
+    im_ = np.zeros(h.shape, bool); im_[sub] = isl
+    rN, cN = np.nonzero((lid == names.index("north")) & ~oc)
+    rI, cI = np.nonzero(im_)
+    PN = np.c_[xk_[cN], yk_[rN]]; PI = np.c_[xk_[cI], yk_[rI]]
+    dd, ii = cKDTree(PN).query(PI)
+    j = int(dd.argmin()); a_, b_ = PI[j], PN[ii[j]]
+    ax.plot([a_[0], b_[0]], [a_[1], b_[1]], color="k", lw=1)
+    ax.text((a_[0] + b_[0]) / 2, (a_[1] + b_[1]) / 2 - 1.2, f"{dd[j]:.0f} km on the map\n(about {dd[j] * 4.2:.0f} km real)", fontsize=9, ha="center")
+    for x, y, t in ((-104.5 + MOVE[0], -93.5 + MOVE[1], "cold island\n(PROPOSAL)"), (-62, -62, "North"), (-62, -32, "West"), (-108.5, -38.5, "New\nVincentia")):
         ax.text(x, y, t, fontsize=10, ha="center", weight="bold")
     lat = b["lat"]
     for la in (60, 61, 62, 63):
@@ -124,15 +145,15 @@ def fig_where(runs: Path, base: Path):
         ax.axhline(yk, color="0.3", lw=0.4, ls=":")
         ax.text(-121.5, yk - 0.3, f"{la} N", fontsize=8, color="0.25")
     ax.set_xlabel("world km east"); ax.set_ylabel("world km south")
-    ax.set_title("PROPOSAL: a small cold island in the far north-west, on the agreed whole map\n"
-                 "dashed: the cold tongue's cooling of the air (polar-front water, 3.5 C at its core); North, West and New Vincentia: 0.0 C",
+    ax.set_title(title or ("PROPOSAL: a small cold island in the far north-west, on the agreed whole map\n"
+                 "dashed: the cold tongue's cooling of the air (polar-front water, 3.5 C at its core); North, West and New Vincentia: 0.0 C"),
                  fontsize=10)
     fig.tight_layout()
     fig.savefig(PICS / "where_on_the_map.jpg", dpi=100, pil_kwargs={"quality": 82})
     plt.close(fig)
 
 
-def fig_relief(runs: Path):
+def fig_relief(runs: Path, src="64 m region run, ice age included"):
     d, s, rep = load(runs, "volcano")
     sl = crop_sl(d, BOX)
     rgb = colours(d, s, sl, units_list())
@@ -151,7 +172,7 @@ def fig_relief(runs: Path):
     ax.plot([BOX[0] + 1, BOX[0] + 3.38], [BOX[3] - 1, BOX[3] - 1], "k", lw=3)
     ax.text(BOX[0] + 2.2, BOX[3] - 1.4, "2.38 km here = 10 km real", fontsize=8, ha="center")
     ax.set_xlabel("world km east"); ax.set_ylabel("world km south")
-    ax.set_title(f"PROPOSAL, variant A: the ice-capped volcano today (64 m region run, ice age included)\n"
+    ax.set_title(f"PROPOSAL, variant A: the ice-capped volcano today ({src})\n"
                  f"land {st['land']:.0f} km2, summit {st['top']:.0f} m, ice {st['ice']:.1f} km2, snowline about {st['ela']} m (dashed), "
                  f"sea-level air {st['t0']:.1f} C\nice blue: glacier and ice cap; white: lasting snow; grey: snow into August", fontsize=9)
     fig.tight_layout()
@@ -161,7 +182,7 @@ def fig_relief(runs: Path):
 
 def fig_oblique(runs: Path):
     d, s, rep = load(runs, "volcano")
-    box = (-119.6, -108.6, -95.6, -82.0)
+    box = (-119.6 + MOVE[0], -108.6 + MOVE[0], -95.6 + MOVE[1], -82.0 + MOVE[1])
     sl = crop_sl(d, box)
     rgb = colours(d, s, sl, units_list())
     h = d["h"][sl].astype(np.float32)
@@ -203,6 +224,13 @@ def fig_variants(runs: Path):
 
 
 def main(argv):
+    if argv and argv[0] == "trial":                  # trial COLD_L0 AGREED_L0 CROP (CROP: from crop_island, with its _snow files)
+        trial_pictures(Path(argv[1]), Path(argv[2]), Path(argv[3]))
+        print("written:", sorted(p.name for p in PICS.glob("trial_*.jpg")))
+        return
+    if argv and argv[0] == "crop":                   # crop COLD_L0 OUT.npz
+        print(crop_island(Path(argv[1]), Path(argv[2])))
+        return
     runs = Path(argv[0])
     base = Path(argv[1]) if len(argv) > 1 else Path("out/planet/L0_64.npz")
     PICS.mkdir(exist_ok=True)
@@ -211,6 +239,84 @@ def main(argv):
     fig_oblique(runs)
     fig_variants(runs)
     print("written:", sorted(p.name for p in PICS.glob("*.jpg")))
+
+
+
+# ------------------------------------------------------------------ the whole-map trial (19 December, design A approved)
+STAMP = "APPROVED DESIGN A, first whole-map build, not yet the agreed map"
+
+
+def crop_island(cold_l0: Path, out: Path, box=(-121.3, -100.0, -96.2, -72.0)):
+    """Cut the island's box out of a whole-map run into a small file sim/snow.py can read."""
+    d = np.load(cold_l0)
+    sl = crop_sl(d, box)
+    keep = {k: d[k][sl] for k in d.files if d[k].ndim == 2 and d[k].shape == d["h"].shape}
+    dx = float(d["dx"])
+    np.savez_compressed(out, **keep, dx=dx, x0=float(d["x0"]) + sl[1].start * dx, z0=float(d["z0"]) + sl[0].start * dx,
+                        lands=d["lands"], riv_class_names=d["riv_class_names"] if "riv_class_names" in d.files else np.array([]))
+    return out
+
+
+def trial_pictures(cold_l0: Path, agreed_l0: Path, crop: Path):
+    """The four trial pictures: where, relief with ice, oblique, and the difference in ground height outside the island."""
+    import shutil
+    tmp = PICS.parent / "_trial_tmp"
+    tmp.mkdir(exist_ok=True)
+    d, s, rep = load_file(crop)
+    # 1. the whole map with the island on it (the island as the whole-map build made it)
+    for name in ("L0_64_cold_island_volcano.npz", "L0_64_cold_island_volcano_snow.npz", "L0_64_cold_island_volcano_snow.json"):
+        src = crop.with_name(crop.stem + name.replace("L0_64_cold_island_volcano", ""))
+        shutil.copy(src, tmp / name)
+    fig_where(tmp, cold_l0, title="The cold island (design A) on its first whole-map build\n"
+              "dashed: the cold tongue's cooling of the air (3.5 C at its core); on North, West and New Vincentia: 0.0 C")
+    (PICS / "where_on_the_map.jpg").rename(PICS / "trial_where_on_the_map.jpg")
+    fig_relief(tmp, src="whole-map build at 64 m; ice from North's snow model of f9f7bea")
+    (PICS / "island_relief_ice.jpg").rename(PICS / "trial_island_relief_ice.jpg")
+    fig_oblique(tmp)
+    (PICS / "island_oblique.jpg").rename(PICS / "trial_island_oblique.jpg")
+    shutil.rmtree(tmp)
+    for f in ("trial_where_on_the_map.jpg", "trial_island_relief_ice.jpg", "trial_island_oblique.jpg"):
+        _stamp(PICS / f)
+    # 4. ground height against the agreed map
+    a, b = np.load(agreed_l0), np.load(cold_l0)
+    dh = b["h"].astype(np.float64) - a["h"].astype(np.float64)
+    dx, x0, z0 = float(a["dx"]), float(a["x0"]), float(a["z0"])
+    ny, nx = dh.shape
+    xk = (x0 + dx * (np.arange(nx) + 0.5)) / 1000.0
+    zk = (z0 + dx * (np.arange(ny) + 0.5)) / 1000.0
+    inbox = ((xk[None, :] >= -121) & (xk[None, :] <= -100)) & ((zk[:, None] >= -96) & (zk[:, None] <= -72))
+    out = np.where(inbox, np.nan, dh)
+    f = 4
+    small = np.nanmax(np.abs(out).reshape(ny // f, f, nx // f, f), axis=(1, 3)) * np.sign(
+        np.nansum(out.reshape(ny // f, f, nx // f, f), axis=(1, 3)))
+    land = (a["h"] > 0)[::f, ::f]
+    fig, ax = plt.subplots(figsize=(10, 9.6), dpi=90)
+    ext = [xk[0], xk[-1], zk[-1], zk[0]]
+    ax.imshow(np.where(land, 0.85, 0.97), cmap="gray", vmin=0, vmax=1, extent=ext)
+    lim = max(float(np.nanmax(np.abs(small))) if np.isfinite(small).any() else 0.0, 1e-6)
+    m = np.ma.masked_where(~np.isfinite(small) | (small == 0), small)
+    im = ax.imshow(m, cmap="RdBu_r", vmin=-lim, vmax=lim, extent=ext, interpolation="nearest")
+    ax.add_patch(plt.Rectangle((-121, -96), 21, 24, fill=False, ec="k", lw=1, ls="--"))
+    ax.text(-110.5, -84, "island box\n(left out)", ha="center", fontsize=8)
+    plt.colorbar(im, ax=ax, shrink=0.6, label="ground height, island map minus agreed map (m; largest in each 256 m block)")
+    n = int(np.nansum(out != 0))
+    ax.set_title(f"{STAMP}\nGround height against the agreed map outside the island's box: {n:,} of {np.isfinite(out).sum():,} cells differ, "
+                 f"largest {lim:.3g} m", fontsize=9)
+    ax.set_xlabel("world km east"); ax.set_ylabel("world km south")
+    fig.tight_layout()
+    fig.savefig(PICS / "trial_height_difference.jpg", dpi=90, pil_kwargs={"quality": 80})
+    plt.close(fig)
+
+
+def _stamp(path: Path):
+    from PIL import ImageDraw
+    im = Image.open(path).convert("RGB")
+    w, h = im.size
+    band = Image.new("RGB", (w, 30), (150, 30, 30))
+    ImageDraw.Draw(band).text((10, 7), STAMP, fill=(255, 255, 255), font=OB.font(16))
+    out = Image.new("RGB", (w, h + 30))
+    out.paste(band, (0, 0)); out.paste(im, (0, 30))
+    out.save(path, quality=82)
 
 
 if __name__ == "__main__":

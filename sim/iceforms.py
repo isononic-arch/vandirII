@@ -106,6 +106,64 @@ def slope_deg(h, dx):
 
 # ---------------------------------------------------------------- 1. the base
 
+_NOTCH = {}
+
+
+def notch64(h, D, c):
+    """The 64 m map's diagonal ripple (4 cells of 64 m, from the first build stage's 256 m cells carried through the
+    refinements), taken out by a narrow notch: wavelengths wl_m, wave vectors within width_deg of the two diagonals,
+    amplitude times `keep`, tapered at the edges. On the whole map, so every tile reads the same ground."""
+    key = (id(h), D, tuple(c["wl_m"]), c["width_deg"], c["keep"])
+    if key in _NOTCH:
+        return _NOTCH[key]
+    ny, nx = h.shape
+    F = np.fft.rfft2(h)
+    ky = np.fft.fftfreq(ny, D)[:, None]
+    kx = np.fft.rfftfreq(nx, D)[None, :]
+    K = np.hypot(kx, ky) + 1e-12
+    ang = np.degrees(np.arctan2(ky, kx)) % 180.0
+    lo, hi = 1.0 / c["wl_m"][1], 1.0 / c["wl_m"][0]
+    taper = lambda x, w: np.clip(x / w, 0, 1)
+    rad = taper(K - lo * 0.9, lo * 0.1) * taper(hi * 1.1 - K, hi * 0.1)
+    dang = np.minimum(np.abs(ang - 45.0), np.abs(ang - 135.0))
+    angw = np.clip((c["width_deg"] + 5 - dang) / 10.0, 0, 1)
+    g = 1 - (1 - c["keep"]) * rad * angw
+    out = np.fft.irfft2(F * g, s=h.shape)
+    _NOTCH.clear()
+    _NOTCH[key] = out
+    return out
+
+
+def destreak64(h, D, c):
+    """Diagonal streaks of the 64 m map (150 to 700 m apart, running neither down the fall line nor along the contour,
+    which real slopes do not show) damped where they are strongly one-directional. The band between two Gaussians is
+    the streaks' scale; its local orientation and coherence come from the structure tensor; the damping is
+    coherence x sin^2(2 x the angle between streak and fall line), so gullies down the fall line and benches along the
+    contour are left alone. On the whole map, so every tile reads the same ground."""
+    key = ("destreak", id(h), D, tuple(c["band_m"]), c["gain"])
+    if key in _NOTCH:
+        return _NOTCH[key]
+    s1, s2 = c["band_m"][0] / D / 2.0, c["band_m"][1] / D / 2.0
+    b = ndi.gaussian_filter(h, s1) - ndi.gaussian_filter(h, s2)
+    by, bx = np.gradient(b)
+    w = c["window_m"] / D / 2.0
+    jxx, jyy, jxy = ndi.gaussian_filter(bx * bx, w), ndi.gaussian_filter(by * by, w), ndi.gaussian_filter(bx * by, w)
+    tr = jxx + jyy + 1e-9
+    coh = np.sqrt((jxx - jyy) ** 2 + 4 * jxy ** 2) / tr               # 0 isotropic, 1 one direction
+    theta = 0.5 * np.arctan2(2 * jxy, jxx - jyy)                       # direction of strongest change (across the streaks)
+    hs = ndi.gaussian_filter(h, c["fall_m"] / D / 2.0)
+    gy, gx = np.gradient(hs)
+    phi = np.arctan2(gy, gx)                                           # fall line (up or down: sin^2 2x ignores the sign)
+    diag = np.sin(2 * (theta - phi)) ** 2
+    sl = np.hypot(gx, gy) / D
+    on_slope = np.clip(sl / 0.05, 0, 1)                                # on flat ground the fall line means nothing
+    damp = np.clip(c["gain"] * coh * diag * on_slope, 0, c["max_damp"])
+    out = h - np.clip(damp * b, -c["max_m"], c["max_m"])                # streaks are metres high; ridges are not touched
+    _NOTCH.clear()
+    _NOTCH[key] = out
+    return out
+
+
 def cut(box_km, cfg, l0=None, halo_km=None):
     """The 64 m whole-map ground on an 8 m raster of the box plus a halo: exact world registration (the centre of 8 m cell
     j lies at 64 m index (j + 0.5) / 8 - 0.5), cubic for height, linear for fields, nearest for masks."""
@@ -115,12 +173,16 @@ def cut(box_km, cfg, l0=None, halo_km=None):
     d = np.load(l0)
     D, dx = int(d["dx"]), int(cfg["dx"])
     gx0, gz0 = int(d["x0"]), int(d["z0"])
-    x0, x1, y0, y1 = box_km[0] - halo, box_km[1] + halo, box_km[2] - halo, box_km[3] + halo
+    # the halo shrinks where the map's frame is nearer than it (the frame's edge is deep sea)
+    fx0, fz0 = gx0 / 1e3, gz0 / 1e3
+    fx1, fz1 = (gx0 + d["h"].shape[1] * D) / 1e3, (gz0 + d["h"].shape[0] * D) / 1e3
+    x0, x1 = max(box_km[0] - halo, fx0), min(box_km[1] + halo, fx1)
+    y0, y1 = max(box_km[2] - halo, fz0), min(box_km[3] + halo, fz1)
     c0, c1 = int(round((x0 * 1e3 - gx0) / D)), int(round((x1 * 1e3 - gx0) / D))
     r0, r1 = int(round((y0 * 1e3 - gz0) / D)), int(round((y1 * 1e3 - gz0) / D))
     X0, Z0 = gx0 + c0 * D, gz0 + r0 * D
     pad = 6
-    win = (slice(r0 - pad, r1 + pad), slice(c0 - pad, c1 + pad))
+    win = np.ix_(np.clip(np.arange(r0 - pad, r1 + pad), 0, d["h"].shape[0] - 1), np.clip(np.arange(c0 - pad, c1 + pad), 0, d["h"].shape[1] - 1))
     f = D // dx
     ny, nx = (r1 - r0) * f, (c1 - c0) * f
     rr = pad + (np.arange(ny) + 0.5) / f - 0.5
@@ -128,13 +190,31 @@ def cut(box_km, cfg, l0=None, halo_km=None):
     RR, CC = np.meshgrid(rr, cc, indexing="ij")
     up = lambda a, o=1: ndi.map_coordinates(np.asarray(a[win], np.float64), [RR, CC], order=o, mode="nearest")
     t = dict(dx=dx, x0=float(X0), z0=float(Z0), box=np.array(box_km, float), halo_km=halo, D=D)
-    t["h64"] = up(d["h"], 3)
+    t["inner"] = (slice(int(round((box_km[2] * 1e3 - Z0) / dx)), int(round((box_km[3] * 1e3 - Z0) / dx))),
+                  slice(int(round((box_km[0] * 1e3 - X0) / dx)), int(round((box_km[1] * 1e3 - X0) / dx))))
+    h_src = np.asarray(d["h"], np.float64)
+    if (cfg.get("notch") or {}).get("enabled", False):
+        h_src = notch64(h_src, D, cfg["notch"])
+    if (cfg.get("destreak") or {}).get("enabled", False):
+        h_src = destreak64(h_src, D, cfg["destreak"])
+    t["h64_raw"] = up(d["h"], 3)
+    t["h64"] = up(h_src, 3)
     t["sed"] = np.clip(up(d["sed"]), 0, None)
     t["surf64"] = up(d["surf"])
     for k in ("rain", "temp", "runoff"):
         t[k] = up(d[k])
     t["q64"] = np.clip(up(d["q"]), 0, None)
     t["ice_max"] = np.clip(up(d["ice_max"]), 0, None)
+    # Fields smoothed over kilometres are smoothed once on the whole 64 m map, so every tile reads the same values (a
+    # tile's own smoothing reaches past its halo and made neighbours disagree): the ice surface at glacial maximum,
+    # for the flow direction, and the upland level beside each trough.
+    # cubic: linear interpolation of these smooth fields steps their slopes at every 64 m cell edge, which printed a
+    # faint grid of squares through the remap and the knob frames
+    t["ice_surf_s"] = up(ndi.gaussian_filter(np.asarray(d["h"], np.float64) + d["ice_max"], cfg.get("flow_smooth_m", 1500.0) / D), 3)
+    um = float((cfg.get("troughs") or {}).get("upland_m", 2000.0))
+    w64 = np.where(d["riv_lake"], d["surf"], np.where(d["ocean"], 0.0, d["h"])).astype(np.float64)
+    t["upland"] = up(ndi.gaussian_filter(ndi.grey_dilation(w64, size=(int(um / D) | 1,) * 2), um / 2 / D), 3)
+    del w64
     t["ice_till"] = np.clip(up(d["ice_till"]), 0, None)
     t["ice_limit64"] = up(d["ice_limit"].astype(np.float32), 0) > 0.5
     t["ice_fjord"] = up(d["ice_fjord"].astype(np.float32), 1) > 0.5
@@ -162,9 +242,7 @@ def cut(box_km, cfg, l0=None, halo_km=None):
 
 
 def inner(t):
-    n = int(round(t["halo_km"] * 1000 / t["dx"]))
-    ny, nx = t["h64"].shape
-    return (slice(n, ny - n), slice(n, nx - n))
+    return t["inner"]
 
 
 # ---------------------------------------------------------------- drainage (steepest descent on the filled ground)
@@ -172,7 +250,7 @@ def inner(t):
 D8 = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
 
 
-def flow(h, sea, dx):
+def flow(h, sea, dx, outlets=None):
     """Receivers (flat index, -1 at outlets), drainage area in m2 and the depression-filled ground, by the ice step's
     priority-flood router (sim/ice.c: steepest descent on the filled surface, flats crossed by the flood's own order)."""
     from sim import ice
@@ -180,7 +258,16 @@ def flow(h, sea, dx):
     zf, recv, order, _ = ice.route(z, dx, eps=0.0)
     N = z.size
     Q, W = np.zeros(N), np.zeros(N)
-    ice._lib().ice_balance(order, recv, np.ones(N), np.zeros(N, np.uint8), Q, W, N, float(dx), 1.0, 1.0, 0.3)
+    M = np.ones(N)
+    if outlets is not None:                      # water reaching these cells has arrived: nothing passes through them
+        o = np.asarray(outlets, bool).ravel()
+        recv = recv.ravel().copy()
+        r = recv
+        recv[(r >= 0) & o[np.maximum(r, 0)]] = -1
+        recv[o] = -1
+        M[o] = 0.0
+        recv = recv.reshape(z.shape).astype(np.int32)
+    ice._lib().ice_balance(order, np.ascontiguousarray(recv, np.int32), M, np.zeros(N, np.uint8), Q, W, N, float(dx), 1.0, 1.0, 0.3)
     return recv.ravel().astype(np.int64), Q.reshape(z.shape), zf
 
 
@@ -192,9 +279,11 @@ def downslope(h, dx, sigma_m):
     return -gx / m, -gy / m
 
 
-def ice_flow(t, sigma_m=1500.0):
+def ice_flow(t):
     """Unit vector (east, south) of the ice flow at glacial maximum: down the 64 m ice surface (ground plus ice)."""
-    return downslope(t["h64"] + t["ice_max"], t["dx"], sigma_m)
+    gy, gx = np.gradient(t["ice_surf_s"], t["dx"])               # smoothed on the whole map (see cut)
+    m = np.hypot(gx, gy) + 1e-9
+    return -gx / m, -gy / m
 
 
 def ela_ice_age(t, share):
@@ -229,8 +318,7 @@ def troughs(t, h, sed, area, c, rep):
         dd, (ir, ic) = ndi.distance_transform_edt(~axis, return_indices=True)
         dd = dd * dx
         zf = ndi.gaussian_filter(w[ir, ic], c["floor_smooth_m"] / dx)       # nearest-axis heights jump along straight
-        R = int(c["upland_m"] / dx) | 1                                      # Voronoi borders: smoothed across them
-        zs = ndi.gaussian_filter(ndi.grey_dilation(w, size=(R, R)), c["upland_m"] / 2 / dx)
+        zs = t["upland"]                                                     # Voronoi borders: smoothed across them
         D = np.maximum(zs - zf, 1.0)
         f = np.clip((h - zf) / D, 0, 1)
         k = c["scurve"]
@@ -244,6 +332,8 @@ def troughs(t, h, sed, area, c, rep):
     rep["trough_remap_km2"] = round(float((np.abs(out) > 2).sum() * dx * dx / 1e6), 2)
     rep["trough_remap_mean_m"] = round(float(out[np.abs(out) > 2].mean()), 1) if (np.abs(out) > 2).any() else 0.0
     chan = (A >= c["area_min_km2"]) & (t["ice_max"] >= c["ice_min_m"]) & ~sea
+    chan &= slope_deg(ndi.gaussian_filter(t["h64"], 100 / dx), dx) < c["floor_max_deg"]     # valley floors, not streams down slopes
+    chan &= t["upland"] - h > c["floor_trough_m"]               # in a real trough, not a stream on the open plateau
     add = np.zeros(h.shape)
     if chan.any():
         d, (ir, ic) = ndi.distance_transform_edt(~chan, return_indices=True)
@@ -257,6 +347,279 @@ def troughs(t, h, sed, area, c, rep):
         sed = sed + add
     rep["trough_fill_km2"] = round(float((add > 0.5).sum() * dx * dx / 1e6), 2)
     return h, sed, out + add
+
+
+def frames_noise(X, Y, ux, uy, m, across_m, along_m, salt, octaves=1, nfr=16, straight=False):
+    """Noise stretched along a direction field (ux, uy east and south) on the cells m. Rotating world coordinates by an
+    angle that varies in space makes enormous frequencies, so the noise is made in fixed frames 360/nfr degrees apart
+    and each cell blends the two frames nearest its own direction."""
+    ang = (np.degrees(np.arctan2(uy[m], ux[m])) % 360.0)
+    Xm, Ym = X[m], Y[m]
+    out = np.zeros(Xm.shape)
+    step = 360.0 / nfr
+    for k in range(nfr):
+        th = np.radians(step * k)
+        wk = np.clip(1 - np.abs(((ang - step * k + 180) % 360) - 180) / step, 0, 1)
+        if not (wk > 0).any():
+            continue
+        a_ = Xm * np.cos(th) + Ym * np.sin(th)
+        c_ = -Xm * np.sin(th) + Ym * np.cos(th)
+        if straight:      # lines straight along the direction: noise across it only, its strength varying along it
+            line = noise(c_ / across_m * 300.0, np.zeros_like(c_), 300.0, salt + k, octaves=octaves)
+            fade = 0.55 + 0.45 * noise(c_ / across_m * 300.0, a_ / along_m * 300.0, 300.0, salt + 50 + k)
+            out += wk * line * np.clip(fade, 0, 1.2)
+        else:
+            out += wk * noise(c_ / across_m * 300.0, a_ / along_m * 300.0, 300.0, salt + k, octaves=octaves)
+    return out
+
+
+def gullies(t, h, sed, c, rep):
+    """Gullies and ribs on steep ground: V-shaped channels down the fall line (avalanche and rockfall chutes, the
+    couloirs that score every real trough wall), narrow gullies between broad rock ribs, deepest on the steepest walls.
+    The debris they shed lies as talus aprons where the wall meets gentler ground."""
+    dx = t["dx"]
+    hs = ndi.gaussian_filter(h, c["smooth_m"] / dx)
+    gy, gx = np.gradient(hs, dx)
+    sl = np.degrees(np.arctan(np.hypot(gx, gy)))
+    lo, hi = c["slope_deg"]
+    w = smooth01((sl - lo) / (hi - lo)) * ~t["ocean"] * ~t["lake64"]
+    w = ndi.gaussian_filter(w.astype(float), 24 / dx)
+    m = w > 0.02
+    mag = np.hypot(gx, gy) + 1e-9
+    n = np.zeros(h.shape)
+    n[m] = frames_noise(t["XX"], t["YY"], -gx / mag, -gy / mag, m, c["spacing_m"], c["length_m"], t["seed"] + 81, octaves=c.get("octaves", 1),
+                         straight=c.get("straight", True))
+    v = (1 - np.clip(np.abs(n) / 0.7, 0, 1)) ** c["sharp"]                    # 1 on a gully's line, 0 on the ribs
+    v_mean = 0.7 / (c["sharp"] + 1) / 1.6                                      # about its mean (measured), so ribs stand
+    dz = -c["depth_m"] * (v - v_mean) * w
+    h = h + dz
+    # talus: what the gullies shed, laid at the wall foot as an apron at the angle of repose
+    if c.get("talus_m", 0) > 0:
+        foot = smooth01((hi - sl) / (hi - lo)) * ndi.maximum_filter(w, int(c["talus_reach_m"] / dx) | 1)
+        foot = ndi.gaussian_filter(foot * (1 - w), 30 / dx)
+        fan = ndi.gaussian_filter(np.maximum(-dz, 0), 40 / dx)
+        add = c["talus_m"] * foot * np.clip(fan / (0.3 * c["depth_m"]), 0, 1)
+        add *= ~t["ocean"] * ~t["lake64"]
+        h = h + add
+        sed = sed + add
+        rep["talus_km2"] = round(float((add > 1).sum() * dx * dx / 1e6), 2)
+    rep["gully_km2"] = round(float((w > 0.5).sum() * dx * dx / 1e6), 1)
+    return h, sed, dz
+
+
+def traced_gullies(t, h, sed, c, rep):
+    """Gullies along the true line of steepest fall on the 8 m ground. Seeds on a jittered grid keyed on world position,
+    on walls steeper than start_deg, are traced as streamlines down the smoothed ground's gradient (continuous, not the
+    eight directions of a cell router) until the slope eases below stop_deg. Each line is cut as a V that deepens
+    downhill (more area above, more cutting), straight where the wall is straight; where it reaches gentler ground it
+    leaves a debris cone."""
+    dx = t["dx"]
+    X, Y, seed = t["XX"], t["YY"], t["seed"]
+    hs = ndi.gaussian_filter(h, c["smooth_m"] / dx)
+    gy, gx = np.gradient(hs, dx)
+    sl = np.degrees(np.arctan(np.hypot(gx, gy)))
+    ny, nx = h.shape
+    # seeds: one per cell of a world grid `spacing_m`, jittered by a hash of the cell
+    S = c["spacing_m"]
+    gx0, gy0 = np.floor(X[0, 0] / S), np.floor(Y[0, 0] / S)
+    gxs = np.arange(gx0, np.ceil(X[0, -1] / S) + 1)
+    gys = np.arange(gy0, np.ceil(Y[-1, 0] / S) + 1)
+    GX, GY = np.meshgrid(gxs, gys)
+    jx = _hash(GX.astype(np.int64), GY.astype(np.int64), seed + 101)
+    jy = _hash(GX.astype(np.int64), GY.astype(np.int64), seed + 103)
+    sx = ((GX + jx) * S - (X[0, 0] - dx / 2)) / dx - 0.5            # seed positions in cells
+    sy = ((GY + jy) * S - (Y[0, 0] - dx / 2)) / dx - 0.5
+    ok = (sx > 2) & (sy > 2) & (sx < nx - 3) & (sy < ny - 3)
+    sx, sy = sx[ok], sy[ok]
+    s0 = ndi.map_coordinates(sl, [sy, sx], order=1)
+    rel = ndi.maximum_filter(hs, int(c["wall_reach_m"] / dx) | 1) - ndi.minimum_filter(hs, int(c["wall_reach_m"] / dx) | 1)
+    r0 = ndi.map_coordinates(rel, [sy, sx], order=1)
+    keep = (s0 >= c["start_deg"]) & (r0 >= c["wall_min_m"])            # a wall, not a short bank by a lake
+    sx, sy = sx[keep], sy[keep]
+    vary = _hash(GX.astype(np.int64), GY.astype(np.int64), seed + 107)[ok][keep]
+    vary = c["depth_spread"][0] + (c["depth_spread"][1] - c["depth_spread"][0]) * vary ** 2   # a few deep, most shallow
+    n = sx.size
+    depth = np.zeros(h.shape)
+    ends = []
+    step = c["step_m"] / dx
+    alive = np.ones(n, bool)
+    dist = np.zeros(n)
+    px, py = sx.copy(), sy.copy()
+    for it in range(int(c["length_m"] / c["step_m"])):
+        if not alive.any():
+            break
+        gxa = ndi.map_coordinates(gx, [py, px], order=1)
+        gya = ndi.map_coordinates(gy, [py, px], order=1)
+        sla = ndi.map_coordinates(sl, [py, px], order=1)
+        stop = alive & ((sla < c["stop_deg"]) | (px < 2) | (py < 2) | (px > nx - 3) | (py > ny - 3))
+        if stop.any():
+            ends.extend(zip(py[stop], px[stop], dist[stop]))
+            alive &= ~stop
+        m = np.hypot(gxa, gya) + 1e-9
+        px = np.where(alive, px - gxa / m * step, px)
+        py = np.where(alive, py - gya / m * step, py)
+        dist = np.where(alive, dist + c["step_m"], dist)
+        d = c["depth_m"] * vary * np.clip(dist / c["grow_m"], 0, 1)           # deepening downhill
+        ri, ci = np.rint(py[alive]).astype(int), np.rint(px[alive]).astype(int)
+        np.maximum.at(depth, (ri, ci), d[alive])
+    # a V across each line: depth falls to zero at half_width
+    line = depth > 0
+    if line.any():
+        r, (ir, ic) = ndi.distance_transform_edt(~line, return_indices=True)
+        dline = depth[ir, ic]
+        hw = c["half_width"] * np.maximum(dline, 1.0)
+        cut = dline * np.clip(1 - r * dx / hw, 0, 1)
+    else:
+        cut = np.zeros(h.shape)
+    cut *= ~t["ocean"] * ~t["lake64"]
+    h = h - cut
+    # debris cones at the ends: a low cone of what the gully carried down
+    cone = np.zeros(h.shape)
+    if ends and c.get("cone_m", 0) > 0:
+        e = np.array(ends)
+        er, ec, ed = e[:, 0], e[:, 1], e[:, 2]
+        big = ed >= c["grow_m"] * 0.5
+        R = c["cone_r_m"] / dx
+        yy, xx = np.mgrid[-int(R) - 1:int(R) + 2, -int(R) - 1:int(R) + 2]
+        rr = np.hypot(yy, xx) / R
+        shape = np.clip(1 - rr, 0, 1) ** 1.3
+        k = shape.shape[0] // 2
+        for (r0, c0, dd) in zip(er[big], ec[big], ed[big]):
+            r0, c0 = int(round(r0)), int(round(c0))
+            ra, rb, ca, cb = max(r0 - k, 0), min(r0 + k + 1, ny), max(c0 - k, 0), min(c0 + k + 1, nx)
+            if rb <= ra or cb <= ca:
+                continue
+            sh = shape[ra - (r0 - k): rb - (r0 - k), ca - (c0 - k): cb - (c0 - k)]
+            np.maximum(cone[ra:rb, ca:cb], c["cone_m"] * min(dd / c["grow_m"], 1.5) * sh, out=cone[ra:rb, ca:cb])
+        cone *= ~t["ocean"] * ~t["lake64"]
+        h = h + cone
+        sed = sed + cone
+    rep["gully_lines"] = int(n)
+    rep["gully_km2"] = round(float((cut > 1).sum() * dx * dx / 1e6), 1)
+    rep["cone_km2"] = round(float((cone > 0.5).sum() * dx * dx / 1e6), 2)
+    return h, sed, -cut + cone
+
+
+def kernel_walls(t, h, sed, c, rep):
+    """The second candidate for walls (lead's review): a short run of the project's own erosion kernel (sim/lem.c) since
+    the ice left, with channel heads, nonlinear creep and the 8 m failure angles per rock, laid on steep ground only.
+    Erodibility is the 64 m one times k_factor (as the fine-relief study's candidate A)."""
+    from sim import lem
+    dx = t["dx"]
+    w8 = t["world"]
+    names = t["unit_names"]
+    z8 = np.full((w8.ny, w8.nx), -1000.0)
+    z8[t["sl8"]] = h - sed
+    Kw, _ = w8.erodibility(w8.rock(z8))
+    K = Kw[t["sl8"]].astype(np.float32) * c["k_factor"]
+    rel = yaml.safe_load((ROOT / "config" / "relief.yaml").read_text())["sc8_deg"]
+    Sc = np.tan(np.radians(np.array([rel.get(n, rel["default"]) for n in names])))[t["units"]].astype(np.float32)
+    par = lem.Params(kd=c["kd"], a_ch=c["a_ch_m2"], nl_creep=c["nl_creep"], k_lat=0.0, a_lat=1e9)
+    hk = np.array(h, np.float64)
+    sk = np.array(sed, np.float32)
+    wave = np.zeros(h.shape, np.float32)
+    zero = np.zeros(h.shape, np.float32)
+    origin = (int(round((t["z0"] - w8.grid.z0) / dx)), int(round((t["x0"] - w8.grid.x0) / dx)))
+    n = int(c["years"] / c["dt"])
+    lem.step(hk, sk, wave, zero, K, t["runoff"].astype(np.float32), Sc, zero, dx, n, float(c["dt"]), 0.0, par, origin=origin, salt=7)
+    s = slope_deg(ndi.gaussian_filter(h, 24 / dx), dx)
+    wgt = smooth01((s - c["slope_deg"][0]) / (c["slope_deg"][1] - c["slope_deg"][0])) * ~t["ocean"] * ~t["lake64"]
+    wgt = ndi.gaussian_filter(wgt, 24 / dx)
+    dz = (hk - h) * wgt
+    rep["kernel_mean_abs_m"] = round(float(np.abs(dz[wgt > 0.5]).mean()), 2) if (wgt > 0.5).any() else 0.0
+    return h + dz, sed + np.clip(dz, 0, None), dz
+
+
+def rock_bands(t, h, c, rep):
+    """Cliff bands and benches where the rock is layered: on steep ground the harder beds stand out and the softer are
+    recessed (differential weathering), so the wall steps between them. Beds from the design's rock at each cell's
+    height (sim.tectonics.World.rock), erodibility from config/planet.yaml."""
+    dx = t["dx"]
+    names = t["unit_names"]
+    from sim.tectonics import load_config
+    units_cfg = load_config()["rock"]["units"]
+    lk = np.log(np.array([units_cfg[n]["k"] for n in names]))
+    w8 = t["world"]
+    z8 = np.full((w8.ny, w8.nx), -1000.0)
+    z8[t["sl8"]] = h
+    u = w8.rock(z8)[t["sl8"]]
+    k = lk[u]
+    km = ndi.gaussian_filter(k, c["mean_m"] / dx)
+    s = slope_deg(ndi.gaussian_filter(h, 24 / dx), dx)
+    wgt = smooth01((s - c["slope_deg"][0]) / (c["slope_deg"][1] - c["slope_deg"][0])) * ~t["ocean"]
+    dz = -c["relief_m"] * np.clip(k - km, -1.5, 1.5) * wgt              # soft beds recessed, hard ones stand
+    dz = ndi.gaussian_filter(dz, c["soften_m"] / dx)
+    rep["band_km2"] = round(float((np.abs(dz) > 2).sum() * dx * dx / 1e6), 1)
+    return h + dz, dz
+
+
+def sharpness(h, sea, dx=8.0, wall_deg=30.0, break_deg=15.0, r_m=16.0):
+    """Share of wall cells (over wall_deg) within r_m of a break of slope larger than break_deg: crisp ground has
+    cliff tops, gully edges and ridge crests close everywhere; pillowy ground has none."""
+    s = slope_deg(np.where(sea, 0, h), dx)
+    n = int(2 * r_m / dx) + 1
+    brk = (ndi.maximum_filter(s, n) - ndi.minimum_filter(s, n)) > break_deg
+    wall = (s > wall_deg) & ~sea
+    return float(brk[wall].mean()) if wall.any() else float("nan")
+
+
+def deltas(t, h, sed, c, rep):
+    """Flats at the heads of fjords and lakes: where a river of the 64 m map enters still water it has built a delta,
+    a flat a little above the water reaching out with a steep front, as at the head of every Norwegian fjord and lake
+    (Aurland, Flam, Skjolden, Eidfjord)."""
+    dx = t["dx"]
+    water = t["ocean"] | t["lake64"]
+    level = np.where(t["lake64"], t["surf64"], 0.0)
+    q = t["q64"] / 3.156e7
+    river = (q >= c["q_min_m3s"]) & ~water
+    # a mouth is where a river runs INTO still water (not out of a lake, not along its bank): a land cell whose
+    # downstream neighbour, by steepest descent on the 64 m ground, is water
+    recv, _, _ = flow(t["h64"], t["ocean"], dx)
+    rr = recv.reshape(h.shape)
+    into = np.zeros(h.shape, bool)
+    ok = rr >= 0
+    into[ok] = water.ravel()[rr[ok]]
+    mouth = ndi.binary_dilation(river & into, iterations=2) & ~water
+    lab, n = ndi.label(mouth, np.ones((3, 3)))
+    if not n:
+        return h, sed, np.zeros(h.shape)
+    idx = np.arange(1, n + 1)
+    Q = ndi.maximum(q, lab, idx)
+    com = ndi.center_of_mass(mouth, lab, idx)
+    dist, (ir, ic) = ndi.distance_transform_edt(~water, return_indices=True)
+    add = np.zeros(h.shape)
+    yy, xx = np.mgrid[:h.shape[0], :h.shape[1]]
+    nd = 0
+    # catchment of each mouth below the last lake upstream (lakes trap the sediment from above them): drainage area on
+    # the 64 m ground with every lake and the sea as outlets
+    _, a_free, _ = flow(t["h64"], t["ocean"], dx, outlets=t["ocean"] | t["lake64"])
+    Akm2 = ndi.maximum(a_free, lab, idx) / 1e6
+    for k, (r, cc) in enumerate(com):
+        r, cc = int(round(r)), int(round(cc))
+        # sized by the sediment its river has carried since the ice left: catchment x yield x years, spread as a
+        # half-disc over water front_depth deep. Under min_area, no delta
+        area = Akm2[k] * c["yield_m3_km2_yr"] * c["years"] / c["front_depth_m"]
+        if area < c["min_area_m2"]:
+            continue
+        R = min(np.sqrt(2 * area / np.pi), c["radius_m"][1])
+        rp = int(R / dx) + 2
+        r0, r1, c0, c1 = max(r - rp, 0), min(r + rp + 1, h.shape[0]), max(cc - rp, 0), min(cc + rp + 1, h.shape[1])
+        d = np.hypot(yy[r0:r1, c0:c1] - r, xx[r0:r1, c0:c1] - cc) * dx
+        wl = level[ir[r, cc], ic[r, cc]] if water[ir[r, cc], ic[r, cc]] else level[r, cc]
+        wl = float(np.median(level[r0:r1, c0:c1][water[r0:r1, c0:c1]])) if water[r0:r1, c0:c1].any() else wl
+        wob = 1 + 0.25 * noise(t["XX"][r0:r1, c0:c1], t["YY"][r0:r1, c0:c1], 150.0, t["seed"] + 91)
+        e = d / (R * wob)
+        top = wl + c["top_m"] - c["grade"] * d
+        front = wl - c["front_drop_m"] * smooth01((e - 0.75) / 0.25)
+        surf = np.where(e < 0.75, top, front)
+        win = h[r0:r1, c0:c1]
+        fill = np.where((e < 1.0) & (win < surf), surf - win, 0.0)
+        add[r0:r1, c0:c1] = np.maximum(add[r0:r1, c0:c1], fill)
+        nd += 1
+    add = np.minimum(add, c["fill_max_m"])
+    rep["deltas"] = nd
+    rep["delta_km2"] = round(float((add > 0.5).sum() * dx * dx / 1e6), 2)
+    return h + add, sed + add, add
 
 
 # ---------------------------------------------------------------- 3. fjords
@@ -324,10 +687,23 @@ def cirque_sites(t, h, area, ela, c):
     cand &= (behind >= c["rise_min_m"]) & (front >= c["fall_min_m"]) & (s200 >= c["slope_deg"][0]) & (s200 <= c["slope_deg"][1])
     cand &= ~t["ocean"] & ~t["lake64"] & (t["ice_max"] > 1)
     bearing = np.degrees(np.arctan2(ux, -uy)) % 360            # the way the hollow opens, from north clockwise
-    face = np.cos(np.radians(bearing - c["face_deg"]))
-    wgt = (1 - c["face_weight"]) + c["face_weight"] * np.clip(face, 0, 1)
+    # an existing valley head: the ground converges into the site (contours concave) over a few hundred metres
+    lap = ndi.gaussian_laplace(h, c["head_sigma_m"] / dx) * (c["head_sigma_m"] / dx) ** 2
+    cand &= lap > c["head_concave_m"]
+    # snow-favoured: shaded and in the lee of the snow-bearing wind (today's snow model's terms on the 64 m ground)
+    from sim import snow as SN
+    sc = load_cfg()["snow"]
+    hs = ndi.gaussian_filter(t["h64"], 32 / dx)
+    sun = SN.sun_index(hs, dx, t["lat"], sc)
+    lee = SN.shelter(ndi.gaussian_filter(t["h64"], 64 / dx), dx, sc["wind_from_deg"], c["lee_m"])
+    sun = ndi.uniform_filter(sun, int(300 / dx) | 1)                 # over the hollow, not one cell
+    lee = ndi.uniform_filter(lee, int(300 / dx) | 1)
+    favour = np.clip((1.0 - sun) / 0.5, 0, 1) + np.clip(lee / 15.0, 0, 1)
+    cand &= favour >= c["favour_min"]
+    off = np.abs(((bearing - c["face_deg"]) + 180) % 360 - 180)
+    cand &= off <= c["face_max_deg"]                              # never facing the sun and the wind (south-west)
     rnd = white(t["XX"], t["YY"], dx, t["seed"] + 31)
-    pri = rnd * wgt
+    pri = (0.3 + rnd) * favour
     pts = np.argwhere(cand)
     order = np.argsort(-pri[cand], kind="stable")
     taken = np.zeros(h.shape, bool)
@@ -554,10 +930,31 @@ def scour(t, h, sed, c, rep):
             continue
         a_ = Xm * np.cos(th) + Ym * np.sin(th)
         c_ = -Xm * np.sin(th) + Ym * np.cos(th)
-        base = noise(c_ / k_across * 300.0, a_ / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"])
+        base = noise(c_ / k_across * 300.0, a_ / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"], gain=c.get("knob_gain", 0.5))
         a2 = a_ + c["lee_shear"] * k_along * 0.25 * base          # roches moutonnees: the shape sheared down-ice
-        km += wk * noise(c_ / k_across * 300.0, a2 / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"])
-    knob[m] = km
+        km += wk * noise(c_ / k_across * 300.0, a2 / k_along * 300.0, 300.0, seed + 51 + k, octaves=c["octaves"], gain=c.get("knob_gain", 0.5))
+    # near ice divides the flow direction swings round a point and the frames would fan out into a pinwheel: there the
+    # knobs are plain (unstretched), fading to stretched where the ice surface slopes at least `flow_slope`
+    gx_, gy_ = np.gradient(t["ice_surf_s"], dx)
+    al = smooth01(np.hypot(gx_, gy_)[m] / c["flow_slope"])
+    iso = noise(Xm, Ym, 0.5 * (k_across + k_along), seed + 50, octaves=c["octaves"], gain=c.get("knob_gain", 0.5))
+    knob[m] = al * km + (1 - al) * iso
+    # joint-guided rock basins: straight-sided, flat-floored hollows along the rock's joint sets (fixed bearings per rock
+    # unit, as real joint systems are regional), broken into segments along their length, with small scarps at their sides
+    jb = np.zeros(h.shape)
+    if c.get("basins", {}).get("depth_m", 0) > 0:
+        bc = c["basins"]
+        bear = bc["bearings_deg"]
+        for k_, b_deg in enumerate(bear):
+            th_ = np.radians(b_deg)
+            a_ = Xm * np.cos(th_) + Ym * np.sin(th_)              # along the joint
+            c_ = -Xm * np.sin(th_) + Ym * np.cos(th_)             # across it
+            c_ = c_ + bc["wander_m"] * noise(Xm, Ym, 900.0, seed + 61 + k_)
+            n_ = noise(c_ / bc["spacing_m"] * 300.0, np.zeros_like(c_), 300.0, seed + 63 + k_)
+            v = smooth01((n_ - bc["threshold"]) / bc["edge"])           # 1 inside a basin, steep sides
+            seg = smooth01((noise(c_ / bc["spacing_m"] * 300.0, a_ / bc["length_m"] * 300.0, 300.0, seed + 65 + k_) - bc["gap"]) / 0.15)
+            jb[m] = np.maximum(jb[m], v * seg)
+        jb *= bc["depth_m"]
     # two regional joint sets at fixed bearings, wandering a little
     J = c["joint_m"]
     th1, th2 = np.radians(c["joint_deg"][0]), np.radians(c["joint_deg"][1])
@@ -566,10 +963,11 @@ def scour(t, h, sed, c, rep):
     joints = np.minimum(j1, j2) ** c["joint_sharp"]
     jm, js = _joint_stats(c["joint_sharp"])                       # fixed constants: a tile's own mean and spread would
     joints = (joints - jm) / js                                   # scale each tile differently
+    joints *= smooth01(0.5 + noise(X, Y, c["joint_patch_m"], seed + 59))   # joints show in patches, not as endless lines
     knob = np.where(m, knob / KNOB_SD, 0.0)
     f = (1 - c["joint_amp"]) * knob + c["joint_amp"] * joints
     f = f / np.hypot(1 - c["joint_amp"], c["joint_amp"])
-    dz = c["amp_m"] * f * w
+    dz = (c["amp_m"] * f - jb) * w
     rep["scour_km2"] = round(float((w > 0.5).sum() * dx * dx / 1e6), 2)
     return h + dz, np.where(w > 0.3, np.minimum(sed, 0.5), sed), dz, w
 
@@ -639,6 +1037,13 @@ def water(t, h, c, rep):
     Returns the ground, the water surface, and the lake mask."""
     dx = t["dx"]
     sea = t["ocean"]
+    if c.get("shore_round_m", 0) > 0 and t["lake64"].any():
+        # the 64 m lakes' outlines are staircases of 64 m cells; near their old edges the ground is rounded first, so
+        # no shore keeps a right-angled step
+        L = t["lake64"]
+        edge = ndi.binary_dilation(L, iterations=int(c["shore_round_m"] / dx)) & ~ndi.binary_erosion(L, iterations=int(c["shore_round_m"] / dx))
+        wgt = ndi.gaussian_filter(edge.astype(float), c["shore_round_m"] / dx / 2)
+        h = h + (ndi.gaussian_filter(h, c["shore_round_m"] / dx / 2) - h) * np.clip(wgt * 1.5, 0, 1) * ~sea
     out = sea.copy()
     out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
     z = np.where(sea, np.minimum(h, 0), h)
@@ -654,6 +1059,17 @@ def water(t, h, c, rep):
         lake = np.isin(lab, idx[(dmax >= c["lake_min_m"]) & (area >= c["lake_min_m2"])])
     g = np.where(lake | sea, z, zf)
     surf = np.where(lake, zf, np.where(sea, 0.0, g))
+    if c.get("shore_m", 0) > 0 and lake.any():
+        # ragged shores and islets: rock knobs a metre or two high near the waterline only (glaciated lake shores are
+        # bouldery and rocky; a smooth bowl would give a smooth oval)
+        near = ndi.binary_dilation(lake, iterations=int(c["shore_reach_m"] / dx)) & ~sea
+        lvl = ndi.maximum_filter(np.where(lake, zf, -1e9), int(2 * c["shore_reach_m"] / dx) | 1)
+        band = near & (np.abs(g - lvl) < 3 * c["shore_m"])
+        bump = c["shore_m"] * noise(t["XX"], t["YY"], c["shore_wl_m"], t["seed"] + 97, octaves=2)
+        bump *= np.exp(-((g - lvl) / (2 * c["shore_m"])) ** 2) * band
+        g = g + bump
+        lake = (lake | band) & (g < lvl - 0.05) & (lvl > -1e8)
+        surf = np.where(lake, lvl, np.where(sea, 0.0, g))
     rep["lakes_km2"] = round(float(lake.sum() * dx * dx / 1e6), 3)
     rep["lakes_n"] = int(ndi.label(lake, np.ones((3, 3)))[1])
     return np.where(sea, h, g), surf, lake
@@ -689,13 +1105,39 @@ def apply(t, h, sed, cfg, mark=lambda *a, **k: None):
         t0 = time.time()
         h, sed, keep["trough_fill"] = troughs(t, h, sed, area, cfg["troughs"], rep)
         mark("troughs", t0, remap_km2=rep["trough_remap_km2"])
+    keep["pre_walls"] = h.copy()          # the ground before bands and gullies: what a wall-texture stage starts from
+    fx_, fy_ = ice_flow(t)
+    keep["flow_x"], keep["flow_y"] = fx_.astype(np.float32), fy_.astype(np.float32)
+    if cfg.get("bands", {}).get("enabled", False):
+        t0 = time.time()
+        h, keep["bands"] = rock_bands(t, h, cfg["bands"], rep)
+        mark("bands", t0, km2=rep["band_km2"])
+    if cfg.get("gullies", {}).get("enabled", False):
+        t0 = time.time()
+        if cfg["gullies"].get("method", "noise") == "kernel":
+            h, sed, keep["gully"] = kernel_walls(t, h, sed, cfg["gullies"]["kernel"], rep)
+            rep["gully_km2"] = 0
+        elif cfg["gullies"].get("method", "noise") == "trace":
+            h, sed, keep["gully"] = traced_gullies(t, h, sed, cfg["gullies"]["trace"], rep)
+        else:
+            h, sed, keep["gully"] = gullies(t, h, sed, cfg["gullies"], rep)
+        mark("gullies", t0, km2=rep["gully_km2"])
     if cfg["fjords"]["enabled"]:
         t0 = time.time()
         h, keep["sill"] = fjords(t, h, cfg["fjords"], rep)
         mark("fjords", t0, fjords=len(rep.get("fjords", [])))
     if cfg["cirques"]["enabled"]:
         t0 = time.time()
-        h, sed, keep["cirque_floor"], _ = cirques(t, h, sed, area, cfg["cirques"], rep)
+        # drainage area from the whole map's own flow (flow / runoff): a tile's own routing differs from its neighbour's
+        # across flats and in catchments that cross its edge, which moved cirque sites between overlapping tiles
+        area = t["q64"] / np.maximum(t["runoff"], 0.2)
+        if cfg["cirques"].get("method", "rule") == "stamp":
+            from sim import cirquestamp
+            c = cfg["cirques"]
+            sites = cirque_sites(t, h, area, ela_ice_age(t, c.get("ela_share", 0.7)), c)
+            h, sed, keep["cirque_floor"], _ = cirquestamp.stamp(t, h, sed, sites, c, rep, area=area)
+        else:
+            h, sed, keep["cirque_floor"], _ = cirques(t, h, sed, area, cfg["cirques"], rep)
         mark("cirques", t0, n=rep["cirque_n"])
     if cfg["hanging"]["enabled"]:
         t0 = time.time()
@@ -707,11 +1149,16 @@ def apply(t, h, sed, cfg, mark=lambda *a, **k: None):
         t0 = time.time()
         h, sed, sdz, sw = scour(t, h, sed, cfg["scour"], rep)
         keep["scour"] = sw
+        keep["scour_dz"] = sdz
         mark("scour", t0, km2=rep["scour_km2"])
     if cfg["deposits"]["enabled"]:
         t0 = time.time()
         h, sed, keep["moraine"], keep["kettle"] = deposits(t, h, sed, cfg["deposits"], rep)
         mark("deposits", t0, moraine_km2=rep["moraine_km2"])
+    if cfg.get("deltas", {}).get("enabled", False):
+        t0 = time.time()
+        h, sed, keep["delta"] = deltas(t, h, sed, cfg["deltas"], rep)
+        mark("deltas", t0, n=rep.get("deltas", 0))
     t0 = time.time()
     h, surf, lake = water(t, h, cfg["water"], rep)
     mark("water", t0, lakes_km2=rep["lakes_km2"])

@@ -40,15 +40,21 @@ VARIANT = os.environ.get("CI_VARIANT", "volcano")
 COOL_C = float(os.environ.get("CI_COOL_C", "3.5"))
 
 # Where. The far north-west corner (x -121..-92, y -96..-70) is open ocean floor 930 to 1,340 m deep at 60 to 63.6 N.
-# North's nearest shore is at about (-91, -81). The cone sits as far out as the frame allows with about 3 km of sea
-# to the frame's edges; its shore is about 21 km from North's (about 90 km of real sea at 1:4.2).
-CONE = (-114.6, -90.2)
+# North's nearest shore is at about (-89, -77). The cone sits as far out as the frame allows while every part of the
+# island keeps at least 3.5 km of sea to the frame's edges (the lead, 19 December; the first draft at (-114.6, -90.2)
+# came within 1.1 km of the north edge). Its shore is about 22 km from North's (about 90 km of real sea at 1:4.2).
+MOVE = (1.2, 3.0)                 # km east and south of the first draft, which every point below is given in
+CONE = (round(-114.6 + MOVE[0], 2), round(-90.2 + MOVE[1], 2))
+
+
+def _p(x, y):
+    return f"[{x + MOVE[0]:.1f}, {y + MOVE[1]:.1f}]"
 
 # 1. variant "volcano": a chain of stations along a short fracture-zone line running south-south-west from the cone.
 VOLCANO = f"""  {A}
   - name: cold_isle               # the cold island (PROPOSAL; the name is Nick's to give). A young cone on a leaky fracture zone of
     land: cold_isle               # the ocean plate (Jan Mayen on the Jan Mayen Fracture Zone), its older low lava tail to the south
-    line: [[{CONE[0]}, {CONE[1]}], [-115.6, -86.6], [-116.8, -82.6]]
+    line: [[{CONE[0]}, {CONE[1]}], {_p(-115.6, -86.6)}, {_p(-116.8, -82.6)}]
     floor_m: -1050                # deep ocean floor (the corner is 930 to 1,340 m deep)
     lobes: 0.14
     runoff_share: 0.6
@@ -93,7 +99,7 @@ FRAGMENT = f"""  {A}
 TUNDRA = f"""  {A}
   - name: cold_isle               # the cold island, variant "tundra" (PROPOSAL): a low tableland of flat-lying sandstone and dolomite,
     land: cold_isle               # raised late on the fracture zone, with bird cliffs and stacks round it. Bear Island, Hopen; the
-    line: [[{CONE[0]}, {CONE[1]}], [-115.6, -86.6]]   # Faroes' and Orkney's sea cliffs
+    line: [[{CONE[0]}, {CONE[1]}], {_p(-115.6, -86.6)}]   # Faroes' and Orkney's sea cliffs
     floor_m: -1050
     shelf_km: 0.6
     runoff_share: 0.5
@@ -107,10 +113,10 @@ TUNDRA = f"""  {A}
 # 3. the cold tongue: polar water brought down the open ocean from the north, bending round the island. Real fronts change
 # by 3 to 4 C over 50 to 100 km of real sea (the Iceland-Faroe front; the Barents polar front at Bear Island): here a
 # core 6 km wide either side of the line and a fade of 18 km (about 75 km of real sea). North's nearest shore is 26 km
-# or more from the line, beyond the fade: North's air is not changed.
+# or more from the line, beyond the fade: North's air is not changed (measured: 0.0 C on every land but the island).
 COLD = f"""    {A}
     cold_seas:
-      - {{path_km: [[-128, -104], [-116.5, -90.5], [-118.5, -78]], core_km: 6, fade_km: 18, cool_c: {COOL_C}}}
+      - {{path_km: [{_p(-128, -104)}, {_p(-116.5, -90.5)}, {_p(-118.5, -78)}], core_km: 6, fade_km: 18, cool_c: {COOL_C}}}
     {Z}
 """
 

@@ -60,3 +60,24 @@ def test_committed_config_has_switch_off():
     assert "cold_isle" not in cfg["lands"]
     assert "cold_seas" not in (cfg["climate_proposal"].get("climate") or {})
     assert "cold_island" in cfg["run"]["boxes"]
+    box = cfg["run"]["boxes"]["cold_island"]
+    assert box[0] >= -121.5 and box[2] >= -96.5
+
+
+def test_land_rule_no_trees_only_on_its_land():
+    from sim import veg as VG
+    cfg = {"land_rules": {"cold_isle": {"no_trees": True, "tree_canopy_min": 0.4}},
+           "communities": {"fell": {"canopy": 0.01}, "scrub": {"canopy": 0.3}, "birch": {"canopy": 0.5}}}
+    names = ["fell", "scrub", "birch"]
+    S = np.ones((3, 4), np.float32)
+    S[:2, 3] = 0.0                                   # cell 3: only birch can grow there, so it keeps it
+    flat = np.arange(4)
+    f = {"land_id": np.array([0, 1, 1, 1]), "lands": np.array(["north", "cold_isle"])}
+    VG.land_rules(S, names, flat, f, cfg, log=lambda *a: None)
+    assert S[2, 0] == 1.0                            # north keeps its birch
+    assert S[2, 1] == 0.0 and S[2, 2] == 0.0         # no birch on the island
+    assert S[1, 1] == 1.0                            # scrub stays
+    assert S[2, 3] == 1.0
+    S2 = np.ones((3, 4), np.float32)
+    VG.land_rules(S2, names, flat, {"land_id": f["land_id"], "lands": np.array(["north", "west"])}, cfg, log=lambda *a: None)
+    assert (S2 == 1).all()                           # the island absent: nothing changes
