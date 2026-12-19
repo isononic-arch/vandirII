@@ -194,3 +194,16 @@ layout8:
   max_tile_km: 30                 # widest side of one 8 m tile ...
   max_tile_km2: 600               # ... and its largest area: memory grows with area (a 16 x 16 km tile peaked at 4.6 GB;
                                   # 600 km2 is about 11 GB of the 15 GB, to be measured on the ring's first big tile)
+
+# Sea cliffs on young volcanic islands (PROPOSAL; sim/cliff8.py, run before the reef step). Saba: cliffed share 0.76,
+# cliffs 104 m (median) in the 8 m measure (studies/islands/measure.py coast_cliffs); Statia 0.58 and 77 m.
+cliff8:
+  rocks: [basalt, tuff, ash]      # islands mostly of these rocks
+  exposure_window_m: 600          # open water round a coast stretch, as for the limestone cliffs ...
+  exposure_min: 0.45              # ... more than this share: the shore is cut back
+  retreat_m: 0                    # how far (varies 0.6 to 1.4 times along the coast); 0: land kept (90 cut 7 % of New Vincentia)
+  bench_depth_m: 6                # the wave-cut bench left under the sea
+  top_m: 200                      # the cliff top is the ground this far inland of the new edge ...
+  top_slope_deg: 8                # ... falling gently seaward
+  gut_area_km2: 0.2               # streams draining this much keep their low mouths (guts cut the cliffs)
+  gut_half_width_m: 24

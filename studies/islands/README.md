@@ -356,3 +356,22 @@ ponds the 64 m map has as sea. The -1 to -2 m reef flats keep their 8 m coast, a
   knolls and hollows; ours are narrow straight trenches on a smooth dome.
 - Isometric pictures (`studies/islands/isoview.py`) use the lead's `studies/tile/iso.py` `iso()`; any 8 m tile, real
   place or lon/lat GeoTIFF, resampled to 8 m, one scale and one colour ramp.
+
+**New Vincentia** (lead's 17:45 points).
+- The rectangular shelf east of the cone is the 64 m layout's volcano `apron` (a circular sector with straight sides and
+  an arc front, `sim/tectonics.py`), already in the agreed 64 m map. Cause and a lobed replacement are written up as a
+  switched-off proposal for the 64 m batch: `studies/islands/proposals/apron_lobes.md`.
+- Sea cliffs (`sim/cliff8.py`, `cliff8:`; run on the tile before the reef step). Same 8 m measure for all
+  (`measure.coast_cliffs`: a shore cell is cliffed where the ground rises more than 15 m within 60 m inland; height is
+  the highest ground within 150 m):
+
+| | cliffed share | cliff height median m | p90 m | land km2 |
+|---|---|---|---|---|
+| ours, 8 m pass alone | 0.27 | 63 | 92 | 13.31 |
+| ours, shore cut back 90 m | 0.45 | 55 | 86 | 12.32 (7 % lost) |
+| **ours, cliff top carried to the shore (adopted)** | **0.56** | **62** | **99** | **13.31** |
+| Saba (terrarium, 8 m) | 0.76 | 104 | 149 | |
+| Statia, the Quill (terrarium, 8 m) | 0.58 | 77 | 119 | |
+
+  Saba is a 887 m cone, ours 408 m, so lower cliffs are expected; Statia is the nearer match. Guts draining 0.2 km2 keep
+  low mouths through the cliffs. Picture: `vincentia_iso_cliffs.jpg` (6 km, true height, beside Saba and Statia).

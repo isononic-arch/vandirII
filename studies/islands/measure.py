@@ -155,3 +155,22 @@ def limestone(h, sea, dx=8.0, min_km2=1.0):
     return dict(wall_slope_p90=float(np.percentile(slope[near], 90)) if near.sum() > 50 else np.nan,
                 wall_slope_med=float(np.median(slope[near])) if near.sum() > 50 else np.nan,
                 cliff_share=float((steep_in[coast] > 40).mean()) if coast.any() else np.nan)
+
+
+def coast_cliffs(h, sea, dx=8.0, rise_m=15.0, reach_m=60.0, top_reach_m=150.0):
+    """Sea cliffs, the same code for our tiles and real places: a shore cell is cliffed where the ground within reach_m
+    inland rises more than rise_m above it (steeper than about 14 degrees on average, so a real cliff face in an 8 m
+    model). Returns the cliffed share of the shore and the cliff height (highest ground within top_reach_m inland of
+    each cliffed shore cell): median and 90th percentile. Saba: cliffs of 100 m and more round most of the shore."""
+    land = ~sea
+    shore = land & ndi.binary_dilation(sea, np.ones((3, 3)))
+    near = ndi.grey_dilation(np.where(land, h, -1e3), footprint=_disc(max(1, int(reach_m / dx))))
+    far = ndi.grey_dilation(np.where(land, h, -1e3), footprint=_disc(max(1, int(top_reach_m / dx))))
+    base = np.maximum(h, 0)
+    cliff = shore & (near - base > rise_m)
+    out = {"cliffed_share": float(cliff.sum() / max(shore.sum(), 1))}
+    if cliff.sum() > 10:
+        ht = (far - base)[cliff]
+        out["cliff_height_med_m"] = float(np.median(ht))
+        out["cliff_height_p90_m"] = float(np.percentile(ht, 90))
+    return out
