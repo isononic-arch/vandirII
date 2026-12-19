@@ -50,3 +50,21 @@ def test_optional_keys_only_drain_more_or_keep_named():
     ext, rep = ponds.dry_porous_ponds(d, dict(base, min_pond_m2=2000, keep_lagoons=0, keep_tarns=0), NAMES)
     assert (ext >= core).all() and ext.sum() > core.sum()
     assert d["surf"] is not None and "kept" in rep
+
+
+def test_crater_keep_whole_keeps_lake_that_spills_past_the_disc():
+    d = tile(0)
+    c = dict(porous_rocks=["granite", "basalt", "tuff", "limestone"], porous_dry_above_m=-1e9)
+    dry_all, rep = ponds.dry_porous_ponds(d, c, NAMES)
+    lab, n = ndi.label((d["surf"] > d["h"] + 0.1) & ~d["ocean"])
+    big = 1 + int(np.argmax(ndi.sum(np.ones_like(lab), lab, np.arange(1, n + 1))))
+    r, k = np.argwhere(lab == big)[0]                                # one cell of the biggest lake: a crater disc there
+    xy = [[(float(d["x0"]) + (k + 0.5) * 8) / 1000, (float(d["z0"]) + (r + 0.5) * 8) / 1000]]
+    off, _ = ponds.dry_porous_ponds(d, dict(c, crater_lakes=xy), NAMES)
+    on, _ = ponds.dry_porous_ponds(d, dict(c, crater_lakes=xy, crater_keep_whole=True), NAMES)
+    assert off[lab == big].all()                                       # cell by cell: the part past the disc drains it
+    assert not on[lab == big].any()                                    # whole: the lake stays
+    rr, kk = np.mgrid[:lab.shape[0], :lab.shape[1]]
+    disc = np.hypot(rr - r, kk - k) * 8 < 300
+    far = ~np.isin(lab, np.unique(lab[disc]))                          # lakes not touching the disc are unchanged
+    assert np.array_equal(on & far, off & far)

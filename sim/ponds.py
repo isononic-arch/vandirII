@@ -7,7 +7,9 @@ sits on porous rock (within 9 cells) higher than `porous_dry_above_m`, unless it
 That core is the islands session's rule as written inline in sim/reef8.py on 19 December; with only its keys set
 (porous_rocks, porous_dry_above_m, crater_lakes) the result is the same cell for cell (tests/test_ponds.py).
 
-Optional keys, used by the cold island and ignored when absent:
+Optional keys, ignored when absent:
+- crater_keep_whole (default false): a lake touching a crater_lakes disc stays whole, even where it reaches beyond the
+  disc onto high porous rock (the islands session's intent; off keeps the 19 December rule exactly).
 - min_pond_m2: pools smaller than this drain at any height (8 m pits the 64 m map never held); a lake on porous rock
   whose level (not only its ground) is above the limit drains too.
 - keep_lagoons, lagoon_min_m2: coastal ponds at or below the porous limit drain except the largest few this big.
@@ -36,6 +38,8 @@ def dry_porous_ponds(d, c, rock_names, sea=None, lake64=None, log=None):
     for kx, ky in c.get("crater_lakes", []) or []:
         keep_l |= np.hypot(X - kx * 1000, Y - ky * 1000) < 300
     # the core rule, per cell then whole lakes
+    if c.get("crater_keep_whole", False):                           # a crater lake spilling over its rim is still the crater lake
+        keep_l = np.concatenate([[False], ndi.maximum(keep_l, lab, idx) > 0])[lab]
     cell = porous & wet & ~keep_l & (h > c["porous_dry_above_m"])
     drain = ndi.maximum(cell, lab, idx) > 0
     area = ndi.sum(wet, lab, idx) * dx * dx
