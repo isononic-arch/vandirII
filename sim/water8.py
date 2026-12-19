@@ -633,6 +633,8 @@ def bend(P, t, V, b):
     amp = ndi.uniform_filter1d(amp, max(int(4 * w), 3), mode="nearest")
     ends = np.minimum(np.minimum(t, t[-1] - t) / max(2 * w * b["wl_widths"] / 4, 40.0), 1.0)
     amp = amp * ends
+    if b.get("_tidal") is not None and len(b["_tidal"]) == len(amp):
+        amp = amp * ~b["_tidal"]
     lam = b["wl_widths"] * w
     phase = (P[0, 0] * 0.0137 + P[0, 1] * 0.0091) % (2 * np.pi)
     tx, ty = np.gradient(P[:, 0]), np.gradient(P[:, 1])
@@ -655,11 +657,19 @@ def bend(P, t, V, b):
                 continue
             sgn = np.sign(off[i])
             nx_, ny_ = -ty[i] / tn[i] * sgn, tx[i] / tn[i] * sgn
-            r = lam / 4.0
+            u = (np.sin(Q2[i, 0] * 0.0113 + Q2[i, 1] * 0.0171) * 43758.5453) % 1.0   # position-keyed draws
+            v = (np.sin(Q2[i, 0] * 0.0197 - Q2[i, 1] * 0.0089) * 24634.6345) % 1.0
+            r = lam / 4.0 * (0.7 + 0.6 * u)                         # loops of different size,
+            span = 1.4 + 1.2 * v                                    # partly silted up at different lengths,
+            tilt = (u - 0.5) * 1.2                                  # and left at different angles
+            ex = 1.0 + 0.5 * v                                      # elongated along the old channel
             cx, cy = Q2[i, 0] + nx_ * (r + 1.5 * w), Q2[i, 1] + ny_ * (r + 1.5 * w)
-            ang0 = np.arctan2(-ny_, -nx_)
-            a = ang0 + np.linspace(-2.0, 2.0, 60)
-            b["oxbows"].append((np.c_[cx + r * np.cos(a), cy + r * np.sin(a)], w * 0.8, float(V[min(i, len(V) - 1), 4])))
+            ang0 = np.arctan2(-ny_, -nx_) + tilt
+            a = np.linspace(-span, span, 80)
+            lx, ly = r * np.cos(a), ex * r * np.sin(a)
+            ca, sa = np.cos(ang0), np.sin(ang0)
+            b["oxbows"].append((np.c_[cx + ca * lx - sa * ly, cy + sa * lx + ca * ly], w * (0.6 + 0.3 * u),
+                                float(V[min(i, len(V) - 1), 4])))
     return Q2
 
 
@@ -684,6 +694,10 @@ def densify(vecs, passes, round_widths=1.5, bends=None):
                 sm = ndi.gaussian_filter1d(D[:, k], sig, mode="nearest")
                 D[:, k] = (1 - ramp) * D[:, k] + ramp * sm
         if bends is not None and len(D) > 16:
+            sv0 = np.r_[0, np.cumsum(np.hypot(np.diff(V[:, 0]), np.diff(V[:, 1])))]
+            sv0 = sv0 * (s[-1] / max(sv0[-1], 1e-6))
+            kt = V[np.clip(np.searchsorted(sv0, t, side="right") - 1, 0, len(V) - 1), 5]
+            bends["_tidal"] = ndi.binary_dilation(kt == KIND["tidal"], iterations=40)   # tidal reaches keep their line
             D[:, :2] = bend(D[:, :2], t, V, bends)
             wv = 2.0 * float(np.median(V[:, 2]))
             if wv >= bends.get("sinu_min_width_m", 15) and t[-1] > 20 * wv:
@@ -1274,6 +1288,27 @@ def run(tile, out=None, box_km=None, log=print, l0_dir=None, cfg=None, mouths=No
     if bends is not None:
         bends["oxbows"] = []
     V = densify(vecs, cfg["channel"]["smooth_passes"], cfg["channel"]["round_widths"], bends)
+    if len(V):
+        # the tidal reach over the flats is the main low-water channel: carve it under mean sea level at its width (it
+        # widens seaward), so it is never narrower than its river; the tile's own narrower channel stays as a side creek
+        tp = V[:, 5] == KIND["tidal"]
+        if tp.any():
+            dxx = float(T["dx"])
+            vr = ((V[tp, 1] - float(T["z0"])) // dxx).astype(int).clip(0, h2.shape[0] - 1)
+            vc = ((V[tp, 0] - float(T["x0"])) // dxx).astype(int).clip(0, h2.shape[1] - 1)
+            onflat = (h2[vr, vc] < hw[vr, vc] + 0.3) | sea[vr, vc]
+            if onflat.any():
+                cm = np.zeros(h2.shape, bool)
+                cm[vr[onflat], vc[onflat]] = True
+                hwid = np.zeros(h2.shape, np.float32)
+                hwid[vr[onflat], vc[onflat]] = V[tp, 2][onflat]
+                dd, (ir2, ic2) = ndi.distance_transform_edt(~cm, return_indices=True)
+                inside = (dd * dxx <= np.maximum(hwid[ir2, ic2], 0.75 * dxx)) & ~lake
+                cut_z = -0.5 - D[ir2, ic2]
+                h2 = np.where(inside, np.minimum(h2, cut_z), h2)
+                sea = ndi.binary_propagation(sea, structure=np.ones((3, 3), bool), mask=sea | inside)
+                kind = np.where(sea, KIND["sea"], kind)
+                wl = np.where(sea, 0.0, wl)
     n_ox = 0
     near_chan = None
     if bends is not None and bends["oxbows"]:
