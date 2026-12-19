@@ -6,7 +6,7 @@ reef8:
   platform_depth_m: 22            # a reef platform is warm shallow sea joined to the reef the regional pass built, shallower than this
   platform_min_km2: 0.05
   lagoon_close_m: 600             # a reef ring with gaps up to about twice this still closes round its lagoon
-  lagoon_max_m: 90                # ... over water no deeper than this (deeper is open sea between reefs)
+  lagoon_max_m: 150               # ... over water no deeper than this (deeper is open sea between reefs; the 64 m atoll lagoons are about 100 m)
   water_top_m: 0.0                # the sea surface (top water block y 62 is ground 0 m)
   # the reef flat: the crest and the flat behind it, at low-tide level (the south's tide is about 0.8 m)
   flat_m: -1.0                    # one block of water over the flat
@@ -25,7 +25,7 @@ reef8:
   talus_m: 500                    # reef talus thins out over this distance beyond the terrace
   front_deg: 42                   # below the terrace the front falls at this angle (real 30 to 45, walls to 70)
   # the lagoon, by island age (sinking): depth where it is wide; narrow lagoons are shallow boat channels
-  lagoon_depth_m: {young: 9, barrier: 30, atoll: 38}
+  lagoon_depth_m: {young: 9, barrier: 30, atoll: 34}   # atoll: Rangiroa at most 35 to 38 m
   lagoon_full_width_m: 900        # a lagoon this wide (reef to shore) reaches its full depth; narrower ones scale down
   pool_max_m2: 80000             # a hollow inside the reef flat smaller than this is a moat or pool on the flat, not lagoon
   backreef_m: 160                 # sand apron behind the flat, sloping from the flat to the lagoon floor
@@ -34,6 +34,9 @@ reef8:
   patch_share: 0.05               # share of the lagoon floor under patch reefs and pinnacles
   patch_size_m: 70                # their typical size
   patch_top_m: [-1.0, -4.0]       # their tops, shallowest .. deepest
+  # blue holes: a drowned sinkhole of the ice-age low stand in a lagoon or on a bank (x, y world km, diameter m, depth m).
+  # The Great Blue Hole of Lighthouse Reef is 318 m across and 124 m deep; the world floor allows 127 m (checklist A, 2.60)
+  blue_holes: []
   # passes: opposite river mouths (fresh water and silt keep coral off), plus one in the lee of any long unbroken reef
   pass_river_m3_s: 0.15           # a stream with at least this mean flow opens a pass
   pass_width_m: [90, 260]         # small .. large river (Moorea's Avaroa about 200 m)

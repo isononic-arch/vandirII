@@ -42,17 +42,18 @@ PLACES = [
 
 # Numbers that need sea-floor surveys. Each is (low, high) with its source. They are yardsticks for our depths only.
 LITERATURE = {
-    "lagoon_depth_barrier_m": ((15, 50), "Society Islands barrier lagoons: Moorea 1 to 3 m on the back-reef, 20 to 35 m in the bays "
-                               "(Galzin and Pointier 1985); Bora Bora lagoon to 40 to 50 m in the channel between motu and the island (SHOM chart 6802); "
-                               "Raiatea-Tahaa lagoon floor mostly 20 to 40 m (Guilcher 1988, Coral Reef Geomorphology)"),
-    "lagoon_depth_atoll_m": ((20, 60), "Rangiroa mean about 30 m, deepest about 50 m (Delesalle 1985); Fakarava to about 60 m; Tuamotu atolls "
-                             "mostly 20 to 60 m (Andrefouet and others 2001)"),
-    "reef_flat_width_m": ((100, 800), "Reef flats of high islands 100 to 500 m (Moorea's barrier 200 to 500 m, Hawaii's fringing flats up to 1 km, Kaneohe); "
-                          "atoll rims 300 to 1,000 m including motu (Stoddart 1969; Guilcher 1988)"),
-    "reef_front_slope_deg": ((30, 70), "Fore-reef below 15 to 20 m drops at 30 to 45 degrees, steeper walls to 70 to 90 degrees on atolls (Enewetak, Tuamotu); "
-                             "spur-and-groove from the crest to about 15 m"),
-    "pass_depth_m": ((10, 40), "Society passes 10 to 30 m (Avaroa and Tareu, Moorea); Tiputa, Rangiroa about 35 m; Garuae, Fakarava 16 m"),
-    "atoll_lagoon_patch_reefs": ("hundreds per atoll", "pinnacles (karena) rise from 20 to 50 m to the surface in Tuamotu lagoons"),
-    "valley_head_wall_m": ((300, 900), "Amphitheatre heads: Kalalau and Hanakapiai 600 to 900 m; the Koolau pali 600 to 900 m; Moorea's Opunohu and "
-                           "Paopao heads 500 to 800 m"),
+    # Checked on 19 December 2026 where marked "checked" (sources named); the rest are from memory and still to check against charts.
+    "lagoon_depth_barrier_m": ((15, 50), "checked in part: Bora Bora's lagoon is generally more than 25 m deep with shallow flats and reefs "
+                               "(cruising guides; the Teavanui pass among the deep parts); Moorea's lagoon dive sites reach 18 to 23 m (dive-site "
+                               "listings); Raiatea-Tahaa 20 to 40 m from memory. An IPGP coastal topo-bathymetric DEM of Moorea at 20 m exists "
+                               "(catalogue-terresolide.ipgp.fr, MNT_COTIER_MOOREA_20m) and would settle Moorea"),
+    "lagoon_depth_atoll_m": ((20, 50), "checked: Rangiroa's lagoon is at most 35 m (Wikipedia) or 38 m (Kumar and others 2019, cited by the "
+                             "ISRA factsheet for Tiputa Pass), 1,446 km2; Tuamotu atolls mostly 20 to 60 m from memory"),
+    "pass_depth_m": ((10, 45), "checked: Tiputa Pass, Rangiroa, 14 m on the lagoon side to 45 m on the ocean side, then a drop past 200 m "
+                     "(Boube and others 2023, cited by the ISRA factsheet); Moorea's Taotoi pass about 23 m (dive listing)"),
+    "reef_flat_width_m": ((100, 800), "measured here from OSM reef outlines (Moorea 283, Bora Bora 336, Raiatea 508, Palau 244, Tahiti 208, "
+                          "Oahu 145, Mauritius 112, Fakarava's rim 572); Stoddart 1969 and Guilcher 1988 from memory"),
+    "reef_front_slope_deg": ((30, 70), "from memory: fore-reef below 15 to 20 m at 30 to 45 degrees, walls to 70 to 90 on atolls"),
+    "atoll_lagoon_patch_reefs": ("hundreds per atoll", "from memory: pinnacles (karena) rise from 20 to 50 m to the surface in Tuamotu lagoons"),
+    "valley_head_wall_m": ((300, 900), "from memory: amphitheatre heads of Kalalau and Hanakapiai and the Koolau pali 600 to 900 m"),
 }

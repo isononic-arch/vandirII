@@ -39,11 +39,16 @@ from scipy import ndimage as ndi
 ROOT = Path(__file__).resolve().parents[1]
 SHORE = {"none": 0, "coral_sand_beach": 1, "boulder_shore": 2, "mangrove_mud": 3, "reef_crest": 4, "reef_flat": 5,
          "lagoon_sand": 6, "patch_reef": 7, "reef_front": 8, "pass": 9, "motu_sand": 10, "fore_reef_sand": 11,
-         "shore_flat": 12}
+         "shore_flat": 12, "blue_hole": 13}
 
 
 def load_cfg():
     return yaml.safe_load(open(ROOT / "config" / "islands.yaml"))["reef8"]
+
+
+def unit(n):
+    """Noise of unit spread mapped to 0..1 (clipped: the tails of the noise go past 1)."""
+    return np.clip(0.5 + 0.5 * n, 0.0, 1.0)
 
 
 def smoothstep(t):
@@ -204,7 +209,7 @@ def build(d, c=None, log=print, h64=None):
     roll = c["lagoon_roll_m"] * noise(X, Y, 240.0, 12)
     lag = -(lag_d * (0.12 + 0.88 * full)) + roll
     # the floor rises to the flat behind the reef and to the fringing flat along the shore
-    sf = c["shore_flat_m"][0] + (c["shore_flat_m"][1] - c["shore_flat_m"][0]) * smoothstep(0.5 + 0.5 * noise(X, Y, 500.0, 13))
+    sf = c["shore_flat_m"][0] + (c["shore_flat_m"][1] - c["shore_flat_m"][0]) * smoothstep(unit(noise(X, Y, 500.0, 13)))
     mouth = ndi.binary_dilation(land & (q > 0.5 * c["pass_river_m3_s"]), iterations=int(120 / dx))
     sf = np.where(mouth, 0.0, sf)
     g_back = lag_d / c["backreef_m"]
@@ -221,7 +226,7 @@ def build(d, c=None, log=print, h64=None):
     if n_p:
         a_p = ndi.sum(np.ones_like(h0), lab_p, np.arange(1, n_p + 1)) * dx * dx
         pool = np.concatenate([[False], a_p < c["pool_max_m2"]])[lab_p]
-        h[pool] = c["flat_m"] - 1.0 - 0.8 * smoothstep(0.5 + 0.5 * noise(X, Y, 90.0, 35))[pool]
+        h[pool] = c["flat_m"] - 1.0 - 0.8 * smoothstep(unit(noise(X, Y, 90.0, 35)))[pool]
         flat |= pool
     code[flat] = SHORE["reef_flat"]
     code[inP & (s < sf) & (s > 0) & (e >= wf)] = SHORE["shore_flat"]
@@ -238,10 +243,22 @@ def build(d, c=None, log=print, h64=None):
     lagoon_cells = inP & (code == SHORE["lagoon_sand"])
     thr = np.percentile(pn[lagoon_cells], 100 * (1 - c["patch_share"])) if lagoon_cells.any() else 9
     patch = lagoon_cells & (pn > thr) & (h < -3)
-    ptop = c["patch_top_m"][0] + (c["patch_top_m"][1] - c["patch_top_m"][0]) * (0.5 + 0.5 * noise(X, Y, 300.0, 16))
+    ptop = c["patch_top_m"][0] + (c["patch_top_m"][1] - c["patch_top_m"][0]) * unit(noise(X, Y, 300.0, 16))
     rise = smoothstep((pn - thr) / 0.5)
     h[patch] = np.maximum(h[patch], h[patch] + (ptop[patch] - h[patch]) * rise[patch])
     code[patch & (rise > 0.3)] = SHORE["patch_reef"]
+
+    # blue holes: steep-walled round shafts, a rim of reef round the lip
+    for bx_, by_, diam, depth in c.get("blue_holes", []):
+        rr_ = np.hypot(X - bx_ * 1000, Y - by_ * 1000) / (diam / 2)
+        shaft = rr_ < 1.0
+        if shaft.any():
+            prof = -depth * smoothstep((1.0 - rr_) / 0.25) + c["flat_m"] * (1 - smoothstep((1.0 - rr_) / 0.25))
+            h[shaft] = np.minimum(h[shaft], prof[shaft])
+            code[shaft] = SHORE["blue_hole"]
+            lip = (rr_ >= 1.0) & (rr_ < 1.25)
+            h[lip] = np.maximum(h[lip], c["flat_m"] - 0.5)
+            code[lip] = SHORE["reef_flat"]
 
     # ------------------------------------------------------------- passes
     passes = []
@@ -370,7 +387,7 @@ def build(d, c=None, log=print, h64=None):
     mid = zone & (np.abs(e - 0.6 * wf) < 0.75 * dx)                 # the middle line of the windward flat
     seg = mid & (noise(X, Y, c["motu_length_m"], 33) > c["motu_gate"])
     dseg = ndi.distance_transform_edt(~seg) * dx
-    half = (0.22 + 0.12 * (0.5 + 0.5 * noise(X, Y, 300.0, 34))) * wf
+    half = (0.22 + 0.12 * unit(noise(X, Y, 300.0, 34))) * wf
     new_motu = zone & (dseg < half) & (e > 0.15 * wf) & (e < 0.95 * wf)
     log(f"motu: windward flat {int(zone.sum())}, middle line {int(mid.sum())}, kept {int(seg.sum())}, islets {int(new_motu.sum())}")
     new_motu = ndi.binary_opening(new_motu, np.ones((3, 3)))
@@ -378,7 +395,7 @@ def build(d, c=None, log=print, h64=None):
     land = land | new_motu
     if motu.any():
         dm = ndi.distance_transform_edt(motu) * dx
-        tm = c["motu_top_m"][0] + (c["motu_top_m"][1] - c["motu_top_m"][0]) * (0.5 + 0.5 * noise(X, Y, 400.0, 19))
+        tm = c["motu_top_m"][0] + (c["motu_top_m"][1] - c["motu_top_m"][0]) * unit(noise(X, Y, 400.0, 19))
         ridge = 1 + 0.5 * wwd                                       # storm ridge of rubble to windward
         h[motu] = np.maximum(0.3, (tm * ridge * smoothstep(dm / 70.0))[motu])
         code[motu] = SHORE["motu_sand"]
