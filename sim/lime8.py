@@ -41,11 +41,15 @@ def flow_area(h, sea, dx):
     """Drainage area (km2) on the priority-flooded ground, D8."""
     from studies.planet import metrics as mt
     from studies.relief.common import pflood
+    old = mt.DX
     mt.DX = float(dx)
-    out = sea.copy()
-    out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
-    hf = np.where(sea, np.minimum(h, 0), pflood(np.where(sea, np.minimum(h, 0), h).astype(np.float64), out, dx))
-    F = mt.fields(hf, sea)
+    try:
+        out = sea.copy()
+        out[0], out[-1], out[:, 0], out[:, -1] = True, True, True, True
+        hf = np.where(sea, np.minimum(h, 0), pflood(np.where(sea, np.minimum(h, 0), h).astype(np.float64), out, dx))
+        F = mt.fields(hf, sea)
+    finally:
+        mt.DX = old                                                   # a module-wide setting: put back for other users
     return F["area"], F["rec"]
 
 
