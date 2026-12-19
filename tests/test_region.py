@@ -359,3 +359,15 @@ def test_summit_guard_caps_the_lift_on_summit_domes_only():
     h = t.copy()
     U = pin(h, t + 50.0, 1000.0, cap)                                # the pin wants 50 m more everywhere
     assert U[200, 200] * 1000.0 <= 8.0 + 1e-3 and U[200, 20] * 1000.0 > 40.0
+
+
+def test_resume_picks_the_newest_saved_state(tmp_path):
+    import os
+    for k, st in enumerate(("refine", "relief", "part", "seg0")):
+        p = region.state_path(tmp_path, "box", st)
+        p.write_bytes(b"x")
+        os.utime(p, (1000 + k, 1000 + k))
+    assert region.latest_state(tmp_path, "box") == "seg0"
+    os.utime(region.state_path(tmp_path, "box", "part"), (2000, 2000))   # a part state inside seg1, newer than seg0
+    assert region.latest_state(tmp_path, "box") == "part"
+    assert region.latest_state(tmp_path, "other") is None

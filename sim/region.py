@@ -329,11 +329,15 @@ def state_path(out_dir, name, stage):
 
 
 def latest_state(out_dir, name):
-    """The last stage saved for this box, for --resume auto (a run dies with the machine; its states survive)."""
-    for st in reversed(STAGES):
-        if state_path(out_dir, name, st).exists():
-            return st
-    return None
+    """The last stage saved for this box, for --resume auto (a run dies with the machine; its states survive). A part
+    state (saved every few thousand model years inside the relief stage and the sea-level cycle) counts if it is newer
+    than every whole stage."""
+    best, t = None, -1.0
+    for st in STAGES + ("part",):
+        p = state_path(out_dir, name, st)
+        if p.exists() and p.stat().st_mtime > t:
+            best, t = st, p.stat().st_mtime
+    return best
 
 
 def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, resume=None):
@@ -387,6 +391,7 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
 
     # --------------------------------------------------------------- refine 64 -> 32 -> 16 -> 8 at the long-term sea level
     qin64 = pin_ui0 = None
+    part_of, part_step, part_P, part_fetch = None, 0, None, None
     if resume in (None, ""):
         t0 = time.time()
         w = World(W.dx, grid, cfg, work_km)
@@ -445,6 +450,11 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
         h, sed, wave = st["h"].astype(np.float64), st["sed"].astype(np.float32), st["wave"].astype(np.float32)
         rim_ref = st["rim_ref"].astype(np.float64) if "rim_ref" in st.files else None
         pin_ui0 = (st["pin_ui"], float(st["pin_last"])) if "pin_ui" in st.files else None
+        if resume == "part":                                     # inside the relief stage or a part of the sea-level cycle
+            part_of, part_step = str(st["part_of"]), int(st["step"])
+            part_P = st["P"] if "P" in st.files else None        # inflow placed and fetch walked at the stage's start, as
+            part_fetch = st["fetch"] if "fetch" in st.files else None   # the run straight through had them
+            log(f"  part state: {part_of}, step {part_step}")
         del st
     box = (w.x0, w.x1, w.z0, w.z1)
     dx = w.dx
@@ -460,24 +470,32 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
         sc = sc8_field(w) + (sc_floor(W, box, dx, float(rl.get("sc_floor_factor", 1.1))) if rl.get("sc_floor_factor") else None,)
         fpar = dict(kd=float(rl.get("kd", 0.01)), a_ch=float(rl.get("a_ch_m2", 2000.0)), nl_creep=float(rl.get("nl_creep", 1.0)),
                     a_lat=float(rl.get("a_lat_km2", Params().a_lat)))
-    if resume == "refine":
-        rim_ref = h.copy()
+    if resume == "refine" or part_of == "relief":
+        if resume == "refine":
+            rim_ref = h.copy()
         if fine_on:
             t1 = time.time()
             target = W.fine(W.ck["h"], box, dx).astype(np.float64)
             par = Params(kw=0.0, keep=float(rc.get("kept_long", 0.06)), seed=seed, **{**boost, "boost_load": 0.0}, **fpar)
             P = P0.copy()
             place_inflow(P, qin64, h, dx, f8)
+            if part_of == "relief" and part_P is not None:
+                P = part_P
             expo = np.zeros(h.shape, np.float32)
-            if float(rl.get("roughness_m", 0.0)) > 0:            # starting roughness of 8 to 64 m, so drainage can organise
+            if float(rl.get("roughness_m", 0.0)) > 0 and part_of != "relief":            # starting roughness of 8 to 64 m, so drainage can organise
                 from studies.relief.common import fbm, seed_of
                 h += float(rl["roughness_m"]) * fbm(w.X * 1000.0, w.Y * 1000.0, 64.0, 8.0, 2.5, seed_of("relief", "rough") & 0x7FFFFFFF) * (h > base)
             rdt = float(rl.get("dt", 500.0))
             nsteps = int(round(float(rl["years"]) / rdt))
             every = int(rl.get("nudge_every", 10))
             pin = Pin(dx, sig, float(rg.get("pin_memory", 0.0)))
+            if part_of == "relief" and pin_ui0 is not None:
+                pin.ui, pin._last = pin_ui0[0].astype(np.float32), pin_ui0[1]
             cap = summit_cap([target], dx, float(rg["summit_guard"])) if rg.get("summit_guard") else None
-            for s in range(0, nsteps, every):
+            save_every = int(rg.get("part_every_steps", 60))
+            for s in range(part_step if part_of == "relief" else 0, nsteps, every):
+                if s > 0 and s % save_every == 0 and s != (part_step if part_of == "relief" else 0):
+                    save_state("part", h=h, sed=sed, wave=wave, rim_ref=rim_ref, part_of="relief", step=s, pin_ui=pin.ui, pin_last=pin._last, P=P)
                 n = min(every, nsteps - s)
                 K, Sc = strength8(w, h, sed, kfac, sc)
                 U = w.U + pin(h, target, n * rdt, cap)
@@ -500,9 +518,17 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
     cb = cfg["carbonate"]
     dt_max = float(rg["sea_dt_max"])
     sea_total = 0
-    first = 0 if resume == "relief" else int(resume[3:]) + 1
+    if part_of and part_of.startswith("seg"):
+        first = int(part_of[3:])
+    else:
+        first = 0 if resume in ("relief", "refine", "part") else int(resume[3:]) + 1
     years_all = sum(float(dt) * int(n) for _, dt, n, _, _ in rc["sea_cycle"])
     years_done = sum(float(dt) * int(n) for _, dt, n, _, _ in rc["sea_cycle"][:first])
+    s_start = 0
+    if part_of and part_of.startswith("seg"):
+        sea_, dt_, _, _, _ = rc["sea_cycle"][first]
+        s_start = part_step
+        years_done += part_step * dt_ / int(np.ceil(dt_ / dt_max))
     ck8 = l08 = None
     if uplift_pin:                                              # the pin's target moves from the checkpoint to the finished
         ck8 = W.fine(W.ck["h"], box, dx).astype(np.float64)       # 64 m ground in step with the cycle's years
@@ -510,7 +536,7 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
     q = None
     pin = Pin(dx, sig, float(rg.get("pin_memory", 0.0)))
     cap = summit_cap([ck8, l08], dx, float(rg["summit_guard"])) if (uplift_pin and rg.get("summit_guard")) else None
-    if pin_ui0 is not None and resume.startswith("seg"):             # the pin's memory, as the run left it
+    if pin_ui0 is not None and (resume.startswith("seg") or (part_of or "").startswith("seg")):   # the pin's memory, as the run left it
         pin.ui, pin._last = pin_ui0[0].astype(np.float32), pin_ui0[1]
     for k, (sea, dt, nsteps, waves, keep) in enumerate(rc["sea_cycle"]):
         if k < first:
@@ -524,16 +550,25 @@ def run(name, box_km, cfg=None, stop=None, log=print, whole=None, out_dir=None, 
         kept_s = kept * (1 + (sink / keep - 1) * np.clip(kept - 1, 0, 1)) if waves and 0 < keep < sink else kept
         P = W.fine(W.runoff(float(sea)), box, dx, 1).astype(np.float32) * w.runoff_share
         place_inflow(P, qin64, h, dx, f8)
+        resumed_here = k == first and s_start > 0
+        if resumed_here and part_P is not None:
+            P = part_P
         chunk = int(rg.get("chunk", 4)) * split
         if uplift_pin:                                           # the pin's uplift is recomputed every pin_years
             chunk = max(1, int(round(float(rg.get("pin_years", 5000)) / dt8)))
         fetch = None
         if waves and rg.get("fetch_waves", False):               # wave power from fetch: a sheltered harbour is not an open coast
             t3 = time.time()
-            fetch = fetch_power(W, h, box, dx, float(sea), rg)
+            fetch = part_fetch if (resumed_here and part_fetch is not None) else fetch_power(W, h, box, dx, float(sea), rg)
             stats.setdefault("fetch", []).append(dict(sea=float(sea), seconds=round(time.time() - t3, 1),
                                                       share_below_10pct=round(float((fetch < 0.1).mean()), 3)))
-        for s in range(0, n8, chunk):
+        s0 = s_start if k == first else 0
+        save_every = chunk * int(rg.get("part_every_chunks", 10))      # a part state about every 50,000 model years
+        for s in range(s0, n8, chunk):
+            if s > s0 and s % save_every == 0:
+                save_state("part", h=h, sed=sed, wave=wave, rim_ref=rim_ref, part_of=f"seg{k}", step=s, P=P,
+                           **(dict(pin_ui=pin.ui, pin_last=pin._last) if (uplift_pin and pin.ui is not None) else {}),
+                           **(dict(fetch=fetch) if fetch is not None else {}))
             if fine_on and rl.get("in_sea_cycle", True):
                 K, Sc = strength8(w, h, sed, kfac, sc)
             else:
@@ -597,7 +632,18 @@ def finish(name, w, W, h, sed, q, surf, ocean, recv, kept, box, stats, out_dir, 
     if rg.get("final_steer", False):                             # pin the long wavelengths to the finished 64 m ground
         t2 = time.time()
         h0 = h.copy()
-        dh = steer(h, sed, W.fine(W.l0["h"], box, dx).astype(np.float64), dx, float(rg["steer_km"]))
+        tgt = W.fine(W.l0["h"], box, dx).astype(np.float64)
+        if rg.get("summit_guard"):                               # the guard holds here too: no lift above it on summit domes
+            hs, ss = h.copy(), sed.copy()
+            dh = steer(hs, ss, tgt, dx, float(rg["steer_km"]))
+            cap = summit_cap([tgt], dx, float(rg["summit_guard"]))
+            dh = np.where(dh > 0, np.minimum(dh, np.maximum(cap - h, 0.0)), dh)
+            h += dh
+            np.maximum(sed + np.minimum(dh, 0.0), 0.0, out=sed)
+            del hs, ss, cap
+        else:
+            dh = steer(h, sed, tgt, dx, float(rg["steer_km"]))
+        del tgt
         # lakes on land move with their ground; the sea's surface does not (a drowned cell the pin lifts out of the sea is
         # land, not a lake standing at its old sea level plus the lift)
         surf = np.where((surf > h0 + 1e-3) & ~ocean, surf + dh, h)
