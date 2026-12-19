@@ -166,6 +166,24 @@ Merged on 19 December (9e1bb18): the 8 m FOURTH cut (`studies/region/README.md` 
   be 20 to 25), and the 64 m map's own 90th-percentile slope on the range is 34 degrees; the 8 m pass cannot undo
   either.
 
+Merged on 19 December (e8b9933): iteration 1's fixes to the 8 m pass, and the first of West's six tiles checked
+(`out/region/L1_west_1_v4.npz`, box -94,-72,-46,-23; 212 tests).
+- A river entering a tile now puts its water four 64 m cells down its own 64 m course (`region.inflow_steps`),
+  with a check (`python3 -m studies.region.inflow_check`). `west_1` was built before it: every inflow there is a
+  creek of 0.02 to 0.05 m3/s, so it was not re-run. `west_2` started before the fix; its inflows are measured when
+  it ends and it is re-run if a trunk over 1 m3/s was starved. Tiles 3 to 6 have the fix.
+- The ice context box stops at the map edge on every side (tiles south of y 117 failed before).
+- Summit clip (`region.summit_clip`): no 8 m ground above 1.008 x the 64 m summit within a kilometre. `west_1` had
+  a 16-cell spire 2.2 % above its summit; the tile is re-finished from its sea state after `west_2` (old files kept
+  as `*_first`). It is a hard cut: look for a flat table on that spire.
+- Channel heads at 18 degrees (was 25), hard beds that vary in thickness and pinch out, the mosaic
+  (`python3 -m sim.region mosaic OUT --box ... L1...`).
+- `west_1` on the harbour box: narrows 755 m (64 m: 776), basin 16.48 km2 (16.51), no strait (lowest pass 261 m),
+  summits +0.4 to +0.8 %, trunk flow 1.08 of the 64 m map, gentle ground 70.3 % under 5 degrees, slope median 24.4
+  and 90th percentile 43.6 (real 36 to 40: still open), drainage density 5.49 per km (real 5.6 to 7.0), the
+  0.68 km2 lake at 34.0 m (64 m: 34.0). 69 minutes, 7.5 GB.
+- `strait_check` now needs a far water body of 1 km2 or more (rock pools fooled it).
+
 Merged on 19 December: the West test tile as blocks (`python3 -m render.tile write|verify|pictures`, settings in
 `config/tile.yaml`, notes in `studies/tile/README.md`; 4 x 4 km on the harbour's south shore, 100 region files,
 540 MiB, written in 396 s; read back correct in our decoder and in Paper 26.3-277). The hand-over sent to Nick
@@ -240,9 +258,56 @@ Side sessions' first tiles, reviewed by the lead by 13:35 UTC on 19 December (no
 - Found by West's water session, 14:13 UTC: `place_inflow` in `sim/region.py` puts each river entering a tile on the
   lowest 8 m cell of the first 64 m cell, which need not lie on the 64 m flow path. On the dry-side tile 1.36 m3/s
   went 12 km south to another mouth and the real valley carried 4 to 9 % of its flow. The West ground worker is
-  measuring this on `west_1` and fixing it; until it is in, every tile cut by a river at its edge is suspect.
+  fixed it (e8b9933, above); tiles of any land built before that commit and cut by a river at an edge are suspect.
 - West's coast (50033af, third cut, not passed): open shores too ragged, sausage spits, 24 tombolos. Lead's ruling:
   the 8 m coast pass keeps its own wave-exposure scale (real Pacific 30 to 45 kW/m); `config/coast.yaml` untouched.
+
+Second round of reviews, 14:15 to 15:00 UTC on 19 December (none merged):
+- East (42e3975, then c0e076d with the fourth cut): skeleton 95.4 % (pass mark 95), ponds by water balance, crater
+  in range. Sent back: rough ground in rounded patches with sharp edges (key it to rock and slope), valleys dead
+  straight for 2 to 3 km at 45 and 90 degrees, real 10 m badlands finer than ours, sinkholes unchecked (1 m lidar
+  of the Edwards and Kaibab plateaus). Recipe C now exists (kernel network whole, real detail as hillside texture).
+  The 256 m ripple is 4.1 x background by its own corrected number; it has a local notch for it
+  (`sim/finetools.notch_ripple`, default off). All of East now costs 32 hours one at a time and waits for a lineup
+  on the fourth cut.
+- Islands (529875e, no fourth cut yet): first tiles for atolls, the outer ring, the middle island, New Vincentia,
+  and a switched-off bottle harbour (`sim/bottle8.py`). Sent back: the reef step drowns rim islands the 64 m map
+  has; rims are an even 600 to 800 m band (drive them by exposure); bathtub lagoon floors; evenly speckled patch
+  reefs; the middle island is a smooth dome beside Malta and Menorca. Found: summits of small steep islands rise 13
+  to 27 % at 8 m with West's settings (the summit clip in e8b9933 is aimed at it; untested there).
+- Rock fabric (c23a563, built on North's fjord tile): walls now read as rock (sharpness 0.16 to 0.85, real 0.66 to
+  0.93 on 1 m data; spectral slope -7.5 to -3.7, real -3.7 to -4.4). Its finding: Kartverket 1 m data averaged to
+  8 m is far sharper than the 10 m data North used as a yardstick. Sent back: gullies are an even comb of fall-line
+  slots (real walls: few couloirs, broad buttresses, oblique ramps), slots run over the lip onto gentle ground.
+  Asked for knock-and-lochan relief on gentle ice-scoured ground from the same blocks, handing basins to North's
+  lake code. On West it may act only on bare rock.
+- Lead's rulings to West's water, open to Nick: lake level wins over outline; 1 to 4 falls a tile where a river
+  crosses a hard bed; small hollows filled as fen; the estuary's size must be derived from our shelf and sediment.
+
+Third round, 15:00 to 16:05 UTC on 19 December (none merged):
+- West's coast (f148c66, third cut; now rebuilding on 4436efe): harbour safe (739 m, 16.69 km2), tombolos 24 to 0,
+  marsh by tide up valley floors, block writer reads 8 m shore classes. Sent back: ruler-straight marsh and flat
+  edges and one quarter-circle, shorelines too crinkled (roughness table owed), even-band spits. Two thirds of the
+  open coast is cliffed already in the 8 m ground: it checks the 64 m share first (layout or 8 m pass?). Guard:
+  islets the 64 m map has stay land.
+- South-west (5fcd91b): old flank fails (smooth plain with drawn ravines; right yardstick is a young dry shield
+  flank such as Kohala's west, 2.46 ravines per km at 12 m, and the relief should come from the lava flows first),
+  cone row fails (even pots on a straight line, no flows from them), fan not visible, lake benches over-drawn
+  (Mono Lake, Lake Abert on 1 m lidar). Accepted: its own `region_over` (k_factor 30, gentle fade [1.5, 3]).
+- South (b47be01, fourth cut): spine matches Mulu on dissection and steep tail, median slope 6 to 10 degrees steep
+  (64 m or 8 m? it checks). Pinnacle 1 m stamp: grikes must follow straight joint sets. Three plant proposals off
+  by default (`config/proposals/south_plants.yaml`); `coast_from_64` in `sim/tile_chain.py` stays off and is not
+  for West (West's shore classes come from the coast session's pass).
+- Rock fabric round two (1d22436): buttresses and oblique benches; still a rake on part of the wall, slots over
+  the lip, too busy at the finest scale (band-by-band power owed). It now also owns the plateau's knobby relief.
+- North (f9f7bea): ice forms pass (seam 99.98 % of 6.2 million cells within 1 m; lakes 7 %, 3.3 per km2; draft of
+  all North in 45 minutes). The lead merges it once it holds 4436efe and sends 30 km panels. Plateau ground
+  between lakes fails by eye and goes to the rock fabric session; both must use the map's joint set.
+- West's water (ea125ec): seam test, flows over 1 m3/s agree within 1 % across tiles; the water stage runs once on
+  joined tiles. Lead's ruling: never more than 2 m of fill to hold a lake level.
+- Trap seen four times today: a side session reports "waiting for your review" while the review sits unread in
+  its queue, even when sent with priority next. Answer such a report with one line naming the times of the unread
+  messages.
 
 The four sessions started at 10:35 UTC were briefed from `studies/sessions/` (`COMMON.md` plus one task file each).
 The worker clones in `/tmp` die with the container. The cloud sessions push to their own branches; fetch and merge.
@@ -273,7 +338,12 @@ the lead's is 2.10 GHz) is SAME, array for array. A home PC's processor has not 
   Should the plant communities' European names (beech forest, Celtic rainforest, laurel forest) be renamed or
   re-cast for this land (default: kept)? The 64 m summers are wetter than the real dry-summer coasts (summer rain
   share about 0.40 against 0.20 to 0.27 at Victoria and the Willamette): a 64 m climate question for the batch.
-- The cold island proposal is ready for Nick (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
+- NICK SAID YES on 19 December (about 16:20 UTC) to the cold island as design A inside the present frame
+  (`DECISIONS.md`). A side session (`session_01EjhtbuRtQoX7knjmQEXzDd`, branch `claude/cold-island-proposal`)
+  runs a whole-map TRIAL with the island on and measures what changes on every other land. Nothing is merged and
+  the agreed fingerprint stands until the lead has seen that table: if another land's ground changes, today's 8 m
+  tiles would go stale. Still Nick's to say: its name, who goes there, whether the volcano is alive.
+- The proposal as it stood before the yes (branch `claude/cold-island-proposal`, commit acb13f6, NOT merged: it
   carries copies of the North session's `sim/snow.py` and `sim/iceforms.py`, so merge North first; README and
   pictures in `studies/layout/cold_island/`; switch `CI_PROPOSAL` off; whole map SAME with it off). Recommended
   variant A: an ice-capped volcano, 52 km2, summit 1,212 m, 15.4 km2 of ice with 0.6 km of ice front at the sea,

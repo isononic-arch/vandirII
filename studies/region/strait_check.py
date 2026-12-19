@@ -13,7 +13,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 
-def pass_height(path, basin=(-77.5, -28.5), east_km=-70.0):
+def pass_height(path, basin=(-77.5, -28.5), east_km=-70.0, min_far_km2=1.0):
     d = np.load(path)
     h = d["h"].astype(np.float64)
     dx, x0, z0 = float(d["dx"]), float(d["x0"]), float(d["z0"])
@@ -23,8 +23,10 @@ def pass_height(path, basin=(-77.5, -28.5), east_km=-70.0):
     xs = x0 + (np.arange(h.shape[1]) + 0.5) * dx
     lab, _ = ndi.label(h < 0.0)
     far = (h < 0.0) & (xs[None, :] > east_km * 1000) & (lab != lab[r, c])
+    size = np.bincount(lab.ravel()) * dx * dx / 1e6                # iteration 1: the far sea is a body of 1 km2 or more,
+    far &= size[lab] >= min_far_km2                                 # ... not a rock pool on a shore platform
     if not far.any():
-        return 0.0
+        return None
     lo, hi = 0.0, float(h.max())
     while hi - lo > 0.5:
         L = 0.5 * (lo + hi)
@@ -38,4 +40,5 @@ def pass_height(path, basin=(-77.5, -28.5), east_km=-70.0):
 
 if __name__ == "__main__":
     for f in sys.argv[1:]:
-        print(f, "lowest pass from the basin to the far sea:", round(pass_height(f), 1), "m")
+        p = pass_height(f)
+        print(f, "lowest pass from the basin to the far sea:", "no far sea in this file" if p is None else f"{round(p, 1)} m")
