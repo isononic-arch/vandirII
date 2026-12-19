@@ -89,3 +89,23 @@ def test_open_shore_is_smoothed_and_a_bay_islet_drowns():
     B, info = CF.build(T, W, Td, R, cfg, ccfg, log=lambda s: None)
     assert not B["ocean"][3 * n // 4 + 2, shore + 6]                          # the inlet is closed by a beach
     assert B["ocean"][21, 21]                                                  # the islet is a shoal
+
+
+def test_block_writer_reads_the_8m_classes_as_masks():
+    """render/tile.py coast8_masks: beaches allow the wave band, cliffs the boulder foot, flats and marsh the mud;
+    a column far from any class is unknown (the writer's own rule stands there)."""
+    from render import tile as RT
+
+    class Up:
+        def near(self, a, jit):
+            return np.repeat(np.repeat(a, 8, 0), 8, 1)
+    names = list(CO.CLASSES)
+    c = np.full((6, 6), 255, np.uint8)
+    c[0, 0] = names.index("sand_beach")
+    c[5, 5] = names.index("cliff_hard")
+    c[0, 5] = names.index("tidal_flat")
+    m = RT.coast8_masks((c, names), Up(), None, {"coast8_reach_m": 2})
+    assert m["wave"][3, 3] and not m["wave"][45, 45]
+    assert m["foot"][44, 44] and not m["foot"][3, 3]
+    assert m["tidal"][3, 44] and not m["tidal"][44, 44]
+    assert not m["known"][24, 24]

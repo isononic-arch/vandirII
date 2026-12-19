@@ -329,6 +329,31 @@ def scores(v, cfg, xs, zs, log=print):
     return S, names
 
 
+def land_rules(S, names, flat, f, cfg, log=print):
+    """Per-land limits on what grows, from config `land_rules` (in place on the scores S, K x n).
+
+    `no_trees: true` takes every community whose canopy is at least `tree_canopy_min` out of that land's cells, where
+    something else can grow there. A land named in the rules but absent from the run (no `lands`, or not among them)
+    changes nothing. PROPOSAL: the only rule so far is for the cold north-west island (studies/layout/cold_island)."""
+    rules = cfg.get("land_rules") or {}
+    if not rules or "land_id" not in f or "lands" not in f:
+        return
+    lands = [str(n) for n in f["lands"]]
+    lid = np.asarray(f["land_id"]).ravel()[flat]
+    comm = cfg["communities"]
+    for land, rule in rules.items():
+        if land not in lands or not rule.get("no_trees"):
+            continue
+        cells = np.flatnonzero(lid == lands.index(land))
+        if cells.size == 0:
+            continue
+        trees = [k for k, n in enumerate(names) if comm[n].get("canopy", 0.0) >= rule.get("tree_canopy_min", 0.4)]
+        others = np.setdiff1d(np.arange(len(names)), trees)
+        ok = cells[S[np.ix_(others, cells)].max(0) > 0]                  # only where something else can grow
+        S[np.ix_(trees, ok)] = 0.0
+        log(f"  land rule: no trees on {land} ({ok.size} cells)")
+
+
 def mix(S, cfg, pins=None):
     """Shares that sum to 1 (in place on S), and how well the best community fits (its raw score).
 
@@ -610,6 +635,7 @@ def run(f: dict, dx: float, x0: float, z0: float, cfg: dict | None = None, large
     v["avalanche"] = avalanche_tracks(v, flat, f.get("recv"), dx, cfg, xs, zs)
     derived(v, cfg)
     S, names = scores(v, cfg, xs, zs, log)
+    land_rules(S, names, flat, f, cfg, log)
     pins = None
     if soil_sh is not None:
         pins = pinned_shares(v, soil_sh, soil_names, names, cfg)
@@ -726,6 +752,9 @@ def load_l0(path=L0):
     keys = ["h", "ocean", "rain", "temp", "runoff", "q", "surf", "sed", "units", "recv", "riv_class", "riv_lake", "lat"]
     f = {k: d[k] for k in keys}
     f["riv_class_names"] = d["riv_class_names"]
+    for k in ("land_id", "lands"):                                    # for per-land rules (config land_rules); absent in old files
+        if k in d.files:
+            f[k] = d[k]
     f["unit_names"] = unit_names()
     return f, float(d["dx"]), float(d["x0"]), float(d["z0"]), d
 
