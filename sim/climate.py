@@ -127,7 +127,7 @@ def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_
             trade_moisture_from_sea: bool = False, origin: tuple | None = None, sea_temp_table=None,
             mass_elev_c_per_km: float = 0.0, mass_elev_km: float = 10.0, belt_wobble_deg: float = 0.0,
             belt_wobble_km: float = 45.0, inland_dry_share: float = 0.0, inland_km: float = 25.0,
-            floor_rise_per_km: float = 0.0, floor_ref_m: float = 0.0, floor_smooth_km: float = 3.0):
+            floor_rise_per_km: float = 0.0, floor_ref_m: float = 0.0, floor_smooth_km: float = 3.0, cold_seas=None):
     """Rainfall (m/yr), temperature (deg C) and runoff (m/yr) over a height raster.
 
     North of about 37 N the wind is from the north-west; south of about 29 N it is the trade wind from the
@@ -166,12 +166,16 @@ def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_
       height (showers and storms from other quarters favour high ground: Zaragoza 0.32 m at 200 m, Valladolid
       0.43 m at 700 m, Soria 0.57 m at 1,060 m; Yakima 0.21 m at 330 m, Spokane 0.42 m at 720 m). `floor_share`
       then holds up to `floor_ref_m` of smoothed ground; the floor is never lower than before.
+    - `cold_seas`: tongues of cold ocean water that cool the air over and near them (`cold_sea_cooling`). PROPOSAL,
+      absent from the config unless a proposal writes it (studies/layout/cold_island): absent, nothing changes.
     """
-    temp_fix = sea_temp_table is not None or mass_elev_c_per_km != 0.0
+    temp_fix = sea_temp_table is not None or mass_elev_c_per_km != 0.0 or bool(cold_seas)
     rain_fix = belt_wobble_deg > 0 or inland_dry_share > 0 or floor_rise_per_km != 0.0
     fix = dict(sea_temp_table=sea_temp_table, mass_elev_c_per_km=mass_elev_c_per_km, mass_elev_km=mass_elev_km,
                belt_wobble_deg=belt_wobble_deg, belt_wobble_km=belt_wobble_km, inland_dry_share=inland_dry_share,
                inland_km=inland_km, floor_rise_per_km=floor_rise_per_km, floor_ref_m=floor_ref_m, floor_smooth_km=floor_smooth_km)
+    if cold_seas:
+        fix["cold_seas"] = cold_seas
     if pad_km > 0 and (temp_fix or rain_fix):
         n = int(round(pad_km * 1000.0 / dx))
         hp = np.pad(np.maximum(h, 0.0), n, mode="constant")
@@ -237,7 +241,8 @@ def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_
     if f > 1:
         p = ndi.zoom(p, (h.shape[0] / p.shape[0], h.shape[1] / p.shape[1]), order=1)
     if temp_fix:
-        t = surface_temperature(h, dx, lat, sea_temp_table, mass_elev_c_per_km, mass_elev_km, hc=hc, f=f)
+        t = surface_temperature(h, dx, lat, sea_temp_table, mass_elev_c_per_km, mass_elev_km, hc=hc, f=f,
+                                cold_seas=cold_seas, origin=origin)
     else:
         t = sea_level_temperature(lat) - 6.0 * np.maximum(h, 0.0) / 1000.0
     pet = np.maximum(0.25, 0.058 * t + 0.20)                           # what the air could evaporate, m/yr
@@ -245,9 +250,11 @@ def climate(h: np.ndarray, dx: float, lat: np.ndarray, coarse: int = 512, storm_
     return p.astype(np.float32), t.astype(np.float32), runoff.astype(np.float32)
 
 
-def surface_temperature(h, dx, lat, sea_temp_table=None, mass_elev_c_per_km=0.0, mass_elev_km=10.0, hc=None, f=1):
+def surface_temperature(h, dx, lat, sea_temp_table=None, mass_elev_c_per_km=0.0, mass_elev_km=10.0, hc=None, f=1,
+                        cold_seas=None, origin=None):
     """Annual mean air temperature at the ground, deg C: sea level by latitude, 6 C colder per km of height, plus the
-    mass-elevation warmth. With no table and no mass effect this is exactly the old rule. (PROPOSAL)"""
+    mass-elevation warmth, less any cold-sea cooling. With no table, no mass effect and no cold sea this is exactly the
+    old rule. (PROPOSAL)"""
     base = sea_level_temperature(lat) if sea_temp_table is None else sea_level_temperature_table(lat, sea_temp_table)
     t = base - 6.0 * np.maximum(h, 0.0) / 1000.0
     if mass_elev_c_per_km:
@@ -258,7 +265,35 @@ def surface_temperature(h, dx, lat, sea_temp_table=None, mass_elev_c_per_km=0.0,
         if f > 1:
             me = ndi.zoom(me, (h.shape[0] / me.shape[0], h.shape[1] / me.shape[1]), order=1)
         t = t + me
+    if cold_seas:
+        t = t - cold_sea_cooling(h.shape, dx, origin, cold_seas)
     return t.astype(np.float32)
+
+
+def cold_sea_cooling(shape, dx, origin, tongues) -> np.ndarray:
+    """How much colder (deg C) the air is over and near tongues of cold ocean water (PROPOSAL, studies/layout/cold_island).
+
+    Each tongue is a dict: `path_km` (a line in world km, x east, y south), `cool_c` (the cooling over its core),
+    `core_km` (the full cooling within this distance of the line) and `fade_km` (falling smoothly to nothing over this
+    much further). Where tongues overlap the stronger cooling counts. Real ocean fronts change by 3 to 4 C over 50 to
+    100 km of real sea (the Iceland-Faroe front, the Barents polar front): on this map, drawn at 1:4.2, 12 to 24 km.
+    The cooling is the same at every height: the island's air mass is set by its sea.
+    """
+    x0, z0 = origin if origin is not None else (0.0, 0.0)
+    ny, nx = shape
+    xk = ((x0 + dx * (np.arange(nx) + 0.5)) / 1000.0)[None, :]
+    zk = ((z0 + dx * (np.arange(ny) + 0.5)) / 1000.0)[:, None]
+    out = np.zeros(shape, np.float64)
+    for tg in tongues:
+        P = np.asarray(tg["path_km"], np.float64)
+        dist = np.full(shape, np.inf)
+        for (ax, az), (bx, bz) in zip(P[:-1], P[1:]) if len(P) > 1 else [(P[0], P[0])]:
+            vx, vz = bx - ax, bz - az
+            t = np.clip(((xk - ax) * vx + (zk - az) * vz) / max(vx * vx + vz * vz, 1e-12), 0, 1)
+            dist = np.minimum(dist, np.hypot(xk - ax - t * vx, zk - az - t * vz))
+        u = np.clip((dist - tg["core_km"]) / max(tg["fade_km"], 1e-6), 0, 1)
+        out = np.maximum(out, tg["cool_c"] * (1 - u * u * (3 - 2 * u)))
+    return out.astype(np.float32)
 
 
 def _coarse_noise(fine_shape, coarse_shape, dx, origin, scale_km, seed):
