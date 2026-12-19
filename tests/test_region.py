@@ -612,3 +612,33 @@ def test_summit_cap_everywhere_reaches_beside_the_dome():
     every = region.summit_cap([t], 8.0, 0.008, dome_m=None)
     assert np.isinf(dome[100, 120]) and np.isclose(every[100, 120], 1008.0)
     assert np.isclose(dome[100, 100], 1008.0) and np.isclose(every[100, 100], 1008.0)
+
+
+def test_the_summit_clip_lowers_a_spire_as_a_shape_not_a_table():
+    """Iteration 1: a spire 20 m over the cap comes down under it with its top still a single highest point; a hill
+    elsewhere that stays under the cap does not move."""
+    yy, xx = np.mgrid[0:60, 0:60]
+    h = 900.0 + 120.0 * np.exp(-((yy - 20) ** 2 + (xx - 20) ** 2) / 30.0)    # a spire up to 1,020 m
+    h += 103.0 * np.exp(-((yy - 45) ** 2 + (xx - 45) ** 2) / 30.0)            # a knoll up to 1,003 m, apart
+    cap = np.full(h.shape, 1008.0)
+    h2 = h - region.squash_to_cap(h, cap, 10.0)
+    assert h2.max() < 1008.0 and np.argmax(h2) == np.argmax(h)
+    top = h2 > h2.max() - 0.05
+    assert top.sum() <= 4                                                     # a peak, not a flat table
+    far = (yy > 35) & (xx > 35)
+    assert np.allclose(h2[far], h[far])                                       # the knoll's patch never passed the cap
+
+
+def test_a_pond_with_no_cause_drains_on_steep_ground_too():
+    """Iteration 1: a 6 m deep hollow of 0.006 km2 under a crest, no 64 m lake and no ice: with clean_nocause_depth_m
+    15 it is filled to drain; the old rule (3 m, 5,000 m2) kept it as a lake."""
+    yy, xx = np.mgrid[0:80, 0:80]
+    h0 = 300.0 + 2.0 * xx.astype(float)                        # a steep slope down to the sea at the west edge
+    h0[30:40, 40:50] -= 6.0 + 2.0 * (xx[30:40, 40:50] - 40)    # a closed hollow 6 m deep, 100 cells (6,400 m2)
+    ocean = np.zeros(h0.shape, bool)
+    ocean[:, 0] = True
+    keep = np.zeros(h0.shape, bool)
+    for nd, kept in ((0.0, True), (15.0, False)):
+        h, sed = h0.copy(), np.zeros(h0.shape, np.float32)
+        _, lake, _ = region.clean_up(h, sed, ocean, keep, 8.0, 3.0, 5000.0, nocause_depth_m=nd)
+        assert lake[35, 45] == kept
