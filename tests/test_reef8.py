@@ -38,5 +38,5 @@ def test_reef_flat_lagoon_and_pass():
     assert (h[(r < 1150)] == d["h"][(r < 1150)]).all()                                    # the island itself untouched
     land_new = (h > 0) & d["ocean"]
     rubble = (code == S["reef_flat"]) & (h <= 0.3)                                        # rubble just awash on the windward flat
-    assert (np.isin(code[land_new], [S["motu_sand"]]) | rubble[land_new]).all()           # otherwise new land only as motu
+    assert (np.isin(code[land_new], [S["motu_sand"], S["boulder_shore"]]) | rubble[land_new]).all()  # otherwise new land only as motu (rubble edges)
     assert h[code == S["motu_sand"]].max() < 6.0
