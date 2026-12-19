@@ -117,9 +117,14 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
         cone = z_apex - rr * dx * Sf * (1 + 0.15 * (1 - np.clip(rr / R, 0, 1)))
         # trench and distributaries (position-keyed)
         X = (x0 + xx[win] * dx) / 1000.0
-        ph = np.sin(c["channels"] * (np.arctan2(dr, dc) - d) + 3.0 * np.sin(X * 3.1 + k))
-        chan = c["channel_m"] * np.clip(ph, 0.85, 1.0).__sub__(0.85) / 0.15
-        trench = c["trench_m"] * np.clip(1 - rr / (0.5 * R), 0, 1) * (ang < 0.05 + 0.6 / np.maximum(rr, 1))
+        # distributary channels radiating from the apex, each wandering (position-keyed noise on its bearing), shallow,
+        # fading out toward the toe; the fanhead trench is the deepest near the apex (Hanaupah's and Tenerife's fans)
+        from studies.relief.common import fbm
+        Xm, Ym = (x0 + xx[win] * dx).astype(np.float64), (z0 + yy[win] * dx).astype(np.float64)
+        th = np.arctan2(dr, dc) - d + 0.35 * fbm(Xm, Ym, 600.0, 60.0, 2.0, 7100 + k) * np.clip(rr / max(R, 1), 0, 1)
+        lanes = np.abs(((th / (2 * sec / c["channels"])) + 0.5) % 1.0 - 0.5) * (2 * sec / c["channels"]) * rr * dx   # m off the nearest lane
+        chan = c["channel_m"] * np.exp(-(lanes / 6.0) ** 2) * np.clip(1 - rr / R, 0, 1) ** 0.5
+        trench = c["trench_m"] * np.exp(-(np.abs(th) * rr * dx / 8.0) ** 2) * np.clip(1 - rr / (0.4 * R), 0, 1)
         new = cone - chan - trench
         add = np.clip(new - h[win], 0, c["thick_max_m"]) * edge
         hn[win] = np.maximum(hn[win], h[win] + add)

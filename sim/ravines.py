@@ -32,7 +32,7 @@ def streamlines(hr, ok, out, spacing_m, dx, hs=None):
     (path id) and the length of line above each line cell (cells)."""
     ny, nx = hr.shape
     hs = hr if hs is None else hs
-    gyx = np.stack(np.gradient(hr, float(dx)))
+    gy_, gx_ = (g.tolist() for g in np.gradient(hr, float(dx)))      # nested lists: fast scalar lookups in the loop below
     sp = spacing_m / dx
     starts = [(int(r), int(cc)) for r in np.arange(sp / 2, ny, sp * 0.87)
               for cc in np.arange(sp / 2 + (sp / 2 if int(r / (sp * 0.87)) % 2 else 0), nx, sp) if ok[int(r), int(cc)]]
@@ -57,12 +57,17 @@ def streamlines(hr, ok, out, spacing_m, dx, hs=None):
                     joined = along[ir_, ic_]
                     break
                 path.append((ir_, ic_))
-            g = ndi.map_coordinates(gyx, [[0, 1], [fr, fr], [fc, fc]], order=1)
-            gn = np.hypot(g[0], g[1])
+            i0, j0 = int(fr), int(fc)
+            ty, tx = fr - i0, fc - j0
+            g0 = (gy_[i0][j0] * (1 - ty) * (1 - tx) + gy_[i0 + 1][j0] * ty * (1 - tx) + gy_[i0][j0 + 1] * (1 - ty) * tx
+                  + gy_[i0 + 1][j0 + 1] * ty * tx)
+            g1 = (gx_[i0][j0] * (1 - ty) * (1 - tx) + gx_[i0 + 1][j0] * ty * (1 - tx) + gx_[i0][j0 + 1] * (1 - ty) * tx
+                  + gx_[i0 + 1][j0 + 1] * ty * tx)
+            gn = (g0 * g0 + g1 * g1) ** 0.5
             if gn < 1e-5:
                 break
-            fr -= 0.7 * g[0] / gn
-            fc -= 0.7 * g[1] / gn
+            fr -= 0.7 * g0 / gn
+            fc -= 0.7 * g1 / gn
         if len(path) < 8:
             continue
         n_paths += 1

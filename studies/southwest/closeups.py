@@ -106,7 +106,7 @@ def oblique(name, box, title, out, from_deg=200.0, pitch=26.0, vert=1.5):
 
 if __name__ == "__main__":
     name = sys.argv[1]
-    main(name, [("old shield flank, 150 ka-1 Ma", -72.0, 29.0, "grancanaria_south", 0, 0),
+    main(name, [("old shield flank, 150 ka-1 Ma", -72.0, 29.0, "haleakala_sw", 0, 0),
                 ("the cone row on the young field", -61.6, 33.2, "timanfaya", 0, 0),
                 ("the salt lake's south shore", -67.5, 35.0, "fuente_piedra", 0, 0),
                 ("a fan at a ravine mouth", -70.5, 38.0, "death_valley", -4.6, 0)])
@@ -116,3 +116,36 @@ if __name__ == "__main__":
             "south-south-west, heights x1.5", f"{name}_oblique_cones.jpg")
     oblique(name, (-70.0, -65.0, 32.0, 37.0), "PROPOSAL - South-west: the salt lake, playa and south-shore lunettes, 5 km, "
             "from the south-south-west, heights x1.5", f"{name}_oblique_lake.jpg")
+
+
+def fan_contours(name, km=2.5, real_offsets=((-5.2, -2.0), (-5.2, 3.0))):
+    """The largest fan with 5 m contours beside Death Valley's fans (west side under the Panamints, east side under the
+    Black Mountains) at the same scale: a fan is a cone segment in the contours with channels spreading from its apex."""
+    import json as _j
+    t, h, img, lk = surface_img(name)
+    dx, x0, z0 = int(t["dx"]), int(t["x0"]), int(t["z0"])
+    fans = sorted(_j.loads((OUT / f"{name}_fans.json").read_text()), key=lambda f: -f["fan_km2"])
+    f0 = fans[0]
+    hr, sr = load_real("death_valley")
+    n = int(km * 1000 / dx)
+    fig, ax = plt.subplots(1, 1 + len(real_offsets), figsize=(7 * (1 + len(real_offsets)), 7.4), dpi=70)
+    a = crop(h, x0, z0, dx, f0["x"], f0["y"] + 0.6, km)
+    ax[0].imshow(PI.relief_plain(a - a.min(), dx, np.zeros_like(a, bool), max(np.ptp(a), 50)))
+    ax[0].contour(a, levels=np.arange(np.floor(a.min()), a.max(), 5.0), colors="k", linewidths=0.35)
+    ax[0].set_title(f"ours: fan at x {f0['x']}, y {f0['y']} (catchment {f0['catch_km2']} km2), 5 m contours", fontsize=9)
+    for j, (ox, oy) in enumerate(real_offsets, 1):
+        r0 = (hr.shape[0] - n) // 2 + int(oy * 125)
+        c0 = (hr.shape[1] - n) // 2 + int(ox * 125)
+        b = hr[r0:r0 + n, c0:c0 + n]
+        ax[j].imshow(PI.relief_plain(b - b.min(), 8, np.zeros_like(b, bool), max(np.ptp(b), 50)))
+        ax[j].contour(b, levels=np.arange(np.floor(b.min()), b.max(), 5.0), colors="k", linewidths=0.35)
+        ax[j].set_title(f"real: Death Valley, Panamint fans {oy:+g} km, 5 m contours", fontsize=9)
+    for a_ in ax:
+        a_.set_xticks([]); a_.set_yticks([])
+    fig.suptitle(f"PROPOSAL - a fan, {km:g} km across, ours beside Death Valley at the same scale")
+    fig.tight_layout()
+    p = PI.PIC / f"{name}_fan_contours.jpg"
+    fig.savefig(p, pil_kwargs=dict(quality=80))
+    plt.close(fig)
+    PI.shrink(p)
+    print(p)

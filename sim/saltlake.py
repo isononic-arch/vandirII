@@ -156,7 +156,7 @@ def lunette(h, flats, basin_out, dx, wind_deg, c, salt=0):
     prof = np.where(dist <= 0, 0.0, prof)
     # dune crests across the wind on the land side (transverse ridges), position-keyed so tiles agree
     ph = 2 * np.pi * (dist / lc["crests_m"]) + 0.6 * np.sin(2 * np.pi * (cc * ux - rr * uy) * dx / 900.0 + salt)
-    crest = 1.0 + 0.35 * np.where(dist > d0, np.cos(ph), 0.0)
+    crest = 1.0 + lc.get("crest_share", 0.35) * np.where(dist > d0, np.cos(ph), 0.0)
     shape = face * prof * crest * ~basin_out
     vol = flats.sum() * dx * dx * lc["deflate_m"]
     s = shape.sum() * dx * dx

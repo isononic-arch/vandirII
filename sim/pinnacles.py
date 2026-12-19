@@ -32,41 +32,50 @@ def ramp(x, a, b):
 
 
 def joints(X, Y, strike_deg, spacing, salt):
-    """Grike lines of one joint set: zero lines of gradient noise stretched along the strike, so they run roughly
-    parallel, wander, end and branch as real joint sets do. Returns the distance (m) to the nearest line."""
-    from studies.relief.common import gradient_noise
+    """Distance (m) to the nearest joint of a straight set striking at strike_deg (a compass bearing): parallel straight
+    planes, spacing varying between the two values from joint to joint (each joint's position jittered by a hash of its
+    index), so the plan is a ragged grid of straight corridors, as at Bemaraha and Mulu."""
     th = np.radians(strike_deg)
-    u = X * np.cos(th) - Y * np.sin(th)                              # across the strike
-    v = X * np.sin(th) + Y * np.cos(th)                              # along it
-    wl = 2.0 * 0.5 * (spacing[0] + spacing[1])                        # two zero lines per wavelength
-    n = gradient_noise(u, v * 0.22, wl, salt) + 0.35 * gradient_noise(u, v * 0.4, wl * 0.5, salt + 17)
-    g = np.hypot(*np.gradient(n)) + 1e-9                              # first-order distance to the zero line
-    return np.abs(n) / g * (X[0, 1] - X[0, 0])
+    u = X * np.cos(th) - Y * np.sin(th)                              # across the strike (x east, y south)
+    s0, s1 = spacing
+    s = 0.5 * (s0 + s1)
+    k = np.floor(u / s)
+    jit = ((np.sin(k * 12.9898 + salt * 78.233) * 43758.5453) % 1.0 - 0.5) * (s1 - s0) * 0.8
+    centre = (k + 0.5) * s + jit
+    d = np.abs(u - centre)
+    return np.minimum(d, np.abs(u - ((k + 1.5) * s + ((np.sin((k + 1) * 12.9898 + salt * 78.233) * 43758.5453) % 1.0 - 0.5) * (s1 - s0) * 0.8)))
+
+
+def map_joint_azimuths():
+    """The map's own two joint sets (config/planet.yaml rock.joints.azimuths_deg, as the rock-fabric session reads them)."""
+    from sim.tectonics import load_config
+    j = load_config()["rock"].get("joints") or {}
+    az = j.get("azimuths_deg") or [35, 110]
+    return float(az[0]), float(az[1])
 
 
 def stamp_1m(x0, z0, size_m, depth_m, spacing_m, cfg, salt=11):
-    """A pinnacle field at 1 m (for the block writer and for pictures): the 8 m joint sets plus a finer set inside the
-    blocks (spacing_m), grikes 1 to 3 m wide cut depth_m deep, blades sharpened to knife edges along the fine joints,
-    small solution flutes on the spire flanks. Returns heights relative to the spire tops (0 at the highest)."""
+    """A pinnacle field at 1 m (for the block writer and for pictures): two straight joint sets on the map's azimuths plus
+    a third, finer set, widened into straight corridors 1 to 3 m wide; between them blade-shaped fins sharpened along the
+    finer set, their tops near a common level (the old plateau surface, Bemaraha's), sides fluted by rain (rillenkarren).
+    Returns heights relative to the plateau top (0)."""
     from studies.relief.common import fbm
     n = int(size_m)
     yy, xx = np.mgrid[:n, :n].astype(np.float64)
     X, Y = x0 + xx + 0.5, z0 + yy + 0.5
-    st = cfg["strike_deg"]
-    d1 = joints(X, Y, st, cfg["spacing_m"], 301)
-    d2 = joints(X, Y, st + cfg["set_angle_deg"], cfg["spacing_m"], 302)
-    d3 = joints(X, Y, st + 12, (spacing_m * 0.8, spacing_m * 1.2), 303 + salt)          # fine set, nearly along the first
-    d4 = joints(X, Y, st + cfg["set_angle_deg"] - 8, (spacing_m * 1.2, spacing_m * 2.0), 304 + salt)
-    big = np.minimum(d1, d2)
-    fine = np.minimum(d3, d4)
-    var = np.clip(0.55 + 0.3 * fbm(X, Y, 120.0, 10.0, 2.0, 305 + salt), 0.15, 1.0)    # blocks stand to different heights
-    top = depth_m * var
-    blade = np.clip(fine / (0.5 * spacing_m), 0, 1) ** 0.8                              # knife edges between fine joints
-    z = top * blade
-    z = np.where(big < np.clip(1.0 + 0.8 * var, 1.0, 2.5), -0.1 * depth_m, z)            # main grikes: deep slots
-    z = np.where(fine < 0.7, z - 0.6 * top, z)                                         # fine grikes
-    z += 0.35 * fbm(X, Y, 4.0, 1.0, 1.5, 306 + salt) * np.clip(z / depth_m, 0, 1)       # flutes and rough tops
-    return z - z.max()
+    a1, a2 = map_joint_azimuths()
+    d1 = joints(X, Y, a1, (spacing_m * 1.6, spacing_m * 3.0), 301)                  # main corridors
+    d2 = joints(X, Y, a2, (spacing_m * 2.0, spacing_m * 4.0), 302)
+    d3 = joints(X, Y, a1 + 4, (spacing_m * 0.8, spacing_m * 2.4), 303 + salt)      # the finer set the blades follow
+    gate = fbm(X, Y, 40.0, 8.0, 2.0, 308 + salt) > -0.1                              # fine joints run a few tens of metres, then die
+    wid = 0.8 + 0.7 * np.clip(fbm(X, Y, 60.0, 8.0, 2.0, 305 + salt) + 0.5, 0, 1.5)    # corridor half-width 0.8 to 1.9 m
+    corridor = (d1 < wid) | (d2 < wid * 0.8)
+    blade = np.clip(d3 / (0.5 * spacing_m * 0.7), 0, 1) ** 0.6                      # knife edges along the fine set
+    top = -0.08 * depth_m * np.clip(fbm(X, Y, 150.0, 20.0, 2.0, 306 + salt) + 0.5, 0, 1.5)   # tops near a common level
+    z = top - depth_m * 0.35 * (1 - blade) * gate                                   # slots between blades, shallower, patchy
+    z = np.where(corridor, -depth_m * (0.9 + 0.1 * fbm(X, Y, 30.0, 4.0, 2.0, 307 + salt)), z)
+    flutes = 0.25 * np.abs(np.sin(xx * 1.3 + yy * 0.2)) * (z < top - 0.3)            # rain flutes down the sides
+    return z - flutes
 
 
 def run(tile, out=None, cfg=None, log=print):
@@ -91,8 +100,9 @@ def run(tile, out=None, cfg=None, log=print):
     k = (ramp(t["rain"], *c["rain_m"]) * ramp(t["temp"], *c["temp_c"]) * edge * above * (S < c["slope_max_deg"])).astype(np.float64)
     k = ndi.gaussian_filter(k, 3)
     w = c["grike_m"]
-    d1 = joints(X, Y, c["strike_deg"], c["spacing_m"], 301)
-    d2 = joints(X, Y, c["strike_deg"] + c["set_angle_deg"], c["spacing_m"], 302)
+    a1, a2 = map_joint_azimuths()                                     # the map's own joint sets
+    d1 = joints(X, Y, a1, c["spacing_m"], 301)
+    d2 = joints(X, Y, a2, c["spacing_m"], 302)
     g = np.maximum(np.exp(-(d1 / w) ** 2), np.exp(-(d2 / w) ** 2))
     # blocks between joints are sharpened toward their middle: spire tops highest at the block centre
     from studies.relief.common import fbm

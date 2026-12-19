@@ -112,66 +112,92 @@ def cone_shape(W, H, az, el, rng, dx, crater, crater_depth, d_breach=None):
     return np.where(rr < 1, out, 0.0), rr < 1
 
 
-def fissure_cones(vols, h, hs, forms, age, fid, cone, dx, c, ok, x0, z0, log=print):
-    """Rows of scoria cones along the active field's fissures (Timanfaya: about 25 cones in a row 18 km long; Montana
-    Blanca, the Chinyero line on Tenerife). Each active pile's vents are the peaks of its built height; one or two fissures
-    run through them, along the line joining its two highest peaks (or across the slope if it has one). Cones are
-    strung along each fissure with gaps or overlaps of at most a third, many small and a few large."""
+def plan_cones(vols, hs, dx, c, ok, rng_for=None):
+    """Fissure rows on the active field, planned before the flows so that breached cones can feed them (Timanfaya
+    1730-36, Laki, Mauna Loa's rift): each of the largest active piles has a fissure through its two highest vents, made
+    of en-echelon segments 0.5 to 2 km long, each offset sideways and turned a little; along a segment sit one to three
+    main cones stretched along it, a low spatter rampart joining them, and small spatter cones a tenth their size.
+    Returns a list of cones (r, c, W, H, az, el, age, breach direction or None, kind)."""
     cc = c["cones"]
-    ny, nx = h.shape
-    n_total = 0
-    gyx = np.gradient(hs, float(dx))
+    ny, nx = hs.shape
+    gy, gx = np.gradient(hs, float(dx))
+    out = []
     active = sorted([v for v in vols if v["age"] < c["active_myr"]], key=lambda v: -float(v["rise"].max()))[:cc.get("piles", 99)]
     for v in active:
+        rng = np.random.default_rng(zlib.crc32(("cones/" + v["name"]).encode()))
         rise = ndi.gaussian_filter(v["rise"], 4)
         pk = (rise == ndi.maximum_filter(rise, size=int(2500 / dx))) & (rise > 0.5 * rise.max())
         peaks = sorted(np.argwhere(pk).tolist(), key=lambda p: -rise[p[0], p[1]])[:2]
         if not peaks:
             continue
-        rng = rng_for("cones", v["name"])
-        (r1, c1) = peaks[0]
-        if len(peaks) > 1:
-            az = np.arctan2(peaks[1][0] - r1, peaks[1][1] - c1)
-        else:                                                         # one vent: the fissure runs across the slope
-            az = np.arctan2(gyx[0][r1, c1], gyx[1][r1, c1]) + np.pi / 2
-        n_fis = 1 + int(rng.uniform() < cc["second_fissure"])
-        for fi in range(n_fis):
-            off = 0.0 if fi == 0 else rng.choice([-1, 1]) * rng.uniform(0.8, 1.6) * 1000 / dx
-            ar, ac = r1 + off * np.cos(az), c1 - off * np.sin(az)
-            azf = az + rng.normal(0, 0.12)
-            n = int(rng.integers(cc["per_fissure"][0], cc["per_fissure"][1] + 1))
-            widths = np.clip(rng.lognormal(np.log(cc["width_m"][0]), cc["width_m"][1], n), cc["width_min_m"], cc["width_max_m"])
-            rng.shuffle(widths)
-            pos = 0.0
-            sign = 1
-            placed = []
-            for i, W in enumerate(widths):
-                if i:
-                    step = 0.5 * (W + widths[i - 1]) * rng.uniform(cc["gap"][0], cc["gap"][1]) / dx
-                    pos += step
-                s_ = (pos * sign) if i % 2 == 0 else -pos
-                r0 = int(round(ar + s_ * np.sin(azf) + rng.normal(0, 0.15) * W / dx))
-                c0 = int(round(ac + s_ * np.cos(azf) + rng.normal(0, 0.15) * W / dx))
-                placed.append((r0, c0, W))
-            for r0, c0, W in placed:
+        r1, c1 = peaks[0]
+        az = np.arctan2(peaks[1][0] - r1, peaks[1][1] - c1) if len(peaks) > 1 else np.arctan2(gy[r1, c1], gx[r1, c1]) + np.pi / 2
+        L = rng.uniform(*cc["fissure_km"]) * 1000 / dx
+        pos = -L / 2
+        side = rng.choice([-1, 1])
+        while pos < L / 2:
+            seg = rng.uniform(*cc["segment_km"]) * 1000 / dx
+            off = side * rng.uniform(*cc["echelon_m"]) / dx
+            side = -side if rng.uniform() < 0.6 else side
+            azs = az + rng.normal(0, np.radians(cc["segment_turn_deg"]))
+            mid = pos + seg / 2
+            cr0 = r1 + mid * np.sin(az) + off * np.cos(az)
+            cc0 = c1 + mid * np.cos(az) - off * np.sin(az)
+            a_seg = float(np.exp(rng.uniform(np.log(c["youngest_ka"]), np.log(cc["oldest_ka"]))))
+            nmain = int(rng.integers(cc["main_per_segment"][0], cc["main_per_segment"][1] + 1))
+            for j in range(nmain):
+                t = (j + rng.uniform(0.2, 0.8)) / nmain - 0.5
+                W = float(np.clip(rng.lognormal(np.log(cc["width_m"][0]), cc["width_m"][1]), cc["width_min_m"], cc["width_max_m"]))
+                r0, c0 = int(cr0 + t * seg * np.sin(azs)), int(cc0 + t * seg * np.cos(azs))
                 if not (0 <= r0 < ny and 0 <= c0 < nx) or not ok[r0, c0]:
                     continue
-                a_ka = float(np.exp(rng.uniform(np.log(c["youngest_ka"]), np.log(cc["oldest_ka"]))))
-                H = c["cone_h_ratio"] * W * np.exp(-a_ka / c["cone_decay_ka"])
-                d_b = np.arctan2(-gyx[0][r0, c0], -gyx[1][r0, c0]) if rng.uniform() < cc["breached"] else None
-                prof, m = cone_shape(W, H, azf, rng.uniform(1.0, 1.35), rng, dx, c["cone_crater"], c["cone_crater_depth"], d_b)
-                R = prof.shape[0] // 2
-                ra, rb, ca, cb = max(r0 - R, 0), min(r0 + R + 1, ny), max(c0 - R, 0), min(c0 + R + 1, nx)
-                sub = (slice(ra - r0 + R, rb - r0 + R), slice(ca - c0 + R, cb - c0 + R))
-                sl = (slice(ra, rb), slice(ca, cb))
-                mm = m[sub] & ok[sl]
-                forms[sl] = np.where(mm, np.maximum(forms[sl], prof[sub]), forms[sl])
-                age[sl][mm] = a_ka
-                fid[sl][mm] = -1
-                cone[sl] |= mm
-                n_total += 1
-    log(f"{n_total} scoria cones on fissure rows")
-    return n_total
+                H = c["cone_h_ratio"] * W * np.exp(-a_seg / c["cone_decay_ka"])
+                d_b = float(np.arctan2(-gy[r0, c0], -gx[r0, c0])) if rng.uniform() < cc["breached"] else None
+                out.append(dict(r=r0, c=c0, W=W, H=H, az=azs, el=rng.uniform(*cc["elong"]), age=a_seg, breach=d_b, kind="cone",
+                                seed=int(rng.integers(1 << 30))))
+            for j in range(int(rng.poisson(cc["spatter_per_segment"]))):   # spatter cones along the same segment
+                t = rng.uniform(-0.5, 0.5)
+                W = float(rng.uniform(*cc["spatter_width_m"]))
+                r0, c0 = int(cr0 + t * seg * np.sin(azs)), int(cc0 + t * seg * np.cos(azs))
+                if 0 <= r0 < ny and 0 <= c0 < nx and ok[r0, c0]:
+                    out.append(dict(r=r0, c=c0, W=W, H=0.25 * W, az=azs, el=1.2, age=a_seg, breach=None, kind="spatter",
+                                    seed=int(rng.integers(1 << 30))))
+            out.append(dict(r=int(cr0), c=int(cc0), W=seg * dx, H=rng.uniform(*cc["rampart_m"]), az=azs, el=None, age=a_seg,
+                            breach=None, kind="rampart", seed=int(rng.integers(1 << 30))))
+            pos += seg * rng.uniform(1.0, 1.3)
+    return out
+
+
+def paint_cones(plan, forms, age, fid, cone, dx, c, ok):
+    """Lay the planned cones, spatter cones and ramparts on the ground (ramparts first, cones over them)."""
+    ny, nx = forms.shape
+    for k_ in sorted(plan, key=lambda q: {"rampart": 0, "spatter": 1, "cone": 2}[q["kind"]]):
+        rng = np.random.default_rng(k_["seed"])
+        if k_["kind"] == "rampart":                                    # a low ridge of welded spatter along the segment
+            half = k_["W"] / 2 / dx
+            R = int(half) + 8
+            sl = (slice(max(k_["r"] - R, 0), min(k_["r"] + R + 1, ny)), slice(max(k_["c"] - R, 0), min(k_["c"] + R + 1, nx)))
+            yy, xx = np.mgrid[sl]
+            u = (xx - k_["c"]) * np.cos(k_["az"]) + (yy - k_["r"]) * np.sin(k_["az"])
+            v = -(xx - k_["c"]) * np.sin(k_["az"]) + (yy - k_["r"]) * np.cos(k_["az"])
+            w = c["cones"]["rampart_width_m"] / 2 / dx
+            prof = k_["H"] * np.clip(1 - (v / w) ** 2, 0, 1) * np.clip((half - np.abs(u)) / (0.15 * half + 1), 0, 1)
+            from studies.relief.common import fbm as _fbm
+            prof *= np.clip(0.75 + 0.35 * _fbm(xx * dx * 1.0, yy * dx * 1.0, 200.0, 25.0, 2.0, 7200 + int(k_["seed"] % 999)), 0.3, 1.2)
+            m = (prof > 0.3) & ok[sl]
+        else:
+            prof, mm = cone_shape(k_["W"], k_["H"], k_["az"], k_["el"], rng, dx, c["cone_crater"], c["cone_crater_depth"], k_["breach"])
+            R = prof.shape[0] // 2
+            r0, c0 = k_["r"], k_["c"]
+            ra, rb, ca, cb = max(r0 - R, 0), min(r0 + R + 1, ny), max(c0 - R, 0), min(c0 + R + 1, nx)
+            sub = (slice(ra - r0 + R, rb - r0 + R), slice(ca - c0 + R, cb - c0 + R))
+            sl = (slice(ra, rb), slice(ca, cb))
+            prof = prof[sub]
+            m = mm[sub] & ok[sl]
+        forms[sl] = np.where(m, np.maximum(forms[sl], prof), forms[sl])
+        age[sl][m] = k_["age"]
+        fid[sl][m] = -1
+        cone[sl] |= m
 
 
 def run(tile, ground=None, out=None, cfg=None, log=print):
@@ -222,8 +248,11 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
         a_lo = c["youngest_ka"] if v["age"] < c["active_myr"] else a_hi * c["end_share"]
         km2 = built.sum() * dx * dx / 1e6
         rng = rng_for("lava", v["name"], x0, z0)
-        n = int(rng.poisson(c["flows_per_km2"] * km2 * (c["active_flow_boost"] if v["age"] < c["active_myr"] else 1.0)))
-        p = (v["rise"] / max(v["rise"].max(), 1.0)).clip(0, 1) ** c["vent_bias"] * built
+        active_v = v["age"] < c["active_myr"]
+        n = int(rng.poisson(c["flows_per_km2"] * km2 * (c["active_flow_boost"] if active_v else c["shield_flow_boost"])))
+        tk = c["thick_m"] if active_v else c["shield_thick_m"]
+        rel = (v["rise"] / max(v["rise"].max(), 1.0)).clip(0, 1)
+        p = rel ** c["vent_bias"] * built * (rel > c["vent_min_share"])     # flows start at vents and rifts, high on the pile
         if p.sum() <= 0 or n == 0:
             continue
         starts = rng.choice(h.size, size=n, p=(p / p.sum()).ravel())
@@ -231,9 +260,21 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
         ages = np.exp(np.log(a_lo) + u * (np.log(a_hi) - np.log(a_lo)))
         for s_, a in zip(starts, ages):
             flows.append(dict(vol=v["name"], r=int(s_ // nx), c=int(s_ % nx), age=float(a), seed=int(rng.integers(1 << 30)),
-                              L=float(rng.lognormal(np.log(c["length_km"][0] * 1000), c["length_km"][1])),
-                              W=float(rng.lognormal(np.log(c["width_m"][0]), c["width_m"][1])),
-                              T=float(rng.lognormal(np.log(c["thick_m"][0]), c["thick_m"][1]))))
+                              L=float(rng.lognormal(np.log((c["length_km"] if active_v else c["shield_length_km"])[0] * 1000), c["length_km"][1])),
+                              W=float(rng.lognormal(np.log((c["width_m"] if active_v else c["shield_width_m"])[0]), c["width_m"][1])),
+                              smax=float(c["spread_max"] if active_v else c["shield_spread_max"]),
+                              T=float(rng.lognormal(np.log(tk[0]), tk[1]))))
+    cone_plan = plan_cones(vols, hs, dx, c, land & ~water) if c.get("cones") else []
+    for q in cone_plan:                                              # each breached cone feeds a flow out through its breach
+        if q["kind"] == "cone" and q["breach"] is not None:
+            rng = np.random.default_rng(q["seed"] + 5)
+            rb = int(q["r"] + 0.6 * q["W"] / dx * np.sin(q["breach"]))
+            cb_ = int(q["c"] + 0.6 * q["W"] / dx * np.cos(q["breach"]))
+            if 0 < rb < ny - 1 and 0 < cb_ < nx - 1:
+                flows.append(dict(vol="cone", r=rb, c=cb_, age=q["age"] * 0.999, seed=q["seed"] + 9, smax=float(c["spread_max"]),
+                                  L=float(rng.lognormal(np.log(c["length_km"][0] * 1000), c["length_km"][1])),
+                                  W=float(rng.lognormal(np.log(c["width_m"][0]), c["width_m"][1])),
+                                  T=float(rng.lognormal(np.log(c["thick_m"][0]), c["thick_m"][1]))))
     flows.sort(key=lambda f: -f["age"])                               # oldest first
     S = np.degrees(np.arctan(np.hypot(*np.gradient(hs, float(dx)))))
     tan_e = np.tan(np.radians(c["edge_deg"]))
@@ -272,7 +313,7 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
             s_along = along[ir, ic]
             # flows spread where the ground flattens (Timanfaya's flows fan out on the plain)
             sl = np.tan(np.radians(np.maximum(S[r0:r1, c0:c1][ir, ic], 0.5)))
-            spread = np.clip(np.sqrt(tan_ref / sl), 0.7, c["spread_max"])
+            spread = np.clip(np.sqrt(tan_ref / sl), 0.7, f["smax"])
             half = 0.5 * f["W"] * wshare * (0.5 + 0.6 * np.sqrt(s_along)) * spread * wob
             ins = (dist < half) & land[r0:r1, c0:c1] & ~water[r0:r1, c0:c1]
             if ins.sum() < 6:
@@ -317,13 +358,37 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
         fm[newer] = shape[newer]                                       # a young flow buries the forms under it
         f["km2"] = float(newer.sum() * dx * dx / 1e6)
     log(f"{len(flows)} flows on {len(vols)} piles; youngest volcano {young * 1e3:.0f} ka")
-    n_cones = fissure_cones(vols, h, hs, forms, age, fid, cone, dx, c, land & ~water, x0, z0, log=log)
+    # the oldest ground of each shield, where no drawn flow covers it, is older flows too: strips down the dip (one flow
+    # each), broken along their length into lobes of different age, so no age unit is a painted background
+    cb = c.get("base_flows") or {}
+    if cb.get("enabled"):
+        from sim.ravines import streamlines
+        bare = np.isfinite(age) & (fid == 0) & land & ~water
+        if bare.any():
+            hrb = hs + cb["wander_m"] * fbm(X, Y, 1200.0, 150.0, 2.0, 4105)
+            p_, al_, _ = streamlines(hrb, bare | (fid != 0), oc, cb["spacing_m"], dx)
+            _, (ir, ic) = ndi.distance_transform_edt(p_ == 0, return_indices=True)
+            sid = p_[ir, ic].astype(np.int64)
+            seg_len = cb["lobe_km"] * 1000 / dx
+            jitter = (np.sin(sid * 12.9898) * 43758.5453) % 1.0
+            seg = np.floor(al_[ir, ic] / seg_len + jitter + 0.35 * fbm(X, Y, 600.0, 120.0, 2.0, 4106)).astype(np.int64)
+            key = sid * 1000 + seg
+            u = (np.sin(key * 78.233 + 1.7) * 43758.5453) % 1.0
+            old_age = age * (cb["age_share"][0] + (cb["age_share"][1] - cb["age_share"][0]) * u)
+            age = np.where(bare, old_age, age).astype(np.float32)
+            fid = np.where(bare, (1_000_000 + key % 1_000_000).astype(np.int32), fid)
+            log(f"base flows: {len(np.unique(key[bare]))} strips and lobes fill {bare.sum() * dx * dx / 1e6:.0f} km2")
+    paint_cones(cone_plan, forms, age, fid, cone, dx, c, land & ~water)
+    n_cones = sum(1 for q in cone_plan if q["kind"] == "cone")
+    log(f"{n_cones} cones, {sum(1 for q in cone_plan if q['kind'] == 'spatter')} spatter cones, "
+        f"{sum(1 for q in cone_plan if q['kind'] == 'rampart')} fissure segments; "
+        f"{sum(1 for q in cone_plan if q['kind'] == 'cone' and q['breach'] is not None)} breached cones feed flows")
 
     # ---- 2. ageing of forms and roughness
     vol = np.isfinite(age)
     A = np.where(vol, age, 1e4).astype(np.float64)
     rr = rain / 0.3
-    sig = np.clip(c["soften_m_per_ka"] * 8 * np.sqrt(A) / dx, 0, 6)
+    sig = np.clip(c["soften_m"] * A ** c["soften_exp"] / dx, 0, 6)        # flow forms rounded by creep, slowly
     soft = np.zeros_like(forms, dtype=np.float64)
     for s_lo, s_hi in [(0, 0.5), (0.5, 1.5), (1.5, 3), (3, 6.1)]:
         m = (sig >= s_lo) & (sig < s_hi)
@@ -366,6 +431,33 @@ def run(tile, ground=None, out=None, cfg=None, log=print):
         hn = hn - vcut
         log(f"ravines: {npth} on {ok_old.sum() * dx * dx / 1e6:.0f} km2 of old ground, mean cut {vcut[ok_old].mean():.2f} m, "
             f"max {vcut.max():.0f} m")
+    # gullies along flow margins: water gathers where a flow's edge meets the ground beside it, so the first gullies on a
+    # lava flank follow the lateral margins of flows (down the slope), deepening with the age of the younger side
+    cg = c.get("margin_gullies") or {}
+    if cg.get("enabled"):
+        bnd = (ndi.maximum_filter(fid, 3) != ndi.minimum_filter(fid, 3)) & vol & ~oc & ~keep & ~shore
+        la = ndi.gaussian_filter(np.log(np.maximum(A, 0.1)), 3.0)          # age rises across a margin from young to old
+        ny_, nx_ = np.gradient(la)
+        sy, sx = np.gradient(hs)
+        nn = np.hypot(ny_, nx_) + 1e-9
+        sn = np.hypot(sy, sx) + 1e-9
+        across = np.abs((ny_ * sy + nx_ * sx) / (nn * sn))               # 1: margin across the slope (a flow front)
+        young_side = ndi.minimum_filter(np.where(vol, A, 1e9), 3)
+        lateral = bnd & (across < np.cos(np.radians(cg["lateral_deg"]))) & (young_side >= cg["min_age_ka"]) & (S > cg["min_slope_deg"])
+        # only margins that run on down the slope for a while carry a gully (short scraps are not drainage lines)
+        lab_m, nm_ = ndi.label(lateral, structure=np.ones((3, 3)))
+        if nm_:
+            sz = np.bincount(lab_m.ravel())[1:]
+            lateral = np.isin(lab_m, np.flatnonzero(sz * dx >= cg["min_length_m"]) + 1)
+        afac = np.clip((np.maximum(area, 1e-4) / cg["area_ref_km2"]) ** cg["area_exp"], cg["area_clip"][0], cg["area_clip"][1])
+        D = np.where(lateral, cg["depth_m"] * (1 - np.exp(-young_side / cg["tau_ka"])) * afac, 0.0)
+        D = ndi.grey_dilation(D, size=2)
+        dist, (ir, ic) = ndi.distance_transform_edt(D <= 0, return_indices=True)
+        gcut = np.clip(D[ir, ic] - dist * dx * np.tan(np.radians(cg["wall_deg"])), 0, None) * vol
+        gcut = ndi.gaussian_filter(gcut, cg["round_m"] / dx)
+        hn = hn - gcut
+        log(f"margin gullies: {lateral.sum() * dx / 1000:.0f} km of lateral margins cut, mean {gcut[vol & (A >= cg['min_age_ka'])].mean():.2f} m, "
+            f"max {gcut.max():.0f} m")
     hn = np.where(oc, h, hn)
 
     # ---- classes

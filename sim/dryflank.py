@@ -66,7 +66,8 @@ def region(name, log=print):
                 lay(base.setdefault(k, {}), v)
             else:
                 base[k] = v
-    lay(cfg["region"], sw.get("region_over", {}))
+    over = sw.get("south_region_over", {}) if name.startswith("s_") else sw.get("region_over", {})
+    lay(cfg["region"], over)
     box = tuple(float(v) for v in sw["tiles"][name])
     R.run(name, box, cfg, stop="refine", log=log)
     st_path = R.state_path(None, name, "refine")
@@ -75,7 +76,7 @@ def region(name, log=print):
     from sim.grid import Grid
     g = Grid.load()
     x0, z0 = g.x0 + int(st["origin"][1]) * dx, g.z0 + int(st["origin"][0]) * dx
-    if sw.get("ravines"):
+    if (sw.get("ravines") or {}).get("seed", True) and not name.startswith("s_"):
         h = st["h"].astype(np.float64)
         ravines.seed(h, float(cfg["run"]["base_level_m"]), dx, x0, z0, sw["ravines"], log=log)
         st["h"] = h

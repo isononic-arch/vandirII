@@ -28,7 +28,7 @@ COL = {  # surface colours (natural, as seen from the air in the dry season)
     6: "#9a5d40",   # deeply weathered red soil
     7: "#5a2f25",   # bare scoria cone (red-brown cinders)
 }
-LAKE, SALT, MUD, GYP, SEA = "#5f9fae", "#f1eee6", "#a99d86", "#fbfaf4", "#2c5c82"
+LAKE, SALT, MUD, GYP, SEA = "#5f9fae", "#d9d4c6", "#a99d86", "#e8e1cf", "#2c5c82"   # crust and gypsum dulled: seen from the air both are off-white
 
 
 def rgb(hexs):
