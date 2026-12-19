@@ -125,6 +125,7 @@ def main(argv):
     wx1, wz1 = wx0 + l1["h"].shape[1] * 8.0, wz0 + l1["h"].shape[0] * 8.0
     inside = ((zs > wz0) & (zs < wz1))[:, None] & ((xs > wx0) & (xs < wx1))[None, :]
     a0 = cut(dict(dx=l0["dx"], x0=l0["x0"], z0=l0["z0"], a=drainage_km2(l0["recv"], d0, inside)), box, "a", 0)
+    beyond = cut(dict(dx=l0["dx"], x0=l0["x0"], z0=l0["z0"], a=drainage_km2(l0["recv"], d0, ~inside)), box, "a", 0)   # comes in as inflow
     # the 64 m cell's delivery: its natural flow over the runoff of its catchment (well under 1 where the 64 m routing
     # splits flow at a junction, so its flow there is not a fair yardstick)
     rb = load_config()["run"].get("river_boost", {})
@@ -154,7 +155,8 @@ def main(argv):
         i, j = np.unravel_index(np.argmin(miss), miss.shape)
         pts.append(dict(x_km=round((x0 + (c + 0.5) * 8) / 1000, 2), y_km=round((y0 + (r + 0.5) * 8) / 1000, 2),
                         l0_m3s=round(float(qq[r, c]) / 3.156e7, 2), l1_m3s=round(float(q1[wa][i, j]) / 3.156e7, 2),
-                        l0_km2=round(float(a0[r, c]), 2), l0_delivery=round(float(deliv[r, c]), 3), l1_km2=round(float(a1[wa][i, j]), 2),
+                        l0_km2=round(float(a0[r, c]), 2), l0_delivery=round(float(deliv[r, c]), 3),
+                        l0_km2_beyond_box=round(float(beyond[r, c]), 2), l1_km2=round(float(a1[wa][i, j]), 2),
                         l1_offset_m=round(float(np.hypot(wa[0].start + i - r, wa[1].start + j - c)) * 8.0),
                         l0_smeared_m3s=round(float(smeared[win].max()) / 3.156e7, 2), l1_most_within_250m_m3s=round(float(w.max()) / 3.156e7, 2)))
         qq[max(r - 250, 0): r + 250, max(c - 250, 0): c + 250] = 0     # next point at least 2 km away
