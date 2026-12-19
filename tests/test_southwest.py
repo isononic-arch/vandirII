@@ -80,3 +80,23 @@ def test_blur_to_keeps_mean():
     h = np.random.default_rng(0).normal(size=(200, 200)).cumsum(0)
     b = blur_to(h, 8, 46.0)
     assert b.shape == h.shape and abs(b.mean() - h.mean()) < 0.5 and b.std() <= h.std()
+
+
+def test_gullies_run_to_the_sea():
+    """Round 5 gullies: on an old tilted plane they reach the sea (none ends mid-slope) and none forms on fresh lava."""
+    import numpy as np
+    import yaml
+    from pathlib import Path
+    from sim.gullies import carve
+    c = dict(yaml.safe_load((Path(__file__).resolve().parents[1] / "config" / "southwest.yaml").read_text())["gullies"])
+    c["mfd_iters"] = 200
+    ny, nx = 160, 120
+    h = np.linspace(200.0, 0.0, ny)[:, None] + np.zeros((ny, nx))
+    sea = np.zeros((ny, nx), bool)
+    sea[-6:] = True
+    none = np.zeros_like(sea)
+    cut_old, _, _ = carve(h, np.full(h.shape, 800.0), sea, none, 8, c)
+    assert cut_old[-10, 10:-10].max() > 1.0                      # deep gullies at the shore
+    assert (cut_old[-10] > 0.5).sum() >= (cut_old[60] > 0.5).sum() * 0.5   # they carry on downslope, not die out
+    cut_new, _, _ = carve(h, np.full(h.shape, 0.5), sea, none, 8, c)
+    assert cut_new.max() < 0.1

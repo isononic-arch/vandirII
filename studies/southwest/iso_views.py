@@ -81,7 +81,7 @@ def southwest(name="sw_dryflank"):
     for (cx, cy), real, lab, out, ttl, ex in [
             ((-72.0, 29.0), "haleakala_sw", "Haleakala's dry south-west flank (terrarium, 31 m native)", f"{name}_iso_flank.jpg",
              "the old shield flank (150 ka-1 Ma)", 1.0),
-            ((-61.4, 32.8), "timanfaya", "Timanfaya, Lanzarote (terrarium, 31 m native)", f"{name}_iso_cones.jpg",
+            ((-60.8, 33.0), "timanfaya", "Timanfaya, Lanzarote (terrarium, 31 m native)", f"{name}_iso_cones.jpg",
              "the cone row on the young field", 1.0)]:
         scene((c(h, cx, cy), c(oc, cx, cy), None), real_of(real, lab),
               f"PROPOSAL - South-west: {ttl}, isometric from the south-east, true height", out, ex)
@@ -93,16 +93,27 @@ def southwest(name="sw_dryflank"):
           "(flat ground)", f"{name}_iso_lake.jpg", 3.0, drained=(c(h, cx, cy), c(oc, cx, cy), None))
 
 
-def south(name="s_spine_sc"):
+def south(name="s_spine_sc", fabric=False):
     t = np.load(ROOT / "out" / "region" / f"L1_{name}.npz")
     x0, z0 = int(t["x0"]), int(t["z0"])
     c = lambda a: crop(a, x0, z0, 8, -66.0, 104.0)
-    scene((c(t["h"].astype(np.float64)), c(t["ocean"]), None),
+    h = t["h"].astype(np.float64)
+    tag = ""
+    if fabric:                                                       # the lead's rock fabric step (sim/fabric.py, walls only)
+        h = np.load(ROOT / "out" / "fabric" / f"L1_{name}_fabric.npz")["h"].astype(np.float64)
+        tag = "_fabric"
+    scene((c(h), c(t["ocean"]), None),
           real_of("mulu", "Gunung Mulu, Sarawak (terrarium, 46 m native: the 8 m detail is not in it)"),
-          f"PROPOSAL - South: the limestone spine ({name}), isometric from the south-east, true height", f"{name}_iso_spine.jpg")
+          f"PROPOSAL - South: the limestone spine ({name}{' with rock fabric, walls only' if fabric else ''}), isometric "
+          "from the south-east, true height", f"{name}{tag}_iso_spine.jpg")
 
 
 if __name__ == "__main__":
     args = sys.argv[1:] or ["sw_dryflank", "s_spine_sc"]
     for a in args:
-        (south if a.startswith("s_") else southwest)(a)
+        if a.startswith("s_"):
+            south(a)
+            if (ROOT / "out" / "fabric" / f"L1_{a}_fabric.npz").exists():
+                south(a, fabric=True)
+        else:
+            southwest(a)

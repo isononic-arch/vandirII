@@ -224,6 +224,32 @@ community fits (hot, 0.95 m of rain, steep karst) and near-circular patches 3 to
   view of a real place: the flank beside Haleakala, the cones beside Timanfaya, the lake (with water, drained, x3)
   beside Fuente de Piedra, South's spine beside Mulu.
 
+## Fifth round (after the lead's review of 19 December, 19:05)
+
+- Flank: the drawn margin gullies (which ended mid-slope and turned at right angles where strips met) and the shield
+  flows' levee pairs ("tram tracks") are off. Gullies now come from the drainage itself (`sim/gullies.py`): water is
+  routed over the ground with flow split among all lower neighbours by slope^4 (Freeman 1991), so every gully starts
+  at a head and runs on until it joins another or reaches the sea, with no grid-aligned runs. A first try with D8
+  routing gave straight runs with 45 and 90 degree jogs and was dropped. Depth grows with area drained and age.
+  Targets, 1 km transects across the dip (terrarium): Haleakala's dry south-west flank 152 m apart, median 3.7 m,
+  p90 12.6, 4.9 per km; Kohala's west 148 m, 3.5, 16.5, 4.9; Mauna Kea's west 224 m, 3.4, 9.7, 2.7. Ours on
+  150 ka-1 Ma ground (blurred to 31 m): 204 m, 3.5 m, 18.6, 3.4 per km; grain spread about the dip 21 degrees
+  (Haleakala 31, Kohala 26); by age 1.28 per km (fresh), 1.49 (2-20 ka), 2.37 (20-150 ka), 3.4 (old). Old flow edges
+  keep a quarter of their relief. Lake now 2.1 m deep on average, 2.5 m at most.
+- Cones: in twos and threes along each fissure segment, touching (each next one 0.75 to 1.0 of a width along),
+  stretched only 1.1 to 1.4 times, none over 60 m high (width up to 330 m). The wiggly raised lines on the young dome
+  were young lava channels' levees; Timanfaya shows none at 31 m, so they are off. For the 64 m map (Nick's list):
+  Timanfaya-sized cones (Montana Rajada, Caldera Blanca: 100 to 200 m high, 1 to 1.2 km across) and the cone clusters
+  they make would be built there, on the young field's fissure line, not at 8 m.
+- Salt lake: the bed is filled with sediment to 2 m below the mean level (`saltlake.fill_depth_m`; Fuente de Piedra
+  under 2 m deep, Lake Abert 3 to 5 m), over a 150 m shelf; the mean depth was 15.6 m and the deepest 33.7 m, now 2.5 m.
+  The straight north-east shore was the 64 m lake's held edge; it is smoothed with the shore before the fill.
+- Pinnacles: no flat tops (every block rises from its walls to a ridge or a point), the long set bends by 10 to 20
+  degrees over about 100 m and its joints die out after 60 to 200 m, spacing from a wide spread, rubble on the floors.
+- South's spine with the lead's rock fabric (sim/fabric.py, walls only; 230 s, 4 GB): walls gain blocky faces at
+  1.2 km (s_spine_sc_fabric_iso_spine.jpg), but the spine stays a river-cut ridge at 5 km. Mulu's massif is bounded
+  by cliffs hundreds of metres high above flat valley floors: a 64 m shape (a plateau with escarpments), for Nick's list.
+
 ## Open flaws (honest)
 
 See the latest report to the lead in this README's history; kept current at the end of the session.

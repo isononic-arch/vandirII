@@ -62,7 +62,7 @@ def _hash(*k):
     return (np.sin(v) * 43758.5453) % 1.0
 
 
-def joint_set(X, Y, az_deg, spacing_m, keep, salt, width, seg_m=None, seg_keep=1.0, turn_deg=0.0):
+def joint_set(X, Y, az_deg, spacing_m, keep, salt, width, seg_m=None, seg_keep=1.0, turn_deg=0.0, bend_m=0.0, bend_scale_m=250.0):
     """One set of straight joints opened into corridors. Joints sit in bins spacing_m apart across the strike; a bin
     holds a joint with probability keep, at a random place in it, so the gaps between joints vary several-fold. Each
     joint has its own half-width (lognormal: width = (median, log-sd, min, max)) and its own small turn. With seg_m, a
@@ -74,6 +74,9 @@ def joint_set(X, Y, az_deg, spacing_m, keep, salt, width, seg_m=None, seg_keep=1
     th0 = np.radians(az_deg)
     u0 = X * np.cos(th0) - Y * np.sin(th0)                        # across the strike (x east, y south)
     v0 = X * np.sin(th0) + Y * np.cos(th0)                        # along it
+    if bend_m:                                                    # the whole set curves together (neighbours stay apart): a
+        from studies.relief.common import fbm                     # ... bend of bend_m over bend_scale_m along the strike
+        u0 = u0 + bend_m * fbm(v0, 0.15 * u0, bend_scale_m * 2, bend_scale_m * 0.5, 2.0, 900 + salt)
     k0 = np.floor(u0 / spacing_m).astype(np.int64)
     for dk in (-2, -1, 0, 1, 2):
         k = k0 + dk
@@ -112,14 +115,16 @@ def stamp_1m(x0, z0, size_m, depth_m, spacing_m, cfg, salt=11):
     a1, _ = map_joint_azimuths()
     cross = a1 + sc.get("cross_deg", 70.0)
     # the main set's joints are dense in places and sparse in others (keep varies over 60 m), so blades stand 3 to 30 m apart
-    dens = np.clip(0.55 + 0.6 * fbm(X, Y, 120.0, 30.0, 2.0, 309 + salt), 0.2, 0.95)
-    d1, v1, j1 = joint_set(X, Y, a1, spacing_m, dens, 301 + salt, (1.2, 0.9, 0.5, 7.5))
+    dens = np.clip(0.6 + 0.6 * fbm(X, Y, 120.0, 30.0, 2.0, 309 + salt), 0.35, 0.95)
+    # round 5: the long set bends 10 to 20 degrees over about 100 m and its joints die out after 60 to 200 m
+    d1, v1, j1 = joint_set(X, Y, a1, spacing_m * 0.7, dens, 301 + salt, (1.2, 0.9, 0.5, 7.5),
+                           seg_m=sc.get("main_seg_m", 140.0), seg_keep=0.8, bend_m=sc.get("bend_m", 14.0))
     d2, v2, j2 = joint_set(X, Y, cross, spacing_m * 3.0, 0.5, 401 + salt, (0.6, 0.6, 0.4, 3.0),
-                           seg_m=spacing_m * 2.5, seg_keep=0.35, turn_deg=8.0)
+                           seg_m=spacing_m * 2.5, seg_keep=0.35, turn_deg=8.0, bend_m=sc.get("bend_m", 14.0) * 0.5)
     # flutes: the walls wander along the strike, so the sides read as vertical grooves (2 to 3 m apart at 1 m blocks)
     d1 = d1 + 0.4 * np.sin(2 * np.pi * v1 / 2.6 + 3 * _hash(j1, 9)) * (d1 > -0.5)
     wall = np.minimum(d1, d2)                                      # metres from the nearest open corridor wall
-    d1c = np.maximum(d1, 0.0)
+    d1c = np.clip(d1, 0.0, 30.0)
     # spires: each blade (between two main joints) broken along its length into spires 8 to 30 m long, each with its
     # own top, 0 to 18 m below the plateau (neighbours differ by 10 to 20 m)
     sp_len = 8.0 + 22.0 * _hash(j1, 11 + salt)
@@ -130,12 +135,15 @@ def stamp_1m(x0, z0, size_m, depth_m, spacing_m, cfg, salt=11):
     # knife edges: the sides fall steeply (about 70 degrees) from the crest to the corridor wall
     tan_side = sc.get("side_tan", 2.7)
     # knife edges across the main set: the crest runs midway between two main joints (each blade's own half-width)
-    crest = ndi.maximum_filter(d1c, size=int(sc.get("crest_window_m", 15)))
-    crest = np.minimum(crest, sc.get("crest_max_m", 4.0))
-    z = top - tan_side * np.clip(crest - d1c, 0, None) - 3 * tan_side * np.clip(notch - 0.5 * sp_len + 1.5, 0, None)
+    # round 5: no flat tops. Each block rises from its walls (main and cross joints) to a ridge or a point at its middle
+    wc = ndi.distance_transform_edt(wall > 0)                    # m to the nearest open corridor, any direction
+    crest = np.maximum(ndi.maximum_filter(wc, size=int(sc.get("crest_window_m", 41))), 1.0)
+    fall = sc.get("fall_share", 0.6) * depth_m * np.clip((crest - wc) / crest, 0, 1) ** 0.7   # ridge or point at the middle,
+    z = top - fall - 3 * tan_side * np.clip(notch - 0.5 * sp_len + 1.5, 0, None)          # ... then a cliff at the wall
     floor = -depth_m * np.clip(0.85 + 0.15 * fbm(X, Y, 30.0, 4.0, 2.0, 307 + salt), 0.7, 1.0)
     z = np.maximum(z, floor)
-    z = np.where(wall < 0, floor + 0.5 * np.clip(-wall - 2.0, 0, None) / 5.0, z)       # corridor floors; wide ones soil-floored
+    rubble = 0.9 * np.abs(fbm(X, Y, 6.0, 1.5, 2.0, 310 + salt))                       # fallen blocks on the floors
+    z = np.where(wall < 0, floor + rubble + 0.5 * np.clip(-wall - 2.0, 0, None) / 5.0, z)   # corridor floors; wide ones soil-floored
     return z
 
 

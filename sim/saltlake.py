@@ -214,6 +214,20 @@ def run(tile, out=None, cfg=None, log=print):
             hb = np.where(basin, h, np.inf)
             deep = np.unravel_index(np.argmin(hb), h.shape)
             lv = level_for(h, basin, deep, V, net, dx, top)
+        fd = c.get("fill_depth_m")
+        if fd and not playa:                                         # a salt lake's bed is filled flat with clay, silt and salt:
+            for _ in range(3):                                       # ... Fuente de Piedra is under 2 m deep, Lake Abert 3 to 5 m.
+                lake0 = pool(h, basin, deep, lv)                     # The 64 m hollow's held edge (a straight step) is smoothed
+                near = ndi.binary_dilation(lake0, iterations=int(120 / dx)) & (h < top + 2.0)   # ... with the old shore
+                w = ndi.gaussian_filter(near.astype(np.float64), 2.0)
+                res["h"] = res["h"] + w * (ndi.gaussian_filter(res["h"], c.get("drape_m", 60) / dx) - res["h"])
+                d_in = ndi.distance_transform_edt(lake0) * dx
+                bed = lv - fd * np.clip(d_in / c.get("fill_shelf_m", 150.0), 0.2, 1.0)   # a gentle shelf, then a flat floor
+                res["h"] = np.where(lake0, np.maximum(res["h"], bed), res["h"])
+                h = res["h"].copy()
+                hb = np.where(basin, h, np.inf)
+                deep = np.unravel_index(np.argmin(hb), h.shape)
+                lv = level_for(h, basin, deep, V, net, dx, top)
         lw = level_for(h, basin, deep, V * c["dry_year"], net, dx, top)
         lf = level_for(h, basin, deep, V * c["wet_year"], net, dx, top)
         lake = pool(h, basin, deep, lv)

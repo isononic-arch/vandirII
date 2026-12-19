@@ -135,7 +135,7 @@ def plan_cones(vols, hs, dx, c, ok, rng_for=None):
         L = rng.uniform(*cc["fissure_km"]) * 1000 / dx
         pos = -L / 2
         side = rng.choice([-1, 1])
-        n_big = int(rng.integers(1, cc.get("big_per_pile", 1) + 1))      # most cones small, one or two large (Timanfaya's
+        n_big = int(rng.integers(1, cc["big_per_pile"] + 1)) if cc.get("big_per_pile", 1) > 0 else 0      # most cones small, one or two large (Timanfaya's
         while pos < L / 2:
             seg = rng.uniform(*cc["segment_km"]) * 1000 / dx
             off = side * rng.uniform(*cc["echelon_m"]) / dx
@@ -146,9 +146,16 @@ def plan_cones(vols, hs, dx, c, ok, rng_for=None):
             cc0 = c1 + mid * np.cos(az) - off * np.sin(az)
             a_seg = float(np.exp(rng.uniform(np.log(c["youngest_ka"]), np.log(cc["oldest_ka"]))))
             nmain = int(rng.integers(cc["main_per_segment"][0], cc["main_per_segment"][1] + 1))
+            # round 5: cones in a cluster that overlap along the segment, in twos and threes (Timanfaya's Montanas del
+            # Fuego, the Chaine des Puys), each next one 0.75 to 1.0 of a width along: touching, each still its own cone
+            t_run = rng.uniform(-0.3, 0.1)
+            W_prev = None
             for j in range(nmain):
-                t = (j + rng.uniform(0.2, 0.8)) / nmain - 0.5
                 W = float(np.clip(rng.lognormal(np.log(cc["width_m"][0]), cc["width_m"][1]), cc["width_min_m"], cc["width_max_m"]))
+                if cc.get("cluster") and W_prev is not None:
+                    t_run += rng.uniform(0.75, 1.0) * 0.5 * (W + W_prev) / max(seg * dx, 1.0)
+                t = t_run if cc.get("cluster") else (j + rng.uniform(0.2, 0.8)) / nmain - 0.5
+                W_prev = W
                 if n_big > 0 and "big_width_m" in cc and rng.uniform() < 0.5:   # ... Montana Rajada and Timanfaya itself)
                     W, n_big = float(rng.uniform(*cc["big_width_m"])), n_big - 1
                 r0, c0 = int(cr0 + t * seg * np.sin(azs)), int(cc0 + t * seg * np.cos(azs))

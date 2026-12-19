@@ -2,7 +2,7 @@
 
     python3 -m sim.dryflank region NAME              ->  the 8 m pass for a South-west tile (config/southwest.yaml `tiles`)
                                                          with this land's own settings (`region_set`), out/region/L1_NAME.npz
-    python3 -m sim.dryflank out/region/L1_NAME.npz   ->  out/southwest/NAME_{lakes,lava,fans}.npz and the finished tile
+    python3 -m sim.dryflank out/region/L1_NAME.npz [lakes|gullies|fans]   ->  out/southwest/NAME_{lakes,lava,fans}.npz and the finished tile
                                                          out/region/L1_NAME_dry.npz
 
 1. sim.saltlake: closed lakes from a water balance, playas, old shorelines, the dry old bed, the grassed lunette.
@@ -21,16 +21,20 @@ from pathlib import Path
 
 import numpy as np
 
-from sim import fans, lava_age, saltlake
+from sim import fans, gullies, lava_age, saltlake
 
 OUT = Path(__file__).resolve().parent.parent / "out" / "southwest"
 
 
-def run(tile, log=print):
+def run(tile, log=print, start="lakes"):
+    """start: "lakes" (everything), "gullies" (keep lakes and lava) or "fans" (keep gullies too)."""
     name = Path(tile).stem.replace("L1_", "")
     t0 = time.time()
-    saltlake.run(tile, log=log)
-    lava_age.run(tile, OUT / f"{name}_lakes.npz", log=log)
+    if start == "lakes":
+        saltlake.run(tile, log=log)
+        lava_age.run(tile, OUT / f"{name}_lakes.npz", log=log)
+    if start in ("lakes", "gullies") and (gullies.yaml.safe_load(gullies.CFG.read_text()).get("gullies") or {}).get("enabled"):
+        gullies.run(name, log=log)                                   # drainage gullies on the lava ground (round 5)
     fans.run(tile, OUT / f"{name}_lava.npz", log=log)
     t = dict(np.load(tile))
     lk, lv, fa = (np.load(OUT / f"{name}_{k}.npz") for k in ("lakes", "lava", "fans"))
@@ -90,4 +94,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "region":
         region(sys.argv[2])
     else:
-        run(sys.argv[1])
+        run(sys.argv[1], start=sys.argv[2] if len(sys.argv) > 2 else "lakes")
